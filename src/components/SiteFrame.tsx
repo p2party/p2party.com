@@ -20,6 +20,7 @@ const more = [
   ["Developers", "/developers/"],
   ["Self-hosting", "/self-hosting/"],
   ["Security", "/security/"],
+  ["P2PARTY", "/token/"],
   ["About", "/about/"],
 ] as const;
 

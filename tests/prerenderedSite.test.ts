@@ -771,6 +771,7 @@ const NEW_PAGES = [
   "/self-hosting",
   "/about",
   "/changelog",
+  "/token",
 ];
 
 describe("each new page is a guide a visitor can find", () => {
@@ -1135,5 +1136,51 @@ describe("/changelog/ lists releases with a live status line on top", () => {
     expect(text(article)).toContain(
       `signaling server ${releases.signaling.server}`,
     );
+  });
+});
+
+describe("/token/ says what P2PARTY is and is not", () => {
+  const body = text(
+    elements(parse(site.read(routeFile("/token"))) as unknown as Element).find(
+      (element) => element.tagName === "main",
+    )!,
+  ).replace(/\s+/gu, " ");
+  const whitepaper = readFileSync(
+    join(import.meta.dir, "..", "src", "content", "whitepaper.md"),
+    "utf8",
+  );
+
+  test("no value and no claim, in the whitepaper's words", () => {
+    const words =
+      "Testnet 1 began with 128 valueless units. That allocation is a test fixture and gives no entitlement to future mainnet units.";
+    expect(whitepaper).toContain(words);
+    expect(body).toContain(words);
+  });
+
+  test("it says the site cannot give anyone a unit", () => {
+    expect(body).toContain("There is no faucet");
+  });
+
+  test("what is undecided is the whitepaper's open list", () => {
+    expect(whitepaper).toContain(
+      "This proposal leaves mainnet supply, distribution, issuance, fee levels and validator selection open.",
+    );
+    expect(body).toContain(
+      "supply, distribution, issuance, fee levels and validator selection",
+    );
+  });
+
+  test.each([
+    "/explorer",
+    "/explorer/testnet",
+    "/explorer/mainnet",
+    "/wallet/help",
+  ])("%s links it", (route) => {
+    const hrefs = elements(
+      parse(site.read(routeFile(route))) as unknown as Element,
+    )
+      .filter((element) => element.tagName === "a")
+      .map((element) => attribute(element, "href"));
+    expect(hrefs).toContain("/token/");
   });
 });

@@ -46,5 +46,10 @@
     "title": "Changelog",
     "description": "What changed in each release of the p2party website, SDK and signaling server, newest first, and whether the public services answer right now.",
     "updated": "2026-11-28"
+  },
+  "token": {
+    "title": "P2PARTY on Testnet 1",
+    "description": "What the P2PARTY test unit is, that it has no value and no claim on any later network, what you can and cannot do with it today, and what is undecided.",
+    "updated": "2026-11-28"
   }
 }

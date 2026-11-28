@@ -24,6 +24,7 @@ const guides = [
   "/self-hosting/",
   "/about/",
   "/changelog/",
+  "/token/",
 ];
 const routes = [
   "/",
@@ -40,6 +41,7 @@ const routes = [
   "/self-hosting/",
   "/about/",
   "/changelog/",
+  "/token/",
   "/wallet/",
   "/wallet/help/",
   "/blog/",

@@ -30,6 +30,18 @@ export function AccountMenu({
             aria-label='Account options'
           >
             <h2>Testnet wallet</h2>
+            <p>
+              Test units with no value.{" "}
+              <Link
+                href='/token/'
+                className='inline! min-h-0! p-0!'
+                {...newTab}
+                onClick={() => close()}
+              >
+                What is P2PARTY?
+                {inRoom && <span className='sr-only'> in a new tab</span>}
+              </Link>
+            </p>
             {balance ? (
               <div className='account-balance'>
                 <p>Last shared balance</p>

@@ -9,6 +9,7 @@ import {
   walletDocumentHref,
 } from "../lib/walletRestore";
 import { WalletBalance } from "../components/WalletBalance";
+import { Link } from "../components/link";
 import help from "../content/wallet.md?raw";
 
 export function WalletGuide() {
@@ -24,7 +25,13 @@ export function WalletGuide() {
         <h1 className='site-title'>Wallet help</h1>
         <p>
           Recover a wallet, check a payment or look up a public request on
-          Testnet 1.
+          Testnet 1. Its units have no monetary value.{" "}
+          <Link
+            href='/token/'
+            className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
+          >
+            What is P2PARTY?
+          </Link>
         </p>
         <a className='ex-button mt-4' href={WALLET_HOME_URL}>
           Open wallet

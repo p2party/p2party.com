@@ -483,7 +483,13 @@ export default function Explorer({ page }: { page: Page }) {
               ? "Explore the P2PARTY networks and follow native transfers from one unit to the next."
               : page === "testnet"
                 ? "Read native P2PARTY transfers from the public validator. Testnet units have no monetary value."
-                : "Launch status and public network data for P2PARTY."}
+                : "Launch status and public network data for P2PARTY."}{" "}
+            <Link
+              href='/token/'
+              className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
+            >
+              What is P2PARTY?
+            </Link>
           </p>
         </div>
         <img

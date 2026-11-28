@@ -18,6 +18,7 @@ import security from "../content/security.md?raw";
 import selfHosting from "../content/self-hosting.md?raw";
 import about from "../content/about.md?raw";
 import changelog from "../content/changelog.md?raw";
+import token from "../content/token.md?raw";
 import guides from "../content/guides.json";
 import protocol from "../content/protocol.md?raw";
 import roadmap from "../content/roadmap.md?raw";
@@ -36,6 +37,7 @@ const articles: Record<ArticlePage, string> = {
   "self-hosting": selfHosting,
   about,
   changelog,
+  token,
 };
 
 /**
