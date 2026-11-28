@@ -112,8 +112,14 @@ const ConnectAlert = ({
     setPressedCancel(true);
   };
 
+  // Escape and a click outside are a Cancel. Closing without saying so left
+  // the question unanswered, and the layout asked it again at once.
+  const handleClose = () => {
+    if (!isConnecting) handleCancelConnect();
+  };
+
   return (
-    <Alert open={isOpen} onClose={setIsOpen} size='sm' className='lg:ml-64'>
+    <Alert open={isOpen} onClose={handleClose} size='sm' className='lg:ml-64'>
       <AlertTitle>
         {acknowledged && pinRequired ? "Enter the room PIN" : "Join this room"}
       </AlertTitle>

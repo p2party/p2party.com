@@ -12,7 +12,6 @@ import {
 } from "react";
 
 import { useRoom } from "../hooks/useRoom";
-import { Badge } from "../components/badge";
 import HandshakeStatusBanner from "../components/custom/HandshakeStatusBanner";
 import PendingTransfers from "../components/custom/PendingTransfers";
 import { unresolvedHandshakeFailures } from "../protocol/handshakeFailures";
@@ -32,6 +31,8 @@ import { absoluteRoomInviteUrl } from "../protocol/roomAccess";
 import { useJoinRoom } from "../hooks/useJoinRoom";
 import { useSignalingRecovery } from "../hooks/useSignalingRecovery";
 import { serverHost } from "../lib/serverNotice";
+import { roomStatus } from "../lib/roomStatus";
+import RoomStatusBar from "../components/room/RoomStatusBar";
 // Not lazy: it must appear the moment the room decides to show it, and a chunk
 // still loading then would leave the status area blank.
 import ServerUnreachable from "../components/room/ServerUnreachable";
@@ -77,6 +78,7 @@ const ChatPage = () => {
     roomPolicy,
     handshakeStatusByPeer,
     signalingServerUrl,
+    reachablePeers,
     // purgeRoom,
   } = useRoom();
 
@@ -95,6 +97,7 @@ const ChatPage = () => {
     isOpen: joinDialogOpen,
     needsAnswer,
     join,
+    leave,
   } = useJoinRoom();
   const notJoined =
     roomUrl !== undefined &&
@@ -116,8 +119,27 @@ const ChatPage = () => {
     disconnect: disconnectFromSignalingServer,
   });
 
+  // What the room says about itself, and the separate control that leaves.
+  const failures = unresolvedHandshakeFailures(handshakeStatusByPeer, peers);
+  const status = roomStatus({
+    joined,
+    connected: signalingServerConnectionState.isConnected,
+    verified: signalingServerConnectionState.isVerified,
+    unreachable: recovery.view.visible,
+    reachable: reachablePeers.length,
+    connecting: Math.max(
+      0,
+      peers.length - reachablePeers.length - failures.length,
+    ),
+    failed: failures.length > 0,
+  });
+  const leaveRoom = useCallback(() => {
+    void leave().catch((error: unknown) => {
+      console.error("Could not leave the room cleanly", error);
+    });
+  }, [leave]);
+
   const [isDragging, setIsDragging] = useState(false);
-  const [dots, setDots] = useState("");
   const [transfers, setTransfers] = useState<TrackedTransfer[]>([]);
   const [sendError, setSendError] = useState("");
 
@@ -290,23 +312,6 @@ const ChatPage = () => {
     return () =>
       document.removeEventListener("selectionchange", markSelectionIntent);
   }, [markReaderScrollIntent]);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setDots((prev) =>
-        prev.length < 3 &&
-        signalingServerConnectionState.isConnected &&
-        (peers.length === 0 || messages.length === 0)
-          ? prev + "."
-          : "",
-      );
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [
-    signalingServerConnectionState.isConnected,
-    peers.length,
-    messages.length,
-  ]);
 
   useEffect(() => {
     const p = peers.length + 1;
@@ -534,100 +539,14 @@ const ChatPage = () => {
       <div className='relative z-10 flex min-h-0 flex-1 flex-col'>
         {/* Status, errors and queued transfers share one height budget, so
             several simultaneous problems cannot crowd history offscreen. */}
+        {status && <RoomStatusBar status={status} onLeave={leaveRoom} />}
+
         <div
           role='region'
           aria-label='Room status'
           className='max-h-[25%] shrink-0 overflow-y-auto overscroll-contain empty:hidden'
         >
           <HandshakeStatusBanner />
-
-          {/* The socket is open but the server has not accepted our signed
-            identity challenge yet. The library will not request the room's
-            peer list until it does, so without this the user sits on
-            "Waiting for peers" forever and blames the other person for a
-            fault that is entirely on this side. */}
-          {signalingServerConnectionState.isConnected &&
-            !signalingServerConnectionState.isVerified && (
-              <div className='mx-auto flex w-full max-w-xs items-center justify-center py-2'>
-                <Badge
-                  color='yellow'
-                  className='shadow-brutal-sm min-h-11 w-full items-center justify-center rounded-none border-2 border-zinc-950 px-4 py-2 text-center font-mono text-xs font-bold tracking-[0.1em] uppercase dark:border-zinc-200'
-                >
-                  Verifying identity{dots}
-                </Badge>
-              </div>
-            )}
-
-          {peers.length === 0 &&
-            signalingServerConnectionState.isConnected &&
-            signalingServerConnectionState.isVerified &&
-            !hasHandshakeFailure && (
-              <div className='mx-auto flex w-full max-w-xs items-center justify-center py-2'>
-                <Badge
-                  color='orange'
-                  className='shadow-brutal-sm min-h-11 w-full cursor-pointer items-center justify-center rounded-none border-2 border-zinc-950 px-4 py-2 text-center font-mono text-xs font-bold tracking-[0.1em] uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:border-zinc-200'
-                  role='button'
-                  tabIndex={0}
-                  onClick={disconnectFromSignalingServer}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      disconnectFromSignalingServer();
-                    }
-                  }}
-                >
-                  Waiting for peers{dots}
-                </Badge>
-              </div>
-            )}
-
-          {/* Joined and not connected: a quiet word while the first seconds
-              pass, then the notice that says the server cannot be reached,
-              when the next try is, and offers one now. */}
-          {joined &&
-            !signalingServerConnectionState.isConnected &&
-            !recovery.view.visible && (
-              <div className='mx-auto flex w-full max-w-xs items-center justify-center py-2'>
-                <Badge
-                  color='zinc'
-                  role='status'
-                  className='shadow-brutal-sm min-h-11 w-full items-center justify-center rounded-none border-2 border-zinc-950 px-4 py-2 text-center font-mono text-xs font-bold tracking-[0.1em] uppercase dark:border-zinc-200'
-                >
-                  Connecting…
-                </Badge>
-              </div>
-            )}
-
-          {messages.length === 0 && peers.length > 0 && (
-            <div className='mx-auto flex w-full max-w-xs items-center justify-center py-2'>
-              <Badge
-                color='green'
-                className='shadow-brutal-sm min-h-11 w-full cursor-pointer items-center justify-center rounded-none border-2 border-zinc-950 px-4 py-2 text-center font-mono text-xs font-bold tracking-[0.1em] uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500 dark:border-zinc-200'
-                role='button'
-                tabIndex={0}
-                onClick={() => {
-                  if (signalingServerConnectionState.isConnected) {
-                    disconnectFromSignalingServer();
-                  } else {
-                    connectToSignalingServer(roomUrl ?? "");
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    if (signalingServerConnectionState.isConnected) {
-                      disconnectFromSignalingServer();
-                    } else {
-                      connectToSignalingServer(roomUrl ?? "");
-                    }
-                  }
-                }}
-              >
-                Connected with user {peers[peers.length - 1].peerId.slice(0, 8)}{" "}
-                and waiting for messages {dots}
-              </Badge>
-            </div>
-          )}
 
           {sendError && (
             <div

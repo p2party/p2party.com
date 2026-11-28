@@ -12,7 +12,14 @@ import { hasTransientRoomPin } from "../protocol/roomAccess";
  * does not hold, or for a server this browser was never told about.
  */
 export const useJoinRoom = () => {
-  const { roomUrl, roomPolicy, signalingServerUrl } = useRoom({
+  const {
+    roomUrl,
+    roomId,
+    roomPolicy,
+    signalingServerUrl,
+    disconnectFromRoom,
+    disconnectFromSignalingServer,
+  } = useRoom({
     subscribeToMessages: false,
   });
   const dialog = useConnectDialog(roomUrl);
@@ -26,11 +33,32 @@ export const useJoinRoom = () => {
   });
   const { setIsOpen, setWasDismissed } = dialog;
 
-  /** Undo a Cancel: ask if something must be answered, else just join. */
+  /** Undo a Cancel or a Leave: ask if something must be answered, else join. */
   const join = useCallback(() => {
     setWasDismissed(false);
     if (needsAnswer) setIsOpen(true);
   }, [needsAnswer, setIsOpen, setWasDismissed]);
+
+  /**
+   * Leave the room: nobody in it can reach this browser and it stops being
+   * introduced to newcomers. Marked as declined first, so neither the layout
+   * nor the room's retry clock joins it again; the messages stay saved.
+   */
+  const leave = useCallback(async () => {
+    setIsOpen(false);
+    setWasDismissed(true);
+    try {
+      if (roomId) await disconnectFromRoom(roomId);
+    } finally {
+      await disconnectFromSignalingServer();
+    }
+  }, [
+    disconnectFromRoom,
+    disconnectFromSignalingServer,
+    roomId,
+    setIsOpen,
+    setWasDismissed,
+  ]);
 
   return {
     ...dialog,
@@ -40,5 +68,6 @@ export const useJoinRoom = () => {
     serverAcknowledged: acknowledged,
     needsAnswer,
     join,
+    leave,
   };
 };

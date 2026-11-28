@@ -3,9 +3,10 @@ import { useId } from "react";
 import { Button } from "../button";
 
 /**
- * A room the visitor opened but did not join (they pressed Cancel), with the
- * one thing to do next. Cancelling used to leave a red badge reading "press to
- * connect to the signaling server and discover new peers".
+ * A room the visitor opened but is not in: they pressed Cancel in the join
+ * dialog, or Leave room. It says so and offers the one thing to do next.
+ * Cancelling used to leave a red badge reading "press to connect to the
+ * signaling server and discover new peers".
  */
 const NotJoined = ({ onJoin }: { onJoin: () => void }) => {
   const headingId = useId();
@@ -18,7 +19,7 @@ const NotJoined = ({ onJoin }: { onJoin: () => void }) => {
         id={headingId}
         className='text-2xl font-extrabold tracking-tight text-zinc-950 dark:text-white'
       >
-        You have not joined this room
+        You are not in this room
       </h2>
       <p className='mt-2 max-w-prose text-base leading-relaxed text-zinc-600 dark:text-zinc-300'>
         No one in the room can see you or send you anything until you join.
