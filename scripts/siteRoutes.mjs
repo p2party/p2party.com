@@ -112,5 +112,24 @@ export const ROUTES = [...ROUTE_META.keys()];
  */
 export const servedPath = (route) => (route === "/" ? "/" : `${route}/`);
 
+/**
+ * The `<meta name>` recording which route a page was rendered for, read by
+ * public/route-guard.js and src/lib/prerenderedRoute.ts.
+ */
+export const PRERENDERED_ROUTE = "p2party-route";
+
+/**
+ * The not-found page. It is rendered at an address no route matches and
+ * written to 404.html, the file the bucket's error document should name. Its
+ * route marker, "*", says the markup fits any unknown address.
+ */
+export const NOT_FOUND = {
+  render: "/404",
+  file: "404.html",
+  route: "*",
+  title: "Page not found · p2party",
+  description: "There is no page at this address on p2party.com.",
+};
+
 /** The wallet is a separate first-party document with its own restricted CSP. */
 export const WALLET_ROUTE = "/wallet";

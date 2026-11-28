@@ -24,6 +24,7 @@ export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
     Explorer,
     Blog,
     BlogPost,
+    NotFound,
     ChatLayout,
     RoomProviders,
   } = pages;
@@ -108,7 +109,7 @@ export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
           path='*'
           element={
             <Suspense>
-              <Home />
+              <NotFound />
             </Suspense>
           }
         />

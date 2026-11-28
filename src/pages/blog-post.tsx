@@ -8,6 +8,7 @@ import { Link } from "../components/link";
 import { blogPosts, blogSeries, findBlogPost } from "../content/blog";
 import { diagramSvg } from "../content/blog/diagrams";
 import { diagramTitle } from "../lib/diagramSource";
+import { useNotFoundHead } from "../hooks/useNotFoundHead";
 
 /**
  * react-markdown gives each custom component its syntax-tree `node`. It is not
@@ -49,6 +50,7 @@ const Diagram = ({ source, svg }: { source: string; svg: string }) => (
 const BlogPostPage = () => {
   const { slug } = useParams();
   const post = findBlogPost(slug);
+  useNotFoundHead(post ? null : "Field note not found · p2party");
 
   useEffect(() => {
     if (!post) return;

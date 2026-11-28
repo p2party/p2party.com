@@ -57,6 +57,13 @@
   }
 }
 
+/* public/route-guard.js marks a page served for another address, such as the
+ * landing page the host returns for an unknown one. Its content stays hidden
+ * until the app has rendered the right view; the site frame stays visible. */
+html[data-route-pending] #site-content {
+  visibility: hidden;
+}
+
 :root {
   --safe-area-inset-top: env(safe-area-inset-top, 0px);
   --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parse } from "parse5";
 
-import { builtSite, routeFile } from "./support/site";
+import { builtSite, routeFile, serverBundle } from "./support/site";
 import { diagrams } from "../scripts/diagrams.mjs";
 import {
   ORIGIN,
@@ -235,4 +235,54 @@ describe("diagrams are prerendered as SVG", () => {
       ).toBe(false);
     },
   );
+});
+
+describe("an address with no page says so", () => {
+  const visible = (html: string) =>
+    html
+      .replace(/<[^>]+>/gu, " ")
+      .replace(/\s+/gu, " ")
+      .trim();
+  const hrefs = (html: string) =>
+    elements(parse(html) as unknown as Element)
+      .filter((element) => element.tagName === "a")
+      .map((element) => attribute(element, "href"));
+
+  test("an unknown path renders the not-found view in the site frame", async () => {
+    const { render } = await serverBundle(site);
+    const html = await render("/this-does-not-exist-xyz");
+    expect(visible(html)).toContain("Page not found");
+    expect(visible(html)).not.toContain("Privacy That Fights Back");
+    expect(html).toContain('class="site-frame"');
+    expect(hrefs(html)).toEqual(
+      expect.arrayContaining(["/", "/rooms/", "/blog/", "/protocol/"]),
+    );
+  });
+
+  test("an unknown field note renders the field-note view", async () => {
+    const { render } = await serverBundle(site);
+    const html = await render("/blog/nonexistent-post");
+    expect(visible(html)).toContain("Field note not found");
+    expect(visible(html)).not.toContain("Privacy That Fights Back");
+  });
+
+  test("404.html is the not-found page, unindexed and with no canonical URL", () => {
+    const html = site.read("404.html");
+    const found = tags(html);
+    expect(visible(html)).toContain("Page not found");
+    expect(found.get("robots")?.map(value)).toEqual(["noindex"]);
+    expect(found.has("canonical")).toBe(false);
+    expect(found.has("og:url")).toBe(false);
+    expect(found.get("title")?.map(value)).toEqual([
+      "Page not found · p2party",
+    ]);
+  });
+
+  test.each(PAGES)("%s records the route it was rendered for", (route) => {
+    expect(
+      tags(site.read(routeFile(route)))
+        .get("p2party-route")
+        ?.map(value),
+    ).toEqual([route]);
+  });
 });

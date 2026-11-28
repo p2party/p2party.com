@@ -28,6 +28,8 @@ import {
   PRIVATE_ROUTES,
   ROUTE_META,
   ROUTES,
+  NOT_FOUND,
+  PRERENDERED_ROUTE,
   WALLET_ROUTE,
   manifest,
   servedPath,
@@ -87,23 +89,17 @@ if (!shellHtml.includes(ROOT_MARKER))
   throw new Error(`Could not find ${ROOT_MARKER} in the built index.html`);
 
 let failures = 0;
-for (const route of ROUTES) {
-  // The wallet is a separate first-party document with its own restricted CSP.
-  if (route === WALLET_ROUTE) {
-    const wallet = await readFile(join(DIST, "wallet/index.html"), "utf8");
-    if (!wallet.includes('id="restore-form"') || wallet.includes('id="root"'))
-      throw new Error("The isolated wallet document is missing.");
-    continue;
-  }
+
+/** The route's markup and its visible text, or null when it failed. */
+const renderBody = async (route) => {
   let rendered;
   try {
     rendered = await render(route);
   } catch (error) {
     console.error(`  FAILED ${route}: ${error.message}`);
     failures += 1;
-    continue;
+    return null;
   }
-
   const text = rendered
     .replace(/<[^>]+>/gu, " ")
     .replace(/\s+/gu, " ")
@@ -112,8 +108,26 @@ for (const route of ROUTES) {
   if (text.length < 200) {
     console.error(`  FAILED ${route} rendered only ${text.length} chars`);
     failures += 1;
+    return null;
+  }
+  return { rendered, text };
+};
+
+// A function replacement, so "$&" and friends in a page's text stay text.
+const withBody = (html, rendered) =>
+  html.replace(ROOT_MARKER, () => `<div id="root">${rendered}</div>`);
+
+for (const route of ROUTES) {
+  // The wallet is a separate first-party document with its own restricted CSP.
+  if (route === WALLET_ROUTE) {
+    const wallet = await readFile(join(DIST, "wallet/index.html"), "utf8");
+    if (!wallet.includes('id="restore-form"') || wallet.includes('id="root"'))
+      throw new Error("The isolated wallet document is missing.");
     continue;
   }
+  const body = await renderBody(route);
+  if (body === null) continue;
+  const { rendered, text } = body;
 
   const meta = ROUTE_META.get(route);
   const canonical = `${ORIGIN}${servedPath(route)}`;
@@ -134,6 +148,9 @@ for (const route of ROUTES) {
     metaProperty("og:description", description),
     metaName("twitter:title", pageTitle),
     metaName("twitter:description", description),
+    // Read by public/route-guard.js and src/main.tsx: the markup is adopted
+    // only at the address it was rendered for.
+    metaName(PRERENDERED_ROUTE, route),
   ];
   if (meta?.noindex) set.push(metaName("robots", "noindex, nofollow"));
   const append = [];
@@ -157,11 +174,7 @@ for (const route of ROUTES) {
     );
   }
 
-  // A function replacement, so "$&" and friends in a page's text stay text.
-  const html = setHead(shellHtml, { set, append }).replace(
-    ROOT_MARKER,
-    () => `<div id="root">${rendered}</div>`,
-  );
+  const html = withBody(setHead(shellHtml, { set, append }), rendered);
   const outPath =
     route === "/"
       ? join(DIST, "index.html")
@@ -169,6 +182,36 @@ for (const route of ROUTES) {
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html, "utf8");
   console.log(`  ${route.padEnd(34)} ${String(text.length).padStart(6)} chars`);
+}
+
+// 404.html: the not-found view, for the host to serve with its 404 status in
+// place of the landing page. It names no canonical URL, because it is not the
+// page at any one address, and it asks not to be indexed.
+{
+  const body = await renderBody(NOT_FOUND.render);
+  if (body !== null) {
+    const html = setHead(shellHtml, {
+      set: [
+        title(NOT_FOUND.title),
+        metaName("description", NOT_FOUND.description),
+        metaProperty("og:title", NOT_FOUND.title),
+        metaProperty("og:description", NOT_FOUND.description),
+        metaName("twitter:title", NOT_FOUND.title),
+        metaName("twitter:description", NOT_FOUND.description),
+        metaName("robots", "noindex"),
+        metaName(PRERENDERED_ROUTE, NOT_FOUND.route),
+      ],
+      remove: ["link rel=canonical", "meta property=og:url"],
+    });
+    await writeFile(
+      join(DIST, NOT_FOUND.file),
+      withBody(html, body.rendered),
+      "utf8",
+    );
+    console.log(
+      `  ${NOT_FOUND.file.padEnd(34)} ${String(body.text.length).padStart(6)} chars`,
+    );
+  }
 }
 
 // The empty-shell pass that used to live here is gone: /r and /rooms are

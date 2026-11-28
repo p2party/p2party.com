@@ -26,6 +26,7 @@ export interface RoutePages {
   Explorer: ComponentType<{ page: "overview" | "testnet" | "mainnet" }>;
   Blog: ComponentType;
   BlogPost: ComponentType;
+  NotFound: ComponentType;
   ChatLayout: ComponentType;
   RoomProviders: ComponentType<{ children: ReactNode }>;
 }
@@ -45,6 +46,7 @@ export const loaders: {
   Explorer: () => import("./explorer"),
   Blog: () => import("./blog"),
   BlogPost: () => import("./blog-post"),
+  NotFound: () => import("./not-found"),
   ChatLayout: () => import("../components/custom/ChatLayout"),
   RoomProviders: () => import("../components/custom/RoomProviders"),
 };
@@ -88,8 +90,9 @@ export const pagesForPath = (rawPathname: string): PageKey[] => {
   if (pathname === "/session-lab") return ["SessionLab"];
   if (pathname === "/rooms") return ["RoomProviders", "ChatLayout", "Rooms"];
   if (pathname === "/r") return ["RoomProviders", "ChatLayout", "Chat"];
-  // Unknown paths render the landing page, same as the route table's catch-all.
-  return ["Home"];
+  // Unknown paths render the not-found page, same as the route table's
+  // catch-all.
+  return ["NotFound"];
 };
 
 /** Resolve the given pages, leaving every other route lazy. */

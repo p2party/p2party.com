@@ -1,10 +1,16 @@
 import { StrictMode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { Capacitor } from "@capacitor/core";
 
 import "./index.css";
 import App from "./App";
 import { pagesForPath, resolvePages } from "./pages/registry";
+import {
+  canHydrate,
+  PRERENDERED_ROUTE,
+  ROUTE_PENDING,
+} from "./lib/prerenderedRoute";
 import { scrubLegacyRoomUiKeysAtStartup } from "./protocol/roomUiStorage";
 
 // Earlier builds named per-room UI flags in localStorage by the room
@@ -62,8 +68,21 @@ const boot = async () => {
     </StrictMode>
   );
 
-  if (prerendered) hydrateRoot(container, app);
-  else createRoot(container).render(app);
+  // The markup is adopted only at the address it was rendered for. Anywhere
+  // else (an unknown address answered with the landing page) it is replaced in
+  // one synchronous render, so the stale page is never shown next to the right
+  // one: public/route-guard.js has kept its content hidden until now.
+  const route = document.querySelector<HTMLMetaElement>(
+    `meta[name="${PRERENDERED_ROUTE}"]`,
+  )?.content;
+  if (prerendered && canHydrate(route, window.location.pathname))
+    hydrateRoot(container, app);
+  else {
+    const root = createRoot(container);
+    if (prerendered) flushSync(() => root.render(app));
+    else root.render(app);
+  }
+  document.documentElement.removeAttribute(ROUTE_PENDING);
 };
 
 void boot();
