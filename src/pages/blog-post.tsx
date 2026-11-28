@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { useParams } from "react-router";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import { walletDocumentHref } from "../lib/walletRestore";
@@ -6,7 +6,10 @@ import remarkGfm from "remark-gfm";
 
 import { Link } from "../components/link";
 import { blogPosts, blogSeries, findBlogPost } from "../content/blog";
-import { diagramSvg } from "../content/blog/diagrams";
+import {
+  renderedDiagram,
+  type RenderedDiagram,
+} from "../content/blog/diagrams";
 import { diagramTitle } from "../lib/diagramSource";
 import { useNotFoundHead } from "../hooks/useNotFoundHead";
 
@@ -31,8 +34,22 @@ const withoutNode = <T extends { node?: unknown }>(
  * scripts/renderDiagrams.mjs with Mermaid's strict security level, and checked
  * by tests/blogDiagrams.test.ts to carry no script or event handler.
  */
-const Diagram = ({ source, svg }: { source: string; svg: string }) => (
-  <figure className='blog-diagram'>
+const Diagram = ({
+  source,
+  diagram: { svg, width },
+}: {
+  source: string;
+  diagram: RenderedDiagram;
+}) => (
+  <figure
+    className='blog-diagram'
+    style={{ "--diagram-width": `${width}px` } as CSSProperties}
+  >
+    {/* Shown by the stylesheet only while the diagram is wider than its box,
+        above it, so a reader sees it before the cut-off edge. */}
+    <p className='blog-diagram-hint' aria-hidden='true'>
+      Scroll sideways for more →
+    </p>
     <div
       className='blog-diagram-canvas'
       dangerouslySetInnerHTML={{ __html: svg }}
@@ -133,10 +150,10 @@ const BlogPostPage = () => {
                   code.children[0]?.type === "text"
                     ? code.children[0].value
                     : undefined;
-                const svg =
-                  source === undefined ? undefined : diagramSvg(source);
-                if (source !== undefined && svg !== undefined)
-                  return <Diagram source={source} svg={svg} />;
+                const diagram =
+                  source === undefined ? undefined : renderedDiagram(source);
+                if (source !== undefined && diagram !== undefined)
+                  return <Diagram source={source} diagram={diagram} />;
                 return <pre {...withoutNode(props)}>{children}</pre>;
               },
             }}

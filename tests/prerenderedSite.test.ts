@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { parse } from "parse5";
 
 import { builtSite, routeFile, serverBundle } from "./support/site";
-import { diagrams } from "../scripts/diagrams.mjs";
+import {
+  DIAGRAM_DIRECTORY,
+  diagrams,
+  storedWidth,
+} from "../scripts/diagrams.mjs";
 import {
   ORIGIN,
   ROUTE_META,
@@ -208,9 +212,18 @@ describe("diagrams are prerendered as SVG", () => {
           const summary = inside.find(
             (element) => element.tagName === "summary",
           );
+          const hint = inside.find(
+            (element) => attribute(element, "class") === "blog-diagram-hint",
+          );
           return {
             hash: svg && attribute(svg, "data-source-sha256"),
             role: svg && attribute(svg, "role"),
+            // The stylesheet shows the scroll hint only while the figure is
+            // narrower than this width.
+            width: /--diagram-width:\s*([0-9]+)px/u.exec(
+              attribute(figure, "style") ?? "",
+            )?.[1],
+            hint: hint && [text(hint).trim(), attribute(hint, "aria-hidden")],
             caption: text(
               inside.find((element) => element.tagName === "figcaption") ?? {
                 nodeName: "#text",
@@ -224,6 +237,12 @@ describe("diagrams are prerendered as SVG", () => {
         byPost.get(route)!.map((diagram) => ({
           hash: diagram.hash,
           role: "img",
+          width: String(
+            storedWidth(
+              readFileSync(new URL(diagram.file, DIAGRAM_DIRECTORY), "utf8"),
+            ),
+          ),
+          hint: ["Scroll sideways for more →", "true"],
           caption: diagram.title!,
           disclosure: "Diagram source",
         })),

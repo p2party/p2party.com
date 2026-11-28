@@ -10,15 +10,21 @@ const files = import.meta.glob<string>("./diagrams/*.svg", {
   eager: true,
 });
 
+export interface RenderedDiagram {
+  svg: string;
+  /** The width Mermaid laid the diagram out at, in CSS pixels. */
+  width: number;
+}
+
 const bySource = new Map(
   Object.values(files).flatMap((svg) => {
-    const hash = /^<svg\b[^>]*\sdata-source-sha256="([0-9a-f]{64})"/u.exec(
-      svg,
-    )?.[1];
-    return hash ? [[hash, svg] as const] : [];
+    const root = /^<svg\b[^>]*>/u.exec(svg)?.[0] ?? "";
+    const hash = /\sdata-source-sha256="([0-9a-f]{64})"/u.exec(root)?.[1];
+    const width = Number(/--diagram-width: ([0-9]+)px/u.exec(root)?.[1]);
+    return hash && width > 0 ? [[hash, { svg, width }] as const] : [];
   }),
 );
 
 /** The SVG rendered from exactly this Mermaid source, if there is one. */
-export const diagramSvg = (source: string): string | undefined =>
+export const renderedDiagram = (source: string): RenderedDiagram | undefined =>
   bySource.get(diagramHash(source));

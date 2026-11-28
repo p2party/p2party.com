@@ -231,6 +231,7 @@ html[data-route-pending] #site-content {
       )
       0 0 / 15px 15px var(--diagram-surface);
     color: var(--diagram-ink);
+    container-type: inline-size;
   }
 
   .blog-diagram-canvas {
@@ -241,7 +242,7 @@ html[data-route-pending] #site-content {
   /* Drawn at its own size and scrolled inside the box on a phone, where
    * shrinking would make the labels too small to read. A wider screen may
    * shrink a diagram to fit the column, but never below 80%: past that it
-   * scrolls instead. renderDiagrams.mjs sets --diagram-width on each SVG. */
+   * scrolls instead. --diagram-width is the width Mermaid laid it out at. */
   .blog-diagram-canvas svg {
     width: var(--diagram-width);
     max-width: none;
@@ -256,6 +257,28 @@ html[data-route-pending] #site-content {
         100%,
         var(--diagram-width)
       );
+    }
+  }
+
+  /* Says the diagram scrolls, and only while it does. The height is zero
+   * unless the diagram is wider than the space inside its box (100cqi less
+   * the canvas padding): at full size on a phone, at 80% on a wider screen.
+   * Mobile browsers hide the scrollbar, so without this a cut-off diagram
+   * looks complete. */
+  .blog-diagram-hint {
+    --diagram-overflow: calc(var(--diagram-width) - (100cqi - 2rem));
+    height: clamp(0px, var(--diagram-overflow) * 100, 1.75rem);
+    overflow: hidden;
+    margin: 0 1rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--site-link, #c2410c);
+    font: 650 0.75rem / 1.75rem var(--font-mono, monospace);
+  }
+
+  @media (min-width: 46rem) {
+    .blog-diagram-hint {
+      --diagram-overflow: calc(var(--diagram-width) * 0.8 - (100cqi - 2rem));
     }
   }
 
