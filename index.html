@@ -5,6 +5,8 @@
 >
   <head>
     <meta charset="UTF-8" />
+    <!-- First, before anything else loads: plain-HTTP visits move to HTTPS. -->
+    <script src="/https-upgrade.js"></script>
     <!-- The route this page was prerendered for; public/route-guard.js reads it. -->
     <meta name="p2party-route" content="" />
     <script src="/route-guard.js"></script>

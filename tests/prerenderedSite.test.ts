@@ -286,3 +286,26 @@ describe("an address with no page says so", () => {
     ).toEqual([route]);
   });
 });
+
+describe("plain-HTTP visits move to HTTPS first", () => {
+  // The upgrade has to run before anything else loads. 404.html is included:
+  // it is what the host will serve for unknown addresses.
+  test.each([...PAGES.map(routeFile), "404.html"])(
+    "%s loads the upgrade before any other resource",
+    (file) => {
+      const loads = head(site.read(file)).filter(
+        (element) =>
+          (element.tagName === "script" &&
+            attribute(element, "src") !== undefined) ||
+          element.tagName === "link",
+      );
+      expect({ file, first: attribute(loads[0], "src") }).toEqual({
+        file,
+        first: "/https-upgrade.js",
+      });
+      expect(attribute(loads[0], "type")).toBeUndefined();
+      expect(attribute(loads[0], "async")).toBeUndefined();
+      expect(attribute(loads[0], "defer")).toBeUndefined();
+    },
+  );
+});
