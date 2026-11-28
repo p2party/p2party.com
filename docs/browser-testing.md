@@ -32,6 +32,7 @@ local host candidates.
 | `release-upgrade.mjs`        | 64 MiB transfer across a sender reload, authenticated sender history, signaling v5 departure and room file cleanup                                                         |
 | `mesh-and-pin.mjs`           | Three-peer delivery, recovery after explicit PIN re-entry, and the retry countdown for persisted backoff                                                                   |
 | `desync-local-stack.mjs`     | Built UI, signaling restart, responder replacement, remembered consent, and wrong-PIN recovery                                                                             |
+| `room-wiring.mjs`            | The room view and the rooms list from their real components: the unreachable-server notice, its countdown, Try now and recovery, and each kind of last-message preview     |
 | `pending-transfers.mjs`      | React pending-transfer panel with controlled SDK promises, including cancellation during retry and room remount                                                            |
 | `pending-transfers-live.mjs` | Real partial transfer, sender reload, automatic/manual retries, room navigation, and durable cancellation                                                                  |
 | `room-hydration.mjs`         | Saved signaling/STUN preferences, navigation, and hydration without an unrequested connection                                                                              |

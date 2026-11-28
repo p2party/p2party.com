@@ -6,6 +6,7 @@ import {
   advanceRecovery,
   ATTEMPT_LIMIT_MS,
   INITIAL_RECOVERY,
+  retryDelay,
   tryNowRecovery,
   type RecoveryAction,
   type RecoveryInput,
@@ -32,6 +33,7 @@ const simulate = ({
   let state: RecoveryState = INITIAL_RECOVERY;
   // The layout's own first attempt starts at 0.
   let attemptStart: number | null = 0;
+  let attemptsStarted = 1;
   const actions: { at: number; action: RecoveryAction }[] = [];
   const views: { at: number; view: RecoveryView }[] = [];
   for (let now = 0; now <= until; now += 500) {
@@ -46,6 +48,7 @@ const simulate = ({
       connected,
       establishing,
       sdkOwnsRetries,
+      attemptsStarted,
       now,
     };
     const step = advanceRecovery(state, input);
@@ -54,6 +57,7 @@ const simulate = ({
     if (step.action) {
       actions.push({ at: now, action: step.action });
       attemptStart = now;
+      attemptsStarted += 1;
     }
   }
   return { actions, views };
@@ -79,6 +83,20 @@ describe("a room that cannot reach its server", () => {
     // 30 s at most between tries, plus the failed attempt and one tick.
     expect(Math.max(...gaps)).toBeLessThanOrEqual(32_000);
     expect(actions.every(({ action }) => action === "connect")).toBe(true);
+  });
+
+  test("an attempt refused at once is counted at once, not timed out", () => {
+    // The room's own attempt shows up, ends 200 ms later, and the next tick
+    // must count to the short retry, not to the stall limit.
+    const { views, actions } = simulate({ network: "refused", until: 6_000 });
+    const firstRetry = actions[0];
+    expect(firstRetry?.action).toBe("connect");
+    const after = views.find(({ at }) => at === firstRetry.at + 500);
+    // Second failure (the layout's attempt was the first): the ladder's wait.
+    expect(after?.view.secondsToNextAttempt).toBe(retryDelay(2) / 1000);
+    expect(after?.view.secondsToNextAttempt).toBeLessThan(
+      ATTEMPT_LIMIT_MS / 1000,
+    );
   });
 
   test("a connection the network never answers is reported and started again", () => {
@@ -121,6 +139,7 @@ describe("a room that cannot reach its server", () => {
       connected: false,
       establishing: false,
       sdkOwnsRetries: false,
+      attemptsStarted: 0,
       now: 60_000,
     });
     expect(step.action).toBeNull();
@@ -132,6 +151,7 @@ describe("a room that cannot reach its server", () => {
       wanted: true,
       connected: false,
       sdkOwnsRetries: false,
+      attemptsStarted: 1,
       now: 4_000,
     };
     expect(

@@ -37,12 +37,20 @@ export interface RecoveryInput {
   readonly establishing: boolean;
   /** A connection existed since the visitor joined: the SDK now retries. */
   readonly sdkOwnsRetries: boolean;
+  /**
+   * How many attempts have been seen starting, counted by whoever watches the
+   * connection state. An attempt can start and fail between two ticks, so the
+   * clock cannot rely on seeing one in flight.
+   */
+  readonly attemptsStarted: number;
   readonly now: number;
 }
 
 export interface RecoveryState {
   readonly downSince: number | null;
   readonly attemptSince: number | null;
+  /** attemptsStarted when this page started the current attempt. */
+  readonly attemptMark: number;
   readonly nextAttemptAt: number | null;
   readonly failures: number;
   readonly graceUntil: number;
@@ -51,6 +59,7 @@ export interface RecoveryState {
 export const INITIAL_RECOVERY: RecoveryState = {
   downSince: null,
   attemptSince: null,
+  attemptMark: Number.MAX_SAFE_INTEGER,
   nextAttemptAt: null,
   failures: 0,
   graceUntil: 0,
@@ -103,7 +112,8 @@ export const advanceRecovery = (
     return { state: INITIAL_RECOVERY, action: null, view: HIDDEN_RECOVERY };
 
   const { now } = input;
-  let { attemptSince, nextAttemptAt, failures, graceUntil } = state;
+  let { attemptSince, attemptMark, nextAttemptAt, failures, graceUntil } =
+    state;
   const downSince = state.downSince ?? now;
   let action: RecoveryAction | null = null;
 
@@ -114,13 +124,16 @@ export const advanceRecovery = (
       action = "restart";
       failures += 1;
       attemptSince = now;
+      attemptMark = input.attemptsStarted;
       graceUntil = now + START_GRACE_MS;
     }
-  } else if (now >= graceUntil) {
-    // An attempt that ended without a connection is a failure.
+  } else if (now >= graceUntil || input.attemptsStarted > attemptMark) {
+    // An attempt that ended without a connection is a failure: once the grace
+    // for it to show up has passed, or at once if it started and ended.
     if (attemptSince !== null) {
       failures += 1;
       attemptSince = null;
+      attemptMark = Number.MAX_SAFE_INTEGER;
     }
     if (input.sdkOwnsRetries) nextAttemptAt = null;
     else {
@@ -129,12 +142,20 @@ export const advanceRecovery = (
         action = "connect";
         nextAttemptAt = null;
         attemptSince = now;
+        attemptMark = input.attemptsStarted;
         graceUntil = now + START_GRACE_MS;
       }
     }
   }
 
-  const next = { downSince, attemptSince, nextAttemptAt, failures, graceUntil };
+  const next = {
+    downSince,
+    attemptSince,
+    attemptMark,
+    nextAttemptAt,
+    failures,
+    graceUntil,
+  };
   return { state: next, action, view: view(next, input) };
 };
 
@@ -147,6 +168,7 @@ export const tryNowRecovery = (
     ...state,
     downSince: state.downSince ?? input.now,
     attemptSince: input.now,
+    attemptMark: input.attemptsStarted,
     nextAttemptAt: null,
     graceUntil: input.now + START_GRACE_MS,
   },

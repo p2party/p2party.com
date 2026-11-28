@@ -1,0 +1,294 @@
+// The room view and the rooms list, rendered from their real components with
+// a controlled room and SDK, in headless Chromium:
+//
+//   node e2e/room-wiring.mjs
+//
+// It checks that the room uses what tells a visitor about the connection, and
+// the rooms list what tells them about a room's last message:
+// - a room whose server refuses or never answers says so within five seconds,
+//   says when it tries next, offers "Try now" (which starts an attempt), tries
+//   again by itself, and clears when the connection succeeds;
+// - the rooms list shows a stored text message's words, a file as
+//   "File: <name>", "No messages yet" for an empty room, and nothing for a
+//   room whose last message the SDK cannot read in this page.
+//
+// No signaling server, database or network: the fixture serves its own page
+// on a loopback port the system picks, and every other request is aborted.
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdir, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { chromium } from "playwright";
+
+const root = new URL("../", import.meta.url);
+const fixture = `
+import React from "react";
+import {createRoot} from "react-dom/client";
+import {Provider} from "react-redux";
+import {BrowserRouter} from "react-router";
+import ChatPage from "./src/pages/chat";
+import RoomsPage from "./src/pages/rooms";
+import {RoomContext} from "./src/hooks/useRoom";
+// The fixture's server is one this browser was told about, as a joined
+// room's would be; otherwise the room waits on its join dialog.
+localStorage.setItem("signalingServersAcknowledged", JSON.stringify(["wss://fixture.invalid/ws"]));
+const roomPolicy = {version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
+const store = {getState:()=>({keyPair:{peerId:"local-peer",publicKey:""}}),subscribe:()=>()=>{},dispatch:()=>{}};
+window.calls = {connect:0, disconnect:0};
+function Room() {
+  const [signaling, setSignaling] = React.useState(window.initialSignaling);
+  window.signaling = update => setSignaling(previous => ({...previous, ...update}));
+  const value = {
+    roomUrl:"fixture-room", roomId:"fixture-room-id", roomPolicy,
+    signalingServerUrl:"wss://fixture.invalid/ws",
+    signalingServerConnectionState:signaling,
+    peers:[{peerId:"remote-peer"}],
+    reachablePeers:signaling.isVerified?[{peerId:"remote-peer"}]:[],
+    channels:[], messages:[], selectedChannel:"main", handshakeStatusByPeer:{},
+    // How a started attempt behaves: "refuse" ends it at once, "hang" never.
+    connectToSignalingServer:async()=>{
+      window.calls.connect++;
+      window.signaling({isEstablishingConnection:true});
+      if (window.attemptMode==="refuse") setTimeout(()=>window.signaling({isEstablishingConnection:false}),200);
+    },
+    disconnectFromSignalingServer:async()=>{window.calls.disconnect++;window.signaling({isEstablishingConnection:false});},
+    disconnectFromRoom:async()=>{},
+    sendMessage:()=>{throw new Error("not in this fixture");},
+  };
+  return <RoomContext.Provider value={value}><ChatPage/></RoomContext.Provider>;
+}
+const stored = [
+  {roomId:"text0000-room", lastMessageMerkleRoot:"root-text", messageCount:2},
+  {roomId:"file0000-room", lastMessageMerkleRoot:"root-file", messageCount:1},
+  {roomId:"empty000-room", lastMessageMerkleRoot:"", messageCount:0},
+  {roomId:"unread00-room", lastMessageMerkleRoot:"root-unread", messageCount:3},
+].map((room, index) => ({...room, roomUrl:String(index).repeat(64), roomPolicy:new ArrayBuffer(32), createdAt:0, updatedAt:Date.now()}));
+function Rooms() {
+  const value = {getAllPastRooms:async()=>stored, identityBackupIsAvailable:()=>false};
+  return <RoomContext.Provider value={value}><RoomsPage/></RoomContext.Provider>;
+}
+createRoot(document.getElementById("root")).render(
+  <Provider store={store}><BrowserRouter>{location.pathname.startsWith("/rooms") ? <Rooms/> : <Room/>}</BrowserRouter></Provider>
+);
+`;
+
+const bundle = await build({
+  stdin: { contents: fixture, resolveDir: fileURLToPath(root), loader: "tsx" },
+  bundle: true,
+  write: false,
+  format: "iife",
+  jsx: "automatic",
+  // Vite's import.meta.env does not exist in an esbuild bundle.
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    "import.meta.env": "undefined",
+  },
+  logLevel: "error",
+  plugins: [
+    {
+      name: "controlled-room",
+      setup(plugin) {
+        plugin.onResolve({ filter: /(?:^|\/)useRoom$/ }, () => ({
+          path: "room",
+          namespace: "fixture",
+        }));
+        plugin.onResolve({ filter: /(?:^|\/)sdk$/ }, () => ({
+          path: "sdk",
+          namespace: "fixture",
+        }));
+        plugin.onLoad({ filter: /^room$/, namespace: "fixture" }, () => ({
+          contents:
+            'import {createContext,useContext} from "react";export const RoomContext=createContext(null);export const useRoom=()=>useContext(RoomContext);',
+          loader: "js",
+          resolveDir: fileURLToPath(root),
+        }));
+        // What readMessage answers: a text, a file, and, for a room that is
+        // not loaded in the page, the SDK's own placeholder.
+        plugin.onLoad({ filter: /^sdk$/, namespace: "fixture" }, () => ({
+          contents: `const reads={
+  "root-text":{message:"the latest words in this room",size:29,filename:"",category:"Text",extension:"txt",percentage:100,mimeType:"text/plain"},
+  "root-file":{message:"",size:2048,filename:"report.pdf",category:"Document",extension:"pdf",percentage:100,mimeType:"application/pdf"},
+};
+const placeholder={message:"No message",percentage:0,size:0,filename:"",mimeType:"text/plain",extension:"",category:"Text"};
+export default {normalizeRoomCapability:value=>value,decodeRoomCapability:()=>{throw new Error("not a capability")},decodeRoomPolicyV1:()=>(${"{"}version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0${"}"}),WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,MessageCategory:{Text:"Text"},keyPairSelector:state=>state.keyPair,roomSelector:()=>[],store:{getState:()=>({})},readMessage:async root=>reads[root]??placeholder,getRoomStats:async()=>{throw new Error("no stats in this fixture")},getPeerAddressBookEntry:async()=>undefined,getPeerIsBlacklisted:async()=>false,listPendingMessages:async()=>[],cancelPendingMessage:async()=>{},getTransferAcks:()=>[]};`,
+          loader: "js",
+        }));
+      },
+    },
+  ],
+});
+
+const page = `<!doctype html><html><head><meta charset="utf-8"><title>Room fixture</title></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>`;
+const server = createServer((request, response) => {
+  if (new URL(request.url, "http://x").pathname === "/fixture.js") {
+    response.setHeader("content-type", "text/javascript");
+    response.end(bundle.outputFiles[0].contents);
+    return;
+  }
+  response.setHeader("content-type", "text/html");
+  response.end(page);
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const { port } = server.address();
+assert(port > 5000, "the fixture listens above port 5000");
+const origin = `http://127.0.0.1:${port}`;
+
+const report = { cases: {}, passed: false };
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext();
+await context.route(
+  (url) => url.origin !== origin,
+  (route) => route.abort(),
+);
+
+/** A room page whose connection starts as `initial`; `mode` shapes attempts. */
+const openRoom = async (initial, mode) => {
+  const tab = await context.newPage();
+  const errors = [];
+  tab.on("pageerror", (error) => errors.push(error.message));
+  await tab.addInitScript(
+    ({ initial, mode }) => {
+      window.initialSignaling = initial;
+      window.attemptMode = mode;
+    },
+    { initial, mode },
+  );
+  await tab.goto(`${origin}/r/`);
+  return { tab, errors };
+};
+const notice = (tab) =>
+  tab.getByRole("heading", { name: "Can’t reach the server", exact: true });
+const nextTry = async (tab) =>
+  Number(
+    /Next try in (\d+) s\./u.exec(await tab.locator("body").innerText())?.[1],
+  );
+const calls = (tab) => tab.evaluate(() => ({ ...window.calls }));
+
+try {
+  // A server that refuses: every attempt ends at once.
+  {
+    const { tab, errors } = await openRoom(
+      {
+        isConnected: false,
+        isEstablishingConnection: false,
+        isVerified: false,
+      },
+      "refuse",
+    );
+    const started = Date.now();
+    await notice(tab).waitFor({ timeout: 5000 });
+    const shownAfter = Date.now() - started;
+    const seconds = await nextTry(tab);
+    // A refused attempt is counted at once: the wait is the short retry, not
+    // the 10 s a hanging attempt gets.
+    assert(
+      seconds >= 1 && seconds <= 4,
+      `the notice says when the next try is (${String(seconds)} s)`,
+    );
+    const tryNow = tab.getByRole("button", { name: "Try now", exact: true });
+    assert(await tryNow.isVisible(), "the notice offers Try now");
+    const before = await calls(tab);
+    assert(before.connect >= 1, "the room tried again by itself");
+    await tryNow.click();
+    await tab.waitForFunction(
+      (count) => window.calls.connect > count,
+      before.connect,
+      { timeout: 2000 },
+    );
+    await tab.evaluate(() =>
+      window.signaling({
+        isConnected: true,
+        isVerified: true,
+        isEstablishingConnection: false,
+      }),
+    );
+    await notice(tab).waitFor({ state: "detached", timeout: 2000 });
+    assert.deepEqual(errors, []);
+    report.cases.refused = {
+      passed: true,
+      shownAfterMs: shownAfter,
+      nextTrySeconds: seconds,
+      connectCallsBeforeTryNow: before.connect,
+    };
+    await tab.close();
+  }
+
+  // A server that never answers: the attempt hangs until the room restarts it.
+  {
+    const { tab, errors } = await openRoom(
+      { isConnected: false, isEstablishingConnection: true, isVerified: false },
+      "hang",
+    );
+    const started = Date.now();
+    await notice(tab).waitFor({ timeout: 5000 });
+    const shownAfter = Date.now() - started;
+    const seconds = await nextTry(tab);
+    assert(seconds >= 1 && seconds <= 10, "the notice counts to the restart");
+    await tab.waitForFunction(
+      () => window.calls.disconnect >= 1 && window.calls.connect >= 1,
+      null,
+      { timeout: 12_000 },
+    );
+    const restartedAfter = Date.now() - started;
+    await tab.evaluate(() =>
+      window.signaling({
+        isConnected: true,
+        isVerified: true,
+        isEstablishingConnection: false,
+      }),
+    );
+    await notice(tab).waitFor({ state: "detached", timeout: 2000 });
+    assert.deepEqual(errors, []);
+    report.cases.silent = {
+      passed: true,
+      shownAfterMs: shownAfter,
+      nextTrySeconds: seconds,
+      restartedAfterMs: restartedAfter,
+    };
+    await tab.close();
+  }
+
+  // The rooms list from stored rooms.
+  {
+    const tab = await context.newPage();
+    const errors = [];
+    tab.on("pageerror", (error) => errors.push(error.message));
+    await tab.goto(`${origin}/rooms/`);
+    await tab.locator("li").nth(3).waitFor();
+    await tab.waitForFunction(
+      () => document.body.innerText.includes("the latest words in this room"),
+      null,
+      { timeout: 5000 },
+    );
+    const previews = Object.fromEntries(
+      await tab
+        .locator("li")
+        .evaluateAll((rows) =>
+          rows.map((row) => [
+            row.textContent.match(/(text|file|empty|unread)0+/u)?.[1] ?? "?",
+            row.querySelector("p")?.textContent ?? null,
+          ]),
+        ),
+    );
+    assert.deepEqual(previews, {
+      text: "the latest words in this room",
+      file: "File: report.pdf",
+      empty: "No messages yet",
+      unread: "",
+    });
+    assert.deepEqual(errors, []);
+    report.cases.roomsList = { passed: true, previews };
+    await tab.close();
+  }
+  report.passed = true;
+} finally {
+  await mkdir(new URL("logs/room-wiring/", root), { recursive: true });
+  await writeFile(
+    new URL("logs/room-wiring/result.json", root),
+    JSON.stringify(report, null, 2),
+  );
+  await browser.close();
+  server.close();
+}
+console.log(JSON.stringify(report, null, 2));
