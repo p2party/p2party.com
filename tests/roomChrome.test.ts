@@ -109,3 +109,42 @@ describe("the room's icon-only controls say what they do", () => {
     );
   });
 });
+
+describe("a short room gives its height to the conversation", () => {
+  // A phone with its keyboard open leaves the room about 300 px. The site's
+  // header and the status line then hide, so the history stays readable.
+  const css = readFileSync(join(root, "src", "index.css"), "utf8").replace(
+    /\/\*[\s\S]*?\*\//gu,
+    "",
+  );
+
+  test("the room's shell is a size container", () => {
+    expect(css).toMatch(/\.room-shell\s*\{\s*container-type:\s*size;\s*\}/u);
+    for (const [file, className] of [
+      ["src/components/sidebar-layout.tsx", "room-shell"],
+      ["src/components/sidebar-layout.tsx", "room-site-header"],
+      ["src/components/room/RoomStatusBar.tsx", "room-status-bar"],
+    ])
+      expect({
+        file,
+        className,
+        used: readFileSync(join(root, file), "utf8").includes(className),
+      }).toEqual({ file, className, used: true });
+  });
+
+  test("below 540 px the header and the status line hide, outside every layer", () => {
+    const rule =
+      /@container\s*\(max-height:\s*540px\)\s*\{\s*\.room-site-header,\s*\.room-status-bar\s*\{\s*display:\s*none;\s*\}\s*\}/u.exec(
+        css,
+      );
+    expect(rule).not.toBeNull();
+    // A rule inside @layer loses to the display utilities on the elements,
+    // so it must sit at the top level: no block is open where it starts.
+    const depth = [...css.slice(0, rule!.index)].reduce(
+      (level, character) =>
+        character === "{" ? level + 1 : character === "}" ? level - 1 : level,
+      0,
+    );
+    expect(depth).toBe(0);
+  });
+});

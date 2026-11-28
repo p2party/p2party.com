@@ -360,6 +360,21 @@ html[data-route-pending] #site-content {
   }
 }
 
+/* The room's shell is as tall as the visible viewport. When that is short --
+ * a phone with its keyboard open, a phone held sideways -- the site's header
+ * and the room's status line give their height to the conversation. The
+ * room's own toolbar, its notices and the message box stay. Outside the
+ * layers, so a display utility on either element cannot win over it. */
+.room-shell {
+  container-type: size;
+}
+@container (max-height: 540px) {
+  .room-site-header,
+  .room-status-bar {
+    display: none;
+  }
+}
+
 *,
 *::before,
 *::after {

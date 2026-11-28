@@ -23,7 +23,7 @@ const RoomStatusBar = ({
   status: RoomStatus;
   onLeave: () => void;
 }) => (
-  <div className='flex items-center justify-between gap-3 border-b-2 border-zinc-950 px-3 py-1.5 lg:px-0 dark:border-zinc-200'>
+  <div className='room-status-bar flex items-center justify-between gap-3 border-b-2 border-zinc-950 px-3 py-1.5 lg:px-0 dark:border-zinc-200'>
     <p
       role='status'
       aria-live='polite'
