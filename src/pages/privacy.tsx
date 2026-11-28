@@ -165,11 +165,11 @@ const PrivacyPage = () => {
           to full whatever the payload was. Our servers do not store the content
           of your communications, and a relay or a network observer cannot read
           it. Each browser checks the other&rsquo;s identity key, but that key
-          reaches it through the signaling service: in a room without a PIN, a
-          dishonest operator of that service could give two people who have not
-          compared safety numbers a key of its own each and read what they send.
-          Comparing safety numbers in the app&rsquo;s Verify identity dialog, in
-          person or on a call, prevents this.
+          reaches it through the signaling service: a dishonest operator of that
+          service could give two people who have not compared safety numbers a
+          key of its own each and read what they send. Comparing safety numbers
+          in the app&rsquo;s Verify identity dialog, in person or on a call,
+          prevents this.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>

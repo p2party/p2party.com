@@ -972,6 +972,58 @@ describe("/security/ says how to report and what is protected", () => {
     }
   });
 
+  /** The protection and the "Why" text of one threat-model row. */
+  const securityRow = (what: string) => {
+    const found = elements(all.find((element) => element.tagName === "table")!)
+      .filter((element) => element.tagName === "tr")
+      .map((tr) =>
+        (tr.childNodes ?? [])
+          .filter((cell) => cell.tagName === "td")
+          .map((cell) => text(cell).replace(/\s+/gu, " ")),
+      )
+      .find((cells) => cells[0] === what)!;
+    return { protection: found[1], why: found[2] };
+  };
+
+  /** The text of one numbered subsection of the privacy policy. */
+  const policySection = (number: string) => {
+    const article = elements(
+      parse(site.read(routeFile("/privacy-policy"))) as unknown as Element,
+    ).find((element) => element.tagName === "article")!;
+    const children = (article.childNodes ?? []).filter(
+      (child) => child.tagName,
+    );
+    const start = children.findIndex(
+      (child) =>
+        child.tagName === "h3" && text(child).trim().startsWith(number),
+    );
+    const end = children.findIndex(
+      (child, index) => index > start && /^h[23]$/u.test(child.tagName ?? ""),
+    );
+    return children
+      .slice(start + 1, end)
+      .map((child) => text(child))
+      .join(" ")
+      .replace(/\s+/gu, " ");
+  };
+
+  const conditionTexts = () => ({
+    contentRow: securityRow("Message and file content").why,
+    operatorRow: securityRow("The signaling operator").why,
+    "policy 3.1": policySection("3.1"),
+    "policy 3.4": policySection("3.4"),
+  });
+
+  test("no row or policy section says a PIN stops a dishonest operator", () => {
+    // No tracked document for the shipped protocol states that property.
+    for (const [where, words] of Object.entries(conditionTexts()))
+      expect({
+        where,
+        read: words.length > 200,
+        pin: /\bPIN\b/u.test(words),
+      }).toEqual({ where, read: true, pin: false });
+  });
+
   test("content and the signaling operator carry the key-check condition", () => {
     const row = (what: string) => {
       const found = elements(
