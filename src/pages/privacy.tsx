@@ -15,7 +15,7 @@ const Ul = ({ children }: { children: React.ReactNode }) => (
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-11-27'>
+    <LegalDocument title='Privacy Policy' updated='2026-11-28'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -197,6 +197,33 @@ const PrivacyPage = () => {
           We do not use cookies, web beacons, pixels, fingerprinting, or any
           third-party tracking or analytics services. We do not serve
           advertisements.
+        </Para>
+
+        <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
+          3.7 Testnet wallet, explorer and status checks
+        </h3>
+        <Para>
+          The Testnet 1 wallet&rsquo;s &ldquo;Check for payments&rdquo;, the
+          explorer, the balance lookup on the wallet help page and the status
+          line on the changelog send requests from your browser to
+          signaling.p2party.com, the host that runs the signaling service and
+          the testnet validator. As with any request, the operator sees your IP
+          address and the time of each request.
+        </Para>
+        <Ul>
+          <li>
+            Checking for payments asks for a range of public ledger heights. It
+            does not name your receive requests.
+          </li>
+          <li>The explorer asks for the receipts and heights you look up.</li>
+          <li>
+            A balance lookup sends the public handle you enter, so it shares
+            that handle with the operator, together with when you checked it.
+          </li>
+        </Ul>
+        <Para>
+          The developers page asks registry.npmjs.org for the latest SDK version
+          only when you press its check button.
         </Para>
 
         {/* 4 */}

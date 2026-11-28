@@ -1184,3 +1184,28 @@ describe("/token/ says what P2PARTY is and is not", () => {
     expect(hrefs).toContain("/token/");
   });
 });
+
+describe("the policies cover the wallet, the explorer and the testnet", () => {
+  const visible = (route: string) =>
+    text(
+      elements(parse(site.read(routeFile(route))) as unknown as Element).find(
+        (element) => element.tagName === "main",
+      )!,
+    ).replace(/\s+/gu, " ");
+
+  test("the privacy policy says what reaching the validator reveals", () => {
+    const policy = visible("/privacy-policy");
+    expect(policy).toContain("3.7 Testnet wallet, explorer and status checks");
+    expect(policy).toContain(
+      "the operator sees your IP address and the time of each request",
+    );
+    expect(policy).toContain("shares that handle with the operator");
+    expect(policy).toContain("registry.npmjs.org");
+  });
+
+  test("the Terms say the testnet units have no value", () => {
+    expect(visible("/terms-of-service")).toContain(
+      "Its P2PARTY units have no monetary value and give no entitlement to units on any future network, and transfers you submit become part of its public history.",
+    );
+  });
+});
