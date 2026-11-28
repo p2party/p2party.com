@@ -312,9 +312,9 @@ export const useRoom = ({
      * answer through `identityIsRecoverable`, because an identity that predates
      * this feature reports a `null` derivation rather than "random" — and
      * `createRecoverableIdentity` is how an unrecoverable one is replaced by
-     * one that can be, at the cost of a new identity key, which peers will see
-     * as an identity change. Both leave signaling disconnected: call `connect`
-     * afterwards.
+     * one that can be, at the cost of a new identity key: peers who saved the
+     * old one see this device as someone they have not saved. Both leave
+     * signaling disconnected: call `connect` afterwards.
      */
     identityBackupIsAvailable,
     getIdentityBackupStatus,

@@ -244,9 +244,10 @@ const IdentityBackupAlert = ({
 
   const identityChangeNote = (
     <div className='border-2 border-orange-500 bg-orange-50/70 p-3 text-sm text-zinc-950 dark:bg-orange-950/25 dark:text-zinc-100'>
-      A new identity means a new identity key. Contacts who saved the current
-      one will be told it changed, and will have to verify you again. Rooms,
-      messages and your address book stay where they are.
+      A new identity means a new identity key. People who saved the current one
+      will see you as someone they have not saved, and will need to save and
+      check you again. Rooms, messages and your address book stay where they
+      are.
     </div>
   );
 

@@ -8,6 +8,7 @@ import {
   AlertTitle,
 } from "../alert";
 import { Button } from "../button";
+import { IdentityKeyNote } from "./IdentityKeyNote";
 
 import {
   computeSafetyNumber,
@@ -25,8 +26,8 @@ export interface VerifyIdentityAlertProps {
   peerPublicKey: string;
   peerId: string;
   peerLabel: string;
-  /** The key recorded when this contact was saved, if they are saved. */
-  storedPublicKey?: string;
+  /** The name the presented key was saved under, if it was saved. */
+  savedName?: string;
   onMarkVerified?: () => void;
 }
 
@@ -38,7 +39,7 @@ const VerifyIdentityAlert = ({
   peerPublicKey,
   peerId,
   peerLabel,
-  storedPublicKey,
+  savedName,
   onMarkVerified,
 }: VerifyIdentityAlertProps) => {
   // Keyed by the inputs it was derived from, so a change renders "deriving"
@@ -48,11 +49,6 @@ const VerifyIdentityAlert = ({
     value?: SafetyNumber;
     error?: string;
   }>({ key: "" });
-
-  const keyChanged =
-    storedPublicKey !== undefined &&
-    storedPublicKey.length > 0 &&
-    storedPublicKey.toLowerCase() !== peerPublicKey.toLowerCase();
 
   const derivationKey = `${localPublicKey}:${localPeerId}:${peerPublicKey}:${peerId}`;
 
@@ -99,22 +95,10 @@ const VerifyIdentityAlert = ({
       </AlertDescription>
 
       <AlertBody>
-        {keyChanged && (
-          <div
-            role='alert'
-            className='mb-4 border-2 border-red-500 bg-red-50 p-3 text-sm dark:bg-red-950'
-          >
-            <p className='font-semibold text-red-700 dark:text-red-200'>
-              This contact&rsquo;s identity key has changed.
-            </p>
-            <p className='mt-1 text-red-700 dark:text-red-300'>
-              You saved a different key for this contact. That happens if they
-              reset their profile or use a new device, and it is also what an
-              impersonation attempt looks like. Verify the new numbers before
-              you trust this conversation.
-            </p>
-          </div>
-        )}
+        {/* The contact is looked up by the key presented, so the client
+            cannot see a key change: a new key finds no contact. It says
+            which of the two this is, and nothing it cannot know. */}
+        <IdentityKeyNote savedName={savedName} className='mb-4' />
 
         {error.length > 0 && (
           <p role='alert' className='text-sm text-red-600 dark:text-red-400'>

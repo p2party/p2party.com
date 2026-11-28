@@ -293,9 +293,9 @@ const RestoreIdentityAlert = ({
               <p className='mt-1'>
                 Unless the current identity was itself created from a recovery
                 phrase, nothing brings it back: it cannot be exported, and this
-                is the end of it. Contacts who saved it will be told your
-                identity key changed, and will have to verify you again. Rooms,
-                messages and your address book stay where they are.
+                is the end of it. People who saved it will see you as someone
+                they have not saved, and will need to save and check you again.
+                Rooms, messages and your address book stay where they are.
               </p>
             </div>
 
@@ -404,9 +404,9 @@ const RestoreIdentityAlert = ({
               rooms, messages and your address book are as they were.
             </Text>
             <Text>
-              Peers you were talking to see a new identity key and will be asked
-              to verify you again — including anyone who had already verified
-              the identity this replaced.
+              People you were talking to now see a key they have not saved, so
+              you appear to them as unknown until they save and check you again,
+              even if they had checked the identity this replaced.
             </Text>
 
             {error.length > 0 && (

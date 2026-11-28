@@ -24,6 +24,7 @@ import {
 } from "@heroicons/react/20/solid";
 
 import VerifyIdentityAlert from "../alerts/VerifyIdentityAlert";
+import { IdentityKeyNote } from "../alerts/IdentityKeyNote";
 
 import type { Message } from "p2party";
 
@@ -121,7 +122,7 @@ const MessageSenderDropdown = ({ message }: MessageSenderDropdownProps) => {
           peerPublicKey={publicKey}
           peerId={verifyPeerId}
           peerLabel={displayName}
-          storedPublicKey={contact?.name ? contact.publicKey : undefined}
+          savedName={contact?.name}
         />
       )}
       <Dropdown>
@@ -164,6 +165,12 @@ const MessageSenderDropdown = ({ message }: MessageSenderDropdownProps) => {
               <div className='font-mono text-[10px] text-zinc-500 dark:text-zinc-400'>
                 {message.fromPeerId.slice(0, 8)}
               </div>
+              {canManage && (
+                <IdentityKeyNote
+                  savedName={contact?.name}
+                  className='mt-1 max-w-64 text-xs'
+                />
+              )}
               {actionError && (
                 <p role='alert' className='mt-2 text-xs'>
                   {actionError}
