@@ -19,6 +19,7 @@ const more = [
   ["Developers", "/developers/"],
   ["Self-hosting", "/self-hosting/"],
   ["Security", "/security/"],
+  ["About", "/about/"],
 ] as const;
 
 const licences = [

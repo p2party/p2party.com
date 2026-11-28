@@ -765,7 +765,7 @@ const reachable = (clicks: number) => {
   return seen;
 };
 
-const NEW_PAGES = ["/developers", "/security", "/self-hosting"];
+const NEW_PAGES = ["/developers", "/security", "/self-hosting", "/about"];
 
 describe("each new page is a guide a visitor can find", () => {
   test.each(NEW_PAGES)(
@@ -1006,6 +1006,60 @@ describe("/self-hosting/ follows the server's own documents", () => {
     );
     expect(hrefs).toContain(
       "https://github.com/p2party/p2party-server/blob/master/deploy/README.md",
+    );
+  });
+});
+
+describe("/about/ says what the repositories publish about who runs p2party", () => {
+  const document = parse(site.read(routeFile("/about"))) as unknown as Element;
+  const all = elements(document);
+  const body = text(all.find((element) => element.tagName === "main")!).replace(
+    /\s+/gu,
+    " ",
+  );
+  const hrefs = all
+    .filter((element) => element.tagName === "a")
+    .map((element) => attribute(element, "href"));
+
+  test("the maintainer named in the SDK's package.json, spelled as it is there", () => {
+    const sdk = JSON.parse(
+      readFileSync(
+        join(import.meta.dir, "..", "node_modules", "p2party", "package.json"),
+        "utf8",
+      ),
+    ) as { author: { name: string }; contributors: { name: string }[] };
+    expect(body).toContain(sdk.contributors[0].name);
+    expect(body).toContain(sdk.author.name);
+  });
+
+  test("the contact addresses the legal pages and security policy publish", () => {
+    for (const address of [
+      "mailto:security@p2party.com",
+      "mailto:privacy@p2party.com",
+      "mailto:legal@p2party.com",
+    ])
+      expect(hrefs).toContain(address);
+  });
+
+  test("the three repositories and their licences", () => {
+    for (const repository of ["p2party.com", "p2party-js", "p2party-server"])
+      expect(hrefs).toContain(`https://github.com/p2party/${repository}`);
+    expect(body).toContain("AGPL-3.0-only");
+    expect(body).toContain("Apache-2.0");
+  });
+
+  test("nothing about funding or a legal entity that no file states", () => {
+    expect(body).not.toMatch(/fund|grant|GmbH|Ltd|Inc\./iu);
+  });
+});
+
+describe("the author's name has one spelling", () => {
+  test.each([...site.html.keys()])("%s spells it as the SDK does", (file) => {
+    expect({ file, other: site.html.get(file)!.includes("Dimitrios") }).toEqual(
+      {
+        file,
+        other: false,
+      },
     );
   });
 });

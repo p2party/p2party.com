@@ -26,6 +26,7 @@ export const GUIDE_PAGES = [
   "developers",
   "security",
   "self-hosting",
+  "about",
   "wallet/help",
 ] as const;
 export type GuidePage = (typeof GUIDE_PAGES)[number];

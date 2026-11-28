@@ -36,5 +36,10 @@
   "wallet/help": {
     "title": "Wallet help",
     "description": "Move a P2PARTY wallet between browsers, check for an offline payment, or look up a public receive request on Testnet 1."
+  },
+  "about": {
+    "title": "About",
+    "description": "Who maintains p2party according to its public repositories, how to contact them, and the licences of the website, the SDK and the signaling server.",
+    "updated": "2026-11-28"
   }
 }
