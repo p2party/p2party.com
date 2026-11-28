@@ -50,7 +50,7 @@ The SDK, the messages between browsers and the signaling service each have their
 
 ## Sizes
 
-Measured from the {{sdk.version}} release archive this site is built with. A page that uses the CDN script downloads the bundle and the cryptography module.
+Measured from the {{sdk.version}} release archive this site is built with. A page that uses the CDN script downloads the bundle and the cryptography module. Compressed sizes are rounded to the nearest 10 KiB, because they vary slightly with the compression library.
 
 {{part:sizes}}
 

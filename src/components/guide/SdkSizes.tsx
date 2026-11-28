@@ -9,8 +9,17 @@ const kib = (bytes: number) =>
   `${Math.round(bytes / 1024).toLocaleString("en")} KiB`;
 
 /**
+ * Compressed sizes vary by a few hundred bytes with the zlib build that made
+ * them, so they are shown to the nearest 10 KiB, which such a difference
+ * cannot move.
+ */
+const aboutKib = (bytes: number) =>
+  `about ${String(Math.round(bytes / 10_240) * 10)} KiB`;
+
+/**
  * Sizes measured from the vendored release archive by scripts/sdkSizes.mjs;
- * a test fails when src/content/sdk-sizes.json no longer matches it.
+ * a test fails when src/content/sdk-sizes.json no longer matches it: raw
+ * sizes exactly, compressed sizes within the script's tolerance.
  */
 export function SdkSizes() {
   return (
@@ -30,7 +39,7 @@ export function SdkSizes() {
             <td>
               {kib(file.bytes)} ({file.bytes.toLocaleString("en")} bytes)
             </td>
-            <td>{kib(file.gzip)}</td>
+            <td>{aboutKib(file.gzip)}</td>
           </tr>
         ))}
         <tr>

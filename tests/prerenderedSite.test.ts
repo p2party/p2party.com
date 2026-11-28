@@ -858,6 +858,27 @@ describe("/developers/ shows what works today", () => {
     );
   });
 
+  test("raw sizes are exact and compressed sizes are rounded", () => {
+    const sizes = JSON.parse(
+      readFileSync(
+        join(import.meta.dir, "..", "src", "content", "sdk-sizes.json"),
+        "utf8",
+      ),
+    ) as { files: { bytes: number }[] };
+    const rows = all
+      .filter((element) => element.tagName === "tbody")[1]
+      .childNodes!.filter((row) => row.tagName === "tr")
+      .map((row) =>
+        row.childNodes!.filter((cell) => cell.tagName === "td").map(text),
+      );
+    sizes.files.forEach((file, index) => {
+      expect(rows[index][1]).toContain(
+        `(${file.bytes.toLocaleString("en")} bytes)`,
+      );
+      expect(rows[index][2]).toMatch(/^about \d*0 KiB$/u);
+    });
+  });
+
   test("it links the getting-started guide, the API source and the licence", () => {
     const hrefs = all
       .filter((element) => element.tagName === "a")
