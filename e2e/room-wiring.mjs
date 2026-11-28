@@ -10,6 +10,8 @@
 //   again by itself, and clears when the connection succeeds;
 // - the tab's title counts people as the room's menus do, alone and with one
 //   other person;
+// - a sender whose key was saved and one whose key was not: the sender menu
+//   and the Verify dialog opened from it each say which of the two it is;
 // - the rooms list shows a stored text message's words, a file as
 //   "File: <name>", "No messages yet" for an empty room, and nothing for a
 //   room whose last message the SDK cannot read in this page.
@@ -36,7 +38,9 @@ import {RoomContext} from "./src/hooks/useRoom";
 // room's would be; otherwise the room waits on its join dialog.
 localStorage.setItem("signalingServersAcknowledged", JSON.stringify(["wss://fixture.invalid/ws"]));
 const roomPolicy = {version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
-const store = {getState:()=>({keyPair:{peerId:"local-peer",publicKey:""}}),subscribe:()=>()=>{},dispatch:()=>{}};
+// One state object: a selector given a new one on every read never settles.
+const state = {keyPair:{peerId:"local-peer",publicKey:"11".repeat(32)}};
+const store = {getState:()=>state,subscribe:()=>()=>{},dispatch:()=>{}};
 window.calls = {connect:0, disconnect:0};
 function Room() {
   const [signaling, setSignaling] = React.useState(window.initialSignaling);
@@ -50,7 +54,7 @@ function Room() {
     signalingServerConnectionState:signaling,
     peers:people?people.peers:[{peerId:"remote-peer"}],
     reachablePeers:people?people.reachable:signaling.isVerified?[{peerId:"remote-peer"}]:[],
-    channels:[], messages:[], selectedChannel:"main", handshakeStatusByPeer:{},
+    channels:[], messages:window.fixtureMessages ?? [], selectedChannel:"main", handshakeStatusByPeer:{},
     // How a started attempt behaves: "refuse" ends it at once, "hang" never.
     connectToSignalingServer:async()=>{
       window.calls.connect++;
@@ -115,9 +119,11 @@ const bundle = await build({
           contents: `const reads={
   "root-text":{message:"the latest words in this room",size:29,filename:"",category:"Text",extension:"txt",percentage:100,mimeType:"text/plain"},
   "root-file":{message:"",size:2048,filename:"report.pdf",category:"Document",extension:"pdf",percentage:100,mimeType:"application/pdf"},
+  "root-saved":{message:"from a saved key",size:16,filename:"",category:"Text",extension:"txt",percentage:100,mimeType:"text/plain"},
+  "root-unsaved":{message:"from a key not saved",size:20,filename:"",category:"Text",extension:"txt",percentage:100,mimeType:"text/plain"},
 };
 const placeholder={message:"No message",percentage:0,size:0,filename:"",mimeType:"text/plain",extension:"",category:"Text"};
-export default {normalizeRoomCapability:value=>value,decodeRoomCapability:()=>new Uint8Array(32),encodeRoomInviteFragment:()=>"v1."+"A".repeat(43),decodeRoomPolicyV1:()=>(${"{"}version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0${"}"}),WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,MessageCategory:{Text:"Text"},keyPairSelector:state=>state.keyPair,roomSelector:()=>[],store:{getState:()=>({})},readMessage:async root=>reads[root]??placeholder,getRoomStats:async()=>{throw new Error("no stats in this fixture")},getPeerAddressBookEntry:async()=>undefined,getPeerIsBlacklisted:async()=>false,listPendingMessages:async()=>[],cancelPendingMessage:async()=>{},getTransferAcks:()=>[]};`,
+export default {normalizeRoomCapability:value=>value,decodeRoomCapability:()=>new Uint8Array(32),encodeRoomInviteFragment:()=>"v1."+"A".repeat(43),decodeRoomPolicyV1:()=>(${"{"}version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0${"}"}),WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,MessageCategory:{Text:"Text"},keyPairSelector:state=>state.keyPair,roomSelector:()=>window.fixtureRooms??[],store:{getState:()=>({})},readMessage:async root=>reads[root]??placeholder,getRoomStats:async()=>{throw new Error("no stats in this fixture")},getPeerAddressBookEntry:async key=>window.savedContacts?.[key],getPeerIsBlacklisted:async()=>false,listPendingMessages:async()=>[],cancelPendingMessage:async()=>{},getTransferAcks:()=>[]};`,
           loader: "js",
         }));
       },
@@ -152,17 +158,18 @@ await context.route(
  * A room page whose connection starts as `initial`; `mode` shapes attempts;
  * `people`, when given, is the roster and who of it is reachable.
  */
-const openRoom = async (initial, mode, people = null) => {
+const openRoom = async (initial, mode, people = null, extra = {}) => {
   const tab = await context.newPage();
   const errors = [];
   tab.on("pageerror", (error) => errors.push(error.message));
   await tab.addInitScript(
-    ({ initial, mode, people }) => {
+    ({ initial, mode, people, extra }) => {
       window.initialSignaling = initial;
       window.attemptMode = mode;
       window.initialPeople = people;
+      Object.assign(window, extra);
     },
-    { initial, mode, people },
+    { initial, mode, people, extra },
   );
   await tab.goto(`${origin}/r/`);
   return { tab, errors };
@@ -288,6 +295,99 @@ try {
     );
     assert.deepEqual(errors, []);
     report.cases.title = { passed: true, alone, withOne };
+    await tab.close();
+  }
+
+  // Item 12: a saved key and an unsaved one, in the sender menu and in the
+  // Verify dialog opened from it. The contact is looked up by the key the
+  // sender presents; both senders are authenticated in the room.
+  {
+    const senders = {
+      saved: { peerId: "alice-peer-0001", peerPublicKey: "aa".repeat(32) },
+      unsaved: { peerId: "bob-peer-0002", peerPublicKey: "bb".repeat(32) },
+    };
+    const message = ({ peerId, peerPublicKey }, root, index) => ({
+      merkleRootHex: root,
+      sha512Hex: root,
+      fromPeerId: peerId,
+      fromPeerPublicKey: peerPublicKey,
+      channelLabel: "main",
+      timestamp: 1_700_000_000_000 + index,
+      totalSize: 16,
+      savedSize: 16,
+      totalChunks: 1,
+      chunksCreated: 1,
+      chunksReceivedReal: 1,
+      chunksReceivedTotal: 1,
+    });
+    const peers = Object.values(senders);
+    const { tab, errors } = await openRoom(
+      { isConnected: true, isEstablishingConnection: false, isVerified: true },
+      "refuse",
+      { peers, reachable: peers },
+      {
+        fixtureMessages: [
+          message(senders.saved, "root-saved", 0),
+          message(senders.unsaved, "root-unsaved", 1),
+        ],
+        fixtureRooms: [
+          {
+            url: "fixture-room",
+            id: "fixture-room-id",
+            peers,
+            handshakeStatusByPeer: Object.fromEntries(
+              peers.map(({ peerId, peerPublicKey }) => [
+                peerId,
+                { status: "authenticated", peerPublicKey },
+              ]),
+            ),
+          },
+        ],
+        savedContacts: {
+          [senders.saved.peerPublicKey]: {
+            username: "Alice",
+            peerId: senders.saved.peerId,
+            peerPublicKey: senders.saved.peerPublicKey,
+          },
+        },
+      },
+    );
+    const NOTE = /^This person is shown as /u;
+    const notes = async (name) => {
+      await tab
+        .getByRole("button", { name: `About ${name}`, exact: true })
+        .click();
+      const menu = tab.getByRole("menu");
+      await menu.waitFor();
+      const inMenu = await menu.getByText(NOTE).textContent();
+      await menu.getByRole("menuitem", { name: "Verify identity" }).click();
+      const dialog = tab.getByRole("dialog");
+      await dialog.waitFor();
+      const inDialog = await dialog.getByText(NOTE).textContent();
+      const title = await dialog.getByRole("heading").first().textContent();
+      await tab.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+      return { inMenu, inDialog, title };
+    };
+    const saved = await notes("Alice");
+    const unsaved = await notes("unknown peer bob-peer");
+    const SAVED =
+      "This person is shown as Alice because they present the key you saved under that name.";
+    const UNSAVED =
+      "This person is shown as unknown because they present a key you have not saved.";
+    assert.deepEqual(
+      { saved, unsaved },
+      {
+        saved: { inMenu: SAVED, inDialog: SAVED, title: "Verify Alice" },
+        unsaved: {
+          inMenu: UNSAVED,
+          inDialog: UNSAVED,
+          title: "Verify unknown peer bob-peer",
+        },
+      },
+    );
+    assert.deepEqual(errors, []);
+    report.cases.identityNotes = { passed: true, saved, unsaved };
     await tab.close();
   }
 
