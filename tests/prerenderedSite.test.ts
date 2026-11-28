@@ -281,6 +281,16 @@ describe("an address with no page says so", () => {
     expect(hrefs(html)).toEqual(
       expect.arrayContaining(["/", "/rooms/", "/blog/", "/protocol/"]),
     );
+    // The blog is "Field notes" in the footer, its own heading and its title.
+    const document = parse(html) as unknown as Element;
+    const blogLinks = elements(document)
+      .filter(
+        (element) =>
+          element.tagName === "a" && attribute(element, "href") === "/blog/",
+      )
+      .map((element) => text(element).replace("→", "").trim());
+    expect(blogLinks.length).toBeGreaterThan(1);
+    expect(new Set(blogLinks)).toEqual(new Set(["Field notes"]));
   });
 
   test("an unknown field note renders the field-note view", async () => {
