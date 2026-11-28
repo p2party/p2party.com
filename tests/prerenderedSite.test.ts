@@ -1024,6 +1024,15 @@ describe("/security/ says how to report and what is protected", () => {
       }).toEqual({ where, read: true, pin: false });
   });
 
+  test("nothing on the page says the app notices a changed key", () => {
+    // The room client cannot: its key-change warning compares the presented
+    // key with itself. Saying "does not warn" is allowed; claiming it is not.
+    expect(body).not.toMatch(
+      /\bwarns\b|\bflags?\b|\bnotices?\b|\balerts you\b/iu,
+    );
+    expect(body).not.toMatch(/\bthe app (?!does not)[a-z ]{0,20}warn/iu);
+  });
+
   test("content and the signaling operator carry the key-check condition", () => {
     const row = (what: string) => {
       const found = elements(
