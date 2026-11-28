@@ -1,4 +1,4 @@
-import type { MessageTransferHandle, SendMessageResult } from "./v4";
+import type { SendMessageResult } from "./v4";
 
 /**
  * A send in flight, and what became of it.
@@ -12,12 +12,100 @@ import type { MessageTransferHandle, SendMessageResult } from "./v4";
 export type TransferStatus =
   "preparing" | "cancelling" | "delivered" | "partial" | "failed" | "cancelled";
 
+type SdkOutcome = SendMessageResult["outcomes"][number];
+type DisplayOutcome =
+  | Exclude<SdkOutcome, { status: "failed" }>
+  | (Omit<Extract<SdkOutcome, { status: "failed" }>, "reason"> & {
+      reason: string;
+    });
+
 export interface TrackedTransfer {
-  handle: MessageTransferHandle;
+  transferId: string;
   label: string;
   status: TransferStatus;
-  result?: SendMessageResult;
+  result?: { outcomes: DisplayOutcome[] };
   error?: string;
+}
+
+/** The bubble displays recent captions. Outstanding retries remain in the
+ * SDK's durable pending list until delivered or cancelled, including those
+ * whose original caption has fallen outside this window. */
+export function updateTransferHistory(
+  current: TrackedTransfer[],
+  row: TrackedTransfer,
+) {
+  const rows = [
+    ...current.filter((item) => item.transferId !== row.transferId),
+    row,
+  ];
+  let settled = 0;
+  return rows
+    .reverse()
+    .filter(
+      (item) =>
+        item.status === "preparing" ||
+        item.status === "cancelling" ||
+        ++settled <= 128,
+    )
+    .reverse();
+}
+
+function deliveryStatus(outcomes: DisplayOutcome[]): TransferStatus {
+  const delivered = outcomes.filter(
+    (item) => item.status === "delivered",
+  ).length;
+  if (!delivered) return "failed";
+  return delivered === outcomes.length ? "delivered" : "partial";
+}
+
+/** A retry returns the remaining recipients. Preserve receipts already obtained
+ * from other peers before that retry started. */
+export function applyRetry(
+  previous: TrackedTransfer,
+  retried: TrackedTransfer,
+): TrackedTransfer {
+  const byPeer = new Map(
+    previous.result?.outcomes.map((outcome) => [outcome.peerId, outcome]),
+  );
+  for (const outcome of retried.result?.outcomes ?? [])
+    byPeer.set(outcome.peerId, outcome);
+  const outcomes = [...byPeer.values()];
+  return {
+    ...retried,
+    label: previous.label,
+    status: deliveryStatus(outcomes),
+    result: { outcomes },
+  };
+}
+
+export function settledTransfer(
+  transferId: string,
+  label: string,
+  result: SendMessageResult | undefined,
+  error: string | undefined,
+  cancelled: boolean,
+): TrackedTransfer {
+  // A rejected SDK send can carry its entire WebAssembly execution context
+  // through a failed peer's Error. Copy only the values rendered in the room.
+  const outcomes = result?.outcomes.map((outcome) => {
+    const { peerId, status } = outcome;
+    if (status === "delivered") return { peerId, status };
+    if (status === "skipped") return { peerId, status, reason: outcome.reason };
+    return {
+      peerId,
+      status,
+      phase: outcome.phase,
+      reason: reasonText(outcome.reason),
+    };
+  });
+  const status = cancelled ? "cancelled" : deliveryStatus(outcomes ?? []);
+  return {
+    transferId,
+    label,
+    status,
+    result: outcomes ? { outcomes } : undefined,
+    error,
+  };
 }
 
 /**
@@ -102,7 +190,7 @@ const reasonText = (reason: unknown): string => {
 
 export const summariseDelivery = (
   status: TransferStatus,
-  result: SendMessageResult | undefined,
+  result: Pick<SendMessageResult, "outcomes"> | undefined,
   error?: string,
   chunks?: ChunkProgress,
 ): DeliverySummary => {

@@ -26,7 +26,12 @@ import {
 } from "./chatScroll";
 
 import type { SendMessageResult, MessageTransferHandle } from "../protocol/v4";
-import type { TrackedTransfer } from "../protocol/delivery";
+import {
+  applyRetry,
+  settledTransfer,
+  updateTransferHistory,
+  type TrackedTransfer,
+} from "../protocol/delivery";
 
 const CatAvatar = lazy(() => import("../components/avatars/cat"));
 const MessageItem = lazy(() => import("../components/MessageItem"));
@@ -40,18 +45,6 @@ const deliveryResultFrom = (error: unknown): SendMessageResult | undefined => {
 
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : "Message transfer failed";
-
-const terminalStatus = (
-  result: SendMessageResult | undefined,
-): TrackedTransfer["status"] => {
-  if (!result || result.outcomes.length === 0) return "failed";
-  const delivered = result.outcomes.filter(
-    (outcome) => outcome.status === "delivered",
-  ).length;
-  if (delivered === result.outcomes.length) return "delivered";
-  if (delivered > 0) return "partial";
-  return "failed";
-};
 
 const ChatPage = () => {
   const {
@@ -89,6 +82,7 @@ const ChatPage = () => {
   const readerScrollIntentUntilRef = useRef(0);
   const layoutCorrectionUntilRef = useRef(0);
   const readingAnchorRef = useRef<MessageReadingAnchor | null>(null);
+  const liveHandles = useRef(new Map<string, MessageTransferHandle>());
   const cancelledTransfersRef = useRef(new Set<string>());
 
   // const handleUnload = () => {
@@ -330,48 +324,39 @@ const ChatPage = () => {
             ? `${payload.slice(0, 36)}…`
             : payload
           : payload.name;
-      setTransfers((current) => [
-        ...current,
-        { handle, label, status: "preparing" },
-      ]);
-
+      const transferId = handle.transferId;
+      liveHandles.current.set(transferId, handle);
+      setTransfers((current) =>
+        updateTransferHistory(current, {
+          transferId,
+          label,
+          status: "preparing",
+        }),
+      );
+      const finish = (
+        result: SendMessageResult | undefined,
+        error?: string,
+      ) => {
+        liveHandles.current.delete(transferId);
+        const cancelled = cancelledTransfersRef.current.delete(transferId);
+        const row = settledTransfer(
+          transferId,
+          label,
+          result,
+          error,
+          cancelled,
+        );
+        setTransfers((current) => updateTransferHistory(current, row));
+      };
       void handle.done.then(
-        (result) => {
-          setTransfers((current) =>
-            current.map((transfer) =>
-              transfer.handle.transferId === handle.transferId
-                ? {
-                    ...transfer,
-                    status: cancelledTransfersRef.current.has(handle.transferId)
-                      ? "cancelled"
-                      : terminalStatus(result),
-                    result,
-                    error:
-                      result === undefined
-                        ? "The transfer ended without a delivery result."
-                        : undefined,
-                  }
-                : transfer,
-            ),
-          );
-        },
-        (error) => {
-          const result = deliveryResultFrom(error);
-          setTransfers((current) =>
-            current.map((transfer) =>
-              transfer.handle.transferId === handle.transferId
-                ? {
-                    ...transfer,
-                    status: cancelledTransfersRef.current.has(handle.transferId)
-                      ? "cancelled"
-                      : terminalStatus(result),
-                    result,
-                    error: errorText(error),
-                  }
-                : transfer,
-            ),
-          );
-        },
+        (result) =>
+          finish(
+            result,
+            result === undefined
+              ? "The transfer ended without a delivery result."
+              : undefined,
+          ),
+        (error) => finish(deliveryResultFrom(error), errorText(error)),
       );
 
       return true;
@@ -388,36 +373,30 @@ const ChatPage = () => {
     [selectedChannel, startTransfer],
   );
 
-  const cancelTransfer = useCallback(
-    (transferId: string) => {
-      const transfer = transfers.find(
-        (candidate) => candidate.handle.transferId === transferId,
-      );
-      if (!transfer) return;
-      cancelledTransfersRef.current.add(transferId);
-      setTransfers((current) =>
-        current.map((candidate) =>
-          candidate.handle.transferId === transferId
-            ? { ...candidate, status: "cancelling" }
-            : candidate,
-        ),
-      );
-      void transfer.handle.cancel().catch((error) => {
-        setTransfers((current) =>
-          current.map((candidate) =>
-            candidate.handle.transferId === transferId
-              ? {
-                  ...candidate,
-                  status: "failed",
-                  error: errorText(error),
-                }
-              : candidate,
-          ),
-        );
-      });
-    },
-    [transfers],
-  );
+  const cancelTransfer = useCallback((transferId: string) => {
+    const handle = liveHandles.current.get(transferId);
+    if (!handle) return;
+    cancelledTransfersRef.current.add(transferId);
+    setTransfers((current) =>
+      current.map((row) =>
+        row.transferId === transferId ? { ...row, status: "cancelling" } : row,
+      ),
+    );
+    void handle.cancel().catch((error) => {
+      const message = errorText(error);
+      setSendError(message);
+    });
+  }, []);
+
+  const forgetOutboxFailures = useCallback((removed: Set<string>) => {
+    setTransfers((current) =>
+      current.filter(
+        (row) =>
+          !removed.has(row.transferId) ||
+          (row.status !== "failed" && row.status !== "partial"),
+      ),
+    );
+  }, []);
 
   // Delivery state now rides on the bubble, so it has to be findable from a
   // message. transferId is sender-only and is exactly the right key: a received
@@ -425,14 +404,12 @@ const ChatPage = () => {
   const transfersByMessage = useMemo(() => {
     const byTransfer = new Map<string, TrackedTransfer>();
     for (const transfer of transfers)
-      byTransfer.set(transfer.handle.transferId, transfer);
+      byTransfer.set(transfer.transferId, transfer);
     return byTransfer;
   }, [transfers]);
 
-  // Deliberately no auto-dismiss. That was right for a floating card, which
-  // had to get out of the way; a caption belongs to the message it labels and
-  // should still be there when someone scrolls back to ask whether that file
-  // ever arrived.
+  // Recent captions stay with their message; the durable pending panel keeps
+  // unresolved sends visible and actionable even after a caption ages out.
 
   // useEffect(() => {
   //   if (textareaRef.current) {
@@ -586,6 +563,36 @@ const ChatPage = () => {
 
           <PendingTransfers
             embedded
+            onRemovedFromOutbox={forgetOutboxFailures}
+            onRetried={(results) => {
+              const updated = new Map(
+                results.map((result) => [
+                  result.transferId,
+                  settledTransfer(
+                    result.transferId,
+                    "",
+                    result,
+                    undefined,
+                    false,
+                  ),
+                ]),
+              );
+              setTransfers((current) =>
+                current.map((previous) => {
+                  const retry = updated.get(previous.transferId);
+                  return retry ? applyRetry(previous, retry) : previous;
+                }),
+              );
+            }}
+            onCancelled={(id) =>
+              setTransfers((current) =>
+                current.map((row) =>
+                  row.transferId === id
+                    ? { ...row, status: "cancelled", error: undefined }
+                    : row,
+                ),
+              )
+            }
             key={roomId}
             roomId={roomId}
             channelLabel={selectedChannel}
@@ -595,7 +602,7 @@ const ChatPage = () => {
                   transfer.status === "preparing" ||
                   transfer.status === "cancelling",
               )
-              .map((transfer) => transfer.handle.transferId)}
+              .map((transfer) => transfer.transferId)}
           />
         </div>
 

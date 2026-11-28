@@ -181,7 +181,7 @@ const MessageItem: FC<MessageItemProps> = ({
   // ask. Only in-flight sends poll, and the interval is cleared the moment the
   // transfer settles.
   const inFlight = transfer?.status === "preparing";
-  const transferId = transfer?.handle.transferId;
+  const transferId = transfer?.transferId;
   const [ackedChunks, setAckedChunks] = useState(0);
 
   useEffect(() => {
@@ -308,7 +308,7 @@ const MessageItem: FC<MessageItemProps> = ({
       onCancel={
         transfer && onCancelTransfer
           ? () => {
-              onCancelTransfer(transfer.handle.transferId);
+              onCancelTransfer(transfer.transferId);
             }
           : undefined
       }

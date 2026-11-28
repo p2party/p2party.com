@@ -5,6 +5,16 @@ The `e2e/` runners use Playwright and Chromium. Install the browser once with
 serve it with `npm run preview -- --host 127.0.0.1 --port 5840 --strictPort`.
 Browser tests are separate from CI's unit tests and static build.
 
+To check recovery after a recipient backgrounds its tab, point the runner at
+the built site and a disposable local signaling stack. Start the signaling
+process from a server source archive (`P2PARTY_SERVER_DIR`) against a throwaway
+database. The runner uses the existing loopback server and two fresh profiles.
+
+```sh
+APP_URL=http://127.0.0.1:5840 SIGNALING_URL=ws://127.0.0.1:5841/ws \
+  node e2e/room-retry-memory.mjs
+```
+
 The standalone room QR, dialog-layout and chat-scroll runners also use Firefox
 and WebKit. Install them with `npx playwright install firefox webkit`, then run
 `node e2e/room-qr.mjs`. The QR runner bundles the real component, serves its own local fixture with the production
@@ -24,6 +34,7 @@ local host candidates.
 | `release-upgrade.mjs`        | 64 MiB transfer across a sender reload, authenticated sender history, signaling v5 departure and room file cleanup                                        |
 | `mesh-and-pin.mjs`           | Three-peer delivery, recovery after explicit PIN re-entry, and the retry countdown for persisted backoff                                                  |
 | `desync-local-stack.mjs`     | Built UI, signaling restart, responder replacement, remembered consent, and wrong-PIN recovery                                                            |
+| `room-retry-memory.mjs`      | Two Chromium profiles check retry delivery and WebAssembly memory after a recipient resumes.                                                              |
 | `pending-transfers.mjs`      | React pending-transfer panel with controlled SDK promises, including cancellation during retry and room remount                                           |
 | `pending-transfers-live.mjs` | Real partial transfer, sender reload, automatic/manual retries, room navigation, and durable cancellation                                                 |
 | `room-hydration.mjs`         | Saved signaling/STUN preferences, navigation, and hydration without an unrequested connection                                                             |

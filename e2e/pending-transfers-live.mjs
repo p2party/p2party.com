@@ -205,11 +205,24 @@ const snapshot = (capability) => {
 
 async function join(page, invite, navigate = true) {
   if (navigate) await page.goto(invite.url, { waitUntil: "domcontentloaded" });
+  let accepted = false;
   await until(
     "room consent/admission",
     async () => {
       const button = page.getByRole("button", { name: "Connect", exact: true });
-      if (await button.isVisible()) await button.click();
+      const state = await page.evaluate(snapshot, invite.capability);
+      if (
+        !accepted &&
+        !(state?.id && state.verified) &&
+        (await button.isVisible())
+      ) {
+        try {
+          await button.click({ timeout: 700 });
+          accepted = true;
+        } catch (error) {
+          if (error.name !== "TimeoutError") throw error;
+        }
+      }
       return page.evaluate(snapshot, invite.capability);
     },
     (value) => !!value?.id && value.verified,
