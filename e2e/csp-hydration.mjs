@@ -23,6 +23,7 @@ const guides = [
   "/security/",
   "/self-hosting/",
   "/about/",
+  "/changelog/",
 ];
 const routes = [
   "/",
@@ -38,6 +39,7 @@ const routes = [
   "/security/",
   "/self-hosting/",
   "/about/",
+  "/changelog/",
   "/wallet/",
   "/wallet/help/",
   "/blog/",
@@ -45,8 +47,20 @@ const routes = [
   "/rooms/",
   "/r/",
 ];
+const HEALTH = new Map([
+  [
+    "https://signaling.p2party.com/health",
+    '{"status":"ok","protocolVersion":5,"version":"0.2.4","serverId":"fixture"}',
+  ],
+  [
+    "https://signaling.p2party.com/rpc/health",
+    '{"status":"ok","rpcChainId":"0x50325054","height":"0x3"}',
+  ],
+]);
+let healthAnswers = true;
 const report = {
   started: new Date().toISOString(),
+  healthRequests: [],
   app: app.origin,
   policy,
   routes: [],
@@ -63,6 +77,21 @@ try {
   });
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
+    // The changelog's status line asks the two health endpoints. They are
+    // answered here, never by production; the CORS header is present only
+    // where the real service sends it.
+    if (HEALTH.has(url.href)) {
+      report.healthRequests.push(url.href);
+      if (!healthAnswers) return route.abort();
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: url.pathname.startsWith("/rpc/")
+          ? { "access-control-allow-origin": "*" }
+          : {},
+        body: HEALTH.get(url.href),
+      });
+    }
     if (url.origin !== app.origin) {
       report.unexpectedRequests.push(url.origin + url.pathname);
       await route.abort();
@@ -148,13 +177,46 @@ try {
         for (const href of await sections
           .getByRole("link")
           .evaluateAll((links) => links.map((link) => link.hash))) {
+          // By attribute: an id may start with a digit, which a CSS id
+          // selector cannot express.
           assert.equal(
-            await page.locator(href).count(),
+            await page.locator(`[id="${href.slice(1)}"]`).count(),
             1,
             pathname + " " + href,
           );
         }
       }
+    }
+    if (pathname === "/changelog/") {
+      // The status is announced politely, and says reachable or not
+      // reachable without any browser error text.
+      const status = page.getByRole("status").first();
+      assert.equal(await status.getAttribute("aria-live"), "polite");
+      await page.waitForFunction(
+        () =>
+          !document
+            .querySelector("[role=status]")
+            .textContent.includes("checking"),
+      );
+      assert.match(
+        await status.innerText(),
+        // A fulfilled request is readable across origins in this harness, so
+        // either wording of a reachable service can appear here.
+        /Signaling service: reachable(?:, speaking signaling protocol 5| \(this page cannot read its protocol version\))\. Testnet validator: reachable, at ledger height 3\./u,
+      );
+      healthAnswers = false;
+      await page.reload({ waitUntil: "networkidle" });
+      await page.waitForFunction(
+        () =>
+          !document
+            .querySelector("[role=status]")
+            .textContent.includes("checking"),
+      );
+      assert.equal(
+        (await status.innerText()).replace(/\s+/gu, " ").trim(),
+        "Right now. Signaling service: not reachable from your browser. Testnet validator: not reachable from your browser.",
+      );
+      healthAnswers = true;
     }
     if (pathname === "/r/") {
       await page

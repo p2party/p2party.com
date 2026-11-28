@@ -10,12 +10,14 @@ import { ProtocolWalkthrough } from "../components/protocol-walkthrough/Walkthro
 import { CapabilityList } from "../components/guide/CapabilityList";
 import { RegistryCheck } from "../components/guide/RegistryCheck";
 import { SdkSizes } from "../components/guide/SdkSizes";
+import { ServiceStatus } from "../components/guide/ServiceStatus";
 import { TwoBrowserExample } from "../components/guide/TwoBrowserExample";
 import { VersionTable } from "../components/guide/VersionTable";
 import developers from "../content/developers.md?raw";
 import security from "../content/security.md?raw";
 import selfHosting from "../content/self-hosting.md?raw";
 import about from "../content/about.md?raw";
+import changelog from "../content/changelog.md?raw";
 import guides from "../content/guides.json";
 import protocol from "../content/protocol.md?raw";
 import roadmap from "../content/roadmap.md?raw";
@@ -33,6 +35,7 @@ const articles: Record<ArticlePage, string> = {
   security,
   "self-hosting": selfHosting,
   about,
+  changelog,
 };
 
 /**
@@ -46,6 +49,7 @@ const parts: Record<string, ReactNode> = {
   example: <TwoBrowserExample />,
   versions: <VersionTable />,
   sizes: <SdkSizes />,
+  "service-status": <ServiceStatus />,
 };
 
 /**

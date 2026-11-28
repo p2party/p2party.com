@@ -41,5 +41,10 @@
     "title": "About",
     "description": "Who maintains p2party according to its public repositories, how to contact them, and the licences of the website, the SDK and the signaling server.",
     "updated": "2026-11-28"
+  },
+  "changelog": {
+    "title": "Changelog",
+    "description": "What changed in each release of the p2party website, SDK and signaling server, newest first, and whether the public services answer right now.",
+    "updated": "2026-11-28"
   }
 }

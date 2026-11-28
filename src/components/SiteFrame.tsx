@@ -16,6 +16,7 @@ const sections = [
 // Pages a visitor looks for at the foot of a site: how to build with it,
 // what changed, who runs it and how to report a problem.
 const more = [
+  ["Changelog", "/changelog/"],
   ["Developers", "/developers/"],
   ["Self-hosting", "/self-hosting/"],
   ["Security", "/security/"],

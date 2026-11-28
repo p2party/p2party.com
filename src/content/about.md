@@ -13,3 +13,5 @@ p2party is built in the open, in three public repositories: the website, the SDK
 - The website: [github.com/p2party/p2party.com](https://github.com/p2party/p2party.com), under the [AGPL-3.0-only](https://github.com/p2party/p2party.com/blob/master/LICENSE.md) licence. Its browser wallet has its own [Apache-2.0](https://github.com/p2party/p2party.com/blob/master/wallet/LICENSE.md) licence.
 - The SDK: [github.com/p2party/p2party-js](https://github.com/p2party/p2party-js), under the [Apache-2.0](https://github.com/p2party/p2party-js/blob/master/LICENSE.md) licence.
 - The signaling server: [github.com/p2party/p2party-server](https://github.com/p2party/p2party-server), under the [Apache-2.0](https://github.com/p2party/p2party-server/blob/master/LICENSE.md) licence.
+
+What changed in each of the three is on the [changelog](/changelog/).

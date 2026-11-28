@@ -1,0 +1,84 @@
+{{part:service-status}}
+
+Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
+
+## 27 November 2026
+
+### Website
+
+- A browser wallet for Testnet 1: create one, back it up, restore it in another browser and check for payments. [Wallet help](/wallet/help/)
+- An explorer for Testnet 1, where anyone can look up a transfer receipt by height or ID. [Explorer](/explorer/)
+- The protocol guide lets you play or step through a handshake, a payment, the commitment tree, a consensus vote and an offline payment. [Protocol](/protocol/)
+- The site moved to SDK 0.15.2 and signaling server 0.2.4.
+- Two fresh pairs of browsers exchanged a message and a 32 KiB file through the public service, one directly and one through a relay. [Results](/blog/rooms-after-signaling-v5/)
+
+### SDK 0.15.2
+
+- Built its cryptography module with Emscripten 7.0.1. The module’s bytes did not change from 0.15.1.
+- Rooms still use peer protocol 4 over signaling protocol 5.
+- The release has its own integrity-checked files on the CDN.
+
+### SDK 0.15.1
+
+- Browsers keep each peer’s message keys only in memory; a reload starts a new key exchange.
+- Saved rooms load their messages in one step, and repeated reads give the same result.
+- After a signaling outage, only the missing peer connections are repaired; healthy ones stay open.
+- Purging an identity tries to leave each of its rooms and reports which leaves the server confirmed.
+
+### SDK 0.15.0
+
+- Requires a signaling server that speaks protocol 5, from server 0.2.0. Upgrade the server first.
+- Contacts and blocked peers follow a peer’s proven identity key, even when the server gives them a new ID.
+- A file that was being sent can resume after the sender reloads the page.
+- If the browser could not delete a file, the SDK says so and can try again after a restart.
+
+### Signaling server 0.2.4
+
+- Checks each browser’s login signature with version 0.2.11 of the `@ondemos/core` library, pinned by its checksum.
+- Its Linux release passed 353 server tests, including logins through two signaling processes.
+- That library builds on libsodium 1.0.22.
+
+### Signaling server 0.2.3
+
+- Added a way for wallets and copies of the ledger to check that they follow the same Testnet 1 genesis.
+- The transfer checker reports a failure of its own signature provider as unavailable, and still rejects invalid transfers.
+- The live testnet kept its first three receipts.
+
+### Signaling server 0.2.2
+
+- Removes an offline identity and its room memberships after 90 days without a login.
+- When the identity table is full, it makes room by removing the oldest offline identities, never those online or reconnecting.
+- Adds the database index it uses to find identities by their last login.
+
+### Signaling server 0.2.1
+
+- Started Testnet 1: 128 valueless units and one validator that orders signed transfers.
+- Recorded its first grant and two spends of the same unit, made with ethers and viem.
+- Wallets using ethers or viem can read heights and balances.
+
+### Signaling server 0.2.0
+
+- Speaks signaling protocol 5. Browsers sign a login challenge tied to the server’s address, and join rooms by a hash of the invitation.
+- Earlier clients are refused with a clear message. Deploy this server before SDK 0.15.0.
+- Checks a release’s settings before stopping the running server.
+
+## 9 September 2026
+
+### Website
+
+- Moved to SDK 0.14.10 and signaling server 0.1.4, which addressed peer reconnection and the recovery of interrupted transfers. [Release notes](/blog/after-the-desync-fixes/)
+- Pages are prerendered in a form that works under the site’s strict content security policy.
+- Room QR codes display and download correctly, checked in Chromium and Firefox.
+- Fixed the page size and chat scrolling on phones.
+
+### SDK 0.14.10
+
+- Never connects the browser’s Redux developer tools, so identity secrets cannot end up in an extension’s history.
+- Replaced a general validation library with small local checks.
+- New uploads of the cryptography module to the CDN are compressed, from 211,350 to 91,616 bytes on the wire.
+
+### Signaling server 0.1.4
+
+- Creates an identity record only after the browser proves it holds the key.
+- Limits connections, identities, messages and room joins, and checks its database connection is encrypted.
+- Removes request addresses and headers from the web server’s logs.

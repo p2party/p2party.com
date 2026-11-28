@@ -470,3 +470,8 @@
     font-size: 0.76rem;
   }
 }
+
+/* The changelog's status line opens its article, so it takes no top margin. */
+.service-status > p {
+  margin-block: 0 1.25rem;
+}

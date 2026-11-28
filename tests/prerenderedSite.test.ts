@@ -765,7 +765,13 @@ const reachable = (clicks: number) => {
   return seen;
 };
 
-const NEW_PAGES = ["/developers", "/security", "/self-hosting", "/about"];
+const NEW_PAGES = [
+  "/developers",
+  "/security",
+  "/self-hosting",
+  "/about",
+  "/changelog",
+];
 
 describe("each new page is a guide a visitor can find", () => {
   test.each(NEW_PAGES)(
@@ -1060,6 +1066,74 @@ describe("the author's name has one spelling", () => {
         file,
         other: false,
       },
+    );
+  });
+});
+
+describe("/changelog/ lists releases with a live status line on top", () => {
+  const document = parse(
+    site.read(routeFile("/changelog")),
+  ) as unknown as Element;
+  const all = elements(document);
+  const article = all.find((element) => element.tagName === "article")!;
+
+  test("the status line comes first and is announced politely", () => {
+    const first = (article.childNodes ?? []).find((child) => child.tagName);
+    expect(attribute(first!, "role")).toBe("status");
+    expect(attribute(first!, "aria-live")).toBe("polite");
+    // Prerendered, it says it is checking: nothing is claimed before an answer.
+    expect(text(first!)).toContain("checking");
+  });
+
+  test("each release has a date heading above it and three to six lines", () => {
+    const children = (article.childNodes ?? []).filter(
+      (child) => child.tagName,
+    );
+    let date = "";
+    const releases: { date: string; title: string; lines: number }[] = [];
+    children.forEach((child, index) => {
+      if (child.tagName === "h2") date = text(child);
+      if (child.tagName !== "h3") return;
+      const list = children[index + 1];
+      releases.push({
+        date,
+        title: text(child),
+        lines:
+          list?.tagName === "ul"
+            ? (list.childNodes ?? []).filter((li) => li.tagName === "li").length
+            : 0,
+      });
+    });
+    expect(releases.length).toBeGreaterThan(8);
+    for (const release of releases) {
+      expect(release.date).toMatch(/^\d{1,2} [A-Z][a-z]+ \d{4}$/u);
+      expect({
+        ...release,
+        ok: release.lines >= 3 && release.lines <= 6,
+      }).toEqual({
+        ...release,
+        ok: true,
+      });
+    }
+    // Newest first.
+    const dates = [...new Set(releases.map(({ date }) => Date.parse(date)))];
+    expect([...dates].sort((a, b) => b - a)).toEqual(dates);
+  });
+
+  test("it links each repository's full changelog", () => {
+    const hrefs = elements(article)
+      .filter((element) => element.tagName === "a")
+      .map((element) => attribute(element, "href"));
+    for (const repository of ["p2party.com", "p2party-js", "p2party-server"])
+      expect(hrefs).toContain(
+        `https://github.com/p2party/${repository}/blob/master/CHANGELOG.md`,
+      );
+  });
+
+  test("it reaches the release this site runs", () => {
+    expect(text(article)).toContain(`SDK ${releases.sdk.version}`);
+    expect(text(article)).toContain(
+      `signaling server ${releases.signaling.server}`,
     );
   });
 });
