@@ -1,4 +1,5 @@
 import p2party from "./sdk";
+import { INVITE_ORIGIN } from "../lib/inviteOrigin";
 
 import {
   immediateRoomPolicy,
@@ -308,13 +309,14 @@ export const roomInvitePath = (
   }
 };
 
+/**
+ * The invitation link Copy, Share and the QR code give: always on the public
+ * site (lib/inviteOrigin), never on the page's own origin.
+ */
 export const absoluteRoomInviteUrl = (
   roomUrl: string,
   policy: RoomPolicyV1,
-): string => {
-  const path = roomInvitePath(roomUrl, policy);
-  return new URL(path, window.location.origin).toString();
-};
+): string => new URL(roomInvitePath(roomUrl, policy), INVITE_ORIGIN).toString();
 
 export type RoomInviteResolution =
   /**

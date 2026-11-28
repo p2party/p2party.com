@@ -5,6 +5,14 @@ The `e2e/` runners use Playwright and Chromium. Install the browser once with
 serve it with `npm run preview -- --host 127.0.0.1 --port 5840 --strictPort`.
 Browser tests are separate from CI's unit tests and static build.
 
+Invitation links from Copy, Share and the QR code always name
+`https://p2party.com`, whatever origin serves the page. To have them name a
+local preview or development server instead, set the one build-time variable
+`VITE_INVITE_ORIGIN`, for example
+`VITE_INVITE_ORIGIN=http://127.0.0.1:5840 npm run build` or
+`VITE_INVITE_ORIGIN=http://localhost:3000 npm run dev`. Only its origin is
+used.
+
 The standalone room QR, dialog-layout and chat-scroll runners also use Firefox
 and WebKit. Install them with `npx playwright install firefox webkit`, then run
 `node e2e/room-qr.mjs`. The QR runner bundles the real component, serves its own local fixture with the production
