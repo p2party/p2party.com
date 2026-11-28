@@ -943,6 +943,58 @@ describe("/security/ says how to report and what is protected", () => {
     }
   });
 
+  test("content and the signaling operator carry the key-check condition", () => {
+    const row = (what: string) => {
+      const found = elements(
+        all.find((element) => element.tagName === "table")!,
+      )
+        .filter((element) => element.tagName === "tr")
+        .map((tr) =>
+          (tr.childNodes ?? [])
+            .filter((cell) => cell.tagName === "td")
+            .map((cell) => text(cell).replace(/\s+/gu, " ")),
+        )
+        .find((cells) => cells[0] === what)!;
+      return { protection: found[1], why: found[2] };
+    };
+    // The SDK guarantees confidentiality only for authenticated peer keys,
+    // and the keys arrive through the signaling service.
+    const content = row("Message and file content");
+    expect(content.protection).toBe("Partly");
+    expect(content.why).toContain(
+      "until you have compared safety numbers with a person",
+    );
+    expect(content.why).toContain("dishonest signaling operator");
+    // Without understating it: a relay or a network observer still cannot.
+    expect(content.why).toContain(
+      "the relay and anyone watching the network cannot read them",
+    );
+    const operator = row("The signaling operator");
+    expect(operator.protection).toBe("Partly");
+    expect(operator.why).not.toContain("It cannot read messages");
+    expect(operator.why).toContain("unless you have compared safety numbers");
+    expect(operator.why).toContain("If it only watches, it cannot read");
+    // The term is explained where it first appears.
+    expect(body).toContain(
+      "Safety numbers are a number your browser computes from your identity key and another person’s.",
+    );
+    expect(body.indexOf("Safety numbers are")).toBeLessThan(
+      body.indexOf("until you have compared safety numbers"),
+    );
+  });
+
+  test("the privacy policy it links to states the same condition", () => {
+    const policy = text(
+      elements(
+        parse(site.read(routeFile("/privacy-policy"))) as unknown as Element,
+      ).find((element) => element.tagName === "main")!,
+    ).replace(/\s+/gu, " ");
+    expect(policy).not.toContain("have the ability to decrypt");
+    expect(policy).toContain(
+      "a dishonest operator of that service could give two people who have not compared safety numbers a key of its own each and read what they send",
+    );
+  });
+
   test("the Terms no longer forbid the research the page invites", () => {
     const terms = text(
       elements(

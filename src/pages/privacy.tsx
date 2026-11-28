@@ -107,11 +107,12 @@ const PrivacyPage = () => {
         <Para>
           What this means in practice: the operator of the signaling service can
           see which identity keys are in which room, and when they connect and
-          disconnect. It cannot see the content of anything you send. Room
-          membership and timing are not hidden from it, and we do not claim
-          otherwise. Blind rendezvous, private invitation retrieval, proof of
-          work and optional passkeys remain separate local research experiments;
-          they are not modes in the deployed room flow.
+          disconnect. It does not see the content of what you send, except in
+          the case section 3.4 describes. Room membership and timing are not
+          hidden from it, and we do not claim otherwise. Blind rendezvous,
+          private invitation retrieval, proof of work and optional passkeys
+          remain separate local research experiments; they are not modes in the
+          deployed room flow.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -161,8 +162,14 @@ const PrivacyPage = () => {
           are never used to encrypt. After the handshake, every message is
           sealed with ChaCha20-Poly1305 under its own key from a per-peer Double
           Ratchet, and split into fixed-size 65,490-byte cells that are padded
-          to full whatever the payload was. Our servers never see, store, or
-          have the ability to decrypt the content of your communications.
+          to full whatever the payload was. Our servers do not store the content
+          of your communications, and a relay or a network observer cannot read
+          it. Each browser checks the other&rsquo;s identity key, but that key
+          reaches it through the signaling service: in a room without a PIN, a
+          dishonest operator of that service could give two people who have not
+          compared safety numbers a key of its own each and read what they send.
+          Comparing safety numbers in the app&rsquo;s Verify identity dialog, in
+          person or on a call, prevents this.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
