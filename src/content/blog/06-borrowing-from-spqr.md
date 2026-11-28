@@ -39,7 +39,7 @@ SPQR's answer is to fragment: split the KEM material across many ordinary messag
 
 p2party does not have that constraint. It has the opposite one.
 
-Every p2party application cell is exactly 65,490 bytes, whether it carries a nine-byte "ok" or 60 KiB of a file. That was decided two posts ago, for [unrelated reasons](/blog/the-64-kib-lie): a uniform cell means an observer cannot infer message length from frame size. The 65,405-byte plaintext cell is padded to full regardless of what is in it.
+Every p2party application cell is exactly 65,490 bytes, whether it carries a nine-byte "ok" or 60 KiB of a file. That was decided two posts ago, for [unrelated reasons](/blog/the-64-kib-lie/): a uniform cell means an observer cannot infer message length from frame size. The 65,405-byte plaintext cell is padded to full regardless of what is in it.
 
 So an ML-KEM-1024 ciphertext, 1,568 bytes at the largest suite we support, occupies 2.4% of one cell that was going to be padded anyway.
 
@@ -51,7 +51,7 @@ Here is the honest framing, and it is narrower than the slogan.
 
 The marginal cost of a healing exchange in a **cover-enabled** room can be zero observable frames: the schedule was going to emit a cell at that moment regardless, and a KEM ciphertext displaces padding rather than adding a frame. In an **immediate-delivery** room, still the default, a healing exchange is three extra cells that would not otherwise exist, and an observer sees three extra cells.
 
-"Free" is a dangerous word, which is why the [previous post](/blog/free-is-a-dangerous-word) was named after it. What is actually true is that our cell geometry moved the expensive part of the problem from _bandwidth_ to _scheduling_, and scheduling is where our complexity went instead of erasure coding.
+"Free" is a dangerous word, which is why the [previous post](/blog/free-is-a-dangerous-word/) was named after it. What is actually true is that our cell geometry moved the expensive part of the problem from _bandwidth_ to _scheduling_, and scheduling is where our complexity went instead of erasure coding.
 
 <pre class="mermaid">
 sequenceDiagram

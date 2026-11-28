@@ -187,7 +187,7 @@ export const stories: Story[] = [
     ],
     sources: [
       ["Peer protocol and recovery", "#sending-and-recovering-a-message"],
-      ["Try the handshake", "/session-lab"],
+      ["Try the handshake", "/session-lab/"],
     ],
   },
   {
@@ -235,7 +235,7 @@ export const stories: Story[] = [
       },
     ],
     sources: [
-      ["Follow a real transfer", "/explorer/testnet"],
+      ["Follow a real transfer", "/explorer/testnet/"],
       [
         "Native transfer verifier",
         "https://github.com/p2party/libdemos/blob/94c6e968a7cba8dc30e2d53ca781fbfacb3e97c1/ledger/transfer.c",
@@ -346,7 +346,7 @@ export const stories: Story[] = [
     sources: [
       [
         "Voting rules and research references",
-        "/whitepaper#how-validators-agree-on-transaction-order",
+        "/whitepaper/#how-validators-agree-on-transaction-order",
       ],
       [
         "Danezis et al. (2022), Narwhal and Tusk",
@@ -406,8 +406,8 @@ export const stories: Story[] = [
       },
     ],
     sources: [
-      ["Receive and restore a wallet", "/wallet"],
-      ["Inspect public receipts", "/explorer/testnet"],
+      ["Receive and restore a wallet", "/wallet/"],
+      ["Inspect public receipts", "/explorer/testnet/"],
     ],
   },
 ];

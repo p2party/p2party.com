@@ -31,7 +31,7 @@ The 21 November structured-LWE manuscript credits ChatGPT and prompting by Nigel
 | Receipt and state proofs | SHA-512 binds the committed data. A wallet also trusts its genesis, committee, checkpoint freshness and quorum policy. A valid hash path cannot make a dishonest sole operator independent.                                                                                  |
 | Network infrastructure   | HTTPS, WebRTC and the management VPN have their own negotiated algorithms, authentication and software updates. The ledger’s choice of spending signature does not change any of them.                                                                                       |
 
-The higher-parameter ML-DSA and SHAKE-based SLH-DSA options are available in a local research policy. Increasing the size of a lattice key keeps the same broad family of assumptions. Hash-based SLH-DSA provides signature diversity and cannot replace a room’s key-exchange mechanism. [\[9, Table 2\]][m9] · [Room protocol](/protocol) · [Wallet guide](/wallet/)
+The higher-parameter ML-DSA and SHAKE-based SLH-DSA options are available in a local research policy. Increasing the size of a lattice key keeps the same broad family of assumptions. Hash-based SLH-DSA provides signature diversity and cannot replace a room’s key-exchange mechanism. [\[9, Table 2\]][m9] · [Room protocol](/protocol/) · [Wallet guide](/wallet/)
 
 ## Checks on the released software and network
 
@@ -43,7 +43,7 @@ On 27 November, a certificate-validating TLS client negotiated hybrid X25519MLKE
 
 A concrete cost for the actual group or module, secret and noise distributions, working memory and success probability would trigger a new review. Independent reproduction at relevant parameters or actionable guidance from the standards body or implementation maintainers would change operational decisions faster than the authorship of a paper.
 
-For a still-trustworthy spending suite, a wallet can transfer an unspent unit to a fresh commitment using another enabled suite. Once an old signature can be forged at practical cost, the ledger cannot reliably distinguish the owner’s migration from a forged one. A network response in that case needs a coordinated checkpoint and a publicly reviewed migration policy. Peer authentication, operator keys and transport authentication each need their own transition. Testnet 1 has one public operator, its units have no monetary value, and admission of a funded mainnet remains open. [Whitepaper](/whitepaper) · [Roadmap](/roadmap)
+For a still-trustworthy spending suite, a wallet can transfer an unspent unit to a fresh commitment using another enabled suite. Once an old signature can be forged at practical cost, the ledger cannot reliably distinguish the owner’s migration from a forged one. A network response in that case needs a coordinated checkpoint and a publicly reviewed migration policy. Peer authentication, operator keys and transport authentication each need their own transition. Testnet 1 has one public operator, its units have no monetary value, and admission of a funded mainnet remains open. [Whitepaper](/whitepaper/) · [Roadmap](/roadmap/)
 
 ## References
 

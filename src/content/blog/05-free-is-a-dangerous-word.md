@@ -26,7 +26,7 @@ requires:
 ---
 
 > **September 9, 2026:** This article records the earlier protocol work. The
-> [current release and research update](/blog/after-the-desync-fixes) covers the
+> [current release and research update](/blog/after-the-desync-fixes/) covers the
 > completed desync work, runnable blind-rendezvous experiments, and the remaining
 > privacy and efficiency questions.
 

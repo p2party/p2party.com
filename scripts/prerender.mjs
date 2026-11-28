@@ -30,6 +30,7 @@ import {
   ROUTES,
   WALLET_ROUTE,
   manifest,
+  servedPath,
 } from "./siteRoutes.mjs";
 
 // `npm run build` uses the defaults. The tests build the site into a scratch
@@ -115,7 +116,7 @@ for (const route of ROUTES) {
   }
 
   const meta = ROUTE_META.get(route);
-  const canonical = `${ORIGIN}${route}`;
+  const canonical = `${ORIGIN}${servedPath(route)}`;
 
   // Titles come from the route table only. The app sets document.title in an
   // effect, and effects do not run during server rendering, so there is no
@@ -192,7 +193,7 @@ const urls = INDEXABLE.map((route) => {
   const post = manifest.posts.find((entry) => entry.href === route);
   return [
     "  <url>",
-    `    <loc>${ORIGIN}${route === "/" ? "/" : route}</loc>`,
+    `    <loc>${ORIGIN}${servedPath(route)}</loc>`,
     post ? `    <lastmod>${post.date}</lastmod>` : "",
     `    <changefreq>${route.startsWith("/blog/") ? "yearly" : "weekly"}</changefreq>`,
     `    <priority>${route === "/" ? "1.0" : route.startsWith("/blog") ? "0.8" : "0.5"}</priority>`,

@@ -24,7 +24,7 @@ tags:
 
 > **September 9, 2026:** SDK 0.14.10 and server 0.1.4 include the subsequent fixes
 > for reload, signaling restart, same-identity tabs, persistent wrong-PIN failure,
-> and pending-transfer retry/cancel. See the [current release and research update](/blog/after-the-desync-fixes)
+> and pending-transfer retry/cancel. See the [current release and research update](/blog/after-the-desync-fixes/)
 > for validation and the separate blind-rendezvous work. This article retains the
 > earlier investigation's scope.
 

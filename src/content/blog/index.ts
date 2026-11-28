@@ -38,6 +38,7 @@ const stripFrontmatter = (markdown: string): string => {
 export interface BlogPost {
   order: number;
   slug: string;
+  /** The URL the host serves the post at, with its trailing slash. */
   href: string;
   title: string;
   description: string;
@@ -53,7 +54,13 @@ export const blogSeries = manifest.series;
 export const blogPosts: BlogPost[] = manifest.posts.map((post) => {
   const markdown = markdownByFile.get(post.file);
   if (!markdown) throw new Error(`Missing blog source: ${post.file}`);
-  return { ...post, markdown: stripFrontmatter(markdown) };
+  // The manifest names the route; links use the slashed URL the host answers
+  // directly, so following one does not cost a redirect.
+  return {
+    ...post,
+    href: `${post.href}/`,
+    markdown: stripFrontmatter(markdown),
+  };
 });
 
 export const findBlogPost = (slug: string | undefined): BlogPost | undefined =>

@@ -105,7 +105,7 @@ const TOSPage = () => {
           database row for your identity public key and for which room hashes it
           belongs to. Section 3.1 of the{" "}
           <Link
-            href='/privacy-policy'
+            href='/privacy-policy/'
             className='text-orange-600 underline dark:text-orange-400'
           >
             Privacy Policy
@@ -168,7 +168,7 @@ const TOSPage = () => {
         <Para>
           Our collection and use of data is described in our{" "}
           <Link
-            href='/privacy-policy'
+            href='/privacy-policy/'
             className='text-orange-600 underline dark:text-orange-400'
           >
             Privacy Policy
@@ -322,7 +322,7 @@ const TOSPage = () => {
         <Para>
           These Terms, together with the{" "}
           <Link
-            href='/privacy-policy'
+            href='/privacy-policy/'
             className='text-orange-600 underline dark:text-orange-400'
           >
             Privacy Policy

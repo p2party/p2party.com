@@ -6,17 +6,17 @@ Signaling server **0.2.4** speaks **signaling v5** and checks the Ed25519 signat
 
 ## Sending and recovering a message
 
-Each pair of browsers combines an X25519 three-DH exchange with the room’s selected ML-KEM suite. Ed25519 identity signatures bind the exchange to the peers. A Double Ratchet derives fresh message keys, and periodic ML-KEM exchanges refresh the session. Room identity authentication still depends on Ed25519. [Review of the November discrete-log and LWE papers](/blog/ai-math-and-p2party-keys)
+Each pair of browsers combines an X25519 three-DH exchange with the room’s selected ML-KEM suite. Ed25519 identity signatures bind the exchange to the peers. A Double Ratchet derives fresh message keys, and periodic ML-KEM exchanges refresh the session. Room identity authentication still depends on Ed25519. [Review of the November discrete-log and LWE papers](/blog/ai-math-and-p2party-keys/)
 
-The browser keeps live session keys in memory and negotiates new ones after a reload. [Run the handshake in your browser](/session-lab)
+The browser keeps live session keys in memory and negotiates new ones after a reload. [Run the handshake in your browser](/session-lab/)
 
-Text and files travel over WebRTC, directly or through a TURN relay. Each encrypted cell is 65,490 bytes. Recipients verify chunks against the message’s Merkle root before reassembling them. A prepared file can resume after a reload. On the public service, two browser pairs recovered a stored message and verified every byte of a 32 KiB file, one pair over a direct connection and the other over forced TURN. The 16 MiB and 64 MiB recovery runs used local infrastructure. [Transfer results](/blog/rooms-after-signaling-v5)
+Text and files travel over WebRTC, directly or through a TURN relay. Each encrypted cell is 65,490 bytes. Recipients verify chunks against the message’s Merkle root before reassembling them. A prepared file can resume after a reload. On the public service, two browser pairs recovered a stored message and verified every byte of a 32 KiB file, one pair over a direct connection and the other over forced TURN. The 16 MiB and 64 MiB recovery runs used local infrastructure. [Transfer results](/blog/rooms-after-signaling-v5/)
 
 ## What others can observe
 
 A fixed cell size hides the length of an individual chunk. An observer can still count cells and measure the interval between them. Rooms can select a fixed sending rhythm. Its wide-area privacy properties and the peer protocol’s independent cryptographic review remain open.
 
-The signaling service introduces peers and records room memberships. Device purges report which leaves the service acknowledged. The public server expires an offline identity and its memberships after 90 days without authentication. A recovery phrase restores an identity on another browser. The original device keeps its saved messages and files. [Room recovery and purge](/blog/room-history-and-purge) · [Privacy policy](/privacy-policy)
+The signaling service introduces peers and records room memberships. Device purges report which leaves the service acknowledged. The public server expires an offline identity and its memberships after 90 days without authentication. A recovery phrase restores an identity on another browser. The original device keeps its saved messages and files. [Room recovery and purge](/blog/room-history-and-purge/) · [Privacy policy](/privacy-policy/)
 
 ## The public testnet
 
@@ -24,7 +24,7 @@ The signaling host also serves an RPC and validator for **P2Party Testnet 1**. A
 
 Signaling server 0.2.3 introduced the read-only genesis check. Before replaying transfers, a replica can call `demos_getGenesisHash` with an empty parameter array and compare the result with a fingerprint it already trusts. Testnet 1 returns `0x6bd2366c1034c93827cb1a79118f3cd18d403a35865e4baed5f2d3b3f6adab21`. The SHA-256 fingerprint covers the native and RPC chain IDs, the allowed spending and receiving suites, and the initial allocations sorted by unit ID. Formatting the genesis JSON differently leaves the fingerprint unchanged. [Published Testnet 1 genesis](https://github.com/p2party/p2party-server/blob/89e7ccaa6ca22a7351a09d263b79792a661f2e0a/deploy/testnet/genesis.json)
 
-The first grant at height 1 and the transfers at heights 2 and 3 let you follow the same unit. An ethers client spent it with ML-DSA-65, and a viem client spent the resulting output with SLH-DSA-SHA2-192s. The adapters support native balances and transfers. Smart-contract execution is outside the current testnet. [Browse Testnet 1](/explorer/testnet) · [Check the public receipts](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md#verify-the-first-public-transfers) · [Validator health](https://signaling.p2party.com/rpc/health) · [Native verifier source](https://github.com/p2party/libdemos)
+The first grant at height 1 and the transfers at heights 2 and 3 let you follow the same unit. An ethers client spent it with ML-DSA-65, and a viem client spent the resulting output with SLH-DSA-SHA2-192s. The adapters support native balances and transfers. Smart-contract execution is outside the current testnet. [Browse Testnet 1](/explorer/testnet/) · [Check the public receipts](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md#verify-the-first-public-transfers) · [Validator health](https://signaling.p2party.com/rpc/health) · [Native verifier source](https://github.com/p2party/libdemos)
 
 ## The commitment tree
 
@@ -34,4 +34,4 @@ Testnet 1 uses a domain-separated SHA-512 owner commitment. Its signed move name
 
 ## Experimental relay and validator protocols
 
-A local payer can select multiple consenting browser relays, cap the total price and transfer a whole test unit to each provider after an authenticated delivery. Local validators also certify proposal data and vote on the history they will execute. The receipt log and spent-state tree let a wallet tie a unit to its owner commitment at a given checkpoint. The public room and testnet paths above describe the deployed protocols. [Worked relay purchase](/whitepaper#buying-a-route-with-multiple-relays) · [Consensus and state proofs](/whitepaper#how-validators-agree-on-transaction-order) · [Roadmap](/roadmap)
+A local payer can select multiple consenting browser relays, cap the total price and transfer a whole test unit to each provider after an authenticated delivery. Local validators also certify proposal data and vote on the history they will execute. The receipt log and spent-state tree let a wallet tie a unit to its owner commitment at a given checkpoint. The public room and testnet paths above describe the deployed protocols. [Worked relay purchase](/whitepaper/#buying-a-route-with-multiple-relays) · [Consensus and state proofs](/whitepaper/#how-validators-agree-on-transaction-order) · [Roadmap](/roadmap/)

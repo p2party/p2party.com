@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { parse } from "parse5";
 
 import { builtSite, routeFile } from "./support/site";
-import { ROUTE_META, ROUTES, WALLET_ROUTE } from "../scripts/siteRoutes.mjs";
+import {
+  ORIGIN,
+  ROUTE_META,
+  ROUTES,
+  WALLET_ROUTE,
+} from "../scripts/siteRoutes.mjs";
 
 /**
  * Checks over the real build: the client bundle, the server bundle and the
@@ -114,5 +119,56 @@ describe("each prerendered page describes itself once", () => {
     );
     const sourced = owners((route) => ROUTE_META.get(route)?.description ?? "");
     expect(published).toEqual(sourced);
+  });
+});
+
+/** The path the host answers 200 for, which is the route plus a slash. */
+const served = (route: string) => (route === "/" ? "/" : `${route}/`);
+const routeOf = (pathname: string) =>
+  pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
+const ROUTE_SET = new Set<string>(ROUTES);
+
+/** The URL a built HTML file is served at. */
+const pageUrl = (file: string) =>
+  new URL(
+    `/${file.replace(/(?:^|\/)index\.html$/u, "/")}`.replace(/\/+/gu, "/"),
+    ORIGIN,
+  );
+
+describe("internal URLs are the ones the host serves directly", () => {
+  test.each([...site.html.keys()])("links in %s", (file) => {
+    const base = pageUrl(file);
+    const document = parse(site.html.get(file)!) as unknown as Element;
+    for (const anchor of elements(document)) {
+      const href =
+        anchor.tagName === "a" ? attribute(anchor, "href") : undefined;
+      if (href === undefined) continue;
+      const url = new URL(href, base);
+      if (url.origin !== ORIGIN || !ROUTE_SET.has(routeOf(url.pathname)))
+        continue;
+      expect({ file, href, path: url.pathname }).toEqual({
+        file,
+        href,
+        path: served(routeOf(url.pathname)),
+      });
+    }
+  });
+
+  test.each(PAGES)("%s names its served URL as canonical", (route) => {
+    const found = tags(site.read(routeFile(route)));
+    expect(value(found.get("canonical")![0])).toBe(ORIGIN + served(route));
+    expect(value(found.get("og:url")![0])).toBe(ORIGIN + served(route));
+  });
+
+  test("every sitemap entry is a served URL", () => {
+    const locations = [
+      ...site.read("sitemap.xml").matchAll(/<loc>([^<]*)<\/loc>/gu),
+    ].map(([, location]) => location);
+    expect(locations.length).toBeGreaterThan(20);
+    for (const location of locations) {
+      const url = new URL(location);
+      expect(url.origin).toBe(ORIGIN);
+      expect(ROUTES.map(served)).toContain(url.pathname);
+    }
   });
 });

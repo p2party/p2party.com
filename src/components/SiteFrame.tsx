@@ -2,12 +2,14 @@ import { Outlet, useLocation } from "react-router";
 import { Link } from "./link";
 import { AccountMenu } from "./SharedWalletBalance";
 
+// Links name the slashed URLs the host answers directly; the bare form costs a
+// redirect on every full page load.
 const sections = [
-  ["Protocol", "/protocol"],
-  ["Roadmap", "/roadmap"],
-  ["Whitepaper", "/whitepaper"],
-  ["Explorer", "/explorer"],
-  ["Rooms", "/rooms"],
+  ["Protocol", "/protocol/"],
+  ["Roadmap", "/roadmap/"],
+  ["Whitepaper", "/whitepaper/"],
+  ["Explorer", "/explorer/"],
+  ["Rooms", "/rooms/"],
 ] as const;
 
 export function SiteFrame() {
@@ -34,9 +36,9 @@ export function SiteFrame() {
                 key={href}
                 href={href}
                 aria-current={
-                  path === href
+                  path + "/" === href
                     ? "page"
-                    : path.startsWith(href + "/")
+                    : path.startsWith(href)
                       ? "location"
                       : undefined
                 }
@@ -56,25 +58,25 @@ export function SiteFrame() {
           <span>© 2026 p2party</span>
           <nav aria-label='More from p2party'>
             <Link
-              href='/blog'
+              href='/blog/'
               aria-current={path.startsWith("/blog") ? "location" : undefined}
             >
               Field notes
             </Link>
             <Link
-              href='/session-lab'
+              href='/session-lab/'
               aria-current={path === "/session-lab" ? "page" : undefined}
             >
               Crypto lab
             </Link>
             <Link
-              href='/privacy-policy'
+              href='/privacy-policy/'
               aria-current={path === "/privacy-policy" ? "page" : undefined}
             >
               Privacy
             </Link>
             <Link
-              href='/terms-of-service'
+              href='/terms-of-service/'
               aria-current={path === "/terms-of-service" ? "page" : undefined}
             >
               Terms

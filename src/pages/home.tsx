@@ -154,38 +154,38 @@ const results = [
   {
     title: "Messages and files over direct and relayed connections",
     body: "On the public service, two fresh pairs of browsers each exchanged a message and a 32 KiB file. The receivers reopened the stored message and checked every file byte. One pair connected directly, the other through a forced TURN relay.",
-    href: "/blog/rooms-after-signaling-v5",
+    href: "/blog/rooms-after-signaling-v5/",
   },
   {
     title: "Room recovery after a disconnect",
     body: "Three local browsers exchanged messages and recovered after a wrong PIN. Separate file tests recovered a missing chunk in a 16 MiB transfer and resumed a 64 MiB transfer after the sender reloaded.",
-    href: "/blog/rooms-after-signaling-v5",
+    href: "/blog/rooms-after-signaling-v5/",
   },
   {
     title: "A native testnet transfer through ethers and viem",
     body: "The signaling host also validates P2Party Testnet 1. Public receipts record an ethers transfer signed with ML-DSA-65 and a viem transfer signed with SLH-DSA-SHA2-192s. Both moved the same valueless unit. One public operator orders transfers.",
-    href: "/protocol",
+    href: "/protocol/",
   },
   {
     title: "A faster rendezvous under delayed reads",
     body: "In a local two-browser timing study, reordering when browsers published to the stores saved about eight seconds when reads had an added 800 ms delay. Ordinary local reads showed no whole-window saving.",
-    href: "/roadmap",
+    href: "/roadmap/",
   },
   {
     title:
       "What the new discrete-log and lattice papers mean for rooms and wallets",
     body: "We checked the November results against the curves and lattice parameters used here. Rooms still use classical identity signatures. Testnet wallets can also receive under a hash-based signing suite.",
-    href: "/blog/ai-math-and-p2party-keys",
+    href: "/blog/ai-math-and-p2party-keys/",
   },
   {
     title: "Paying a route through several volunteers",
     body: "The local payer can find a route under a total cap. Two- and three-hop routes recovered after a volunteer dropped out and each successful volunteer received one test P2PARTY.",
-    href: "/whitepaper",
+    href: "/whitepaper/",
   },
   {
     title: "Four stake-backed processes agreed on two native spends",
     body: "Four local processes derived voting power from bonded units. A validator retrieved the same ledger state after disconnection. Public Testnet 1 still uses one operator.",
-    href: "/roadmap",
+    href: "/roadmap/",
   },
 ];
 
@@ -300,7 +300,7 @@ const HomePage = () => {
                   border-transparent instead, so the border below is stated
                   important to win against whichever the variant emits. */}
               <Button
-                href='/rooms'
+                href='/rooms/'
                 plain
                 className='shadow-brutal-sm flex-1 rounded-none border-2! border-black! bg-white px-8 py-3 text-lg font-semibold whitespace-nowrap text-black transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none dark:border-white! dark:bg-black dark:text-white'
               >
@@ -314,7 +314,7 @@ const HomePage = () => {
               {["Protocol", "Roadmap", "Explorer"].map((label) => (
                 <Link
                   key={label}
-                  href={`/${label.toLowerCase()}`}
+                  href={`/${label.toLowerCase()}/`}
                   className='rounded px-2 py-2.5 font-semibold text-zinc-600 hover:text-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:text-zinc-400 dark:hover:text-orange-300'
                 >
                   {label}
@@ -411,7 +411,7 @@ const HomePage = () => {
           This site runs SDK 0.15.2 and signaling server 0.2.4. Rooms use
           signaling v5 to find peers and peer protocol v4 to encrypt messages.{" "}
           <Link
-            href='/blog/room-history-and-purge'
+            href='/blog/room-history-and-purge/'
             className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
           >
             What happens when you reconnect or purge a room
@@ -422,7 +422,7 @@ const HomePage = () => {
           The signaling service can see room membership and connection times.
           Independent review and wider network measurements remain open.{" "}
           <Link
-            href='/roadmap'
+            href='/roadmap/'
             className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
           >
             Read the roadmap

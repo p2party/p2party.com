@@ -4,13 +4,13 @@ Restore the latest encrypted wallet file with its matching recovery code. A file
 
 ## Who can see my balance?
 
-The wallet checks public ledger history and matches your receive requests on your device. Other people can follow the amount and activity of a public request you give them. A watch link lets another browser look up that one request. It carries no spending key. [Holder privacy](/whitepaper#what-one-address-reveals-about-a-holder)
+The wallet checks public ledger history and matches your receive requests on your device. Other people can follow the amount and activity of a public request you give them. A watch link lets another browser look up that one request. It carries no spending key. [Holder privacy](/whitepaper/#what-one-address-reveals-about-a-holder)
 
 If the validator is unavailable or the height is older than a payer’s receipt, try again later. Keep the result unconfirmed until you can verify the payment. For an offline check, download a public history file and import it in the wallet. You can see the file’s height there. [Download public history](/wallet/snapshot/)
 
 ## Choosing a spending suite
 
-Testnet 1 supports ML-DSA-65 and SLH-DSA-SHA2-192s. The wallet uses the suite recorded for each receive request. ML-DSA-65 produces smaller signatures. SLH-DSA-SHA2-192s uses hash-based signatures. [How the two signing families work](/blog/ai-math-and-p2party-keys)
+Testnet 1 supports ML-DSA-65 and SLH-DSA-SHA2-192s. The wallet uses the suite recorded for each receive request. ML-DSA-65 produces smaller signatures. SLH-DSA-SHA2-192s uses hash-based signatures. [How the two signing families work](/blog/ai-math-and-p2party-keys/)
 
 ## Use the desktop companion
 

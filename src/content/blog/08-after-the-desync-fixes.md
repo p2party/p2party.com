@@ -71,7 +71,7 @@ browser transfer: WASM is now served gzip-compressed, and its decoded bytes stil
 match the SDK's integrity pin.
 
 The [SDK release](https://github.com/p2party/p2party-js/tree/v0.14.10) provides
-the published library source; the [privacy policy](/privacy-policy) describes the
+the published library source; the [privacy policy](/privacy-policy/) describes the
 deployed service's data handling. The frontend acceptance measurements above
 were recorded against that exact SDK artifact. Passing tests and dependency
 audits does not replace an independent security review.

@@ -33,13 +33,13 @@ const BlogPage = () => (
         <h2>Current documentation</h2>
         <ul>
           <li>
-            <Link href='/protocol'>Protocol guide</Link>
+            <Link href='/protocol/'>Protocol guide</Link>
           </li>
           <li>
-            <Link href='/roadmap'>Roadmap and measured results</Link>
+            <Link href='/roadmap/'>Roadmap and measured results</Link>
           </li>
           <li>
-            <Link href='/blog/room-history-and-purge'>
+            <Link href='/blog/room-history-and-purge/'>
               Room recovery and purge · SDK 0.15.1
             </Link>
           </li>

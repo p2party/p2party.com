@@ -28,7 +28,7 @@ const message = (error: unknown) =>
 function NetworkDirectory() {
   return (
     <section className='ex-networks' aria-label='Explore a network'>
-      <Link className='ex-network' href='/explorer/testnet'>
+      <Link className='ex-network' href='/explorer/testnet/'>
         <span className='ex-network-status'>
           <i className='ex-dot' /> Public testnet
         </span>
@@ -43,7 +43,7 @@ function NetworkDirectory() {
           Browse testnet <span aria-hidden='true'>→</span>
         </span>
       </Link>
-      <Link className='ex-network' href='/explorer/mainnet'>
+      <Link className='ex-network' href='/explorer/mainnet/'>
         <span className='ex-network-status'>
           <i className='ex-dot ex-dot-muted' /> Prelaunch
         </span>
@@ -79,11 +79,11 @@ function Mainnet() {
         You can already explore native transfers on Testnet 1 using valueless
         test units.
       </p>
-      <Link className='ex-button' href='/explorer/testnet'>
+      <Link className='ex-button' href='/explorer/testnet/'>
         Explore Testnet 1 <span aria-hidden='true'>→</span>
       </Link>
       <p>
-        <Link className='ex-text-button' href='/whitepaper'>
+        <Link className='ex-text-button' href='/whitepaper/'>
           Read the P2PARTY whitepaper
         </Link>
       </p>
@@ -290,7 +290,7 @@ function ReceiptList({ data, from }: { data: ExplorerOverview; from: string }) {
       {(from || data.olderThan !== null) && (
         <div className='ex-paging'>
           {from && (
-            <Link className='ex-text-button' href='/explorer/testnet'>
+            <Link className='ex-text-button' href='/explorer/testnet/'>
               Latest transfers
             </Link>
           )}
@@ -359,7 +359,7 @@ function Overview({ from, retry }: { from: string; retry: () => void }) {
         <>
           <Failure text={result.message} retry={retry} />
           {from && (
-            <Link className='ex-action' href='/explorer/testnet'>
+            <Link className='ex-action' href='/explorer/testnet/'>
               Return to latest transfers
             </Link>
           )}
@@ -400,7 +400,7 @@ function Testnet() {
             query={query}
             retry={retry}
           />
-          <Link className='ex-back' href='/explorer/testnet'>
+          <Link className='ex-back' href='/explorer/testnet/'>
             ← All transfers
           </Link>
         </>
@@ -464,7 +464,7 @@ export default function Explorer({ page }: { page: Page }) {
             {page === "overview" ? (
               "Explorer"
             ) : (
-              <Link href='/explorer'>Explorer</Link>
+              <Link href='/explorer/'>Explorer</Link>
             )}
             {page !== "overview" && (
               <>
@@ -500,7 +500,7 @@ export default function Explorer({ page }: { page: Page }) {
         {(Object.keys(networks) as Page[]).map((k) => (
           <Link
             key={k}
-            href={networks[k].path}
+            href={`${networks[k].path}/`}
             aria-current={k === page ? "page" : undefined}
           >
             {k === "overview"

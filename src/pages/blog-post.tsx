@@ -29,7 +29,7 @@ const BlogPostPage = () => {
             Browse the series to find the article you need.
           </p>
         </header>
-        <Link href='/blog' className='ex-text-button'>
+        <Link href='/blog/' className='ex-text-button'>
           ← All field notes
         </Link>
       </main>
@@ -42,7 +42,7 @@ const BlogPostPage = () => {
   return (
     <main className='site-reading'>
       <header className='site-reading-header'>
-        <Link href='/blog' className='site-back'>
+        <Link href='/blog/' className='site-back'>
           ← Field notes
         </Link>
         <h1 className='site-title'>{post.title}</h1>
@@ -132,7 +132,7 @@ const BlogPostPage = () => {
               </a>
             </li>
             <li>
-              <a href='/privacy-policy'>Service privacy policy</a>
+              <a href='/privacy-policy/'>Service privacy policy</a>
             </li>
           </ul>
         </aside>

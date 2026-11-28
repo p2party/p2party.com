@@ -105,5 +105,12 @@ for (const route of PRIVATE_ROUTES) ROUTE_META.set(route.path, route);
 
 export const ROUTES = [...ROUTE_META.keys()];
 
+/**
+ * The URL the host answers 200 for. The bucket serves dist/<route>/index.html
+ * at the slashed path and answers the bare one with a redirect, so canonical
+ * URLs, the sitemap and links all name the slashed form.
+ */
+export const servedPath = (route) => (route === "/" ? "/" : `${route}/`);
+
 /** The wallet is a separate first-party document with its own restricted CSP. */
 export const WALLET_ROUTE = "/wallet";
