@@ -7,6 +7,7 @@ import { removeNativeFileCopies } from "../protocol/attachmentOpen";
 import { purgeFailed, purgeSucceeded } from "../protocol/purgeOutcome";
 import { forgetRoomUiState } from "../protocol/roomUiKeys";
 import { forgetAllRoomUiState } from "../protocol/roomUiStorage";
+import { forgetServerNotices } from "../lib/serverNotice";
 
 import type {
   MembershipReceipt,
@@ -26,8 +27,9 @@ export interface PurgeSteps {
  *
  * The library deletes what it stores. The join dialog's per-room flags are
  * this app's own localStorage keys, so no library purge reaches them: a room
- * purge removes that room's, a full purge removes every room's, and an
- * identity purge, which leaves rooms alone, removes none. That step runs
+ * purge removes that room's, a full purge removes every room's and forgets
+ * which servers this browser was told about, and an identity purge, which
+ * leaves rooms alone, removes none. That step runs
  * whether or not the library's step succeeded, as every step of a purge is
  * attempted before anything is reported.
  *
@@ -74,8 +76,10 @@ export const settlePurge = async (
   }
 
   try {
-    if (target === "everything") forgetAllRoomUiState(uiStorage());
-    else if (target === "room" && roomUrl !== undefined)
+    if (target === "everything") {
+      forgetAllRoomUiState(uiStorage());
+      forgetServerNotices(uiStorage());
+    } else if (target === "room" && roomUrl !== undefined)
       forgetRoomUiState(uiStorage(), roomUrl);
   } catch (cause) {
     failures.push(cause);

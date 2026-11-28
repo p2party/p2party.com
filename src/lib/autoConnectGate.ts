@@ -11,6 +11,8 @@ export interface AutoConnectGateInput {
   readonly roomInviteErrorLength: number;
   readonly pinRequired: boolean;
   readonly hasPin: boolean;
+  /** This browser was told what the current signaling server sees. */
+  readonly serverAcknowledged: boolean;
   readonly pressedCancelInConnect: boolean;
   readonly alertIsOpen: boolean;
   readonly isConnected: boolean;
@@ -18,11 +20,24 @@ export interface AutoConnectGateInput {
   readonly attemptedRoomUrl: string | null;
 }
 
+/**
+ * Whether joining needs the visitor first: a PIN room with no PIN in memory,
+ * or a signaling server this browser has not been told about. Anything else
+ * joins without asking, which is what lets the person who just made a room
+ * walk into it without a second "join this room?".
+ */
+export const joinNeedsAnswer = (input: {
+  readonly pinRequired: boolean;
+  readonly hasPin: boolean;
+  readonly serverAcknowledged: boolean;
+}): boolean =>
+  (input.pinRequired && !input.hasPin) || !input.serverAcknowledged;
+
 export const shouldAutoConnect = (input: AutoConnectGateInput): boolean =>
   input.roomUrl !== undefined &&
   input.roomUrl.length > 0 &&
   input.roomInviteErrorLength === 0 &&
-  (!input.pinRequired || input.hasPin) &&
+  !joinNeedsAnswer(input) &&
   !input.pressedCancelInConnect &&
   !input.alertIsOpen &&
   !input.isConnected &&

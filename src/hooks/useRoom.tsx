@@ -25,6 +25,10 @@ import {
   type RoomPolicyV1,
 } from "../protocol/v4";
 import { useRoomInvite } from "./useRoomInvite";
+import {
+  DEFAULT_SIGNALING_URL,
+  SIGNALING_SERVER_KEY,
+} from "../lib/serverNotice";
 
 import type { Message, Room, State } from "p2party";
 
@@ -46,7 +50,6 @@ interface UseRoomOptions {
   subscribeToMessages?: boolean;
 }
 
-export const DEFAULT_SIGNALING_URL = "wss://signaling.p2party.com/ws";
 export const DEFAULT_STUN_URLS = ["stun:stun.p2party.com:3478"];
 const subscribeNever = () => () => undefined;
 const clientSnapshot = () => true;
@@ -61,7 +64,7 @@ export const useRoom = ({
   const [chunks] = useLocalStorage("chunksToSplitMessage", 1);
 
   const [storedSignalingServerUrl, setSignalingServerUrl] = useLocalStorage(
-    "signalingServerUrl",
+    SIGNALING_SERVER_KEY,
     DEFAULT_SIGNALING_URL,
   );
   const [storedStunServerUrls, setStunServerUrls] = useLocalStorage<string[]>(

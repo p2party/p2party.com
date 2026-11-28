@@ -1,17 +1,12 @@
 import { useState } from "react";
 
-import {
-  Alert,
-  AlertActions,
-  AlertDescription,
-  AlertTitle,
-  AlertBody,
-} from "../alert";
-import { Link } from "../link";
+import { Alert, AlertActions, AlertTitle, AlertBody } from "../alert";
 import { Button } from "../button";
 import { Input } from "../input";
+import { ServerNotice } from "./ServerNotice";
 
 import { useRoom } from "../../hooks/useRoom";
+import { useServerNotice } from "../../hooks/useServerNotice";
 import {
   hasTransientRoomPin,
   rememberRoomAccess,
@@ -19,6 +14,7 @@ import {
 import { coverModeSummary, roomPqModeParameterSet } from "../../protocol/v4";
 
 import type { Dispatch, SetStateAction } from "react";
+import type { RoomPolicyV1 } from "p2party";
 
 export interface ConnectAlertProps {
   roomUrl: string;
@@ -26,6 +22,47 @@ export interface ConnectAlertProps {
   setIsOpen: Dispatch<SetStateAction<boolean>>;
   setPressedCancel: Dispatch<SetStateAction<boolean>>;
 }
+
+/** The room's protocol settings, for whoever wants them, folded away. */
+export const JoinDetails = ({ roomPolicy }: { roomPolicy: RoomPolicyV1 }) => (
+  <details className='mt-3 text-xs text-zinc-500 dark:text-zinc-400'>
+    <summary className='cursor-pointer'>Details</summary>
+    <p className='mt-1'>
+      Room policy: hybrid ML-KEM-{roomPqModeParameterSet(roomPolicy.pqMode)} +
+      interactive 3DH, {coverModeSummary(roomPolicy)}
+      {roomPolicy.authMode === "pin" ? ", CPace PIN authentication" : ""}.
+    </p>
+    {roomPolicy.authMode === "pin" && (
+      <p className='mt-1'>CPace verifies the shared PIN without sending it.</p>
+    )}
+  </details>
+);
+
+/**
+ * What the dialog says before its buttons, apart from the dialog: a closed
+ * Headless UI dialog renders nothing on the server, so this is what a test
+ * renders. The notice about the server is there only until this browser has
+ * seen it for that server.
+ */
+export const JoinRoomWords = ({
+  serverUrl,
+  acknowledged,
+  roomPolicy,
+}: {
+  serverUrl: string;
+  acknowledged: boolean;
+  roomPolicy: RoomPolicyV1;
+}) => (
+  <>
+    {!acknowledged && <ServerNotice serverUrl={serverUrl} />}
+    {acknowledged && roomPolicy.authMode === "pin" && (
+      <p className='text-sm text-zinc-700 dark:text-zinc-300'>
+        This room needs the PIN from the person who invited you.
+      </p>
+    )}
+    <JoinDetails roomPolicy={roomPolicy} />
+  </>
+);
 
 const ConnectAlert = ({
   roomUrl,
@@ -36,6 +73,7 @@ const ConnectAlert = ({
   const { connect, signalingServerUrl, roomPolicy } = useRoom({
     subscribeToMessages: false,
   });
+  const { acknowledged, acknowledge } = useServerNotice(signalingServerUrl);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [isConnecting, setIsConnecting] = useState(false);
@@ -55,6 +93,8 @@ const ConnectAlert = ({
     try {
       if (pinBytes) rememberRoomAccess(roomUrl, roomPolicy, pinBytes);
       else if (!pinRequired) rememberRoomAccess(roomUrl, roomPolicy);
+      // Pressing Connect is the answer to the notice above it.
+      acknowledge();
       await connect(roomUrl);
       setPin("");
       setIsOpen(false);
@@ -75,16 +115,8 @@ const ConnectAlert = ({
   return (
     <Alert open={isOpen} onClose={setIsOpen} size='sm' className='lg:ml-64'>
       <AlertTitle>
-        {pinRequired ? "Join PIN-authenticated room" : "Join room"}
+        {acknowledged && pinRequired ? "Enter the room PIN" : "Join this room"}
       </AlertTitle>
-      <AlertDescription className='text-justify text-zinc-950 dark:text-white'>
-        You are about to connect to {signalingServerUrl} to discover peers in
-        the same URL. To establish a WebRTC connection, information about your
-        device's networking capabilities, such as your IP address, need to be
-        relayed to your peers. You can blacklist users or only allow connections
-        from your address book. If you wish to connect to your own signaling
-        server or another STUN/TURN service, click Cancel and go to Settings.
-      </AlertDescription>
       <AlertBody>
         {pinRequired && (
           <div className='mb-4 rounded-xl border border-orange-300/70 bg-orange-50/70 p-3 dark:border-orange-800/70 dark:bg-orange-950/25'>
@@ -109,40 +141,18 @@ const ConnectAlert = ({
               }
               className='mt-2'
             />
-            <p className='mt-2 font-mono text-xs text-zinc-500 dark:text-zinc-400'>
-              CPace verifies the shared PIN without sending it. It is held in
-              memory only and never included in the invitation link.
+            <p className='mt-2 text-xs text-zinc-500 dark:text-zinc-400'>
+              The PIN is checked without being sent, is kept in memory only, and
+              is never part of the invitation link.
             </p>
           </div>
         )}
 
-        <p>
-          Room policy: hybrid ML-KEM-{roomPqModeParameterSet(roomPolicy.pqMode)}{" "}
-          + interactive 3DH, {coverModeSummary(roomPolicy)}
-          {pinRequired ? ", CPace PIN authentication" : ""}.
-        </p>
-
-        <p className='mt-3'>
-          By continuing, you agree to the{" "}
-          <Link
-            href={"/privacy-policy"}
-            target='_blank'
-            rel='noopener noreferrer'
-            className='text-zinc-500 underline'
-          >
-            Privacy Policy
-          </Link>{" "}
-          and the{" "}
-          <Link
-            href={"/terms-of-service"}
-            target='_blank'
-            rel='noopener noreferrer'
-            className='text-zinc-500 underline'
-          >
-            Terms of Service
-          </Link>
-          .
-        </p>
+        <JoinRoomWords
+          serverUrl={signalingServerUrl}
+          acknowledged={acknowledged}
+          roomPolicy={roomPolicy}
+        />
 
         {error && (
           <p

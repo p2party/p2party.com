@@ -23,13 +23,16 @@ import {
  */
 
 export const useConnectDialog = (roomUrl: string | undefined) => {
+  // Neither flag starts set. Whether a room needs the dialog at all is the
+  // layout's question (a PIN it does not have, or a server this browser was
+  // never told about); a room that needs neither is joined without asking.
   const [isOpen, setIsOpen] = useLocalStorage(
     connectDialogOpenKey(roomUrl),
-    true,
+    false,
   );
   const [wasDismissed, setWasDismissed] = useLocalStorage(
     connectDialogDismissedKey(roomUrl),
-    true,
+    false,
   );
 
   /**

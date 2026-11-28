@@ -29,11 +29,13 @@ import type { SendMessageResult, MessageTransferHandle } from "../protocol/v4";
 import type { TrackedTransfer } from "../protocol/delivery";
 
 import { absoluteRoomInviteUrl } from "../protocol/roomAccess";
+import { useJoinRoom } from "../hooks/useJoinRoom";
 
 const CatAvatar = lazy(() => import("../components/avatars/cat"));
 const MessageItem = lazy(() => import("../components/MessageItem"));
 const MessageInput = lazy(() => import("../components/MessageInput"));
 const InvitePanel = lazy(() => import("../components/room/InvitePanel"));
+const NotJoined = lazy(() => import("../components/room/NotJoined"));
 
 const deliveryResultFrom = (error: unknown): SendMessageResult | undefined => {
   if (!error || typeof error !== "object" || !("result" in error))
@@ -79,6 +81,15 @@ const ChatPage = () => {
   // all.
   const hasHandshakeFailure =
     unresolvedHandshakeFailures(handshakeStatusByPeer, peers).length > 0;
+
+  // The visitor pressed Cancel in the join dialog: say so, and offer the way
+  // back in, instead of a badge about the signaling server.
+  const { wasDismissed: declinedToJoin, join } = useJoinRoom();
+  const notJoined =
+    roomUrl !== undefined &&
+    declinedToJoin &&
+    !signalingServerConnectionState.isConnected &&
+    !signalingServerConnectionState.isEstablishingConnection;
 
   const [isDragging, setIsDragging] = useState(false);
   const [dots, setDots] = useState("");
@@ -545,7 +556,7 @@ const ChatPage = () => {
               </div>
             )}
 
-          {!signalingServerConnectionState.isConnected && (
+          {!signalingServerConnectionState.isConnected && !declinedToJoin && (
             <div className='mx-auto flex w-full max-w-xs items-center justify-center py-2'>
               <Badge
                 color='red'
@@ -619,6 +630,12 @@ const ChatPage = () => {
               .map((transfer) => transfer.handle.transferId)}
           />
         </div>
+
+        {notJoined && (
+          <Suspense>
+            <NotJoined onJoin={join} />
+          </Suspense>
+        )}
 
         {inviteUrl.length > 0 && (
           <div className='max-h-[75%] min-h-0 shrink-0 overflow-y-auto overscroll-contain'>

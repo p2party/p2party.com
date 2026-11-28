@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import { advanceAutoConnectAttempt } from "../src/lib/autoConnectGate";
+import {
+  advanceAutoConnectAttempt,
+  joinNeedsAnswer,
+} from "../src/lib/autoConnectGate";
 import type { AutoConnectGateInput } from "../src/lib/autoConnectGate";
 
 const ROOM = "ab".repeat(32);
@@ -10,6 +13,7 @@ const base: AutoConnectGateInput = {
   roomInviteErrorLength: 0,
   pinRequired: false,
   hasPin: false,
+  serverAcknowledged: true,
   pressedCancelInConnect: false,
   alertIsOpen: false,
   isConnected: false,
@@ -103,5 +107,50 @@ describe("room admission and SDK reconnect ownership", () => {
       { pressedCancelInConnect: true },
     ])
       expect(step(null, flags).shouldConnect).toBe(false);
+  });
+
+  test("a server this browser was never told about waits for the visitor", () => {
+    expect(step(null, { serverAcknowledged: false }).shouldConnect).toBe(false);
+    expect(
+      step(null, { serverAcknowledged: false, pinRequired: true, hasPin: true })
+        .shouldConnect,
+    ).toBe(false);
+  });
+});
+
+describe("joining asks only when it must", () => {
+  test("the creator of a room walks in: told about the server, no PIN to ask", () => {
+    expect(
+      joinNeedsAnswer({
+        pinRequired: false,
+        hasPin: false,
+        serverAcknowledged: true,
+      }),
+    ).toBe(false);
+    // A PIN room's creator typed the PIN when making it; it is in memory.
+    expect(
+      joinNeedsAnswer({
+        pinRequired: true,
+        hasPin: true,
+        serverAcknowledged: true,
+      }),
+    ).toBe(false);
+  });
+
+  test("a missing PIN or an unknown server asks", () => {
+    expect(
+      joinNeedsAnswer({
+        pinRequired: true,
+        hasPin: false,
+        serverAcknowledged: true,
+      }),
+    ).toBe(true);
+    expect(
+      joinNeedsAnswer({
+        pinRequired: false,
+        hasPin: false,
+        serverAcknowledged: false,
+      }),
+    ).toBe(true);
   });
 });

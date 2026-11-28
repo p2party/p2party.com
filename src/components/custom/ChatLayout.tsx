@@ -4,9 +4,8 @@ import { Outlet } from "react-router";
 import { localNetwork } from "../../protocol/localNetwork";
 import { SidebarLayout } from "../sidebar-layout";
 
-import { useConnectDialog } from "../../hooks/useConnectDialog";
+import { useJoinRoom } from "../../hooks/useJoinRoom";
 import { useRoom } from "../../hooks/useRoom";
-import { hasTransientRoomPin } from "../../protocol/roomAccess";
 import { advanceAutoConnectAttempt } from "../../lib/autoConnectGate";
 
 import type { PropsWithChildren } from "react";
@@ -24,7 +23,6 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     signalingServerConnectionState,
     connect,
     disconnectFromSignalingServer,
-    roomPolicy,
     roomUrl,
     roomInviteError,
   } = useRoom({ subscribeToMessages: false });
@@ -44,26 +42,28 @@ const ChatLayout: FC<PropsWithChildren> = () => {
   const isConnected = signalingServerConnectionState.isConnected;
   const isEstablishingConnection =
     signalingServerConnectionState.isEstablishingConnection;
-  const pinRequired = roomPolicy.authMode === "pin";
-  const hasPin = roomUrl ? hasTransientRoomPin(roomUrl) : false;
 
   // Shared with the room view, which raises this dialog again after a PIN
   // failure; both flags outlive a reload so an answered question is not
-  // re-asked.
+  // re-asked. The dialog opens only when joining needs an answer: a PIN this
+  // tab does not hold, or a server this browser was never told about.
   const {
     isOpen: alertIsOpen,
     setIsOpen: setAlertIsOpen,
     wasDismissed: pressedCancelInConnect,
     setWasDismissed: setPressedCancelInConnect,
-  } = useConnectDialog(roomUrl);
+    pinRequired,
+    hasPin,
+    serverAcknowledged,
+    needsAnswer,
+  } = useJoinRoom();
   const autoConnectAttemptedRoomRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (
       roomUrl &&
       roomInviteError.length === 0 &&
-      pinRequired &&
-      !hasPin &&
+      needsAnswer &&
       !pressedCancelInConnect &&
       !alertIsOpen
     ) {
@@ -75,6 +75,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
       roomInviteErrorLength: roomInviteError.length,
       pinRequired,
       hasPin,
+      serverAcknowledged,
       pressedCancelInConnect,
       alertIsOpen,
       isConnected,
@@ -97,6 +98,8 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     connect,
     hasPin,
     pinRequired,
+    serverAcknowledged,
+    needsAnswer,
     roomInviteError,
     setAlertIsOpen,
   ]);

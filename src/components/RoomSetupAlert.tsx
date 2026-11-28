@@ -6,8 +6,15 @@ import {
   type SetStateAction,
 } from "react";
 import { useNavigate } from "react-router";
+import { useLocalStorage } from "usehooks-ts";
 
 import p2party from "../protocol/sdk";
+import { ServerNotice } from "./alerts/ServerNotice";
+import { useServerNotice } from "../hooks/useServerNotice";
+import {
+  DEFAULT_SIGNALING_URL,
+  SIGNALING_SERVER_KEY,
+} from "../lib/serverNotice";
 
 import {
   Alert,
@@ -44,6 +51,14 @@ interface RoomSetupAlertProps {
 
 const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
   const navigate = useNavigate();
+  // The dialog opens from pages outside the room's providers, so it reads the
+  // chosen server where Settings writes it rather than through useRoom.
+  const [signalingServerUrl] = useLocalStorage(
+    SIGNALING_SERVER_KEY,
+    DEFAULT_SIGNALING_URL,
+  );
+  // Making the room is the decision; the room it opens does not ask again.
+  const { acknowledged, acknowledge } = useServerNotice(signalingServerUrl);
   const [pinEnabled, setPinEnabled] = useState(false);
   const [pin, setPin] = useState("");
   const [pqMode, setPqMode] = useState<RoomPqMode>("hybrid-mlkem768");
@@ -153,7 +168,9 @@ const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
     let capability: Uint8Array | undefined;
     try {
       capability = p2party.generateRoomCapability();
-      enterRoom(capability, selectedPolicy(), pinBytes);
+      const policy = selectedPolicy();
+      acknowledge();
+      enterRoom(capability, policy, pinBytes);
       setPin("");
       setIsOpen(false);
     } catch (cause) {
@@ -504,6 +521,8 @@ const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
             </Field>
           </div>
         )}
+
+        {!acknowledged && <ServerNotice serverUrl={signalingServerUrl} />}
 
         {error && (
           <p
