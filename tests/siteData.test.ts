@@ -7,6 +7,8 @@ import releases from "../src/content/releases.json";
 import { withReleaseValues } from "../src/lib/releases";
 import { capabilities, STATES } from "../src/lib/status";
 import { ROUTES } from "../scripts/siteRoutes.mjs";
+import guides from "../src/content/guides.json";
+import { GUIDE_PAGES } from "../src/pages/registry";
 
 const root = join(import.meta.dir, "..");
 const read = (...path: string[]) => readFileSync(join(root, ...path));
@@ -110,5 +112,17 @@ describe("status.json is one list of capabilities with a state", () => {
           protocol: "https:",
         });
     }
+  });
+});
+
+describe("the guide list agrees with guides.json", () => {
+  // guides.json drives the prerender, sitemap and descriptions; GUIDE_PAGES
+  // drives the route table. "wallet" is the separate wallet document.
+  test("both name the same guides", () => {
+    expect([...GUIDE_PAGES].sort()).toEqual(
+      Object.keys(guides)
+        .filter((page) => page !== "wallet")
+        .sort(),
+    );
   });
 });

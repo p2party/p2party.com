@@ -5,7 +5,7 @@ import { parse } from "parse5";
 
 import { builtSite, routeFile, serverBundle } from "./support/site";
 import releases from "../src/content/releases.json";
-import { capabilitiesIn } from "../src/lib/status";
+import { capabilitiesIn, STATE_LABELS, STATES } from "../src/lib/status";
 import {
   DIAGRAM_DIRECTORY,
   diagrams,
@@ -681,4 +681,60 @@ describe("the landing page says what p2party is before anything else", () => {
       `This site runs SDK ${releases.sdk.version} and signaling server ${releases.signaling.server}.`,
     );
   });
+});
+
+describe("guides read versions and states from one place", () => {
+  const visibleText = (route: string) =>
+    text(
+      elements(parse(site.read(routeFile(route))) as unknown as Element).find(
+        (element) => element.tagName === "main",
+      )!,
+    ).replace(/\s+/gu, " ");
+
+  test.each(PAGES)("%s has no unfilled {{value}}", (route) => {
+    expect({ route, braces: visibleText(route).includes("{{") }).toEqual({
+      route,
+      braces: false,
+    });
+  });
+
+  test("the roadmap lists every capability under its state", () => {
+    const document = parse(
+      site.read(routeFile("/roadmap")),
+    ) as unknown as Element;
+    const listed = STATES.map((state) => {
+      const section = elements(document).find(
+        (element) =>
+          element.tagName === "section" &&
+          attribute(element, "aria-label") === STATE_LABELS[state],
+      );
+      return elements(section ?? { nodeName: "#none" })
+        .filter((element) => element.tagName === "strong")
+        .map((element) => text(element).replace(/\.$/u, ""));
+    });
+    expect(listed).toEqual(
+      STATES.map((state) => capabilitiesIn(state).map(({ title }) => title)),
+    );
+  });
+
+  test("the roadmap says it is direction, not a schedule", () => {
+    expect(visibleText("/roadmap")).toContain(
+      "Direction, not a schedule: nothing here is promised by a date.",
+    );
+  });
+
+  test.each(["/roadmap", "/protocol"])(
+    "%s states the current release",
+    (route) => {
+      const body = visibleText(route).toLowerCase();
+      expect(body).toContain(`sdk ${releases.sdk.version}`);
+      expect(body).toContain(`signaling server ${releases.signaling.server}`);
+      expect(body).toContain(
+        `signaling v${String(releases.signaling.protocol)}`,
+      );
+      expect(body).toContain(
+        `peer protocol v${String(releases.sdk.messageProtocol)}`,
+      );
+    },
+  );
 });

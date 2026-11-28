@@ -13,6 +13,20 @@ import type { ComponentType, ReactNode } from "react";
  * the server's markup away and render the fallback. That last case is the
  * whole point of prerendering, so it is the one that must not be got wrong.
  */
+/**
+ * The Markdown guides, each at /<name>/ and described in
+ * src/content/guides.json. The route table and pagesForPath both read this
+ * list; scripts/siteRoutes.mjs reads guides.json, and a test checks the two
+ * name the same pages.
+ */
+export const GUIDE_PAGES = [
+  "protocol",
+  "roadmap",
+  "whitepaper",
+  "wallet/help",
+] as const;
+export type GuidePage = (typeof GUIDE_PAGES)[number];
+
 export interface RoutePages {
   Home: ComponentType;
   Rooms: ComponentType;
@@ -20,9 +34,7 @@ export interface RoutePages {
   TOS: ComponentType;
   Privacy: ComponentType;
   SessionLab: ComponentType;
-  Guide: ComponentType<{
-    page: "protocol" | "roadmap" | "whitepaper" | "wallet/help";
-  }>;
+  Guide: ComponentType<{ page: GuidePage }>;
   Explorer: ComponentType<{ page: "overview" | "testnet" | "mainnet" }>;
   Blog: ComponentType;
   BlogPost: ComponentType;
@@ -89,10 +101,7 @@ export const pagesForPath = (rawPathname: string): PageKey[] => {
   const pathname = routeOf(rawPathname);
   if (pathname === "/" || pathname === "") return ["Home"];
   if (pathname.startsWith("/blog/")) return ["BlogPost"];
-  if (
-    ["/protocol", "/roadmap", "/whitepaper", "/wallet/help"].includes(pathname)
-  )
-    return ["Guide"];
+  if (GUIDE_PAGES.some((page) => pathname === `/${page}`)) return ["Guide"];
   if (
     ["/explorer", "/explorer/testnet", "/explorer/mainnet"].includes(pathname)
   )

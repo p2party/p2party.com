@@ -1,6 +1,12 @@
+## Where each part stands
+
+Each capability below links to what shows it.
+
+{{part:status}}
+
 ## Available on the public service
 
-The web client uses SDK **0.15.2**, signaling server **0.2.4** with protocol **v5**, and encrypted peer protocol **v4**. Emscripten 7.0.1 reproduced the previous release’s cryptography WebAssembly module byte for byte. The browser repairs missing peer connections after a signaling outage and reports which room leaves the server acknowledged during a purge. Direct and forced-relay browser transfers both passed on the public service. [SDK release](https://github.com/p2party/p2party-js/releases/tag/v0.15.2) · [Room recovery](/blog/room-history-and-purge/) · [Protocol guide](/protocol/)
+The web client uses SDK **{{sdk.version}}**, signaling server **{{signaling.server}}** with signaling **v{{signaling.protocol}}**, and encrypted peer protocol **v{{sdk.messageProtocol}}**. Emscripten 7.0.1 reproduced the previous release’s cryptography WebAssembly module byte for byte. The browser repairs missing peer connections after a signaling outage and reports which room leaves the server acknowledged during a purge. Direct and forced-relay browser transfers both passed on the public service. [SDK release]({{sdk.release}}) · [Room recovery](/blog/room-history-and-purge/) · [Protocol guide](/protocol/)
 
 **P2Party Testnet 1** has a single public validator and RPC. Its first three receipts record a grant and two spends of the same valueless unit through ethers and viem. Anyone can read them from the public endpoint. Replicas can check the genesis fingerprint against a trusted value before replay. [Verify the receipts and balances](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md#verify-the-first-public-transfers)
 
@@ -21,6 +27,8 @@ The web client uses SDK **0.15.2**, signaling server **0.2.4** with protocol **v
 **Wallet recovery.** A replacement browser restored both Testnet 1 spending suites from an encrypted recovery file and separate recovery code, then signed and verified a disposable transfer offline. The restored wallet totals its unspent units at a known height and can refresh from public history. A public watch link carries only a read handle. [Bring a wallet to another browser](/wallet/)
 
 ## Next milestones
+
+Direction, not a schedule: nothing here is promised by a date. [SDK roadmap](https://github.com/p2party/p2party-js/blob/master/ROADMAP.md)
 
 1. **Measure room behavior across networks.** Repeat the timing comparison with more browsers, independent stores and realistic network delay. Measure cover traffic and recovery across networks. The two-store schedule remains experimental.
 2. **Bring up a separately operated replica.** A second administrator needs to control its host and signing key, pin the genesis and operator policy, and compare the history against the public operator at a common height. Then exercise the ordering protocol with a four-operator committee under independent custody, including network partitions and retrieval after restart.

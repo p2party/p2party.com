@@ -1,17 +1,45 @@
-import { useEffect } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
 import { ArticleContents } from "../components/ArticleContents";
 import { WalletGuide } from "./wallet";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { walletDocumentHref } from "../lib/walletRestore";
+import { withReleaseValues } from "../lib/releases";
 
 import { ProtocolWalkthrough } from "../components/protocol-walkthrough/Walkthrough";
+import { CapabilityList } from "../components/guide/CapabilityList";
 import guides from "../content/guides.json";
 import protocol from "../content/protocol.md?raw";
 import roadmap from "../content/roadmap.md?raw";
 
 import whitepaper from "../content/whitepaper.md?raw";
+import type { GuidePage } from "./registry";
 
-const articles = { protocol, roadmap, whitepaper };
+type ArticlePage = Exclude<GuidePage, "wallet/help">;
+
+const articles: Record<ArticlePage, string> = { protocol, roadmap, whitepaper };
+
+/**
+ * What a guide can place on a line of its own as {{part:name}}: content that
+ * comes from data rather than from the guide's own text.
+ */
+const parts: Record<string, ReactNode> = {
+  status: <CapabilityList />,
+};
+
+/**
+ * The guide's Markdown, with release values filled in, cut into text and the
+ * parts between it. An unknown part fails the build like an unknown value.
+ */
+const pieces = (markdown: string) =>
+  withReleaseValues(markdown)
+    .split(/^\{\{part:([a-z-]+)\}\}$/mu)
+    .map((piece, index) => {
+      if (index % 2 === 0) return { markdown: piece };
+      if (!(piece in parts))
+        throw new Error(`Unknown guide part {{part:${piece}}}`);
+      return { part: parts[piece] };
+    });
 
 const MONTHS = [
   "January",
@@ -37,7 +65,7 @@ const longDate = (isoDate: string) => {
   return `${day} ${MONTHS[month - 1]} ${year}`;
 };
 
-const Guide = ({ page }: { page: Exclude<keyof typeof guides, "wallet"> }) => {
+const Guide = ({ page }: { page: GuidePage }) => {
   const { title, description } = guides[page];
   useEffect(() => {
     const previous = document.title;
@@ -75,18 +103,26 @@ const Guide = ({ page }: { page: Exclude<keyof typeof guides, "wallet"> }) => {
         <ArticleContents sections={sections} />
         <div className='site-article-column'>
           <article className='site-paper blog-prose'>
-            <ReactMarkdown
-              urlTransform={(url) =>
-                walletDocumentHref(defaultUrlTransform(url))
-              }
-              components={{
-                h2: ({ children }) => (
-                  <h2 id={anchor(String(children))}>{children}</h2>
-                ),
-              }}
-            >
-              {articles[page]}
-            </ReactMarkdown>
+            {pieces(articles[page]).map((piece, index) =>
+              "part" in piece ? (
+                <Fragment key={index}>{piece.part}</Fragment>
+              ) : (
+                <ReactMarkdown
+                  key={index}
+                  remarkPlugins={[remarkGfm]}
+                  urlTransform={(url) =>
+                    walletDocumentHref(defaultUrlTransform(url))
+                  }
+                  components={{
+                    h2: ({ children }) => (
+                      <h2 id={anchor(String(children))}>{children}</h2>
+                    ),
+                  }}
+                >
+                  {piece.markdown}
+                </ReactMarkdown>
+              ),
+            )}
           </article>
         </div>
       </div>
