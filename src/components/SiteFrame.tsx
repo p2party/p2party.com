@@ -13,6 +13,10 @@ const sections = [
   ["Rooms", "/rooms/"],
 ] as const;
 
+// Pages a visitor looks for at the foot of a site: how to build with it,
+// what changed, who runs it and how to report a problem.
+const more = [["Developers", "/developers/"]] as const;
+
 const licences = [
   [
     "Website",
@@ -99,6 +103,15 @@ export function SiteFrame() {
             >
               Field notes
             </Link>
+            {more.map(([label, href]) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={path + "/" === href ? "page" : undefined}
+              >
+                {label}
+              </Link>
+            ))}
             <Link
               href='/session-lab/'
               aria-current={path === "/session-lab" ? "page" : undefined}

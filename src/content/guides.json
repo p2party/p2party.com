@@ -14,6 +14,11 @@
     "description": "How a payer can buy a route through several relays, how validators agree on transfer order, and what a wallet can prove. A draft for review before mainnet.",
     "updated": "2026-11-27"
   },
+  "developers": {
+    "title": "Developers",
+    "description": "Install the p2party SDK from its release archive or the CDN, run a two-browser example, and see which versions work together.",
+    "updated": "2026-11-28"
+  },
   "wallet": {
     "title": "P2PARTY wallet",
     "description": "Restore your P2PARTY wallet with its backup file and recovery code, or create your first wallet for Testnet 1. The test units have no monetary value."

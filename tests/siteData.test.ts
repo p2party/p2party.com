@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,6 +8,7 @@ import releases from "../src/content/releases.json";
 import { withReleaseValues } from "../src/lib/releases";
 import { capabilities, STATES } from "../src/lib/status";
 import { ROUTES } from "../scripts/siteRoutes.mjs";
+import sdkSizes from "../src/content/sdk-sizes.json";
 import guides from "../src/content/guides.json";
 import { GUIDE_PAGES } from "../src/pages/registry";
 
@@ -124,5 +126,21 @@ describe("the guide list agrees with guides.json", () => {
         .filter((page) => page !== "wallet")
         .sort(),
     );
+  });
+});
+
+describe("the SDK sizes on /developers/ are measured", () => {
+  // Run under node, as the build is: gzip output differs between zlib builds,
+  // so the compressed sizes are those Node's zlib produces.
+  test("sdk-sizes.json is what scripts/sdkSizes.mjs measures now", () => {
+    const check = spawnSync("node", ["scripts/sdkSizes.mjs", "--check"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    expect({ status: check.status, stderr: check.stderr }).toEqual({
+      status: 0,
+      stderr: "",
+    });
+    expect(sdkSizes.version).toBe(releases.sdk.version);
   });
 });

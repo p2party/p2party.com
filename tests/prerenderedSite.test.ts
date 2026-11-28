@@ -738,3 +738,128 @@ describe("guides read versions and states from one place", () => {
     },
   );
 });
+
+/** Every route reachable from the landing page within `clicks` links. */
+const reachable = (clicks: number) => {
+  const seen = new Set<string>(["/"]);
+  let frontier = ["/"];
+  for (let step = 0; step < clicks; step += 1) {
+    const next: string[] = [];
+    for (const route of frontier) {
+      if (!site.html.has(routeFile(route))) continue;
+      const document = parse(site.read(routeFile(route))) as unknown as Element;
+      for (const anchor of elements(document)) {
+        const href = anchor.tagName === "a" ? attribute(anchor, "href") : null;
+        if (!href) continue;
+        const url = new URL(href, ORIGIN + served(route));
+        if (url.origin !== ORIGIN) continue;
+        const target = routeOf(url.pathname);
+        if (ROUTE_SET.has(target) && !seen.has(target)) {
+          seen.add(target);
+          next.push(target);
+        }
+      }
+    }
+    frontier = next;
+  }
+  return seen;
+};
+
+const NEW_PAGES = ["/developers"];
+
+describe("each new page is a guide a visitor can find", () => {
+  test.each(NEW_PAGES)(
+    "%s is at most two clicks from the landing page",
+    (route) => {
+      expect(reachable(2).has(route)).toBe(true);
+    },
+  );
+
+  test.each(NEW_PAGES)(
+    "%s is in the sitemap at its slashed address",
+    (route) => {
+      expect(site.read("sitemap.xml")).toContain(
+        `<loc>${ORIGIN}${route}/</loc>`,
+      );
+    },
+  );
+});
+
+describe("/developers/ shows what works today", () => {
+  const html = site.read(routeFile("/developers"));
+  const document = parse(html) as unknown as Element;
+  const all = elements(document);
+  const codeBlocks = all
+    .filter((element) => element.tagName === "code")
+    .map((element) => text(element));
+  const example = readFileSync(
+    join(
+      import.meta.dir,
+      "..",
+      "src",
+      "content",
+      "developers",
+      "two-browsers.html",
+    ),
+    "utf8",
+  );
+
+  test("both install routes, from releases.json", () => {
+    expect(codeBlocks).toContain(`npm install ${releases.sdk.tarball}\n`);
+    const cdn = codeBlocks.find((code) => code.includes(releases.sdk.cdn));
+    expect(cdn).toContain(`integrity="${releases.sdk.integrity}"`);
+  });
+
+  test("the example on the page is the file the check runs", () => {
+    expect(codeBlocks).toContain(example.trimEnd());
+    expect(example.split("\n").filter(Boolean).length).toBeLessThanOrEqual(20);
+    expect(example).toContain(`src="${releases.sdk.cdn}"`);
+    expect(example).toContain(`integrity="${releases.sdk.integrity}"`);
+  });
+
+  test("the registry warning names no version it has not read", () => {
+    const body = text(all.find((element) => element.tagName === "main")!);
+    expect(body).toContain("The registry version may lag behind this release");
+    expect(body).not.toContain("registry's latest p2party is");
+    expect(
+      all.some(
+        (element) =>
+          element.tagName === "p" && attribute(element, "role") === "status",
+      ),
+    ).toBe(true);
+  });
+
+  test("the version table is releases.json's", () => {
+    const rows = all
+      .filter((element) => element.tagName === "tbody")[0]
+      .childNodes!.filter((row) => row.tagName === "tr")
+      .map((row) =>
+        row.childNodes!.filter((cell) => cell.tagName === "td").map(text),
+      );
+    expect(rows).toEqual(
+      releases.compatibility.map((row) => [
+        row.sdk[0] === row.sdk[1]
+          ? row.sdk[0]
+          : `${row.sdk[0]} to ${row.sdk[1]}`,
+        `v${String(row.messageProtocol)}`,
+        `v${String(row.signalingProtocol)}`,
+        row.server[0] === row.server[1]
+          ? row.server[0]
+          : `${row.server[0]} to ${row.server[1]}`,
+      ]),
+    );
+  });
+
+  test("it links the getting-started guide, the API source and the licence", () => {
+    const hrefs = all
+      .filter((element) => element.tagName === "a")
+      .map((element) => attribute(element, "href"));
+    for (const href of [
+      "https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md",
+      "https://github.com/p2party/p2party-js/blob/master/src/index.ts",
+      "https://github.com/p2party/p2party-js/blob/master/LICENSE.md",
+      releases.sdk.release,
+    ])
+      expect(hrefs).toContain(href);
+  });
+});

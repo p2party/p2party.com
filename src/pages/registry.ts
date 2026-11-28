@@ -23,6 +23,7 @@ export const GUIDE_PAGES = [
   "protocol",
   "roadmap",
   "whitepaper",
+  "developers",
   "wallet/help",
 ] as const;
 export type GuidePage = (typeof GUIDE_PAGES)[number];

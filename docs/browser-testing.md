@@ -28,6 +28,7 @@ local host candidates.
 | `pending-transfers-live.mjs` | Real partial transfer, sender reload, automatic/manual retries, room navigation, and durable cancellation                                                 |
 | `room-hydration.mjs`         | Saved signaling/STUN preferences, navigation, and hydration without an unrequested connection                                                             |
 | `csp-hydration.mjs`          | All prerendered pages hydrate with strict CSP, without inline scripts or production requests                                                              |
+| `developers-example.mjs`     | The `/developers/` two-browser example, exactly as the page shows it, exchanges a message through a local signaling server                                |
 | `room-qr.mjs`                | Three-engine QR rendering, blocked canvas extraction, permission recovery without reload, PNG downloads and async cancellation                            |
 | `dialog-layout.mjs`          | Seven widths plus landscape: scrollable dialogs, keyboard overlays/panning, reachable actions, nine room/identity/contact dialogs, nested menus and focus |
 | `chat-scroll.mjs`            | Seven widths plus landscape: visible messages, reader anchors, async bubble growth, room/channel changes, drafts, keyboard geometry and pending transfers |
@@ -35,6 +36,10 @@ local host candidates.
 | `correlation-check.mjs`      | Packet-size classes near transfer completion on loopback                                                                                                  |
 
 For a running local signaling server:
+
+```bash
+SIGNALING_URL=ws://127.0.0.1:5841/ws node e2e/developers-example.mjs
+```
 
 ```bash
 APP_URL=http://127.0.0.1:5840 \

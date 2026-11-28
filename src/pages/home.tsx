@@ -284,15 +284,17 @@ const HomePage = () => {
               </Button>
             </div>
             <div className='-mx-2 flex flex-wrap items-center justify-center gap-x-2 font-mono text-sm md:justify-start'>
-              {["Protocol", "Roadmap", "Explorer"].map((label) => (
-                <Link
-                  key={label}
-                  href={`/${label.toLowerCase()}/`}
-                  className='rounded px-2 py-2.5 font-semibold text-zinc-600 hover:text-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:text-zinc-400 dark:hover:text-orange-300'
-                >
-                  {label}
-                </Link>
-              ))}
+              {["Protocol", "Roadmap", "Explorer", "Developers"].map(
+                (label) => (
+                  <Link
+                    key={label}
+                    href={`/${label.toLowerCase()}/`}
+                    className='rounded px-2 py-2.5 font-semibold text-zinc-600 hover:text-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:text-zinc-400 dark:hover:text-orange-300'
+                  >
+                    {label}
+                  </Link>
+                ),
+              )}
               <Link
                 href='https://github.com/p2party/p2party-js'
                 target='_blank'

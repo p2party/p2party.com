@@ -8,6 +8,11 @@ import { withReleaseValues } from "../lib/releases";
 
 import { ProtocolWalkthrough } from "../components/protocol-walkthrough/Walkthrough";
 import { CapabilityList } from "../components/guide/CapabilityList";
+import { RegistryCheck } from "../components/guide/RegistryCheck";
+import { SdkSizes } from "../components/guide/SdkSizes";
+import { TwoBrowserExample } from "../components/guide/TwoBrowserExample";
+import { VersionTable } from "../components/guide/VersionTable";
+import developers from "../content/developers.md?raw";
 import guides from "../content/guides.json";
 import protocol from "../content/protocol.md?raw";
 import roadmap from "../content/roadmap.md?raw";
@@ -17,7 +22,12 @@ import type { GuidePage } from "./registry";
 
 type ArticlePage = Exclude<GuidePage, "wallet/help">;
 
-const articles: Record<ArticlePage, string> = { protocol, roadmap, whitepaper };
+const articles: Record<ArticlePage, string> = {
+  protocol,
+  roadmap,
+  whitepaper,
+  developers,
+};
 
 /**
  * What a guide can place on a line of its own as {{part:name}}: content that
@@ -25,6 +35,11 @@ const articles: Record<ArticlePage, string> = { protocol, roadmap, whitepaper };
  */
 const parts: Record<string, ReactNode> = {
   status: <CapabilityList />,
+  "status-rooms": <CapabilityList topics={["rooms"]} />,
+  "registry-check": <RegistryCheck />,
+  example: <TwoBrowserExample />,
+  versions: <VersionTable />,
+  sizes: <SdkSizes />,
 };
 
 /**

@@ -1,0 +1,59 @@
+## Install
+
+There are two ways to install SDK {{sdk.version}} today.
+
+**From the release archive**, for an app you build with a bundler:
+
+```sh
+npm install {{sdk.tarball}}
+```
+
+The release page also lists the archive’s SHA-256 checksum, so you can check a downloaded copy before installing it. [Release {{sdk.version}}]({{sdk.release}})
+
+**From the CDN**, with no build step:
+
+```html
+<script
+  src="{{sdk.cdn}}"
+  integrity="{{sdk.integrity}}"
+  crossorigin="anonymous"
+></script>
+```
+
+The `integrity` value is a hash of this release’s file. The browser refuses to run the script if the bytes it receives are different. The script then fetches its cryptography module from the same versioned address and checks it against a hash built into the script. [How the CDN files are checked](https://github.com/p2party/p2party-js#no-build-step-a-script-tag-and-the-cdn)
+
+{{part:registry-check}}
+
+## Send a message between two browsers
+
+The file below is the whole example. Open it in one browser: its address gains a room invitation after the `#`. Open that full address in a second browser. Each browser then shows the other’s “hello”.
+
+Our automated check opens this exact file in two separate headless Chromium browsers, against a signaling server running on the same machine, and passes when each browser receives the other’s message. The signaling server introduces browsers to each other; it does not carry their messages. Without `?server=`, the example uses ours. [The check](https://github.com/p2party/p2party.com/blob/master/e2e/developers-example.mjs)
+
+{{part:example}}
+
+## Documentation
+
+- [Getting started](https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md): the SDK’s browser tutorial, from joining a room to sending, cancelling and reading messages.
+- API reference: the SDK has no separate reference document yet. Each function is documented where it is declared, starting from [src/index.ts](https://github.com/p2party/p2party-js/blob/master/src/index.ts). The cryptography-only API, without WebRTC or browser storage, is described in the [store-free session API](https://github.com/p2party/p2party-js/blob/master/docs/session-api.md).
+- [Security boundary](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md): what the protocol protects, what observers still learn, and what is not yet a guarantee.
+
+## Versions
+
+The SDK, the messages between browsers and the signaling service each have their own version number. Two browsers talk only if they use the same message protocol, and a browser joins a room only through a server that speaks its signaling protocol. Neither side negotiates or falls back to an older version. This site runs SDK {{sdk.version}} with signaling server {{signaling.server}}.
+
+{{part:versions}}
+
+## What works today
+
+{{part:status-rooms}}
+
+## Sizes
+
+Measured from the {{sdk.version}} release archive this site is built with. A page that uses the CDN script downloads the bundle and the cryptography module.
+
+{{part:sizes}}
+
+## Licence
+
+The SDK is released under the [Apache License 2.0](https://github.com/p2party/p2party-js/blob/master/LICENSE.md).

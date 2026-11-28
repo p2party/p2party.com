@@ -14,6 +14,8 @@ const manifest = JSON.parse(
 );
 const policy =
   "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'";
+// The Markdown guides; each lists its sections under "On this page".
+const guides = ["/protocol/", "/roadmap/", "/whitepaper/", "/developers/"];
 const routes = [
   "/",
   "/privacy-policy/",
@@ -24,6 +26,7 @@ const routes = [
   "/explorer/",
   "/explorer/mainnet/",
   "/whitepaper/",
+  "/developers/",
   "/wallet/",
   "/wallet/help/",
   "/blog/",
@@ -125,6 +128,8 @@ try {
       if (["/protocol/", "/whitepaper/", "/roadmap/"].includes(pathname)) {
         const current = header.locator('a[aria-current="page"]');
         assert.equal(await current.getAttribute("href"), pathname);
+      }
+      if (guides.includes(pathname)) {
         const sections = page.getByRole("navigation", {
           name: "On this page",
           exact: true,
