@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import p2party from "../../protocol/sdk";
+import { displayFileName } from "../../lib/fileName";
 import type { PendingMessage } from "p2party";
 
 interface PendingTransfersProps {
@@ -156,7 +157,9 @@ export default function PendingTransfers({
             >
               <div className='min-w-0'>
                 <p className='truncate font-medium'>
-                  {message.filename || "Message"}
+                  {message.filename
+                    ? displayFileName(message.filename)
+                    : "Message"}
                 </p>
                 <p className='text-xs text-zinc-600 dark:text-zinc-300'>
                   {message.phase === "staging"
@@ -180,7 +183,7 @@ export default function PendingTransfers({
                   )
                 }
                 className='shrink-0 underline disabled:opacity-50'
-                aria-label={`Cancel pending ${message.filename || "message"}`}
+                aria-label={`Cancel pending ${message.filename ? displayFileName(message.filename) : "message"}`}
               >
                 {cancellingMessage ? "Cancelling…" : "Cancel"}
               </button>

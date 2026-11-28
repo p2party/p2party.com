@@ -11,6 +11,7 @@ import { Button } from "../button";
 
 import { useRoom } from "../../hooks/useRoom";
 import { coverModeSummary, roomPqModeParameterSet } from "../../protocol/v4";
+import { displayFileName } from "../../lib/fileName";
 
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
@@ -209,7 +210,7 @@ const DiagnosticsAlert = ({ isOpen, setIsOpen }: DiagnosticsAlertProps) => {
               .map((message) => (
                 <Row
                   key={`${message.sha512Hex}-${String(message.timestamp)}`}
-                  label={`${message.filename.slice(0, 24)} · ${String(Math.round((message.savedSize / Math.max(1, message.totalSize)) * 100))}%`}
+                  label={`${[...displayFileName(message.filename)].slice(0, 24).join("")} · ${String(Math.round((message.savedSize / Math.max(1, message.totalSize)) * 100))}%`}
                   value={
                     message.chunksReceivedTotal !== undefined
                       ? `${String(message.chunksReceivedReal ?? 0)}/${String(message.chunksReceivedTotal)} real · ${String(message.retransmits ?? 0)} retx`

@@ -10,6 +10,7 @@ import { immediateRoomPolicy } from "../../protocol/v4";
 
 import type { FC } from "react";
 import { roomPreview, type LastMessageRead } from "../../lib/roomPreview";
+import { displayFileName } from "../../lib/fileName";
 
 import type { RoomStats, UniqueRoom } from "p2party";
 
@@ -132,7 +133,7 @@ const RoomListItem: FC<UniqueRoom> = (room) => {
         ? lastMessage.read
         : undefined,
     textCategory: p2party.MessageCategory.Text,
-    fileName: (name) => name,
+    fileName: displayFileName,
   });
 
   // A retired-protocol room has no reachable invite, so it is a record rather

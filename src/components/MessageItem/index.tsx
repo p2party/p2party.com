@@ -6,6 +6,7 @@ import p2party from "../../protocol/sdk";
 import { DeliveryCaption } from "../custom/MessageBubble";
 import { formatBytes, formatBytesLike } from "../../utils/formatBytes";
 import { summariseDelivery } from "../../protocol/delivery";
+import { displayFileName } from "../../lib/fileName";
 
 import MessageSenderDropdown from "./MessageSenderDropdown";
 import MessageDropdown from "./MessageDropdown";
@@ -112,7 +113,7 @@ const MessageItem: FC<MessageItemProps> = ({
           setState((prevState) => ({
             ...prevState,
             msg: nextMsg,
-            msgFilename: m.filename,
+            msgFilename: displayFileName(m.filename),
             msgCategory: m.category,
             msgExtension: m.extension,
             msgPercentage: percentage,
@@ -131,7 +132,7 @@ const MessageItem: FC<MessageItemProps> = ({
             ...prevState,
             msg: nextMsg,
             msgSize: m.size,
-            msgFilename: m.filename,
+            msgFilename: displayFileName(m.filename),
             msgCategory: m.category,
             msgExtension: m.extension,
             msgPercentage: 100,
@@ -141,7 +142,7 @@ const MessageItem: FC<MessageItemProps> = ({
             ...prevState,
             msg: nextMsg,
             msgSize: m.size,
-            msgFilename: m.filename,
+            msgFilename: displayFileName(m.filename),
             msgCategory: m.category,
             msgExtension: m.extension,
             msgPercentage: m.percentage,
@@ -150,7 +151,7 @@ const MessageItem: FC<MessageItemProps> = ({
           setState((prevState) => ({
             ...prevState,
             msgSize: m.size,
-            msgFilename: m.filename,
+            msgFilename: displayFileName(m.filename),
             msgCategory: m.category,
             msgExtension: m.extension,
             msgPercentage: m.percentage,
