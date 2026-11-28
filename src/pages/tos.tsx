@@ -15,7 +15,7 @@ const Ul = ({ children }: { children: React.ReactNode }) => (
 
 const TOSPage = () => {
   return (
-    <LegalDocument title='Terms of Service'>
+    <LegalDocument title='Terms of Service' updated='2026-11-28'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Agreement to Terms</SectionHeading>
@@ -82,7 +82,15 @@ const TOSPage = () => {
           </li>
           <li>
             Attempt to probe, scan, or test the vulnerability of the Service or
-            circumvent any security measures.
+            circumvent any security measures, except good-faith security
+            research that follows our{" "}
+            <Link
+              href='/security/'
+              className='text-orange-600 underline dark:text-orange-400'
+            >
+              security policy
+            </Link>
+            .
           </li>
           <li>
             Interfere with, overload, or impair the normal operation of the

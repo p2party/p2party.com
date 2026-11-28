@@ -15,7 +15,13 @@ const manifest = JSON.parse(
 const policy =
   "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'";
 // The Markdown guides; each lists its sections under "On this page".
-const guides = ["/protocol/", "/roadmap/", "/whitepaper/", "/developers/"];
+const guides = [
+  "/protocol/",
+  "/roadmap/",
+  "/whitepaper/",
+  "/developers/",
+  "/security/",
+];
 const routes = [
   "/",
   "/privacy-policy/",
@@ -27,6 +33,7 @@ const routes = [
   "/explorer/mainnet/",
   "/whitepaper/",
   "/developers/",
+  "/security/",
   "/wallet/",
   "/wallet/help/",
   "/blog/",

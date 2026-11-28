@@ -15,7 +15,10 @@ const sections = [
 
 // Pages a visitor looks for at the foot of a site: how to build with it,
 // what changed, who runs it and how to report a problem.
-const more = [["Developers", "/developers/"]] as const;
+const more = [
+  ["Developers", "/developers/"],
+  ["Security", "/security/"],
+] as const;
 
 const licences = [
   [

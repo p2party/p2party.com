@@ -765,7 +765,7 @@ const reachable = (clicks: number) => {
   return seen;
 };
 
-const NEW_PAGES = ["/developers"];
+const NEW_PAGES = ["/developers", "/security"];
 
 describe("each new page is a guide a visitor can find", () => {
   test.each(NEW_PAGES)(
@@ -861,5 +861,89 @@ describe("/developers/ shows what works today", () => {
       releases.sdk.release,
     ])
       expect(hrefs).toContain(href);
+  });
+});
+
+describe("/security/ says how to report and what is protected", () => {
+  const document = parse(
+    site.read(routeFile("/security")),
+  ) as unknown as Element;
+  const all = elements(document);
+  const main = all.find((element) => element.tagName === "main")!;
+  const body = text(main).replace(/\s+/gu, " ");
+
+  test("reports go where the SDK's SECURITY.md sends them", () => {
+    const sdkPolicy = readFileSync(
+      join(import.meta.dir, "..", "node_modules", "p2party", "package.json"),
+      "utf8",
+    );
+    // The SDK names its security contact as the package's author address.
+    expect(sdkPolicy).toContain('"email": "security@p2party.com"');
+    expect(
+      all.some(
+        (element) =>
+          element.tagName === "a" &&
+          attribute(element, "href") === "mailto:security@p2party.com",
+      ),
+    ).toBe(true);
+    expect(body).toContain("Please do not open a public issue");
+  });
+
+  test("it states the audit status in those words", () => {
+    expect(body).toContain("No independent audit has been completed.");
+  });
+
+  test("one threat-model table with the agreed rows", () => {
+    const tables = all.filter((element) => element.tagName === "table");
+    expect(tables.length).toBe(1);
+    const rows = elements(tables[0])
+      .filter((element) => element.tagName === "tr")
+      .slice(1)
+      .map((row) => {
+        const cells = (row.childNodes ?? []).filter(
+          (cell) => cell.tagName === "td",
+        );
+        return {
+          what: text(cells[0]),
+          protection: text(cells[1]),
+          links: elements(row)
+            .filter((element) => element.tagName === "a")
+            .map((element) => attribute(element, "href")),
+        };
+      });
+    expect(rows.map(({ what }) => what)).toEqual([
+      "Message and file content",
+      "Who is in a room with whom",
+      "IP addresses",
+      "Timing and sizes",
+      "A compromised device or browser",
+      "A quantum computer later: message content",
+      "A quantum computer later: who you are talking to",
+      "The signaling operator",
+      "The relay (TURN) operator",
+      "A room member",
+    ]);
+    for (const row of rows) {
+      expect(["Protected", "Partly", "Not protected"]).toContain(
+        row.protection,
+      );
+      expect({
+        what: row.what,
+        linked: row.links.some((href) =>
+          /^\/(protocol|privacy-policy)\/#/u.test(href ?? ""),
+        ),
+      }).toEqual({ what: row.what, linked: true });
+    }
+  });
+
+  test("the Terms no longer forbid the research the page invites", () => {
+    const terms = text(
+      elements(
+        parse(site.read(routeFile("/terms-of-service"))) as unknown as Element,
+      ).find((element) => element.tagName === "main")!,
+    ).replace(/\s+/gu, " ");
+    expect(terms).toContain(
+      "Attempt to probe, scan, or test the vulnerability of the Service or circumvent any security measures, except good-faith security research that follows our security policy.",
+    );
   });
 });

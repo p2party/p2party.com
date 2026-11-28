@@ -323,6 +323,10 @@ html[data-route-pending] #site-content {
     padding: 0.7rem 0.8rem;
     text-align: left;
     vertical-align: top;
+    /* The prose breaks anywhere so a long token cannot widen the page; a
+       table scrolls on its own instead, so its cells break between words. */
+    overflow-wrap: normal;
+    hyphens: auto;
   }
 
   .blog-prose th {

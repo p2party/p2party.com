@@ -13,6 +13,7 @@ import { SdkSizes } from "../components/guide/SdkSizes";
 import { TwoBrowserExample } from "../components/guide/TwoBrowserExample";
 import { VersionTable } from "../components/guide/VersionTable";
 import developers from "../content/developers.md?raw";
+import security from "../content/security.md?raw";
 import guides from "../content/guides.json";
 import protocol from "../content/protocol.md?raw";
 import roadmap from "../content/roadmap.md?raw";
@@ -27,6 +28,7 @@ const articles: Record<ArticlePage, string> = {
   roadmap,
   whitepaper,
   developers,
+  security,
 };
 
 /**
