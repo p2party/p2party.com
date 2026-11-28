@@ -159,21 +159,23 @@ const PrivacyPage = () => {
           browsers run a handshake that combines an interactive Diffie-Hellman
           exchange over X25519 with a post-quantum ML-KEM exchange, and mixes
           both into one key. Each side&rsquo;s Ed25519 identity key cross-signs
-          its own X25519 key, which is what lets you pin who you are talking to;
-          the handshake itself is authenticated by three chained
-          key-confirmation flights computed over the mixed key. Identity keys
-          are never used to encrypt. After the handshake, every message is
-          sealed with ChaCha20-Poly1305 under its own key from a per-peer Double
-          Ratchet, and split into fixed-size 65,490-byte cells that are padded
-          to full whatever the payload was. Our servers do not store the content
-          of your communications, and a relay or a network observer cannot read
-          it. Each browser gets the other&rsquo;s identity key through the
-          signaling service, so a dishonest operator of that service could give
-          two people keys of its own and read what they send. Comparing safety
-          numbers in the app&rsquo;s Verify identity dialog shows whether this
-          happened in the session in which you compare. It cannot undo what was
-          read before, it says nothing about other sessions, and the app does
-          not warn you when a person&rsquo;s key differs from last time.
+          its own X25519 key, which ties the X25519 key used in the handshake to
+          the identity key the browser was given for that peer, so whoever
+          answers must hold that identity key; the handshake itself is
+          authenticated by three chained key-confirmation flights computed over
+          the mixed key. Identity keys are never used to encrypt. After the
+          handshake, every message is sealed with ChaCha20-Poly1305 under its
+          own key from a per-peer Double Ratchet, and split into fixed-size
+          65,490-byte cells that are padded to full whatever the payload was.
+          Our servers do not store the content of your communications, and a
+          relay or a network observer cannot read it. Each browser gets the
+          other&rsquo;s identity key through the signaling service, so a
+          dishonest operator of that service could give two people keys of its
+          own and read what they send. Comparing safety numbers in the
+          app&rsquo;s Verify identity dialog shows whether this happened in the
+          session in which you compare. It cannot undo what was read before, it
+          says nothing about other sessions, and the app does not warn you when
+          a person&rsquo;s key differs from last time.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>

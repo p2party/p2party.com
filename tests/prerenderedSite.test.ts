@@ -1050,7 +1050,17 @@ describe("/security/ says how to report and what is protected", () => {
           /\bprevents?\b|until you have compared|unless you have compared|have not compared|warns you/iu.test(
             words,
           ),
-      }).toEqual({ where, session: true, noWarning: true, lasting: false });
+        // Nothing is pinned: no record of a person's key outlives a session.
+        pinned: /\bpin(?:ned|ning|s)?\b|trust[- ]on[- ]first[- ]use/iu.test(
+          words,
+        ),
+      }).toEqual({
+        where,
+        session: true,
+        noWarning: true,
+        lasting: false,
+        pinned: false,
+      });
   });
 
   test("what an honest operator, a relay and an observer cannot do stays said", () => {
