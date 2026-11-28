@@ -14,6 +14,18 @@ const manifest = JSON.parse(
   readFileSync(new URL("index.json", BLOG_DIRECTORY), "utf8"),
 );
 
+/**
+ * The widest a diagram may be laid out. At 1440px the article column leaves
+ * 634px inside a diagram's box, and the page shrinks a diagram to no less than
+ * 80% of its own width (.blog-diagram-canvas in src/index.css), so anything
+ * wider would have to scroll on a desktop screen.
+ */
+export const MAX_DIAGRAM_WIDTH = Math.floor(634 / 0.8);
+
+/** The width an SVG written by renderDiagrams.mjs was laid out at. */
+export const storedWidth = (svg) =>
+  Number(/^<svg\b[^>]*\sstyle="--diagram-width: ([0-9]+)px"/u.exec(svg)?.[1]);
+
 /** Every fenced Mermaid block in a Markdown document, in order. */
 export const mermaidBlocks = (markdown) =>
   [...markdown.matchAll(/^```mermaid[ \t]*\n([\s\S]*?)\n```[ \t]*$/gmu)].map(

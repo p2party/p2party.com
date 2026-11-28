@@ -88,7 +88,7 @@ If production passed the live object directly, a replay or forged frame could ad
 Production now treats ratchet advancement as speculative:
 
 ```mermaid
-flowchart LR
+flowchart TB
     accTitle: Ratchet advancement stays speculative until the frame authenticates
     L[Live ratchet state] --> C[Clone]
     C --> R[Derive candidate key and successor]

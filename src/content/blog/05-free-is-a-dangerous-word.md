@@ -109,7 +109,7 @@ A cover-enabled room would authenticate one room-wide policy during the handshak
 At every epoch, each edge sends the declared cell whether or not a user has data. A real message replaces a dummy. A sparse ML-KEM advance replaces a dummy. If the user cancels after admission, the next scheduled encrypted payload carries CANCEL and the remaining slots stay cover until the lane's planned close.
 
 ```mermaid
-flowchart LR
+flowchart TB
     accTitle: Every epoch sends the same cell, whatever it carries
     E[Room epoch] --> Q{Real work queued?}
     Q -- no --> D[Authenticated cover cell]

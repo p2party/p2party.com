@@ -4,8 +4,10 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import {
   BLOG_DIRECTORY,
   DIAGRAM_DIRECTORY,
+  MAX_DIAGRAM_WIDTH,
   diagrams,
   storedHash,
+  storedWidth,
 } from "../scripts/diagrams.mjs";
 import { diagramHash, diagramTitle } from "../src/lib/diagramSource";
 
@@ -70,6 +72,17 @@ describe("blog diagrams", () => {
       expect(markup).not.toMatch(/<foreignObject\b/iu);
       // Only Mermaid's own CSS; everything it styles uses the site palette.
       expect(markup.match(/<style\b/giu) ?? []).toHaveLength(1);
+    },
+  );
+
+  test.each(all.map((diagram) => [diagram.file] as const))(
+    "%s fits the article column on a desktop screen",
+    (file) => {
+      // Wider diagrams scroll at 1440px, where a mouse user may never see
+      // the scrollbar. renderDiagrams.mjs refuses to write one.
+      const width = storedWidth(svg(file));
+      expect(width).toBeGreaterThan(0);
+      expect(width).toBeLessThanOrEqual(MAX_DIAGRAM_WIDTH);
     },
   );
 
