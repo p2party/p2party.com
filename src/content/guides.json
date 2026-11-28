@@ -24,6 +24,11 @@
     "description": "How to report a vulnerability, what p2party protects and what it does not, and the state of independent review.",
     "updated": "2026-11-28"
   },
+  "self-hosting": {
+    "title": "Self-hosting",
+    "description": "What you need to run your own p2party signaling server and relay, the settings it requires, and how to point the web client at it.",
+    "updated": "2026-11-28"
+  },
   "wallet": {
     "title": "P2PARTY wallet",
     "description": "Restore your P2PARTY wallet with its backup file and recovery code, or create your first wallet for Testnet 1. The test units have no monetary value."

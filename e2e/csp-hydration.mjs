@@ -21,6 +21,7 @@ const guides = [
   "/whitepaper/",
   "/developers/",
   "/security/",
+  "/self-hosting/",
 ];
 const routes = [
   "/",
@@ -34,6 +35,7 @@ const routes = [
   "/whitepaper/",
   "/developers/",
   "/security/",
+  "/self-hosting/",
   "/wallet/",
   "/wallet/help/",
   "/blog/",

@@ -17,6 +17,7 @@ const sections = [
 // what changed, who runs it and how to report a problem.
 const more = [
   ["Developers", "/developers/"],
+  ["Self-hosting", "/self-hosting/"],
   ["Security", "/security/"],
 ] as const;
 

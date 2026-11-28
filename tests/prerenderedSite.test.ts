@@ -765,7 +765,7 @@ const reachable = (clicks: number) => {
   return seen;
 };
 
-const NEW_PAGES = ["/developers", "/security"];
+const NEW_PAGES = ["/developers", "/security", "/self-hosting"];
 
 describe("each new page is a guide a visitor can find", () => {
   test.each(NEW_PAGES)(
@@ -944,6 +944,68 @@ describe("/security/ says how to report and what is protected", () => {
     ).replace(/\s+/gu, " ");
     expect(terms).toContain(
       "Attempt to probe, scan, or test the vulnerability of the Service or circumvent any security measures, except good-faith security research that follows our security policy.",
+    );
+  });
+});
+
+describe("/self-hosting/ follows the server's own documents", () => {
+  const document = parse(
+    site.read(routeFile("/self-hosting")),
+  ) as unknown as Element;
+  const all = elements(document);
+  const body = text(all.find((element) => element.tagName === "main")!).replace(
+    /\s+/gu,
+    " ",
+  );
+
+  test("the requirements and the setup steps, in order", () => {
+    expect(body).toContain("Bun 1.4.5 or newer");
+    expect(body).toContain("PostgreSQL 14 or newer");
+    const steps = all
+      .filter((element) => element.tagName === "ol")
+      .flatMap((list) =>
+        (list.childNodes ?? []).filter((li) => li.tagName === "li"),
+      )
+      .map((li) => text(li));
+    const order = [
+      "bun install --frozen-lockfile",
+      "bun run db:generate",
+      "bun run db:migrate",
+      "bun run start",
+    ].map((command) => steps.findIndex((step) => step.includes(command)));
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  test("the variables that must be set, by name", () => {
+    const names = all
+      .filter((element) => element.tagName === "li")
+      .flatMap((item) =>
+        (item.childNodes ?? [])
+          .filter((child) => child.tagName === "code")
+          .slice(0, 1)
+          .map((code) => text(code)),
+      );
+    for (const name of [
+      "DATABASE_URL",
+      "PORT",
+      "SIGNALING_HOST",
+      "COTURN_SECRET",
+      "COTURN_URLS",
+    ])
+      expect(names).toContain(name);
+  });
+
+  test("how to point the web client at another server, and the sources", () => {
+    expect(body).toContain("Signaling Server URL");
+    const hrefs = all
+      .filter((element) => element.tagName === "a")
+      .map((element) => attribute(element, "href"));
+    expect(hrefs).toContain(
+      "https://github.com/p2party/p2party-server/blob/master/README.md#configuration",
+    );
+    expect(hrefs).toContain(
+      "https://github.com/p2party/p2party-server/blob/master/deploy/README.md",
     );
   });
 });
