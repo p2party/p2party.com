@@ -21,8 +21,6 @@ tags:
   - "adversarial review"
   - "CPace"
   - "Double Ratchet"
-requires:
-  - "mermaid"
 ---
 
 The first protocol-v3 chunk nonce was impossible. The receiver needed the chunk index to decrypt, but the chunk index was inside the ciphertext.

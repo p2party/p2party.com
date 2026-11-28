@@ -21,8 +21,6 @@ tags:
   - "blind rendezvous"
   - "private BitTorrent"
   - "research"
-requires:
-  - "mermaid"
 ---
 
 > **September 9, 2026:** This article records the earlier protocol work. The

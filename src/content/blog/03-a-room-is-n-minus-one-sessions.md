@@ -20,8 +20,6 @@ tags:
   - "createSession"
   - "developer API"
   - "room invites"
-requires:
-  - "mermaid"
 ---
 
 There is no group ratchet hiding inside a p2party room. There are `n-1` pairwise sessions at every endpoint, and the room URL tells the application which set of edges belongs together.

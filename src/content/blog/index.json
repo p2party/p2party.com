@@ -1,7 +1,7 @@
 {
   "series": {
-    "id": "road-to-protocol-v3",
-    "title": "Road to protocol-v3",
+    "id": "field-notes",
+    "title": "Field notes",
     "description": "How p2party evolved from uniform encrypted chunks into a browser-native hybrid post-quantum Double Ratchet, and what the metadata-privacy research still has to prove.",
     "author": {
       "name": "Dimitris Karoukis"

@@ -19,8 +19,6 @@ tags:
   - "interactive 3DH"
   - "key confirmation"
   - "formal methods"
-requires:
-  - "mermaid"
 ---
 
 Protocol names are not security properties. Calling a construction "PQXDH-like" does not import PQXDH's proof, and using X25519 beside ML-KEM does not make a handshake X-Wing.

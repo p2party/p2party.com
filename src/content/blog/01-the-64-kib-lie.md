@@ -22,8 +22,6 @@ tags:
   - "WebRTC"
   - "fixed-size cells"
   - "protocol history"
-requires:
-  - "mermaid"
 ---
 
 A fixed-size encrypted chunk is not invisible. It is only one less thing an observer can sort by.

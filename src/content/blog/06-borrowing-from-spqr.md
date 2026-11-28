@@ -19,8 +19,6 @@ tags:
   - "Double Ratchet"
   - "SPQR"
   - "prior art"
-requires:
-  - "mermaid"
 ---
 
 The [Double Ratchet](https://signal.org/docs/specifications/doubleratchet/) has a property that looks like a footnote and is actually the whole point: it keeps healing. Compromise a device today, and the attacker reads your messages until the next DH ratchet turn lands, then loses them again. Post-compromise security is not a bonus feature. It is the reason the ratchet turns at all.

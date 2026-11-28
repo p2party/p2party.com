@@ -20,9 +20,10 @@ const manifest = JSON.parse(
   readFileSync(join(contentRoot, "index.json"), "utf8"),
 ) as BlogManifest;
 
-describe("protocol-v3 blog series", () => {
+describe("the field notes series", () => {
   test("has one ordered, unique route for every source file", () => {
-    expect(manifest.series.id).toBe("road-to-protocol-v3");
+    // The id is metadata only: no URL, file name or page reads it.
+    expect(manifest.series.id).toBe("field-notes");
     expect(manifest.series.status).toBe("published");
     const sourceFiles = readdirSync(contentRoot).filter((file) =>
       file.endsWith(".md"),
@@ -54,6 +55,12 @@ describe("protocol-v3 blog series", () => {
         `author: "${post.author ?? manifest.series.author.name}"`,
       );
       expect(markdown).not.toContain("—");
+      // Diagrams are prerendered SVG; nothing loads Mermaid in the browser.
+      const frontmatter = /^---\n([\s\S]*?)\n---\n/u.exec(markdown)![1];
+      expect({
+        file: post.file,
+        requires: /^requires:/mu.test(frontmatter),
+      }).toEqual({ file: post.file, requires: false });
     }
   });
 });
