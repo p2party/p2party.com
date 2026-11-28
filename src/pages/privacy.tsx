@@ -192,6 +192,12 @@ const PrivacyPage = () => {
           any time through your browser settings.
         </Para>
         <Para>
+          Once you join a room, its invitation link leaves the address bar, the
+          tab&rsquo;s title and the tab&rsquo;s Back and Forward list, but your
+          browser&rsquo;s own history, and any history sync you use, still
+          records the link you first opened, which no website can remove.
+        </Para>
+        <Para>
           An identity created from a recovery phrase can be restored in another
           browser from those 24 words, together with the password you chose for
           them if you set one. That phrase is derived one way into the key and

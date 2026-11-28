@@ -1,0 +1,322 @@
+// A newcomer's room, end to end, in two headless Chromium profiles against the
+// built site and a running local signaling server:
+//
+//   APP_URL=http://127.0.0.1:5840 SIGNALING_URL=ws://127.0.0.1:5841/ws \
+//     node e2e/newcomer-room.mjs
+//
+// A makes a room (one dialog, no second "join?"), copies the invitation from
+// the room's panel, B joins from it; a text and a file go each way; A reloads
+// and carries on; A leaves for the rooms list through the site's navigation,
+// comes back with Back, goes Forward and Back again; a bookmark of A's address
+// reopens the room; A's address in B's browser names nothing there.
+//
+// Where the invitation may be after joining is asserted exactly. Neither page
+// keeps it in the address, the history state or the title, and the creator's
+// navigation entry never saw it. The joiner's navigation entry still holds it:
+// a document's navigation entry keeps the URL it was loaded from, whatever
+// history.replaceState does later. That is asserted too, so a change in either
+// direction is noticed; tests/prerenderedSite.test.ts makes sure no shipped
+// code reads timing entry names or sends beacons.
+//
+// Every host but loopback resolves to nothing and every other request is
+// aborted, so no profile can reach a production service. INVITE_ORIGIN is
+// the origin the copied link must name: https://p2party.com, unless the site
+// was built with VITE_INVITE_ORIGIN.
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { chromium } from "playwright";
+
+const app = process.env.APP_URL ?? "http://127.0.0.1:5840";
+const signaling = process.env.SIGNALING_URL;
+const inviteOrigin = process.env.INVITE_ORIGIN ?? "https://p2party.com";
+assert(signaling, "Set SIGNALING_URL to a running local signaling server");
+for (const url of [new URL(app), new URL(signaling)])
+  assert(
+    ["127.0.0.1", "localhost"].includes(url.hostname),
+    "Only a local stack is allowed",
+  );
+
+const report = { app, signaling, inviteOrigin, checks: [], passed: false };
+const log = (...args) =>
+  console.log(new Date().toISOString().slice(11, 19), ...args);
+const check = (name, ok, detail) => {
+  report.checks.push({ name, ok: Boolean(ok), detail });
+  log(ok ? "PASS" : "FAIL", name);
+  assert(ok, `${name}: ${JSON.stringify(detail)}`);
+};
+
+const local = (url) => ["127.0.0.1", "localhost"].includes(url.hostname);
+
+const profile = async (browser, tag, viewport) => {
+  const context = await browser.newContext({ viewport, acceptDownloads: true });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(app).origin,
+  });
+  const external = [];
+  await context.route(
+    (url) => !local(url),
+    (route) => {
+      external.push(route.request().url());
+      return route.abort();
+    },
+  );
+  await context.addInitScript((url) => {
+    // usehooks-ts stores JSON. Only on a fresh profile.
+    if (localStorage.getItem("signalingServerUrl") === null) {
+      localStorage.setItem("signalingServerUrl", JSON.stringify(url));
+      localStorage.setItem("stunServerUrls", JSON.stringify([]));
+    }
+  }, signaling);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(`${tag}: ${error.message}`));
+  return { tag, context, page, external, errors };
+};
+
+const until = async (page, read, arg, label, timeout = 60_000) => {
+  const deadline = Date.now() + timeout;
+  let last;
+  while (Date.now() < deadline) {
+    last = await page.evaluate(read, arg).catch(() => undefined);
+    if (last) return last;
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`${label}: timed out (last=${JSON.stringify(last)})`);
+};
+
+const authenticated = () => {
+  const P = window.p2party;
+  const room = P?.roomSelector(P.store.getState()).find((r) => r.id);
+  return room
+    ? room.peers.filter(
+        (peer) =>
+          room.handshakeStatusByPeer?.[peer.peerId]?.status === "authenticated",
+      ).length
+    : 0;
+};
+const bodyHas = (text) => document.body.innerText.includes(text);
+
+/** Where the capability appears in what outlives the moment. */
+const exposure = (capability) => {
+  const navigation = performance.getEntriesByType("navigation")[0];
+  const fields = {
+    href: location.href,
+    historyState: JSON.stringify(history.state),
+    title: document.title,
+    navigationEntry: navigation ? navigation.name : "",
+  };
+  return Object.fromEntries(
+    Object.entries(fields).map(([name, value]) => [
+      name,
+      value.includes(capability),
+    ]),
+  );
+};
+
+const sendText = async (p, text) => {
+  await until(
+    p.page,
+    () => document.querySelector("textarea")?.disabled === false,
+    null,
+    `${p.tag} can type`,
+  );
+  await p.page.locator("textarea").fill(text);
+  await p.page.keyboard.press("Enter");
+};
+const sendFile = (p, name) =>
+  p.page.locator("input[type=file]").setInputFiles({
+    name,
+    mimeType: "text/plain",
+    buffer: Buffer.from(`${name} body`),
+  });
+const fileShown = (p, name) =>
+  until(
+    p.page,
+    (n) =>
+      [...document.querySelectorAll(".font-mono")].some(
+        (element) => element.textContent === n,
+      ),
+    name,
+    `${p.tag} shows ${name}`,
+  );
+
+const browser = await chromium.launch({
+  headless: true,
+  args: [
+    // Host candidates as plain addresses: the resolver below answers no
+    // ".local" name.
+    "--disable-features=WebRtcHideLocalIpsWithMdns",
+    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
+  ],
+});
+const A = await profile(browser, "A", { width: 1280, height: 800 });
+const B = await profile(browser, "B", { width: 390, height: 844 });
+try {
+  // 1. A makes a room: one dialog, then the room, alone, with its link.
+  await A.page.goto(`${app}/`, { waitUntil: "networkidle" });
+  await A.page
+    .getByRole("button", { name: "Generate Room", exact: true })
+    .click();
+  await A.page
+    .getByRole("button", { name: "Generate room", exact: true })
+    .click();
+  await until(A.page, bodyHas, "Your room is ready", "A's room is ready");
+  check(
+    "the creator is not asked a second time",
+    (await A.page.getByRole("dialog").count()) === 0,
+  );
+  const address = A.page.url();
+  check(
+    "the creator's address is local from the start",
+    /\/r\/#local\.[A-Za-z0-9_-]{22}$/u.test(address),
+    address,
+  );
+  const capability = (
+    await A.page.evaluate(() => {
+      const P = window.p2party;
+      return P.roomSelector(P.store.getState()).find((r) => r.id)?.url;
+    })
+  ).toLowerCase();
+
+  // 2. The link, from the panel's Copy button.
+  await A.page.getByRole("button", { name: "Copy link", exact: true }).click();
+  const copied = await A.page.evaluate(() => navigator.clipboard.readText());
+  check(
+    "the copied link names the invitation origin",
+    new URL(copied).origin === inviteOrigin,
+    copied.slice(0, 40),
+  );
+  const fragment = copied.slice(copied.indexOf("#") + 1).split("&")[0];
+  check("the copied link carries the invitation", fragment.startsWith("v1."));
+
+  // 3. B joins from it.
+  await B.page.goto(app + copied.slice(new URL(copied).origin.length), {
+    waitUntil: "networkidle",
+  });
+  await B.page.getByRole("button", { name: "Connect", exact: true }).click();
+  await until(A.page, authenticated, null, "A authenticates B");
+  await until(B.page, authenticated, null, "B authenticates A");
+  await until(
+    B.page,
+    () => location.hash.startsWith("#local."),
+    null,
+    "B's address becomes local",
+  );
+
+  // 4. Where the invitation is now. The capability is checked in both of the
+  //    spellings an address can carry: hex, and the link's base64url.
+  for (const p of [A, B]) {
+    const seen = {
+      hex: await p.page.evaluate(exposure, capability),
+      link: await p.page.evaluate(exposure, fragment),
+    };
+    report[`exposure${p.tag}`] = seen;
+    for (const field of ["href", "historyState", "title"])
+      check(
+        `${p.tag}: ${field} does not hold the invitation`,
+        !seen.hex[field] && !seen.link[field],
+        seen,
+      );
+  }
+  check(
+    "A's navigation entry never held the invitation",
+    !report.exposureA.hex.navigationEntry &&
+      !report.exposureA.link.navigationEntry,
+    report.exposureA,
+  );
+  check(
+    "B's navigation entry is the one place the invitation remains",
+    report.exposureB.link.navigationEntry === true,
+    report.exposureB,
+  );
+
+  // 5. A text and a file each way.
+  await sendText(A, "hello from A");
+  await until(B.page, bodyHas, "hello from A", "B gets A's text");
+  await sendText(B, "hello from B");
+  await until(A.page, bodyHas, "hello from B", "A gets B's text");
+  await sendFile(A, "from-a.txt");
+  await fileShown(B, "from-a.txt");
+  await sendFile(B, "from-b.txt");
+  await fileShown(A, "from-b.txt");
+  check("a text and a file each way", true);
+
+  // 6. A reloads and carries on.
+  await A.page.reload({ waitUntil: "networkidle" });
+  check("a reload keeps the local address", A.page.url() === address);
+  await until(A.page, authenticated, null, "A back with B after reload");
+  await sendText(A, "after the reload");
+  await until(B.page, bodyHas, "after the reload", "B gets it");
+  const reloaded = await A.page.evaluate(exposure, fragment);
+  check(
+    "after a reload nothing in A's page holds the invitation",
+    Object.values(reloaded).every((value) => !value),
+    reloaded,
+  );
+
+  // 7. To the rooms list and back.
+  await A.page
+    .getByRole("navigation", { name: "Site navigation" })
+    .getByRole("link", { name: "Rooms", exact: true })
+    .click();
+  await A.page.waitForURL(/\/rooms\/$/u);
+  await until(A.page, bodyHas, "after the reload", "the list shows it");
+  check(
+    "the rooms list shows the last message, not a placeholder",
+    !(await A.page.locator("main li").innerText()).includes("No message "),
+  );
+  await A.page.goBack();
+  await A.page.waitForURL(address);
+  await until(A.page, authenticated, null, "the room after Back");
+  await A.page.goForward();
+  await A.page.waitForURL(/\/rooms\/$/u);
+  await A.page.goBack();
+  await A.page.waitForURL(address);
+  await sendText(A, "after back and forward");
+  await until(B.page, bodyHas, "after back and forward", "B gets it");
+  check("Back and Forward reopen the room", true);
+
+  // 8. A bookmark of the address, in the same browser.
+  const bookmark = await A.context.newPage();
+  await bookmark.goto(address, { waitUntil: "networkidle" });
+  await until(bookmark, bodyHas, "after back and forward", "bookmark");
+  check("a bookmark of the address reopens the room", true);
+  await bookmark.close();
+
+  // 9. The address in another browser.
+  const elsewhere = await B.context.newPage();
+  await elsewhere.goto(address, { waitUntil: "networkidle" });
+  await until(
+    elsewhere,
+    bodyHas,
+    "This address only works on the device it was made on.",
+    "another device",
+  );
+  for (const action of ["Start a new room", "Go to the home page"])
+    check(
+      `the other browser is offered "${action}"`,
+      (await elsewhere.getByText(action, { exact: true }).count()) === 1,
+    );
+  await elsewhere.close();
+
+  check("no page error", A.errors.length + B.errors.length === 0, [
+    ...A.errors,
+    ...B.errors,
+  ]);
+  check(
+    "no request left the machine",
+    A.external.length + B.external.length === 0,
+    [...A.external, ...B.external],
+  );
+  report.passed = true;
+} finally {
+  mkdirSync(new URL("../logs/newcomer-room/", import.meta.url), {
+    recursive: true,
+  });
+  writeFileSync(
+    new URL("../logs/newcomer-room/result.json", import.meta.url),
+    JSON.stringify(report, null, 2),
+  );
+  await browser.close();
+}
+log("passed:", report.passed);

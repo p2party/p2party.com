@@ -1499,3 +1499,59 @@ describe("the room pages are part of the same site", () => {
     },
   );
 });
+
+describe("no shipped code can read or send the joiner's first address", () => {
+  // A joiner's page was loaded from the invitation link, and a browser never
+  // rewrites that document's navigation entry: after the address bar becomes
+  // the room's local address, performance.getEntriesByType("navigation")[0]
+  // still names the invitation, capability included. Only script in this
+  // origin can read it, so nothing that ships may read timing entry names or
+  // beacon data out of the page.
+  const REASON =
+    "the joiner's navigation entry holds the invitation link with the room capability";
+
+  /**
+   * Uses found and accepted, each with the exact text that is allowed. One:
+   * React DOM estimates bandwidth from resource entries' sizes and durations,
+   * after checking that the browser has getEntriesByType. A "resource" entry
+   * is never the navigation entry, and React reads no entry's name.
+   */
+  const ALLOWED = [
+    /typeof performance\.getEntriesByType\s*===?\s*[`'"]function[`'"]/gu,
+    /performance\.getEntriesByType\(\s*[`'"]resource[`'"]\s*\)/gu,
+  ];
+  const FORBIDDEN = [
+    /\bgetEntriesByType\b/u,
+    /\bgetEntriesByName\b/u,
+    /\bgetEntries\s*\(/u,
+    /\bPerformanceObserver\b/u,
+    /\bsendBeacon\b/u,
+  ];
+
+  const scripts = (directory: string): string[] =>
+    readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) return scripts(path);
+      return /\.(?:m?js|html)$/u.test(entry.name) ? [path] : [];
+    });
+
+  test("the built site and the vendored SDK", () => {
+    const root = join(import.meta.dir, "..");
+    const files = [
+      ...scripts(site.dist),
+      ...scripts(join(root, "node_modules", "p2party", "lib")),
+    ];
+    expect(files.length).toBeGreaterThan(50);
+    const found = files.flatMap((file) => {
+      const text = ALLOWED.reduce(
+        (rest, allowed) => rest.replace(allowed, ""),
+        readFileSync(file, "utf8"),
+      );
+      return FORBIDDEN.filter((pattern) => pattern.test(text)).map(
+        (pattern) =>
+          `${relative(root, file).replace(/^node_modules\/\.cache\/site-tests\/\d+\//u, "")} ${String(pattern)}`,
+      );
+    });
+    expect({ reason: REASON, found }).toEqual({ reason: REASON, found: [] });
+  });
+});
