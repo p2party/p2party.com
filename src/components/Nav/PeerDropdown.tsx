@@ -8,6 +8,7 @@ import {
 } from "@heroicons/react/20/solid";
 
 import { useRoom } from "../../hooks/useRoom";
+import { peopleHere, PEOPLE_HERE_LABEL } from "../../lib/roomPeople";
 
 import {
   Dropdown,
@@ -65,10 +66,13 @@ const PeerDropdown: FC<PeerDropdownProps> = ({
         <DropdownHeader>
           <div className='pr-6'>
             <div className='text-xs text-zinc-500 dark:text-zinc-400'>
-              Connected peers:
+              {PEOPLE_HERE_LABEL}
             </div>
             <div className='text-sm/7 font-semibold text-zinc-800 dark:text-white'>
-              {reachablePeers.length + 1}
+              {peopleHere(
+                reachablePeers.length,
+                peers.length - reachablePeers.length,
+              )}
             </div>
           </div>
         </DropdownHeader>

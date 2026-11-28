@@ -3,12 +3,12 @@ import { Capacitor } from "@capacitor/core";
 import { Filesystem } from "@capacitor/filesystem";
 import { FileOpener } from "@capawesome-team/capacitor-file-opener";
 
-import QRCode from "qrcode";
-
 import { Alert, AlertActions, AlertTitle, AlertBody } from "../alert";
 import { Button } from "../button";
 import { coverModeSummary, roomPqModeParameterSet } from "../../protocol/v4";
 import { openFileNatively } from "../../protocol/attachmentOpen";
+import { drawInviteQr, INVITE_QR_PIXELS } from "../../lib/inviteQr";
+import { INVITE_FRAGMENT } from "../../lib/inviteWords";
 
 import type { Dispatch, SetStateAction } from "react";
 import type { RoomPolicyV1 } from "p2party";
@@ -20,42 +20,32 @@ export interface QRCodeAlertProps {
   setIsOpen: Dispatch<SetStateAction<boolean>>;
 }
 
-const drawCanvas = (
-  canvas: HTMLCanvasElement,
-  ctx: CanvasRenderingContext2D,
-  qrCanvas: HTMLCanvasElement,
-  logoImage: HTMLImageElement,
-) => {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  gradient.addColorStop(0, "#eb5e28");
-  gradient.addColorStop(1, "#252422");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  const qrSize = canvas.width * 0.96;
-  const qrX = (canvas.width - qrSize) / 2;
-  const qrY = (canvas.height - qrSize) / 2;
-  ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
-
-  const center = canvas.width / 2;
-  const logoSize = canvas.width * 0.5;
-  ctx.drawImage(
-    logoImage,
-    center - logoSize / 2,
-    center - logoSize / 2,
-    logoSize,
-    logoSize,
-  );
-};
-
-const loadImage = (src: string, label: string): Promise<HTMLImageElement> =>
-  new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`Could not load ${label}`));
-    image.src = src;
-  });
+/**
+ * The dialog's words, apart from the dialog: a closed Headless UI dialog
+ * renders nothing on the server, so this is what a test can render.
+ */
+export const ShareRoomWords = ({
+  roomPolicy,
+}: {
+  roomPolicy: RoomPolicyV1;
+}) => (
+  <>
+    <p className='mt-4 text-sm text-zinc-700 dark:text-zinc-300'>
+      {INVITE_FRAGMENT}{" "}
+      {roomPolicy.authMode === "pin"
+        ? "This room needs a PIN as well: send it separately."
+        : "This room has no PIN."}
+    </p>
+    <details className='mt-2 text-xs text-zinc-500 dark:text-zinc-400'>
+      <summary className='cursor-pointer'>Details</summary>
+      <p className='mt-1 font-mono'>
+        ML-KEM-{roomPqModeParameterSet(roomPolicy.pqMode)} ·{" "}
+        {roomPolicy.authMode === "pin" ? "PIN required" : "no room PIN"} ·{" "}
+        {coverModeSummary(roomPolicy)}
+      </p>
+    </details>
+  </>
+);
 
 const QRCodeAlert = ({
   inviteUrl,
@@ -89,24 +79,8 @@ const QRCodeAlert = ({
       try {
         ctx = canvas.getContext("2d");
         if (!ctx) throw new Error("Canvas is unavailable");
-
-        // Display needs drawing only. Exporting an intermediate PNG would
-        // unnecessarily require Firefox's canvas-extraction permission before
-        // the invitation can be shown; readback belongs to Download QR.
-        const qrCanvas = document.createElement("canvas");
-        const [, logoImage] = await Promise.all([
-          QRCode.toCanvas(qrCanvas, inviteUrl, {
-            margin: 4,
-            width: 1024,
-            errorCorrectionLevel: "H",
-            color: { dark: "#eb5e28", light: "#fff" },
-          }),
-          loadImage("/logo-cat.svg", "room logo"),
-        ]);
-        if (!cancelled) {
-          drawCanvas(canvas, ctx, qrCanvas, logoImage);
+        if (await drawInviteQr(canvas, ctx, inviteUrl, () => !cancelled))
           setQrResult({ canvas, inviteUrl, status: "ready" });
-        }
       } catch {
         if (!cancelled) setQrResult({ canvas, inviteUrl, status: "error" });
       }
@@ -194,8 +168,8 @@ const QRCodeAlert = ({
             role='img'
             aria-label='Room invitation QR code'
             className='w-64 border-0 select-none'
-            width={1024}
-            height={1024}
+            width={INVITE_QR_PIXELS}
+            height={INVITE_QR_PIXELS}
             style={{ width: "16rem", height: "16rem" }}
           />
         </div>
@@ -207,15 +181,7 @@ const QRCodeAlert = ({
               : downloadError}
           </p>
         )}
-        <p className='mt-4 font-mono text-xs text-zinc-600 dark:text-zinc-300'>
-          ML-KEM-{roomPqModeParameterSet(roomPolicy.pqMode)} ·{" "}
-          {roomPolicy.authMode === "pin" ? "PIN required" : "no room PIN"} ·{" "}
-          {coverModeSummary(roomPolicy)}
-        </p>
-        <p className='mt-2 text-xs text-zinc-500 dark:text-zinc-400'>
-          The link keeps the capability after <code>#</code>, so it stays out of
-          request lines and server logs. Communicate a PIN separately.
-        </p>
+        <ShareRoomWords roomPolicy={roomPolicy} />
         <p aria-live='polite' className='mt-2 min-h-4 font-mono text-xs'>
           {copyStatus}
         </p>

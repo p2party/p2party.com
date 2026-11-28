@@ -1,6 +1,7 @@
 import { SignalIcon, SignalSlashIcon } from "@heroicons/react/20/solid";
 
 import { useRoom } from "../../hooks/useRoom";
+import { peopleHere, PEOPLE_HERE_LABEL } from "../../lib/roomPeople";
 
 import { UserGroupIcon } from "@heroicons/react/20/solid";
 
@@ -37,15 +38,16 @@ const PeerDropdown = () => {
           <UserGroupIcon className='size-8 lg:size-7' />
           <span className='min-w-0'>
             <span className='block truncate text-sm/5 font-medium text-zinc-100'>
-              Connected peers
+              {PEOPLE_HERE_LABEL}
             </span>
             <span className='block truncate font-mono text-xs/5 font-normal text-zinc-400'>
-              {reachablePeers.length + 1}
               {/* A peer in the roster whose handshake has not finished cannot
                   receive anything yet. Saying so is better than a number that
                   quietly disagrees with what a send will do. */}
-              {peers.length > reachablePeers.length &&
-                ` · ${String(peers.length - reachablePeers.length)} connecting`}
+              {peopleHere(
+                reachablePeers.length,
+                peers.length - reachablePeers.length,
+              )}
             </span>
           </span>
         </span>

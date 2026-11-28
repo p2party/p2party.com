@@ -19,6 +19,10 @@ export interface MessageInputProps {
   onSend: (message: string | File, channel: string) => boolean;
 }
 
+/** Why the box is disabled, in a few words. */
+export const COMPOSER_WAITING =
+  "You can send messages once someone else is in the room.";
+
 const MessageInput = ({ handleFiles, onSend }: MessageInputProps) => {
   const { channels, selectedChannel } = useRoom({
     subscribeToMessages: false,
@@ -77,49 +81,62 @@ const MessageInput = ({ handleFiles, onSend }: MessageInputProps) => {
     [handleSend],
   );
 
+  // The box is always there, so a new room has somewhere to type; until a
+  // secure channel to someone exists there is nowhere to send to, and the box
+  // says so rather than vanishing.
+  const canSend = channels.length > 0;
+
   return (
-    <>
-      {channels.length > 0 && (
-        <div
-          ref={inputBarRef}
-          className='relative z-50 w-full shrink-0 border-t-2 border-zinc-950 bg-white px-2 py-1 sm:px-4 sm:py-2 lg:px-14 dark:border-zinc-200 dark:bg-black'
+    <div
+      ref={inputBarRef}
+      className='relative z-50 w-full shrink-0 border-t-2 border-zinc-950 bg-white px-2 py-1 sm:px-4 sm:py-2 lg:px-14 dark:border-zinc-200 dark:bg-black'
+    >
+      {!canSend && (
+        <p
+          id='message-input-waiting'
+          className='px-1 pb-1 text-sm text-zinc-600 dark:text-zinc-300'
         >
-          <div className='flex max-w-full items-end gap-1.5'>
-            <FileButton handleFiles={handleFiles} />
-
-            <MicrophoneButton handleFiles={handleFiles} />
-
-            <Textarea
-              ref={textareaRef}
-              value={newMessage}
-              disabled={channels.length === 0}
-              onChange={(e) => setNewMessage(e.target.value)}
-              onKeyDown={(e) => handleKeyDown(e)}
-              placeholder='Type your message…'
-              aria-label='Message'
-              aria-describedby='message-input-hint'
-              resizable={false}
-              style={{ fontSize: "max(16px, 1em)" }}
-              className='shadow-brutal-sm min-w-0 flex-1 overflow-hidden rounded-none border-2 border-zinc-950 font-medium dark:border-zinc-200'
-              rows={1}
-            />
-            <Button
-              onClick={handleSend}
-              color='orange'
-              disabled={newMessage.length === 0}
-              aria-label='Send message'
-              title='Send message'
-              className='shadow-brutal-sm shrink-0 cursor-pointer rounded-none border-2 border-zinc-950 dark:border-zinc-200'
-            >
-              <PaperAirplaneIcon />
-            </Button>
-          </div>
-          <p id='message-input-hint' className='sr-only'>
-            Press Enter to send. Press Shift+Enter for a new line.
-          </p>
-        </div>
+          {COMPOSER_WAITING}
+        </p>
       )}
-    </>
+      <div className='flex max-w-full items-end gap-1.5'>
+        <FileButton handleFiles={handleFiles} disabled={!canSend} />
+
+        <MicrophoneButton handleFiles={handleFiles} disabled={!canSend} />
+
+        <Textarea
+          ref={textareaRef}
+          value={newMessage}
+          disabled={!canSend}
+          onChange={(e) => setNewMessage(e.target.value)}
+          onKeyDown={(e) => handleKeyDown(e)}
+          placeholder='Type your message…'
+          aria-label='Message'
+          aria-describedby={
+            canSend
+              ? "message-input-hint"
+              : "message-input-waiting message-input-hint"
+          }
+          resizable={false}
+          style={{ fontSize: "max(16px, 1em)" }}
+          className='shadow-brutal-sm min-w-0 flex-1 overflow-hidden rounded-none border-2 border-zinc-950 font-medium dark:border-zinc-200'
+          rows={1}
+        />
+        <Button
+          onClick={handleSend}
+          color='orange'
+          disabled={!canSend || newMessage.length === 0}
+          aria-label='Send message'
+          title='Send message'
+          className='shadow-brutal-sm shrink-0 cursor-pointer rounded-none border-2 border-zinc-950 dark:border-zinc-200'
+        >
+          <PaperAirplaneIcon />
+        </Button>
+      </div>
+      <p id='message-input-hint' className='sr-only'>
+        Press Enter to send. Press Shift+Enter for a new line.
+      </p>
+    </div>
   );
 };
 

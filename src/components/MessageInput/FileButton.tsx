@@ -6,9 +6,10 @@ import { Button } from "../button";
 
 export interface MessageInputProps {
   handleFiles: (files: FileList) => void;
+  disabled?: boolean;
 }
 
-const FileButton = ({ handleFiles }: MessageInputProps) => {
+const FileButton = ({ handleFiles, disabled = false }: MessageInputProps) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -33,6 +34,7 @@ const FileButton = ({ handleFiles }: MessageInputProps) => {
       <Button
         plain
         onClick={handleFileClick}
+        disabled={disabled}
         className='mr-1 flex-shrink-0 cursor-pointer'
         aria-label='Attach files'
         title={"Select files to upload"}

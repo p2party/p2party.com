@@ -28,9 +28,12 @@ import {
 import type { SendMessageResult, MessageTransferHandle } from "../protocol/v4";
 import type { TrackedTransfer } from "../protocol/delivery";
 
+import { absoluteRoomInviteUrl } from "../protocol/roomAccess";
+
 const CatAvatar = lazy(() => import("../components/avatars/cat"));
 const MessageItem = lazy(() => import("../components/MessageItem"));
 const MessageInput = lazy(() => import("../components/MessageInput"));
+const InvitePanel = lazy(() => import("../components/room/InvitePanel"));
 
 const deliveryResultFrom = (error: unknown): SendMessageResult | undefined => {
   if (!error || typeof error !== "object" || !("result" in error))
@@ -64,6 +67,7 @@ const ChatPage = () => {
     disconnectFromSignalingServer,
     roomUrl,
     roomId,
+    roomPolicy,
     handshakeStatusByPeer,
     // purgeRoom,
   } = useRoom();
@@ -278,6 +282,23 @@ const ChatPage = () => {
     () =>
       messages.filter((message) => message.channelLabel === selectedChannel),
     [messages, selectedChannel],
+  );
+
+  // Alone in a room with nothing in it yet: the room's first job is to be
+  // shared, so the link is the page rather than a menu item.
+  const isAloneInEmptyRoom =
+    roomUrl !== undefined &&
+    signalingServerConnectionState.isConnected &&
+    signalingServerConnectionState.isVerified &&
+    peers.length === 0 &&
+    !hasHandshakeFailure &&
+    selectedMessages.length === 0;
+  const inviteUrl = useMemo(
+    () =>
+      isAloneInEmptyRoom && roomUrl
+        ? absoluteRoomInviteUrl(roomUrl, roomPolicy)
+        : "",
+    [isAloneInEmptyRoom, roomUrl, roomPolicy],
   );
 
   const handleDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
@@ -598,6 +619,18 @@ const ChatPage = () => {
               .map((transfer) => transfer.handle.transferId)}
           />
         </div>
+
+        {inviteUrl.length > 0 && (
+          <div className='max-h-[75%] min-h-0 shrink-0 overflow-y-auto overscroll-contain'>
+            <Suspense>
+              <InvitePanel
+                inviteUrl={inviteUrl}
+                pinRequired={roomPolicy.authMode === "pin"}
+                canShare={typeof navigator.share === "function"}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* One scroll owner followed by one measured composer row. Keeping the
             empty list mounted preserves the same geometry before the first

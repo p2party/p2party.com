@@ -4,9 +4,13 @@ import { Button } from "../button";
 
 export interface MessageInputProps {
   handleFiles: (files: FileList) => void;
+  disabled?: boolean;
 }
 
-const MicrophoneButton = ({ handleFiles }: MessageInputProps) => {
+const MicrophoneButton = ({
+  handleFiles,
+  disabled = false,
+}: MessageInputProps) => {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
@@ -143,6 +147,7 @@ const MicrophoneButton = ({ handleFiles }: MessageInputProps) => {
       <Button
         ref={btnRef}
         plain
+        disabled={disabled}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancelOrLeave}
