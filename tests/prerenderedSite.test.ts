@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { parse } from "parse5";
 
 import { builtSite, routeFile, serverBundle } from "./support/site";
+import releases from "../src/content/releases.json";
+import { capabilitiesIn } from "../src/lib/status";
 import {
   DIAGRAM_DIRECTORY,
   diagrams,
@@ -144,6 +146,36 @@ const pageUrl = (file: string) =>
     `/${file.replace(/(?:^|\/)index\.html$/u, "/")}`.replace(/\/+/gu, "/"),
     ORIGIN,
   );
+
+describe("each page's headings form an outline", () => {
+  // One h1, and no level skipped on the way down: a screen reader's heading
+  // list is the page's table of contents. The room view (/r) has no h1 before
+  // a room is open; the room client is reworked separately.
+  test.each(PAGES.filter((route) => route !== "/r"))(
+    "%s has one h1 and headings in order",
+    (route) => {
+      const document = parse(site.read(routeFile(route))) as unknown as Element;
+      const main = elements(document).find(
+        (element) => element.tagName === "main",
+      );
+      const levels = elements(main ?? document).flatMap((element) =>
+        /^h[1-6]$/u.test(element.tagName ?? "")
+          ? [Number(element.tagName!.slice(1))]
+          : [],
+      );
+      const skips = levels.flatMap((level, index) =>
+        index > 0 && level > levels[index - 1] + 1
+          ? [`h${levels[index - 1]} to h${level}`]
+          : [],
+      );
+      expect({
+        route,
+        h1: levels.filter((level) => level === 1).length,
+        skips,
+      }).toEqual({ route, h1: 1, skips: [] });
+    },
+  );
+});
 
 describe("internal URLs are the ones the host serves directly", () => {
   test.each([...site.html.keys()])("links in %s", (file) => {
@@ -573,7 +605,80 @@ describe("the landing page claims what was tested", () => {
       expect(evidence).toContain(figure);
       expect(evidence).toContain(where);
     }
-    expect(body).toContain("local signaling server");
-    expect(body).toContain("public service");
+    // In a visitor's words: where it was tested, not on which server role.
+    expect(body).toContain("Rooms accept files up to 10 GiB.");
+    expect(body).toContain(
+      "Tested so far: 64 MiB on our own test setup, 32 KiB on the public service.",
+    );
+    expect(body).not.toMatch(/Merkle|SDK|signaling server/u);
+  });
+});
+
+describe("the landing page says what p2party is before anything else", () => {
+  const document = parse(site.read("index.html")) as unknown as Element;
+  const main = elements(document).find(
+    (element) => element.tagName === "main",
+  )!;
+  const inMain = elements(main);
+
+  test("one plain sentence, then the button that starts a room", () => {
+    const sentence = inMain.find(
+      (element) =>
+        element.tagName === "p" &&
+        text(element).startsWith("p2party is free, private chat"),
+    );
+    expect(text(sentence!).replace(/\s+/gu, " ")).toBe(
+      "p2party is free, private chat and file transfer between browsers with no account, an open-source SDK for developers, and a test ledger whose units have no value.",
+    );
+    // The first thing a visitor can act on is the room, not the wallet.
+    const actions = inMain.filter(
+      (element) =>
+        element.tagName === "button" ||
+        (element.tagName === "a" && attribute(element, "href") !== undefined),
+    );
+    expect(text(actions[0]).trim()).toBe("Generate Room");
+    expect(inMain.indexOf(sentence!)).toBeLessThan(inMain.indexOf(actions[0]));
+    const wallet = actions.findIndex((element) =>
+      /wallet/iu.test(text(element)),
+    );
+    expect(wallet).toBeGreaterThan(0);
+  });
+
+  test("three steps: start a room, send the link, talk", () => {
+    const steps = inMain.find(
+      (element) =>
+        element.tagName === "ol" &&
+        attribute(element, "aria-label") === "How to use p2party",
+    );
+    expect(
+      (steps?.childNodes ?? [])
+        .filter((child) => child.tagName === "li")
+        .map((li) => text(elements(li).find((e) => e.tagName === "h3")!)),
+    ).toEqual(["Start a room", "Send the link", "Talk"]);
+  });
+
+  test("it names the engine the automated browser tests run in", () => {
+    expect(text(main).replace(/\s+/gu, " ")).toContain(
+      "Rooms are tested automatically in Chromium.",
+    );
+  });
+
+  test("what is live today comes from status.json", () => {
+    const live = inMain.find(
+      (element) =>
+        element.tagName === "ul" &&
+        attribute(element, "aria-label") === "Live on the public service",
+    );
+    expect(
+      elements(live!)
+        .filter((element) => element.tagName === "h4")
+        .map((element) => text(element)),
+    ).toEqual(capabilitiesIn("live").map(({ title }) => title));
+  });
+
+  test("the versions it states are the current release's", () => {
+    expect(text(main).replace(/\s+/gu, " ")).toContain(
+      `This site runs SDK ${releases.sdk.version} and signaling server ${releases.signaling.server}.`,
+    );
   });
 });

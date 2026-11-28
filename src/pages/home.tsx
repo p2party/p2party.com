@@ -3,6 +3,8 @@
 import { useEffect, useState, lazy, Suspense } from "react";
 
 import { WALLET_RESTORE_URL } from "../lib/walletRestore";
+import { releases } from "../lib/releases";
+import { capabilitiesIn } from "../lib/status";
 import { Button } from "../components/button";
 import { Link } from "../components/link";
 import HeroDemo from "../components/custom/HeroDemo";
@@ -93,9 +95,10 @@ const features = [
       </svg>
     ),
     // The figures are the ones /blog/rooms-after-signaling-v5 reports. The
-    // 10 GiB is the SDK's configured ceiling, not a measured transfer.
+    // 10 GiB is the SDK's configured ceiling, not a measured transfer; "our
+    // own test setup" is the local signaling server that post names.
     title: "Direct File Transfer",
-    desc: "Send text and files straight between browsers: chunked, verified against a Merkle root, written to disk as they arrive where the browser supports it, and never uploaded. Reload mid-transfer and it picks up the gaps. The SDK accepts files up to 10\u00a0GiB. Tested so far: 64\u00a0MiB on a local signaling server, 32\u00a0KiB on the public service.",
+    desc: "Files go straight from browser to browser and are never stored on a server. If the sender reloads the page, the transfer continues from where it stopped. Rooms accept files up to 10\u00a0GiB. Tested so far: 64\u00a0MiB on our own test setup, 32\u00a0KiB on the public service.",
   },
 ];
 
@@ -117,38 +120,19 @@ const steps = [
   },
 ];
 
-const shipped = [
+// The three things a first-time visitor does, in the words the room uses.
+const threeSteps = [
   {
-    title: "Rooms with a PIN",
-    body: "Turn one on and both sides prove they know the same PIN without ever sending it. Get it wrong too many times and the room makes that identity wait before it will try again, and shows you the countdown.",
+    title: "Start a room",
+    body: "Press Generate Room. Your browser creates the room and its secret invite link. No account is needed.",
   },
   {
-    title: "A fixed sending rhythm, if you want one",
-    body: "A room can be created with a cover schedule. Every peer in it then emits cells on the same cadence whether or not anyone is typing, and the room header tells you when that schedule is actually running.",
+    title: "Send the link",
+    body: "Copy the room\u2019s invite link and send it to the people you want to talk to. Anyone who has the link can join, so share it privately.",
   },
   {
-    title: "Sessions that re-key themselves",
-    body: "A long-running conversation periodically runs a fresh ML-KEM exchange and moves to a new epoch, so a session does not rest forever on the key it was born with. Traffic waits while that exchange is in flight.",
-  },
-  {
-    title: "Contacts you can pin",
-    body: "Save a peer under a name and the app remembers the identity key behind it. If that key ever changes, the app flags it on that contact's messages and in the verify dialog, so you can compare safety numbers before you trust the conversation.",
-  },
-  {
-    title: "Sleep, move, come back",
-    body: "When signaling returns, missing peer connections are repaired individually while healthy connections stay open. Rooms reconnect after reload or a signaling restart, and a second tab using the same identity can take over without opening competing sockets. A wrong PIN stays visibly failed until you explicitly retry. These flows were checked with real WebRTC in local Chromium runs; recovery time depends on the browser and network.",
-  },
-  {
-    title: "Transfers you can recover or cancel",
-    body: "Once preparation finishes, a pending send survives sender reload for up to 24 hours. Retry sends missing chunks, and Cancel remains available after leaving and returning to the room, including while a retry is active.",
-  },
-  {
-    title: "An identity you can carry to another browser",
-    body: "Create one from a 24-word recovery phrase and it can be rebuilt from those words, and the password you chose for them if you set one. The app shows the phrase at creation and does not retain it. The browser stores the identity key and keeps live session keys in memory. A compromised browser can access them. An identity made without a phrase stays in the browser that made it.",
-  },
-  {
-    title: "A send that fails, says so",
-    body: "A message to a peer that never finishes authenticating fails with a reason inside a bounded wait instead of spinning forever. The outcome is a caption on the message itself, not a toast that vanishes: delivered, delivered to some of the room, or not delivered — with the per-peer reason behind it.",
+    title: "Talk",
+    body: "When they open the link, their browser connects to yours. Messages and files go between your browsers, end-to-end encrypted.",
   },
 ];
 
@@ -235,9 +219,12 @@ const HomePage = () => {
   return (
     <main className='relative flex w-full flex-col items-center px-6'>
       {/* Hero */}
-      <div className='relative grid w-full max-w-6xl grid-cols-1 items-center gap-6 pt-8 pb-10 sm:gap-8 sm:pt-14 sm:pb-14 md:grid-cols-2 md:items-center md:gap-x-10 md:gap-y-4 lg:gap-x-12'>
-        {/* Headline — first on every screen */}
-        <div className='flex flex-col items-center text-center md:col-start-1 md:row-start-1 md:items-start md:justify-end md:self-end md:text-left'>
+      <div className='relative grid w-full max-w-6xl grid-cols-1 items-center gap-6 pt-8 pb-10 sm:gap-8 sm:pt-14 sm:pb-14 md:grid-cols-2 md:gap-x-10 lg:gap-x-12'>
+        {/*
+          Headline, what p2party is and the button that starts a room, in one
+          column, so a phone shows all three before the demonstration.
+        */}
+        <div className='flex flex-col items-center text-center md:col-start-1 md:row-start-1 md:items-start md:text-left'>
           {/*
             No nowrap: at 375px -- an iPhone SE, not a hypothetical -- the
             eyebrow ran past its own border and the last word was sliced in
@@ -262,26 +249,10 @@ const HomePage = () => {
               Fights Back
             </span>
           </h1>
-          <p className='mt-4 text-sm text-zinc-700 dark:text-zinc-300'>
-            Bringing a wallet to this browser?{" "}
-            <a
-              href={WALLET_RESTORE_URL}
-              referrerPolicy='no-referrer'
-              className='ex-text-button'
-            >
-              Restore a wallet
-            </a>
-          </p>
-        </div>
-        {/* Visual: a looping demonstration of one message on the wire */}
-        <div className='flex justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:justify-end md:self-center'>
-          <HeroDemo />
-        </div>
-        {/* Copy + CTAs */}
-        <div className='flex flex-col items-center text-center md:col-start-1 md:row-start-2 md:items-start md:self-start md:text-left'>
-          <p className='animate-slide-up max-w-lg text-justify text-lg leading-relaxed hyphens-auto text-zinc-500 dark:text-zinc-400'>
-            Send text and files, browser to browser, in identical 64 KB
-            encrypted blocks. A block is the same size whatever you put in it.
+          <p className='animate-slide-up mt-4 max-w-lg text-lg leading-relaxed text-zinc-600 dark:text-zinc-300'>
+            p2party is free, private chat and file transfer between browsers
+            with no account, an open-source SDK for developers, and a test
+            ledger whose units have no value.
           </p>
 
           <div className='animate-slide-up mt-6 flex w-full flex-col items-stretch gap-3 sm:mt-7'>
@@ -340,6 +311,10 @@ const HomePage = () => {
             </div>
           </div>
         </div>
+        {/* Visual: a looping demonstration of one message on the wire */}
+        <div className='flex justify-center md:col-start-2 md:row-start-1 md:justify-end md:self-center'>
+          <HeroDemo />
+        </div>
       </div>
       <Suspense>
         {/* Mounted on demand: the chunk (and the SDK it needs to make a room)
@@ -349,7 +324,50 @@ const HomePage = () => {
           <RoomSetupAlert isOpen={roomSetupOpen} setIsOpen={setRoomSetupOpen} />
         )}
       </Suspense>
+      {/* Three steps */}
+      <section
+        className='relative mb-14 w-full max-w-6xl'
+        aria-labelledby='three-steps'
+      >
+        <h2
+          id='three-steps'
+          className='mb-2 text-center text-3xl font-black tracking-[-0.055em] text-zinc-950 sm:text-4xl dark:text-white'
+        >
+          Start In{" "}
+          <span className='text-orange-600 dark:text-orange-500'>
+            Three Steps
+          </span>
+        </h2>
+        <p className='mx-auto mb-8 max-w-xl text-center text-sm leading-relaxed text-zinc-500 dark:text-zinc-400'>
+          Rooms are tested automatically in Chromium.
+        </p>
+        <ol
+          aria-label='How to use p2party'
+          className='grid gap-6 sm:grid-cols-3'
+        >
+          {threeSteps.map((step, index) => (
+            <li
+              key={step.title}
+              className='relative border-2 border-zinc-950 bg-white p-6 dark:border-zinc-200 dark:bg-zinc-950'
+            >
+              <span
+                aria-hidden='true'
+                className='text-darkOrange mb-3 block font-mono text-3xl font-black'
+              >
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <h3 className='mb-2 font-mono text-base font-bold text-zinc-950 dark:text-white'>
+                {step.title}
+              </h3>
+              <p className='text-sm leading-relaxed text-zinc-500 dark:text-zinc-400'>
+                {step.body}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
       {/* Feature cards */}
+      <h2 className='sr-only'>What a room does</h2>
       <div className='relative mx-auto mb-14 grid w-full max-w-6xl gap-4 sm:grid-cols-2 xl:grid-cols-4'>
         {features.map((f, i) => (
           <div
@@ -410,8 +428,10 @@ const HomePage = () => {
           <span className='text-orange-600 dark:text-orange-500'>Today</span>
         </h2>
         <p className='mx-auto mb-8 max-w-2xl text-center text-sm leading-relaxed text-zinc-500 dark:text-zinc-400'>
-          This site runs SDK 0.15.2 and signaling server 0.2.4. Rooms use
-          signaling v5 to find peers and peer protocol v4 to encrypt messages.{" "}
+          This site runs SDK {releases.sdk.version} and signaling server{" "}
+          {releases.signaling.server}. Rooms use signaling v
+          {releases.signaling.protocol} to find peers and peer protocol v
+          {releases.sdk.messageProtocol} to encrypt messages.{" "}
           <Link
             href='/blog/room-history-and-purge/'
             className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
@@ -435,23 +455,39 @@ const HomePage = () => {
         <div className='grid gap-6 lg:grid-cols-2'>
           <div>
             <h3 className='mb-3 font-mono text-xs font-bold tracking-[0.18em] text-orange-700 uppercase dark:text-orange-400'>
-              Available in rooms
+              Live on the public service
             </h3>
-            <ul className='space-y-3'>
-              {shipped.map((item) => (
+            <ul className='space-y-3' aria-label='Live on the public service'>
+              {capabilitiesIn("live").map((item) => (
                 <li
-                  key={item.title}
+                  key={item.id}
                   className='border-2 border-zinc-950 bg-white p-4 dark:border-zinc-200 dark:bg-zinc-950'
                 >
                   <h4 className='font-mono text-sm font-bold text-zinc-950 dark:text-white'>
                     {item.title}
                   </h4>
                   <p className='mt-1.5 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400'>
-                    {item.body}
+                    {item.description}{" "}
+                    <Link
+                      href={item.evidence}
+                      className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
+                    >
+                      {item.evidenceLabel}
+                    </Link>
                   </p>
                 </li>
               ))}
             </ul>
+            <p className='mt-4 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400'>
+              Bringing a wallet to this browser?{" "}
+              <a
+                href={WALLET_RESTORE_URL}
+                referrerPolicy='no-referrer'
+                className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
+              >
+                Restore a wallet
+              </a>
+            </p>
           </div>
 
           <div>

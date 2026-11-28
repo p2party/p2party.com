@@ -72,6 +72,15 @@
     "evidenceLabel": "Room recovery"
   },
   {
+    "id": "send-outcome",
+    "state": "live",
+    "topic": "rooms",
+    "title": "Messages that say whether they arrived",
+    "description": "Each message shows whether it was delivered to everyone, to some of the room or to nobody, and why.",
+    "evidence": "https://github.com/p2party/p2party-js#when-a-peer-sleeps",
+    "evidenceLabel": "When a peer sleeps"
+  },
+  {
     "id": "testnet",
     "state": "live",
     "topic": "ledger",

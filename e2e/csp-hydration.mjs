@@ -147,6 +147,25 @@ try {
       // No click: creating production signaling state is outside this fixture.
     }
     if (pathname === "/") {
+      // What p2party is, and the button that starts a room, are on the first
+      // screen of a phone and of a laptop.
+      for (const [width, height] of [
+        [390, 844],
+        [1280, 800],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        for (const target of [
+          page.getByText("p2party is free, private chat", { exact: false }),
+          page.getByRole("button", { name: "Generate Room", exact: true }),
+        ]) {
+          const box = await target.first().boundingBox();
+          assert(
+            box && box.y >= 0 && box.y + box.height <= height,
+            `/ at ${width}x${height}: ${String(target)} is below the fold`,
+          );
+        }
+      }
       for (const [label, path, heading] of [
         ["Protocol", "/protocol/", "Protocol"],
         ["Roadmap", "/roadmap/", "Roadmap"],
