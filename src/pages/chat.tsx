@@ -30,6 +30,11 @@ import type { TrackedTransfer } from "../protocol/delivery";
 
 import { absoluteRoomInviteUrl } from "../protocol/roomAccess";
 import { useJoinRoom } from "../hooks/useJoinRoom";
+import { useSignalingRecovery } from "../hooks/useSignalingRecovery";
+import { serverHost } from "../lib/serverNotice";
+// Not lazy: it must appear the moment the room decides to show it, and a chunk
+// still loading then would leave the status area blank.
+import ServerUnreachable from "../components/room/ServerUnreachable";
 
 const CatAvatar = lazy(() => import("../components/avatars/cat"));
 const MessageItem = lazy(() => import("../components/MessageItem"));
@@ -71,6 +76,7 @@ const ChatPage = () => {
     roomId,
     roomPolicy,
     handshakeStatusByPeer,
+    signalingServerUrl,
     // purgeRoom,
   } = useRoom();
 
@@ -84,12 +90,31 @@ const ChatPage = () => {
 
   // The visitor pressed Cancel in the join dialog: say so, and offer the way
   // back in, instead of a badge about the signaling server.
-  const { wasDismissed: declinedToJoin, join } = useJoinRoom();
+  const {
+    wasDismissed: declinedToJoin,
+    isOpen: joinDialogOpen,
+    needsAnswer,
+    join,
+  } = useJoinRoom();
   const notJoined =
     roomUrl !== undefined &&
     declinedToJoin &&
     !signalingServerConnectionState.isConnected &&
     !signalingServerConnectionState.isEstablishingConnection;
+
+  // Joined: the visitor has not declined, nothing is waiting on an answer, and
+  // the room is being connected. While that is so and the server cannot be
+  // reached, the room says so within seconds and keeps retrying.
+  const joined =
+    roomUrl !== undefined && !declinedToJoin && !joinDialogOpen && !needsAnswer;
+  const recovery = useSignalingRecovery({
+    roomUrl,
+    wanted: joined,
+    connected: signalingServerConnectionState.isConnected,
+    establishing: signalingServerConnectionState.isEstablishingConnection,
+    connect: connectToSignalingServer,
+    disconnect: disconnectFromSignalingServer,
+  });
 
   const [isDragging, setIsDragging] = useState(false);
   const [dots, setDots] = useState("");
@@ -556,25 +581,22 @@ const ChatPage = () => {
               </div>
             )}
 
-          {!signalingServerConnectionState.isConnected && !declinedToJoin && (
-            <div className='mx-auto flex w-full max-w-xs items-center justify-center py-2'>
-              <Badge
-                color='red'
-                className='shadow-brutal-sm min-h-11 w-full cursor-pointer items-center justify-center rounded-none border-2 border-zinc-950 px-4 py-2 text-center font-mono text-xs font-bold tracking-[0.1em] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 dark:border-zinc-200'
-                role='button'
-                tabIndex={0}
-                onClick={() => connectToSignalingServer(roomUrl ?? "")}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    connectToSignalingServer(roomUrl ?? "");
-                  }
-                }}
-              >
-                Press to connect to the signaling server and discover new peers
-              </Badge>
-            </div>
-          )}
+          {/* Joined and not connected: a quiet word while the first seconds
+              pass, then the notice that says the server cannot be reached,
+              when the next try is, and offers one now. */}
+          {joined &&
+            !signalingServerConnectionState.isConnected &&
+            !recovery.view.visible && (
+              <div className='mx-auto flex w-full max-w-xs items-center justify-center py-2'>
+                <Badge
+                  color='zinc'
+                  role='status'
+                  className='shadow-brutal-sm min-h-11 w-full items-center justify-center rounded-none border-2 border-zinc-950 px-4 py-2 text-center font-mono text-xs font-bold tracking-[0.1em] uppercase dark:border-zinc-200'
+                >
+                  Connecting…
+                </Badge>
+              </div>
+            )}
 
           {messages.length === 0 && peers.length > 0 && (
             <div className='mx-auto flex w-full max-w-xs items-center justify-center py-2'>
@@ -635,6 +657,18 @@ const ChatPage = () => {
           <Suspense>
             <NotJoined onJoin={join} />
           </Suspense>
+        )}
+
+        {/* Outside the status area above, whose height is capped: the notice
+            and its buttons must show whole on a phone. */}
+        {recovery.view.visible && (
+          <div className='min-h-0 shrink-0 overflow-y-auto overscroll-contain'>
+            <ServerUnreachable
+              host={serverHost(signalingServerUrl)}
+              secondsToNextAttempt={recovery.view.secondsToNextAttempt}
+              onTryNow={recovery.tryNow}
+            />
+          </div>
         )}
 
         {inviteUrl.length > 0 && (
