@@ -418,3 +418,52 @@ describe("guides date themselves from their own metadata", () => {
     },
   );
 });
+
+describe("the footer states the licences", () => {
+  const read = (...path: string[]) =>
+    readFileSync(join(import.meta.dir, "..", ...path), "utf8");
+  // Each identifier is confirmed from a file before the footer may state it.
+  const website = (JSON.parse(read("package.json")) as { license: string })
+    .license;
+  const sdk = (
+    JSON.parse(read("node_modules", "p2party", "package.json")) as {
+      license: string;
+    }
+  ).license;
+
+  test("the licence files say what the footer says", () => {
+    expect(read("LICENSE.md")).toContain("GNU AFFERO GENERAL PUBLIC LICENSE");
+    expect(read("LICENSE.md")).toContain("Version 3, 19 November 2007");
+    expect(website).toBe("AGPL-3.0-only");
+    expect(read("node_modules", "p2party", "LICENSE.md")).toContain(
+      "Apache License",
+    );
+    expect(sdk).toBe("Apache-2.0");
+  });
+
+  test.each(PAGES.filter((route) => route !== "/r" && route !== "/rooms"))(
+    "%s links each licence to its repository's licence file",
+    (route) => {
+      const document = parse(site.read(routeFile(route))) as unknown as Element;
+      const footer = elements(document).find(
+        (element) => element.tagName === "footer",
+      )!;
+      const links = elements(footer)
+        .filter((element) => element.tagName === "a")
+        .map((element) => [text(element), attribute(element, "href")]);
+      expect(links).toEqual(
+        expect.arrayContaining([
+          [
+            website,
+            "https://github.com/p2party/p2party.com/blob/master/LICENSE.md",
+          ],
+          [sdk, "https://github.com/p2party/p2party-js/blob/master/LICENSE.md"],
+          [
+            "Apache-2.0",
+            "https://github.com/p2party/p2party-server/blob/master/LICENSE.md",
+          ],
+        ]),
+      );
+    },
+  );
+});
