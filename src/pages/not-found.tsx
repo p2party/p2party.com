@@ -1,5 +1,6 @@
 import { Link } from "../components/link";
 import { useNotFoundHead } from "../hooks/useNotFoundHead";
+import { NOT_FOUND_VIEW } from "../lib/prerenderedRoute";
 
 const destinations = [
   {
@@ -31,7 +32,7 @@ const destinations = [
 const NotFoundPage = () => {
   useNotFoundHead("Page not found · p2party");
   return (
-    <main className='site-reading'>
+    <main className='site-reading' {...{ [NOT_FOUND_VIEW]: "" }}>
       <header className='site-reading-header'>
         <h1 className='site-title'>Page not found</h1>
         <p className='site-intro'>

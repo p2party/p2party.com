@@ -11,9 +11,11 @@ import {
 } from "../scripts/diagrams.mjs";
 import {
   ORIGIN,
+  PRERENDERED_ROUTE,
   ROUTE_META,
   ROUTES,
   WALLET_ROUTE,
+  renderFailure,
 } from "../scripts/siteRoutes.mjs";
 
 /**
@@ -306,6 +308,42 @@ describe("an address with no page says so", () => {
         .get("p2party-route")
         ?.map(value),
     ).toEqual([route]);
+  });
+
+  // public/route-guard.js reads the marker when it runs, so the marker has to
+  // be parsed first or the guard sees no route at all.
+  test.each([...PAGES.map(routeFile), "404.html"])(
+    "%s names its route before the route guard runs",
+    (file) => {
+      const order = head(site.read(file)).flatMap((element) =>
+        element.tagName === "meta" &&
+        attribute(element, "name") === PRERENDERED_ROUTE
+          ? ["marker"]
+          : element.tagName === "script" &&
+              attribute(element, "src") === "/route-guard.js"
+            ? ["guard"]
+            : [],
+      );
+      expect({ file, order }).toEqual({ file, order: ["marker", "guard"] });
+    },
+  );
+
+  test("the prerenderer refuses a route that renders the not-found view", async () => {
+    const { render } = await serverBundle(site);
+    for (const unknown of ["/this-does-not-exist-xyz", "/blog/nonexistent"]) {
+      const html = await render(unknown);
+      expect({ unknown, refused: renderFailure(unknown, html) }).toEqual({
+        unknown,
+        refused: expect.stringContaining("not-found view"),
+      });
+    }
+    // A published page passes. Every other route passed when this build ran:
+    // the prerenderer exits non-zero on the first refusal.
+    expect(renderFailure("/protocol", await render("/protocol"))).toBeNull();
+    // And the not-found page has to be that view.
+    expect(
+      renderFailure("/404", await render("/protocol"), { notFound: true }),
+    ).toContain("should render the not-found view");
   });
 });
 

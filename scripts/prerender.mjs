@@ -32,6 +32,7 @@ import {
   PRERENDERED_ROUTE,
   WALLET_ROUTE,
   manifest,
+  renderFailure,
   servedPath,
 } from "./siteRoutes.mjs";
 
@@ -90,8 +91,11 @@ if (!shellHtml.includes(ROOT_MARKER))
 
 let failures = 0;
 
-/** The route's markup and its visible text, or null when it failed. */
-const renderBody = async (route) => {
+/**
+ * The route's markup and its visible text, or null when it failed. The
+ * not-found page itself is the one render allowed to be a not-found view.
+ */
+const renderBody = async (route, { notFound = false } = {}) => {
   let rendered;
   try {
     rendered = await render(route);
@@ -100,16 +104,16 @@ const renderBody = async (route) => {
     failures += 1;
     return null;
   }
+  const failure = renderFailure(route, rendered, { notFound });
+  if (failure !== null) {
+    console.error(`  FAILED ${failure}`);
+    failures += 1;
+    return null;
+  }
   const text = rendered
     .replace(/<[^>]+>/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();
-  // A route that renders nothing is a broken build, not a page.
-  if (text.length < 200) {
-    console.error(`  FAILED ${route} rendered only ${text.length} chars`);
-    failures += 1;
-    return null;
-  }
   return { rendered, text };
 };
 
@@ -188,7 +192,7 @@ for (const route of ROUTES) {
 // place of the landing page. It names no canonical URL, because it is not the
 // page at any one address, and it asks not to be indexed.
 {
-  const body = await renderBody(NOT_FOUND.render);
+  const body = await renderBody(NOT_FOUND.render, { notFound: true });
   if (body !== null) {
     const html = setHead(shellHtml, {
       set: [

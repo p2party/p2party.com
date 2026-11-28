@@ -12,6 +12,7 @@ import {
 } from "../content/blog/diagrams";
 import { diagramTitle } from "../lib/diagramSource";
 import { useNotFoundHead } from "../hooks/useNotFoundHead";
+import { NOT_FOUND_VIEW } from "../lib/prerenderedRoute";
 
 /**
  * react-markdown gives each custom component its syntax-tree `node`. It is not
@@ -80,7 +81,7 @@ const BlogPostPage = () => {
 
   if (!post)
     return (
-      <main className='site-reading'>
+      <main className='site-reading' {...{ [NOT_FOUND_VIEW]: "" }}>
         <header className='site-reading-header'>
           <h1 className='site-title'>Field note not found</h1>
           <p className='site-intro'>

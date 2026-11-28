@@ -11,6 +11,13 @@ export const PRERENDERED_ROUTE = "p2party-route";
 export const ANY_UNKNOWN_ROUTE = "*";
 
 /**
+ * Set on the `<main>` of every not-found view. The prerenderer refuses to
+ * publish a route whose markup carries it (NOT_FOUND_VIEW in
+ * scripts/siteRoutes.mjs).
+ */
+export const NOT_FOUND_VIEW = "data-not-found";
+
+/**
  * Set on <html> by public/route-guard.js, before first paint, when the markup
  * belongs to another address. It hides the content area; main.tsx removes it
  * once the right view is rendered.

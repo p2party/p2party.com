@@ -132,5 +132,36 @@ export const NOT_FOUND = {
   description: "There is no page at this address on p2party.com.",
 };
 
+/**
+ * The attribute every not-found view puts on its `<main>`, so the build can
+ * tell a page from a "Page not found" rendered at a route's address. Matches
+ * NOT_FOUND_VIEW in src/lib/prerenderedRoute.ts.
+ */
+export const NOT_FOUND_VIEW = "data-not-found";
+
+/**
+ * Why a route's server-rendered markup cannot be published, or null when it
+ * can. A route that renders nothing is a broken build; one that renders a
+ * not-found view would publish an indexable "Page not found" with a canonical
+ * URL, because the route table and the app disagree about what exists. The
+ * not-found page itself passes `{ notFound: true }` and must be that view.
+ */
+export const renderFailure = (route, html, { notFound = false } = {}) => {
+  const isNotFound = new RegExp(
+    `<main\\b[^>]*\\s${NOT_FOUND_VIEW}[\\s=>]`,
+    "u",
+  ).test(html);
+  if (isNotFound && !notFound)
+    return `${route} renders the not-found view; the app has no page for it`;
+  if (notFound && !isNotFound)
+    return `${route} should render the not-found view and renders a page`;
+  const text = html
+    .replace(/<[^>]+>/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+  if (text.length < 200) return `${route} rendered only ${text.length} chars`;
+  return null;
+};
+
 /** The wallet is a separate first-party document with its own restricted CSP. */
 export const WALLET_ROUTE = "/wallet";
