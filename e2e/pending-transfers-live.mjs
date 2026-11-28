@@ -214,7 +214,11 @@ async function join(page, invite, navigate = true) {
     async () => {
       const button = page.getByRole("button", { name: "Connect", exact: true });
       const state = await page.evaluate(snapshot, invite.capability);
-      if (!accepted && !state?.verified && (await button.isVisible())) {
+      if (
+        !accepted &&
+        !(state?.id && state.verified) &&
+        (await button.isVisible())
+      ) {
         try {
           await button.click({ timeout: 700 });
           accepted = true;
