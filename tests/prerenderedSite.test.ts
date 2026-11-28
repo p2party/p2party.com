@@ -336,3 +336,20 @@ describe("link previews have an image they can show", () => {
     },
   );
 });
+
+describe("pages call themselves one thing", () => {
+  test("the crypto lab has one name in its title, heading and footer link", () => {
+    const html = site.read(routeFile("/session-lab"));
+    const document = parse(html) as unknown as Element;
+    const all = elements(document);
+    const heading = text(all.find((element) => element.tagName === "h1")!);
+    const footerLink = all.find(
+      (element) =>
+        element.tagName === "a" &&
+        attribute(element, "href") === "/session-lab/",
+    );
+    expect(heading).toBe("Crypto lab");
+    expect(value(tags(html).get("title")![0])).toBe(`${heading} · p2party`);
+    expect(text(footerLink!)).toBe(heading);
+  });
+});

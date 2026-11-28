@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   createSession,
@@ -44,6 +44,14 @@ interface DemoResult {
 }
 
 const SessionLabPage = () => {
+  // One name for the page: its heading, its footer link and its title.
+  useEffect(() => {
+    const previous = document.title;
+    document.title = "Crypto lab · p2party";
+    return () => {
+      document.title = previous;
+    };
+  }, []);
   const [message, setMessage] = useState("hello from a store-free session");
   const [result, setResult] = useState<DemoResult>();
   const [error, setError] = useState("");

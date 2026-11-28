@@ -47,7 +47,8 @@ const STATIC_ROUTES = [
   },
   {
     path: "/session-lab",
-    title: "Session lab · p2party",
+    // The page's heading and the footer link call it the crypto lab.
+    title: "Crypto lab · p2party",
     description:
       "Run the protocol-v4 handshake and Double Ratchet in your browser, with no network and no room, and watch each step.",
   },
