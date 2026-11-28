@@ -9,7 +9,9 @@ import { roomInvitePath } from "../../protocol/roomAccess";
 import { immediateRoomPolicy } from "../../protocol/v4";
 
 import type { FC } from "react";
-import type { FileExtension, RoomStats, UniqueRoom } from "p2party";
+import { roomPreview, type LastMessageRead } from "../../lib/roomPreview";
+
+import type { RoomStats, UniqueRoom } from "p2party";
 
 const timeSince = (date: Date): string => {
   const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
@@ -38,19 +40,12 @@ const RoomListItem: FC<UniqueRoom> = (room) => {
   // readMessage is a stable module function. Subscribing to the whole rooms
   // array (via useRoom) would re-render every room row on any store change.
   const [stats, setStats] = useState<RoomStats | null>(null);
+  // What readMessage answered for this room's last message, keyed by that
+  // message so a stale answer is never shown for a newer one.
   const [lastMessage, setLastMessage] = useState<{
-    msg: string;
-    msgSize: number;
-    msgFilename: string;
-    msgCategory: string;
-    msgExtension: FileExtension;
-  }>({
-    msg: "",
-    msgSize: 0,
-    msgFilename: "",
-    msgCategory: p2party.MessageCategory.Text,
-    msgExtension: "txt",
-  });
+    merkleRoot: string;
+    read: LastMessageRead;
+  } | null>(null);
   // A room persisted by a pre-v4 build carries a wireVersion-3 policy blob
   // that the protocol-v4 decoder (and roomInvitePath) reject. One legacy record
   // must degrade to a row without an invite link — it must never unmount the
@@ -82,14 +77,7 @@ const RoomListItem: FC<UniqueRoom> = (room) => {
           false,
         );
         if (cancelled) return;
-        setLastMessage((prevState) => ({
-          ...prevState,
-          msg: typeof m.message === "string" ? m.message : "",
-          msgSize: m.size,
-          msgFilename: m.filename,
-          msgCategory: m.category,
-          msgExtension: m.extension,
-        }));
+        setLastMessage({ merkleRoot: room.lastMessageMerkleRoot, read: m });
       } catch (error) {
         console.error(error);
       }
@@ -133,14 +121,15 @@ const RoomListItem: FC<UniqueRoom> = (room) => {
     };
   }, [room.roomId]);
 
-  const preview =
-    lastMessage.msgCategory === p2party.MessageCategory.Text
-      ? lastMessage.msg.length > 0
-        ? lastMessage.msg
-        : "No messages yet"
-      : lastMessage.msgFilename.length > 0
-        ? lastMessage.msgFilename + lastMessage.msgExtension
-        : "No messages yet";
+  const preview = roomPreview({
+    messageCount: room.messageCount,
+    last:
+      lastMessage?.merkleRoot === room.lastMessageMerkleRoot
+        ? lastMessage.read
+        : undefined,
+    textCategory: p2party.MessageCategory.Text,
+    fileName: (name) => name,
+  });
 
   // A retired-protocol room has no reachable invite, so it is a record rather
   // than a destination. Rendering it as a link that goes nowhere is worse than
