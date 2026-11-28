@@ -7,6 +7,18 @@ import remarkGfm from "remark-gfm";
 import { Link } from "../components/link";
 import { blogPosts, blogSeries, findBlogPost } from "../content/blog";
 
+/**
+ * react-markdown gives each custom component its syntax-tree `node`. It is not
+ * a DOM attribute: spread onto an element, it renders as node="[object Object]".
+ */
+const withoutNode = <T extends { node?: unknown }>(
+  props: T,
+): Omit<T, "node"> => {
+  const attributes = { ...props };
+  delete attributes.node;
+  return attributes;
+};
+
 const BlogPostPage = () => {
   const { slug } = useParams();
   const post = findBlogPost(slug);
@@ -72,7 +84,7 @@ const BlogPostPage = () => {
                 const external = /^https?:\/\//u.test(href);
                 return (
                   <a
-                    {...props}
+                    {...withoutNode(props)}
                     href={href}
                     {...(external
                       ? { target: "_blank", rel: "noopener noreferrer" }
@@ -86,7 +98,7 @@ const BlogPostPage = () => {
                 const isMermaid = className === "language-mermaid";
                 return (
                   <code
-                    {...props}
+                    {...withoutNode(props)}
                     className={isMermaid ? "blog-mermaid" : className}
                     data-label={isMermaid ? "protocol sketch" : undefined}
                   >

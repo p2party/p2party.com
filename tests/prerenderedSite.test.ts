@@ -172,3 +172,15 @@ describe("internal URLs are the ones the host serves directly", () => {
     }
   });
 });
+
+describe("rendered Markdown carries only real attributes", () => {
+  // react-markdown hands each custom component its syntax-tree node. Spread
+  // onto an element, it became node="[object Object]" on every link.
+  test.each(PAGES)("%s has no element with a node attribute", (route) => {
+    const document = parse(site.read(routeFile(route))) as unknown as Element;
+    const stray = elements(document)
+      .filter((element) => attribute(element, "node") !== undefined)
+      .map((element) => element.tagName);
+    expect({ route, stray }).toEqual({ route, stray: [] });
+  });
+});
