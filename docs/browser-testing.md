@@ -5,6 +5,16 @@ The `e2e/` runners use Playwright and Chromium. Install the browser once with
 serve it with `npm run preview -- --host 127.0.0.1 --port 5840 --strictPort`.
 Browser tests are separate from CI's unit tests and static build.
 
+To check recovery after a recipient backgrounds its tab, point the runner at
+the built site and a disposable local signaling stack. Start the signaling
+process from a server source archive (`P2PARTY_SERVER_DIR`) against a throwaway
+database. The runner uses the existing loopback server and two fresh profiles.
+
+```sh
+APP_URL=http://127.0.0.1:5840 SIGNALING_URL=ws://127.0.0.1:5841/ws \
+  node e2e/room-retry-memory.mjs
+```
+
 Invitation links from Copy, Share and the QR code always name
 `https://p2party.com`, whatever origin serves the page. To have them name a
 local preview or development server instead, set the one build-time variable
@@ -37,6 +47,7 @@ local host candidates.
 | `pending-transfers-live.mjs` | Real partial transfer, sender reload, automatic/manual retries, room navigation, and durable cancellation                                                                                                                                                                                                    |
 | `room-hydration.mjs`         | Saved signaling/STUN preferences, navigation, and hydration without an unrequested connection                                                                                                                                                                                                                |
 | `csp-hydration.mjs`          | All prerendered pages hydrate with strict CSP, without inline scripts or production requests                                                                                                                                                                                                                 |
+| `room-retry-memory.mjs`      | Two local Chromium profiles pause and resume the recipient twice, deliver 64 pending messages and three ordinary messages, and count the sender’s live WebAssembly memories at each step.                                                                                                                    |
 | `newcomer-room.mjs`          | A newcomer's room in two profiles: one dialog, the link from the panel, text and files, reload, Back/Forward, bookmarks, the local address, and where the invitation stays                                                                                                                                   |
 | `developers-example.mjs`     | The `/developers/` two-browser example, exactly as the page shows it, exchanges a message through a local signaling server                                                                                                                                                                                   |
 | `room-qr.mjs`                | Three-engine QR rendering, blocked canvas extraction, permission recovery without reload, PNG downloads and async cancellation                                                                                                                                                                               |
