@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { parse } from "parse5";
 
 import { builtSite, routeFile, serverBundle } from "./support/site";
@@ -306,6 +308,31 @@ describe("plain-HTTP visits move to HTTPS first", () => {
       expect(attribute(loads[0], "type")).toBeUndefined();
       expect(attribute(loads[0], "async")).toBeUndefined();
       expect(attribute(loads[0], "defer")).toBeUndefined();
+    },
+  );
+});
+
+describe("link previews have an image they can show", () => {
+  // Link-preview services do not render SVG.
+  const png = readFileSync(join(site.dist, "share-preview.png"));
+
+  test("the preview is a 1200x630 PNG", () => {
+    expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+  });
+
+  test.each([...PAGES.map(routeFile), "404.html"])(
+    "%s names the PNG with its size and a text alternative",
+    (file) => {
+      const found = tags(site.read(file));
+      const one = (key: string) => found.get(key)?.map(value);
+      expect(one("og:image")).toEqual([`${ORIGIN}/share-preview.png`]);
+      expect(one("twitter:image")).toEqual([`${ORIGIN}/share-preview.png`]);
+      expect(one("og:image:width")).toEqual(["1200"]);
+      expect(one("og:image:height")).toEqual(["630"]);
+      expect(one("og:image:alt")?.[0]?.length ?? 0).toBeGreaterThan(20);
+      expect(one("twitter:image:alt")).toEqual(one("og:image:alt"));
+      expect(one("twitter:card")).toEqual(["summary_large_image"]);
     },
   );
 });
