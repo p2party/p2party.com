@@ -98,7 +98,7 @@ const features = [
     // 10 GiB is the SDK's configured ceiling, not a measured transfer; "our
     // own test setup" is the local signaling server that post names.
     title: "Direct File Transfer",
-    desc: "Files go straight from browser to browser and are never stored on a server. If the sender reloads the page, the transfer continues from where it stopped. Rooms accept files up to 10\u00a0GiB. Tested so far: 64\u00a0MiB on our own test setup, 32\u00a0KiB on the public service.",
+    desc: "Files go straight from browser to browser and are never stored on a server. If the sender reloads after the file is prepared, the transfer can continue from where it stopped. Rooms accept files up to 10\u00a0GiB. Tested so far: 64\u00a0MiB on our own test setup, 32\u00a0KiB on the public service.",
   },
 ];
 

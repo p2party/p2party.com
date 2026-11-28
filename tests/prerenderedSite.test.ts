@@ -608,6 +608,13 @@ describe("the landing page claims what was tested", () => {
     }
     // In a visitor's words: where it was tested, not on which server role.
     expect(body).toContain("Rooms accept files up to 10 GiB.");
+    // Resuming needs a prepared file, as the field note says.
+    expect(evidence).toContain(
+      "If a file send finished preparation before the sender reloaded, it can resume",
+    );
+    expect(body).toContain(
+      "If the sender reloads after the file is prepared, the transfer can continue from where it stopped.",
+    );
     expect(body).toContain(
       "Tested so far: 64 MiB on our own test setup, 32 KiB on the public service.",
     );
