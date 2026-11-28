@@ -23,6 +23,11 @@ export const resolveInviteOrigin = (configured: string | undefined): string => {
   return url.origin;
 };
 
+// Vite replaces `import.meta.env.VITE_INVITE_ORIGIN` when it builds; bundles
+// made without Vite (the standalone UI fixtures in e2e/) have no
+// import.meta.env at all, and get the public origin.
 export const INVITE_ORIGIN = resolveInviteOrigin(
-  import.meta.env.VITE_INVITE_ORIGIN as string | undefined,
+  typeof import.meta.env === "undefined"
+    ? undefined
+    : (import.meta.env.VITE_INVITE_ORIGIN as string | undefined),
 );
