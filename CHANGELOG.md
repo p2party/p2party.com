@@ -50,6 +50,9 @@
 
 ## Unreleased
 
+- The landing page says in one sentence what p2party is, puts the button that starts a room on the first screen, explains the three steps and lists what is live from one shared list. New pages: [developers](src/content/developers.md), with a two-browser example an automated check runs; [security](src/content/security.md), with the reporting route and a threat-model table; [self-hosting](src/content/self-hosting.md); [about](src/content/about.md); a [changelog](src/content/changelog.md) with a live status line; and [P2PARTY on Testnet 1](src/content/token.md).
+- The privacy policy covers what the wallet, explorer and status checks send to the validator host. The Terms allow good-faith security research and say the testnet units have no value.
+- A directory's `index.html` address shows its page, and the build refuses a route that would publish a not-found page.
 - The wallet guide walks through restoring spending access in the local companion with a file and a separately saved recovery code. A watch-only QR or link opens one public handle in a second browser and lets its holder choose when to query the validator.
 
 ## November 27, 2026 — Site navigation and ledger research
