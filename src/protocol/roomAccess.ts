@@ -80,6 +80,32 @@ export const clearTransientRoomAccess = (): void => {
   transientPolicies.clear();
 };
 
+/**
+ * Why an invitation could not be opened, as a kind and nothing more.
+ *
+ * missing: there is no fragment at all (a messenger cut it off, or /r was
+ * opened bare). malformed: the fragment or one of its parameters cannot be
+ * read. unsupported: it asks for something this build does not do.
+ * outdated: it was written by an older build or for the retired protocol v3.
+ *
+ * Every message an invitation error carries is fixed per throw site. None of
+ * them repeats a parameter name or value: the fragment is whatever the link's
+ * author typed, and echoing it would let anyone put their own sentence on
+ * p2party.com inside an error box.
+ */
+export type InviteProblemKind =
+  "missing" | "malformed" | "unsupported" | "outdated";
+
+export class RoomInviteError extends Error {
+  readonly kind: InviteProblemKind;
+
+  constructor(kind: InviteProblemKind, message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = "RoomInviteError";
+    this.kind = kind;
+  }
+}
+
 export interface ParsedRoomPolicyInvite {
   policy: RoomPolicyV1;
   specified: {
@@ -126,30 +152,41 @@ export const parseRoomPolicyInvite = (
   const params = new URLSearchParams(stated);
   for (const key of params.keys()) {
     if (!POLICY_PARAMETERS.has(key))
-      throw new Error(`Unsupported room invitation parameter: ${key}`);
+      throw new RoomInviteError(
+        "unsupported",
+        "Room invitation has an unsupported parameter",
+      );
   }
 
   const single = (name: string): string | undefined => {
     const values = params.getAll(name);
     if (values.length > 1)
-      throw new Error(`Room invitation parameter ${name} must occur once`);
+      throw new RoomInviteError(
+        "malformed",
+        "Room invitation parameters must occur once",
+      );
     return values[0];
   };
 
   const version = single("v");
   if (version === "3")
-    throw new Error(
+    throw new RoomInviteError(
+      "outdated",
       "Room invitation is for the retired protocol v3; ask the sender for a fresh protocol v4 invitation",
     );
   if (version !== undefined && version !== "4")
-    throw new Error("Room invitation requires protocol v4");
+    throw new RoomInviteError(
+      "unsupported",
+      "Room invitation requires protocol v4",
+    );
 
   const encodedPolicy = single("policy");
   if (encodedPolicy !== undefined) {
     // A full-policy invitation is the single source of truth: the compact
     // auth/pq shorthands must not contradict it, so they may not co-occur.
     if (single("auth") !== undefined || single("pq") !== undefined)
-      throw new Error(
+      throw new RoomInviteError(
+        "malformed",
         "Room invitation cannot combine a full policy with auth/pq parameters",
       );
     let policy: RoomPolicyV1;
@@ -158,13 +195,10 @@ export const parseRoomPolicyInvite = (
         p2party.decodeRoomCapabilityBase64Url(encodedPolicy),
       );
     } catch (cause) {
-      throw Object.assign(
-        new Error(
-          `Room invitation has a malformed policy parameter: ${
-            cause instanceof Error ? cause.message : "unreadable"
-          }`,
-        ),
-        { cause },
+      throw new RoomInviteError(
+        "malformed",
+        "Room invitation has a malformed policy parameter",
+        cause,
       );
     }
     return {
@@ -180,7 +214,10 @@ export const parseRoomPolicyInvite = (
 
   const auth = single("auth");
   if (auth !== undefined && auth !== "pin" && auth !== "nopin")
-    throw new Error("Room invitation has an unsupported authentication mode");
+    throw new RoomInviteError(
+      "unsupported",
+      "Room invitation has an unsupported authentication mode",
+    );
   const authMode: RoomAuthMode = auth === "pin" ? "pin" : "nopin";
 
   const pq = single("pq");
@@ -188,7 +225,10 @@ export const parseRoomPolicyInvite = (
     pq !== undefined &&
     !Object.prototype.hasOwnProperty.call(PQ_QUERY_TO_MODE, pq)
   )
-    throw new Error("Room invitation has an unsupported ML-KEM suite");
+    throw new RoomInviteError(
+      "unsupported",
+      "Room invitation has an unsupported ML-KEM suite",
+    );
   const pqMode = pq === undefined ? "hybrid-mlkem768" : PQ_QUERY_TO_MODE[pq];
 
   return {
@@ -280,7 +320,7 @@ export type RoomInviteResolution =
    */
   | { kind: "pending" }
   | { kind: "none" }
-  | { kind: "invalid"; error: string }
+  | { kind: "invalid"; problem: InviteProblemKind }
   | {
       kind: "valid";
       roomUrl: string;
@@ -288,8 +328,9 @@ export type RoomInviteResolution =
       specifiedPolicy: ParsedRoomPolicyInvite["specified"];
     };
 
-const errorMessage = (cause: unknown): string =>
-  cause instanceof Error ? cause.message : "Malformed room invitation";
+/** Anything thrown while reading an invitation, as a kind. */
+const problemKind = (cause: unknown): InviteProblemKind =>
+  cause instanceof RoomInviteError ? cause.kind : "malformed";
 
 /** Split a hash into the capability it always carries and the policy it may. */
 const splitInviteFragment = (
@@ -327,7 +368,8 @@ const splitInviteFragment = (
 const rejectInviteQuery = (search: string): void => {
   for (const key of new URLSearchParams(search).keys()) {
     if (POLICY_PARAMETERS.has(key))
-      throw new Error(
+      throw new RoomInviteError(
+        "outdated",
         "Room invitation is from an older build; ask the sender for a fresh invitation",
       );
   }
@@ -352,8 +394,11 @@ export const resolveRoomInvite = (
   let capability: Uint8Array | undefined;
   try {
     rejectInviteQuery(search);
-    if (hash.length === 0)
-      throw new Error("Room invitation fragment is missing");
+    if (hash.length === 0 || hash === "#")
+      throw new RoomInviteError(
+        "missing",
+        "Room invitation fragment is missing",
+      );
     const fragment = splitInviteFragment(hash);
     // Only the capability half reaches the library's fragment codec: it
     // demands the exact "v1." + 43 base64url characters and would reject the
@@ -377,7 +422,9 @@ export const resolveRoomInvite = (
     };
   } catch (cause) {
     capability?.fill(0);
-    return { kind: "invalid", error: errorMessage(cause) };
+    // The library's own codec errors are malformed fragments too; whatever
+    // they say stays here.
+    return { kind: "invalid", problem: problemKind(cause) };
   }
 };
 

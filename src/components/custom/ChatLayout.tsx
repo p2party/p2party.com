@@ -1,4 +1,11 @@
-import { useEffect, useRef, useSyncExternalStore, FC, lazy } from "react";
+import {
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  FC,
+  lazy,
+  Suspense,
+} from "react";
 import { Outlet } from "react-router";
 
 import { localNetwork } from "../../protocol/localNetwork";
@@ -17,6 +24,7 @@ import type { PropsWithChildren } from "react";
 import NavBar from "../Nav";
 import SideBar from "../Side";
 const ConnectAlert = lazy(() => import("../alerts/ConnectAlert"));
+const InvitationProblem = lazy(() => import("../room/InvitationProblem"));
 
 const ChatLayout: FC<PropsWithChildren> = () => {
   const {
@@ -24,7 +32,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     connect,
     disconnectFromSignalingServer,
     roomUrl,
-    roomInviteError,
+    roomInviteProblem,
   } = useRoom({ subscribeToMessages: false });
   const localNetworkDenied = useSyncExternalStore(
     localNetwork.subscribe,
@@ -62,7 +70,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
   useEffect(() => {
     if (
       roomUrl &&
-      roomInviteError.length === 0 &&
+      !roomInviteProblem &&
       needsAnswer &&
       !pressedCancelInConnect &&
       !alertIsOpen
@@ -72,7 +80,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
 
     const admission = advanceAutoConnectAttempt({
       roomUrl,
-      roomInviteErrorLength: roomInviteError.length,
+      hasInviteProblem: roomInviteProblem !== undefined,
       pinRequired,
       hasPin,
       serverAcknowledged,
@@ -100,7 +108,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     pinRequired,
     serverAcknowledged,
     needsAnswer,
-    roomInviteError,
+    roomInviteProblem,
     setAlertIsOpen,
   ]);
 
@@ -133,24 +141,15 @@ const ChatLayout: FC<PropsWithChildren> = () => {
           </button>
         </aside>
       )}
-      {roomInviteError.length > 0 ? (
-        <main className='flex min-h-0 flex-1 items-center justify-center p-6'>
-          <div
-            role='alert'
-            className='shadow-brutal max-w-xl border-2 border-red-700 bg-red-50 p-5 font-mono text-sm text-red-900 dark:bg-red-950/40 dark:text-red-100'
-          >
-            <p className='font-black uppercase'>Invalid room invitation</p>
-            <p className='mt-2'>{roomInviteError}</p>
-            <p className='mt-3 text-xs opacity-80'>
-              Nothing was connected and no replacement room was generated.
-            </p>
-          </div>
-        </main>
+      {roomInviteProblem ? (
+        <Suspense>
+          <InvitationProblem problem={roomInviteProblem} />
+        </Suspense>
       ) : (
         <Outlet />
       )}
 
-      {roomUrl && roomInviteError.length === 0 && (
+      {roomUrl && !roomInviteProblem && (
         <ConnectAlert
           roomUrl={roomUrl}
           isOpen={alertIsOpen}

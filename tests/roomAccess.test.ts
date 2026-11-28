@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 // Type-only: erased at compile time, so it cannot import the SDK before the
 // localStorage stub below is in place.
 import type { RoomPolicyV1 } from "../src/protocol/v4";
+import type { InviteProblemKind } from "../src/protocol/roomAccess";
 
 const stored = new Map<string, string>();
 const localStorageStub: Storage = {
@@ -119,8 +120,7 @@ describe("room invitation routing", () => {
       const stale = resolveRoomInvite("/r", `#v1.${compact}`, search);
       expect(`${search} -> ${stale.kind}`).toBe(`${search} -> invalid`);
       if (stale.kind !== "invalid") throw new Error("stale invite resolved");
-      expect(stale.error).toContain("older build");
-      expect(stale.error).toContain("fresh invitation");
+      expect(stale.problem).toBe("outdated");
     }
   });
 
@@ -175,53 +175,57 @@ describe("room invitation routing", () => {
     // Tolerating tracking keys must not loosen anything this app reads: each
     // of these carries tracking keys AND a known parameter that is wrong.
     const tracking = "?utm_source=newsletter&fbclid=IwAR0";
-    const cases: { hash: string; search: string; error: string }[] = [
+    const cases: {
+      hash: string;
+      search: string;
+      problem: InviteProblemKind;
+    }[] = [
       {
         hash: `#v1.${compact}&pq=2048`,
         search: tracking,
-        error: "unsupported ML-KEM suite",
+        problem: "unsupported",
       },
       {
         hash: `#v1.${compact}&auth=maybe`,
         search: tracking,
-        error: "unsupported authentication mode",
+        problem: "unsupported",
       },
       {
         hash: `#v1.${compact}&pq=768&pq=1024`,
         search: tracking,
-        error: "must occur once",
+        problem: "malformed",
       },
       {
         hash: `#v1.${compact}&policy=${"A".repeat(43)}`,
         search: tracking,
-        error: "malformed policy parameter",
+        problem: "malformed",
       },
       {
         hash: `#v1.${compact}&v=2`,
         search: tracking,
-        error: "protocol v4",
+        problem: "unsupported",
       },
       // A policy parameter in the query is still an older build's link, even
       // when a tracker has appended its own keys around it.
       {
         hash: `#v1.${compact}`,
         search: `${tracking}&auth=pin`,
-        error: "older build",
+        problem: "outdated",
       },
       {
         hash: `#v1.${compact}`,
         search: `?pq=1024${tracking.replace("?", "&")}`,
-        error: "older build",
+        problem: "outdated",
       },
     ];
 
-    for (const { hash, search, error } of cases) {
+    for (const { hash, search, problem } of cases) {
       const refused = resolveRoomInvite("/r", hash, search);
       expect(`${hash}${search} -> ${refused.kind}`).toBe(
         `${hash}${search} -> invalid`,
       );
       if (refused.kind !== "invalid") throw new Error("invite resolved");
-      expect(refused.error).toContain(error);
+      expect(refused.problem).toBe(problem);
     }
   });
 
@@ -233,20 +237,20 @@ describe("room invitation routing", () => {
     );
     expect(retired.kind).toBe("invalid");
     if (retired.kind !== "invalid") throw new Error("v3 invite resolved");
-    expect(retired.error).toContain("retired protocol v3");
+    expect(retired.problem).toBe("outdated");
   });
 
   test("an unknown or repeated fragment parameter is rejected", () => {
     const unknown = resolveRoomInvite("/r", `#v1.${compact}&secret=value`, "");
     expect(unknown.kind).toBe("invalid");
     if (unknown.kind !== "invalid") throw new Error("invite resolved");
-    expect(unknown.error).toContain("Unsupported room invitation parameter");
+    expect(unknown.problem).toBe("unsupported");
 
     // The single-occurrence rule travels with it.
     const twice = resolveRoomInvite("/r", `#v1.${compact}&pq=768&pq=1024`, "");
     expect(twice.kind).toBe("invalid");
     if (twice.kind !== "invalid") throw new Error("invite resolved");
-    expect(twice.error).toContain("must occur once");
+    expect(twice.problem).toBe("malformed");
   });
 
   test("uses the shortest fragment URL for the exact default policy", () => {
@@ -454,7 +458,7 @@ describe("room invitation routing", () => {
     expect(() => parseRoomPolicyInvite("v=2")).toThrow("protocol v4");
     expect(() => parseRoomPolicyInvite("v=3")).toThrow("retired protocol v3");
     expect(() => parseRoomPolicyInvite("secret=value")).toThrow(
-      "Unsupported room invitation parameter",
+      "unsupported parameter",
     );
     expect(() =>
       roomInvitePath(canonicalRoomUrl, {

@@ -8,7 +8,8 @@
 
 export interface AutoConnectGateInput {
   readonly roomUrl: string | undefined;
-  readonly roomInviteErrorLength: number;
+  /** The address could not be opened, or conflicts with the saved room. */
+  readonly hasInviteProblem: boolean;
   readonly pinRequired: boolean;
   readonly hasPin: boolean;
   /** This browser was told what the current signaling server sees. */
@@ -36,7 +37,7 @@ export const joinNeedsAnswer = (input: {
 export const shouldAutoConnect = (input: AutoConnectGateInput): boolean =>
   input.roomUrl !== undefined &&
   input.roomUrl.length > 0 &&
-  input.roomInviteErrorLength === 0 &&
+  !input.hasInviteProblem &&
   !joinNeedsAnswer(input) &&
   !input.pressedCancelInConnect &&
   !input.alertIsOpen &&

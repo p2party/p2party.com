@@ -10,7 +10,7 @@ const ROOM = "ab".repeat(32);
 const OTHER_ROOM = "cd".repeat(32);
 const base: AutoConnectGateInput = {
   roomUrl: ROOM,
-  roomInviteErrorLength: 0,
+  hasInviteProblem: false,
   pinRequired: false,
   hasPin: false,
   serverAcknowledged: true,
@@ -102,7 +102,7 @@ describe("room admission and SDK reconnect ownership", () => {
     for (const flags of [
       { roomUrl: undefined },
       { roomUrl: "" },
-      { roomInviteErrorLength: 1 },
+      { hasInviteProblem: true },
       { alertIsOpen: true },
       { pressedCancelInConnect: true },
     ])

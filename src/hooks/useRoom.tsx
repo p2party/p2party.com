@@ -26,6 +26,11 @@ import {
 } from "../protocol/v4";
 import { useRoomInvite } from "./useRoomInvite";
 import {
+  inviteProblemMessage,
+  type InviteProblem,
+  type PolicyConflict,
+} from "../lib/inviteProblems";
+import {
   DEFAULT_SIGNALING_URL,
   SIGNALING_SERVER_KEY,
 } from "../lib/serverNotice";
@@ -116,23 +121,24 @@ export const useRoom = ({
   const [selectedChannel, setSelectedChannel] = useState("main");
   const transientPolicy = roomUrl ? getTransientRoomPolicy(roomUrl) : undefined;
   const retainedPolicy = roomView.policy ?? transientPolicy;
-  const policyMismatch = useMemo(() => {
-    if (roomInvite.kind !== "valid" || retainedPolicy === undefined) return "";
+  const policyConflict = useMemo((): PolicyConflict | undefined => {
+    if (roomInvite.kind !== "valid" || retainedPolicy === undefined)
+      return undefined;
     if (
       roomInvite.specifiedPolicy.authMode &&
       retainedPolicy.authMode !== roomInvite.policy.authMode
     )
-      return "Room invitation authentication mode conflicts with the saved room policy";
+      return "auth";
     if (
       roomInvite.specifiedPolicy.pqMode &&
       retainedPolicy.pqMode !== roomInvite.policy.pqMode
     )
-      return "Room invitation ML-KEM suite conflicts with the saved room policy";
+      return "pq";
     if (
       roomInvite.specifiedPolicy.wireVersion &&
       retainedPolicy.wireVersion !== roomInvite.policy.wireVersion
     )
-      return "Room invitation protocol version conflicts with the saved room policy";
+      return "version";
     if (
       roomInvite.specifiedPolicy.coverMode &&
       (retainedPolicy.coverMode !== roomInvite.policy.coverMode ||
@@ -143,11 +149,16 @@ export const useRoom = ({
         retainedPolicy.coverDurationEpochs !==
           roomInvite.policy.coverDurationEpochs)
     )
-      return "Room invitation traffic-cover schedule conflicts with the saved room policy";
-    return "";
+      return "cover";
+    return undefined;
   }, [retainedPolicy, roomInvite]);
-  const roomInviteError =
-    roomInvite.kind === "invalid" ? roomInvite.error : policyMismatch;
+  // Why this address cannot be opened, as a kind: the words for it are a
+  // fixed set (lib/inviteProblems), never anything taken from the address.
+  const roomInviteProblem = useMemo((): InviteProblem | undefined => {
+    if (roomInvite.kind === "invalid") return { kind: roomInvite.problem };
+    if (policyConflict) return { kind: "conflict", field: policyConflict };
+    return undefined;
+  }, [roomInvite, policyConflict]);
   const roomPolicy = useMemo<RoomPolicyV1>(() => {
     return (
       retainedPolicy ??
@@ -158,7 +169,8 @@ export const useRoom = ({
 
   const connectToRoom = useCallback(
     async (roomUrl: string) => {
-      if (roomInviteError.length > 0) throw new Error(roomInviteError);
+      if (roomInviteProblem)
+        throw new Error(inviteProblemMessage(roomInviteProblem));
       const canonicalRoomUrl = p2party.normalizeRoomCapability(roomUrl);
       await localNetwork.beginRoom();
       const rtcConfig: RTCConfiguration = {
@@ -207,7 +219,7 @@ export const useRoom = ({
     },
     [
       roomInvite,
-      roomInviteError,
+      roomInviteProblem,
       roomView.policy,
       signalingServerUrl,
       stunServerUrls,
@@ -236,7 +248,7 @@ export const useRoom = ({
 
   return {
     roomUrl,
-    roomInviteError,
+    roomInviteProblem,
     keyPair,
     peerId: keyPair.peerId,
     roomId: roomView.id,
