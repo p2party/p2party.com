@@ -467,3 +467,45 @@ describe("the footer states the licences", () => {
     },
   );
 });
+
+describe("the landing page claims what was tested", () => {
+  test("the file card gives the ceiling and the largest verified transfers", () => {
+    const evidence = readFileSync(
+      join(
+        import.meta.dir,
+        "..",
+        "src",
+        "content",
+        "blog",
+        "09-rooms-after-signaling-v5.md",
+      ),
+      "utf8",
+    );
+    const document = parse(site.read("index.html")) as unknown as Element;
+    const card = elements(document).find(
+      (element) =>
+        element.tagName === "div" &&
+        (element.childNodes ?? []).some(
+          (child) => child.tagName === "h3" && /file/iu.test(text(child)),
+        ),
+    )!;
+    const heading = text(
+      (card.childNodes ?? []).find((child) => child.tagName === "h3")!,
+    );
+    // Sizes are written with no-break spaces so a number keeps its unit.
+    const body = text(card).replaceAll("\u00a0", " ");
+    // The SDK's ceiling is configuration, not a measurement.
+    expect(heading).not.toContain("10 GiB");
+    for (const [figure, where] of [
+      ["10 GiB", "configured transfer ceiling is 10 GiB"],
+      ["64 MiB", "local signaling server"],
+      ["32 KiB", "public site"],
+    ]) {
+      expect(body).toContain(figure);
+      expect(evidence).toContain(figure);
+      expect(evidence).toContain(where);
+    }
+    expect(body).toContain("local signaling server");
+    expect(body).toContain("public service");
+  });
+});

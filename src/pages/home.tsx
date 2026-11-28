@@ -92,8 +92,10 @@ const features = [
         <path d='M18 6h4M18 12h4M18 18h4' />
       </svg>
     ),
-    title: "Files Up To 10 GiB",
-    desc: "Send text and large files directly between browsers — chunked, verified against a Merkle root, written straight to disk as they arrive where the browser supports it, and never uploaded. Reload mid-transfer and it picks up the gaps.",
+    // The figures are the ones /blog/rooms-after-signaling-v5 reports. The
+    // 10 GiB is the SDK's configured ceiling, not a measured transfer.
+    title: "Direct File Transfer",
+    desc: "Send text and files straight between browsers: chunked, verified against a Merkle root, written to disk as they arrive where the browser supports it, and never uploaded. Reload mid-transfer and it picks up the gaps. The SDK accepts files up to 10\u00a0GiB. Tested so far: 64\u00a0MiB on a local signaling server, 32\u00a0KiB on the public service.",
   },
 ];
 
