@@ -1,0 +1,33 @@
+import { expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * public/vendor/ is copied into every build and uploaded. A directory there
+ * that no source file loads is an old SDK build still being published, so
+ * each one must be named by the source.
+ */
+const root = join(import.meta.dir, "..");
+
+const files = (directory: string): string[] =>
+  readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? files(join(directory, entry.name))
+      : [join(directory, entry.name)],
+  );
+
+test("every vendored directory is loaded by the site's source", () => {
+  const source = files(join(root, "src"))
+    .filter((file) => /\.(?:ts|tsx|css|json|md)$/u.test(file))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
+  const vendored = readdirSync(join(root, "public", "vendor"), {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  expect(vendored.length).toBeGreaterThan(0);
+  expect(
+    vendored.filter((name) => !source.includes(`/vendor/${name}/`)),
+  ).toEqual([]);
+});
