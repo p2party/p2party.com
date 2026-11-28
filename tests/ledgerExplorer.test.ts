@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
+  explorerFailureText,
   loadExplorerOverview,
+  LedgerReadError,
   lookupExplorerReceipt,
   lookupTestnetBalance,
   TESTNET_CHAIN_ID,
@@ -199,5 +201,62 @@ describe("watch-only wallet balance", () => {
       "different network",
     );
     expect(requests).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what the explorer says when the validator fails", () => {
+  const unreachable = "The validator could not be reached.";
+
+  test("a failed fetch is an unreachable validator, in those words", async () => {
+    spyOn(globalThis, "fetch").mockImplementation(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    for (const read of [
+      () => loadExplorerOverview(),
+      () => lookupExplorerReceipt("1"),
+    ]) {
+      const error = await read().catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(LedgerReadError);
+      expect(explorerFailureText(error)).toBe(unreachable);
+    }
+  });
+
+  test("an HTTP error names its status in plain words", async () => {
+    spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response("", { status: 503 }),
+    );
+    const error = await loadExplorerOverview().catch(
+      (caught: unknown) => caught,
+    );
+    expect(explorerFailureText(error)).toBe(
+      "The validator is temporarily unavailable (HTTP 503 Service Unavailable). Try again in a minute.",
+    );
+  });
+
+  test("a request the caller cancelled is passed through unchanged", async () => {
+    const controller = new AbortController();
+    spyOn(globalThis, "fetch").mockImplementation(async () => {
+      controller.abort();
+      throw new DOMException("The operation was aborted.", "AbortError");
+    });
+    const error = await loadExplorerOverview(controller.signal).catch(
+      (caught: unknown) => caught,
+    );
+    expect(error).not.toBeInstanceOf(LedgerReadError);
+  });
+
+  test("the page never shows a browser's own error text", () => {
+    expect(explorerFailureText(new TypeError("Failed to fetch"))).toBe(
+      unreachable,
+    );
+    expect(
+      explorerFailureText(
+        new DOMException("The operation timed out.", "TimeoutError"),
+      ),
+    ).toBe(unreachable);
+    expect(explorerFailureText("NetworkError")).toBe(unreachable);
+    expect(explorerFailureText(new LedgerReadError("Receipt text."))).toBe(
+      "Receipt text.",
+    );
   });
 });

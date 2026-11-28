@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Link } from "../components/link";
 import networks from "../content/explorer.json";
 import {
+  explorerFailureText,
+  LedgerReadError,
   loadExplorerOverview,
   lookupExplorerReceipt,
   TESTNET_CHAIN_ID,
@@ -20,10 +22,6 @@ const format = (n: bigint | number) => n.toLocaleString("en-US");
 const short = (id: string) => `${id.slice(0, 10)}…${id.slice(-8)}`;
 const receiptPath = (query: string) =>
   `/explorer/testnet/?receipt=${encodeURIComponent(query)}`;
-const message = (error: unknown) =>
-  error instanceof Error
-    ? error.message
-    : "The validator could not be reached.";
 
 function NetworkDirectory() {
   return (
@@ -201,7 +199,7 @@ function ReceiptLookup({ query, retry }: { query: string; retry: () => void }) {
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
-          setResult({ state: "error", message: message(error) });
+          setResult({ state: "error", message: explorerFailureText(error) });
       });
     return () => controller.abort();
   }, [query]);
@@ -316,7 +314,7 @@ function Overview({ from, retry }: { from: string; retry: () => void }) {
     const controller = new AbortController();
     const load = async () => {
       if (from && !/^[1-9][0-9]{0,18}$/u.test(from))
-        throw new Error(
+        throw new LedgerReadError(
           "Enter a positive receipt height or return to the latest transfers.",
         );
       return loadExplorerOverview(
@@ -330,7 +328,7 @@ function Overview({ from, retry }: { from: string; retry: () => void }) {
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
-          setResult({ state: "error", message: message(error) });
+          setResult({ state: "error", message: explorerFailureText(error) });
       });
     return () => controller.abort();
   }, [from]);

@@ -38,8 +38,52 @@ type Method =
   | "demos_getTransferByHeight";
 type Call = readonly [method: Method, params: string[]];
 
+/**
+ * An error whose message was written for the person using the explorer. Any
+ * other error -- a browser's "Failed to fetch", a timeout's DOMException -- is
+ * shown as `explorerFailureText` describes, never in the browser's words.
+ */
+export class LedgerReadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LedgerReadError";
+  }
+}
+
+const UNREACHABLE = "The validator could not be reached.";
+
+/** What the explorer shows for a failed read. */
+export const explorerFailureText = (error: unknown): string =>
+  error instanceof LedgerReadError ? error.message : UNREACHABLE;
+
+const STATUS_TEXT = new Map([
+  [400, "Bad Request"],
+  [403, "Forbidden"],
+  [404, "Not Found"],
+  [405, "Method Not Allowed"],
+  [413, "Content Too Large"],
+  [429, "Too Many Requests"],
+  [500, "Internal Server Error"],
+  [502, "Bad Gateway"],
+  [503, "Service Unavailable"],
+  [504, "Gateway Timeout"],
+]);
+
+/** An HTTP error from the validator, said in words with its status. */
+const httpFailure = (status: number) => {
+  const code = `HTTP ${status}${STATUS_TEXT.has(status) ? ` ${STATUS_TEXT.get(status)}` : ""}`;
+  if (status === 429)
+    return `The validator is receiving too many requests (${code}). Try again in a minute.`;
+  if (status === 502 || status === 503 || status === 504)
+    return `The validator is temporarily unavailable (${code}). Try again in a minute.`;
+  if (status >= 500) return `The validator failed to answer (${code}).`;
+  return `The validator refused the request (${code}).`;
+};
+
 const invalidResponse = () =>
-  new Error("The testnet RPC returned an inconsistent or malformed response.");
+  new LedgerReadError(
+    "The testnet RPC returned an inconsistent or malformed response.",
+  );
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw invalidResponse();
@@ -61,6 +105,16 @@ function quantity(value: unknown, maximum = MAX_HEIGHT): bigint {
 // conforming JSON-RPC server can return them in any order.
 async function read(calls: Call[], signal?: AbortSignal): Promise<unknown[]> {
   const timeout = AbortSignal.timeout(12_000);
+  // A request the caller cancelled is rethrown as it is: the caller asked for
+  // it to stop and shows nothing. Every other failure is put into words.
+  const failed = (error: unknown) =>
+    signal?.aborted
+      ? error
+      : new LedgerReadError(
+          timeout.aborted
+            ? "The validator did not answer within 12 seconds."
+            : UNREACHABLE,
+        );
   const response = await fetch(TESTNET_RPC, {
     method: "POST",
     credentials: "omit",
@@ -74,14 +128,15 @@ async function read(calls: Call[], signal?: AbortSignal): Promise<unknown[]> {
         params,
       })),
     ),
+  }).catch((error: unknown) => {
+    throw failed(error);
   });
-  if (!response.ok)
-    throw new Error(`Testnet RPC request failed (HTTP ${response.status}).`);
+  if (!response.ok) throw new LedgerReadError(httpFailure(response.status));
   let data: unknown;
   try {
     data = await response.json();
   } catch (error) {
-    if (signal?.aborted || timeout.aborted) throw error;
+    if (signal?.aborted || timeout.aborted) throw failed(error);
     throw invalidResponse();
   }
   if (!Array.isArray(data) || data.length !== calls.length)
@@ -100,7 +155,9 @@ async function read(calls: Call[], signal?: AbortSignal): Promise<unknown[]> {
     )
       throw invalidResponse();
     if ("error" in item)
-      throw new Error(`The testnet RPC could not complete ${calls[id][0]}.`);
+      throw new LedgerReadError(
+        `The testnet RPC could not complete ${calls[id][0]}.`,
+      );
     if (!("result" in item)) throw invalidResponse();
     results.set(id, item.result);
   }
@@ -191,7 +248,7 @@ function checkedHead(value: unknown, network: unknown) {
     current.chainId !== TESTNET_CHAIN_ID ||
     quantity(network) !== RPC_CHAIN_ID
   )
-    throw new Error(
+    throw new LedgerReadError(
       "The RPC returned a different network from P2Party Testnet 1.",
     );
   return quantity(current.height);
@@ -208,7 +265,7 @@ export async function lookupTestnetBalance(
 ) {
   const address = publicReadHandle(handle);
   if (!address) {
-    throw new Error(
+    throw new LedgerReadError(
       "Enter a public read handle beginning with 0x followed by 40 hexadecimal digits.",
     );
   }
@@ -229,12 +286,14 @@ export async function loadExplorerOverview(
     startHeight !== undefined &&
     (startHeight < 0n || startHeight > MAX_HEIGHT)
   )
-    throw new Error("Invalid page height.");
+    throw new LedgerReadError("Invalid page height.");
   const [tip, network] = await read(identityCalls, signal);
   const height = checkedHead(tip, network);
   const start = startHeight ?? height;
   if (start > height)
-    throw new Error("The requested page is above the current testnet height.");
+    throw new LedgerReadError(
+      "The requested page is above the current testnet height.",
+    );
   const heights = Array.from(
     { length: Number(start < 6n ? start : 6n) },
     (_, i) => start - BigInt(i),
@@ -264,16 +323,16 @@ export async function lookupExplorerReceipt(
   const text = query.trim().toLowerCase();
   const byId = MOVE_ID.test(text);
   if (/^0x[0-9a-f]{64}$/u.test(text))
-    throw new Error(
+    throw new LedgerReadError(
       "This testnet uses 64-byte native move IDs. A 32-byte Ethereum transaction hash cannot be looked up here.",
     );
   if (!byId && !/^(?:[0-9]{1,19}|0x[0-9a-f]{1,16})$/u.test(text))
-    throw new Error(
+    throw new LedgerReadError(
       "Enter a decimal or hexadecimal height, or a 64-byte native move ID beginning with 0x.",
     );
   const key = byId ? text : BigInt(text);
   if (typeof key === "bigint" && key > MAX_HEIGHT)
-    throw new Error("That height exceeds the testnet range.");
+    throw new LedgerReadError("That height exceeds the testnet range.");
   if (key === 0n) return "genesis";
   const method = byId ? "demos_getTransfer" : "demos_getTransferByHeight";
   const [tip, network, value] = await read(
