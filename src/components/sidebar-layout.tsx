@@ -41,7 +41,11 @@ function MobileSidebar({
       >
         <div className='flex h-full min-h-0 flex-col overflow-y-auto pt-(--safe-area-inset-top) pr-(--safe-area-inset-right) pb-[max(0px,calc(var(--safe-area-inset-bottom)-var(--app-viewport-bottom-occlusion,0px)))] pl-(--safe-area-inset-left)'>
           <div className='-mb-3 px-4 pt-3'>
-            <Headless.CloseButton as={NavbarItem} aria-label='Close navigation'>
+            <Headless.CloseButton
+              as={NavbarItem}
+              aria-label='Close room menu'
+              title='Close room menu'
+            >
               <CloseMenuIcon />
             </Headless.CloseButton>
           </div>
@@ -53,48 +57,56 @@ function MobileSidebar({
 }
 
 export function SidebarLayout({
+  header,
   navbar,
   sidebar,
   children,
 }: React.PropsWithChildren<{
+  /** The site's own header, the same one the content pages wear. */
+  header?: React.ReactNode;
   navbar: React.ReactNode;
   sidebar: React.ReactNode;
 }>) {
   const [showSidebar, setShowSidebar] = useState(false);
 
   return (
-    <div className='fixed top-[var(--app-viewport-top,0px)] left-[var(--app-viewport-left,0px)] isolate flex h-[var(--app-viewport-height,100dvh)] w-[var(--app-viewport-width,100%)] overflow-hidden bg-white pt-(--safe-area-inset-top) pr-(--safe-area-inset-right) pb-[max(0px,calc(var(--safe-area-inset-bottom)-var(--app-viewport-bottom-occlusion,0px)))] pl-(--safe-area-inset-left) max-lg:flex-col lg:bg-zinc-50 dark:bg-black dark:lg:bg-zinc-950'>
-      {/* Sidebar on desktop */}
-      <div className='absolute inset-y-0 left-(--safe-area-inset-left) w-64 max-lg:hidden'>
-        {sidebar}
-      </div>
+    <div className='fixed top-[var(--app-viewport-top,0px)] left-[var(--app-viewport-left,0px)] isolate flex h-[var(--app-viewport-height,100dvh)] w-[var(--app-viewport-width,100%)] flex-col overflow-hidden bg-white pt-(--safe-area-inset-top) pr-(--safe-area-inset-right) pb-[max(0px,calc(var(--safe-area-inset-bottom)-var(--app-viewport-bottom-occlusion,0px)))] pl-(--safe-area-inset-left) lg:bg-zinc-50 dark:bg-black dark:lg:bg-zinc-950'>
+      {header && <div className='shrink-0'>{header}</div>}
 
-      {/* Sidebar on mobile */}
-      <MobileSidebar open={showSidebar} close={() => setShowSidebar(false)}>
-        {sidebar}
-      </MobileSidebar>
-
-      {/* Navbar on mobile */}
-      <header className='relative z-50 flex shrink-0 items-center border-b-2 border-zinc-950 bg-white px-1 sm:px-4 lg:hidden dark:border-zinc-200 dark:bg-black'>
-        <div className='py-2'>
-          <NavbarItem
-            onClick={() => setShowSidebar(true)}
-            aria-label='Open navigation'
-          >
-            <OpenMenuIcon />
-          </NavbarItem>
+      <div className='relative flex min-h-0 flex-1 max-lg:flex-col'>
+        {/* Sidebar on desktop */}
+        <div className='absolute inset-y-0 left-0 w-64 max-lg:hidden'>
+          {sidebar}
         </div>
-        <div className='min-w-0 flex-1'>{navbar}</div>
-      </header>
 
-      {/* Content */}
-      <main className='flex min-h-0 flex-1 flex-col overflow-hidden lg:min-w-0 lg:py-2 lg:pr-2 lg:pl-64'>
-        <div className='flex min-h-0 grow flex-col bg-white lg:border-2 lg:border-zinc-950 lg:px-10 lg:py-2 dark:bg-black dark:lg:border-zinc-200'>
-          <div className='mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col'>
-            {children}
+        {/* Sidebar on mobile */}
+        <MobileSidebar open={showSidebar} close={() => setShowSidebar(false)}>
+          {sidebar}
+        </MobileSidebar>
+
+        {/* Navbar on mobile */}
+        <header className='relative z-50 flex shrink-0 items-center border-b-2 border-zinc-950 bg-white px-1 sm:px-4 lg:hidden dark:border-zinc-200 dark:bg-black'>
+          <div className='py-2'>
+            <NavbarItem
+              onClick={() => setShowSidebar(true)}
+              aria-label='Open room menu'
+              title='Open room menu'
+            >
+              <OpenMenuIcon />
+            </NavbarItem>
           </div>
-        </div>
-      </main>
+          <div className='min-w-0 flex-1'>{navbar}</div>
+        </header>
+
+        {/* Content */}
+        <main className='flex min-h-0 flex-1 flex-col overflow-hidden lg:min-w-0 lg:py-2 lg:pr-2 lg:pl-64'>
+          <div className='flex min-h-0 grow flex-col bg-white lg:border-2 lg:border-zinc-950 lg:px-10 lg:py-2 dark:bg-black dark:lg:border-zinc-200'>
+            <div className='mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col'>
+              {children}
+            </div>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

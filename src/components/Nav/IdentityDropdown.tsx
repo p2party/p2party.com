@@ -33,7 +33,7 @@ const IdentityDropdown: FC<IdentityDropdownProps> = ({
     <Dropdown>
       <DropdownButton
         as={NavbarItem}
-        aria-label='identity backup and restore'
+        aria-label='Identity backup and restore'
         title='Identity backup and restore'
       >
         <IdentificationIcon />

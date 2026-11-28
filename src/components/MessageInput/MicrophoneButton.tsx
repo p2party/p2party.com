@@ -153,6 +153,7 @@ const MicrophoneButton = ({
         onPointerCancel={onPointerCancelOrLeave}
         onPointerLeave={onPointerCancelOrLeave}
         aria-pressed={isRecording}
+        aria-label='Record a voice message'
         className={`mr-2 shrink-0 cursor-pointer touch-none select-none ${isRecording ? "animate-pulse bg-red-500! text-white! hover:bg-red-600!" : ""}`}
         title={isRecording ? "Recording... press to stop" : "Hold to record"}
       >

@@ -40,8 +40,8 @@ const DeleteDropdown = () => {
               <span className='block truncate text-sm/5 font-medium text-zinc-100'>
                 Delete:
               </span>
-              <span className='block truncate font-mono text-xs/5 font-normal text-zinc-400'>
-                Room, Identity, everything
+              <span className='block font-mono text-xs/5 font-normal text-zinc-400'>
+                Room, identity or everything
               </span>
             </span>
           </span>

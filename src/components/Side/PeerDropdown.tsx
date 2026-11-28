@@ -40,7 +40,7 @@ const PeerDropdown = () => {
             <span className='block truncate text-sm/5 font-medium text-zinc-100'>
               {PEOPLE_HERE_LABEL}
             </span>
-            <span className='block truncate font-mono text-xs/5 font-normal text-zinc-400'>
+            <span className='block font-mono text-xs/5 font-normal text-zinc-400'>
               {/* A peer in the roster whose handshake has not finished cannot
                   receive anything yet. Saying so is better than a number that
                   quietly disagrees with what a send will do. */}

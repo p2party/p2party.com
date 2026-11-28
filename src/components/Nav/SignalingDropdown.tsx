@@ -21,7 +21,11 @@ const SignalingDropdown = () => {
 
   return (
     <Dropdown>
-      <DropdownButton as={NavbarItem}>
+      <DropdownButton
+        as={NavbarItem}
+        aria-label='Server connection'
+        title='Server connection'
+      >
         {!signalingServerConnectionState.isConnected && <SignalSlashIcon />}
 
         {signalingServerConnectionState.isConnected && <SignalIcon />}

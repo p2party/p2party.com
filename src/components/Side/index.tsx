@@ -10,15 +10,11 @@ import {
 import {
   Sidebar,
   SidebarBody,
-  SidebarHeader,
   SidebarHeading,
   SidebarItem,
-  SidebarLabel,
   SidebarSection,
   SidebarSpacer,
 } from "../sidebar";
-import { Link } from "../link";
-import { AccountMenu } from "../SharedWalletBalance";
 
 import SettingsAlert from "../alerts/SettingsAlert";
 import IdentityBackupAlert from "../alerts/IdentityBackupAlert";
@@ -58,27 +54,8 @@ const SideBar = () => {
 
   return (
     <Sidebar>
-      <SidebarHeader>
-        <Link href={"/"}>
-          {/* No mark here. SidebarItem lays its children out on a subgrid
-              whose first column is sized for an icon slot, and the avatar is
-              not one, so it sat in the row without ever lining up with the
-              wordmark beside it. The cat is already on the page behind the
-              conversation -- printing it twice, badly, to say the same thing
-              is not worth the row. */}
-          <SidebarItem className='lg:mb-2.5'>
-            <SidebarLabel>
-              <span className='font-mono font-bold'>
-                p2party
-                <span className='text-orange-400'>://</span>
-                room
-              </span>
-            </SidebarLabel>
-          </SidebarItem>
-        </Link>
-        <AccountMenu inRoom />
-      </SidebarHeader>
-
+      {/* The logo that goes home and the account menu are in the site's
+          header above this, as on every other page. */}
       <SidebarBody>
         {roomUrl && (
           <Suspense>

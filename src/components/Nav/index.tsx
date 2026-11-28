@@ -8,7 +8,6 @@ import {
 import { Navbar, NavbarItem, NavbarSection, NavbarSpacer } from "../navbar";
 
 import Spinner from "../custom/spinner";
-import { AccountMenu } from "../SharedWalletBalance";
 import CoverStatusPill from "../custom/CoverStatusPill";
 
 import { useRoom } from "../../hooks/useRoom";
@@ -68,7 +67,8 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
       <NavbarSection className='[--navbar-section-gap:0.25rem]'>
         {roomUrl.length === 0 && (
           <NavbarItem
-            aria-label='new room'
+            aria-label='New room'
+            title='New room'
             onClick={() => setShowRoomSetup(true)}
           >
             <PlusIcon />
@@ -111,7 +111,7 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
 
         {roomUrl.length > 0 && (
           <NavbarItem
-            aria-label='advanced diagnostics'
+            aria-label='Advanced diagnostics'
             title='Advanced diagnostics'
             onClick={() => setShowDiagnostics(true)}
           >
@@ -125,7 +125,11 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
           </NavbarItem>
         )}
 
-        <NavbarItem aria-label='settings' onClick={() => setShowSettings(true)}>
+        <NavbarItem
+          aria-label='Settings'
+          title='Settings'
+          onClick={() => setShowSettings(true)}
+        >
           <Cog8ToothIcon />
           <Suspense fallback={<Spinner />}>
             <SettingsAlert isOpen={showSettings} setIsOpen={setShowSettings} />
@@ -177,7 +181,6 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
         <Suspense>
           <RoomSetupAlert isOpen={showRoomSetup} setIsOpen={setShowRoomSetup} />
         </Suspense>
-        {roomUrl.length === 0 && <AccountMenu inRoom />}
       </NavbarSection>
     </Navbar>
   );

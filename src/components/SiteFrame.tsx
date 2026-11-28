@@ -1,17 +1,7 @@
 import { Fragment } from "react";
 import { Outlet, useLocation } from "react-router";
 import { Link } from "./link";
-import { AccountMenu } from "./SharedWalletBalance";
-
-// Links name the slashed URLs the host answers directly; the bare form costs a
-// redirect on every full page load.
-const sections = [
-  ["Protocol", "/protocol/"],
-  ["Roadmap", "/roadmap/"],
-  ["Whitepaper", "/whitepaper/"],
-  ["Explorer", "/explorer/"],
-  ["Rooms", "/rooms/"],
-] as const;
+import { SiteHeader } from "./SiteHeader";
 
 // Pages a visitor looks for at the foot of a site: how to build with it,
 // what changed, who runs it and how to report a problem.
@@ -49,37 +39,7 @@ export function SiteFrame() {
       <a className='site-skip' href='#site-content'>
         Skip to content
       </a>
-      <header className='site-header'>
-        <nav className='site-bar' aria-label='Site navigation'>
-          <Link
-            href='/'
-            className='site-brand'
-            aria-label='p2party home'
-            aria-current={path === "" ? "page" : undefined}
-          >
-            <img src='/logo-cat-tight.svg' width='36' height='36' alt='' />
-            p2party
-          </Link>
-          <div className='site-sections'>
-            {sections.map(([label, href]) => (
-              <Link
-                key={href}
-                href={href}
-                aria-current={
-                  path + "/" === href
-                    ? "page"
-                    : path.startsWith(href)
-                      ? "location"
-                      : undefined
-                }
-              >
-                {label}
-              </Link>
-            ))}
-          </div>
-          <AccountMenu current={path === "/wallet"} />
-        </nav>
-      </header>
+      <SiteHeader path={path} />
       <div id='site-content' tabIndex={-1}>
         <Outlet />
       </div>

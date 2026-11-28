@@ -1441,3 +1441,61 @@ describe("no page says the app notices a changed key", () => {
     expect(found).toEqual([]);
   });
 });
+
+describe("the room pages are part of the same site", () => {
+  // The rooms used to wear their own shell: no logo, no way to the site's
+  // sections, and on a phone a row of unlabelled icons. They now render the
+  // same header element as every content page.
+  const header = (route: string) => {
+    const all = elements(
+      parse(site.read(routeFile(route))) as unknown as Element,
+    );
+    const nav = all.find(
+      (element) =>
+        element.tagName === "nav" &&
+        attribute(element, "aria-label") === "Site navigation",
+    );
+    const links = nav ? elements(nav).filter((e) => e.tagName === "a") : [];
+    return {
+      route,
+      inSiteHeader:
+        all.find(
+          (element) =>
+            element.tagName === "header" &&
+            (attribute(element, "class") ?? "")
+              .split(" ")
+              .includes("site-header"),
+        ) !== undefined,
+      brand: links
+        .filter((a) =>
+          (attribute(a, "class") ?? "").split(" ").includes("site-brand"),
+        )
+        .map((a) => [attribute(a, "href"), attribute(a, "aria-label")]),
+      sections: links
+        .filter(
+          (a) =>
+            !(attribute(a, "class") ?? "").split(" ").includes("site-brand"),
+        )
+        .map((a) => attribute(a, "href")),
+    };
+  };
+
+  test.each(["/rooms", "/r"])(
+    "%s has the site's logo linking home and its navigation",
+    (route) => {
+      expect(header(route)).toEqual({
+        route,
+        inSiteHeader: true,
+        brand: [["/", "p2party home"]],
+        sections: header("/protocol").sections,
+      });
+      expect(header(route).sections).toEqual([
+        "/protocol/",
+        "/roadmap/",
+        "/whitepaper/",
+        "/explorer/",
+        "/rooms/",
+      ]);
+    },
+  );
+});

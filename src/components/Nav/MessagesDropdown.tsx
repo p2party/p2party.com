@@ -31,7 +31,7 @@ const MessagesDropdown = () => {
 
   return (
     <Dropdown>
-      <DropdownButton as={NavbarItem}>
+      <DropdownButton as={NavbarItem} aria-label='Messages' title='Messages'>
         <ChatBubbleBottomCenterTextIcon />
         <SidebarLabel>{messagesLen}</SidebarLabel>
       </DropdownButton>

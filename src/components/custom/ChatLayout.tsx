@@ -6,7 +6,7 @@ import {
   lazy,
   Suspense,
 } from "react";
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
 
 import { localNetwork } from "../../protocol/localNetwork";
 import { SidebarLayout } from "../sidebar-layout";
@@ -23,10 +23,12 @@ import type { PropsWithChildren } from "react";
 // room invite opening on an empty frame.
 import NavBar from "../Nav";
 import SideBar from "../Side";
+import { SiteHeader } from "../SiteHeader";
 const ConnectAlert = lazy(() => import("../alerts/ConnectAlert"));
 const InvitationProblem = lazy(() => import("../room/InvitationProblem"));
 
 const ChatLayout: FC<PropsWithChildren> = () => {
+  const path = useLocation().pathname.replace(/\/+$/, "");
   const {
     signalingServerConnectionState,
     connect,
@@ -124,6 +126,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
 
   return (
     <SidebarLayout
+      header={<SiteHeader path={path} inRoom />}
       navbar={<NavBar roomUrl={roomUrl ?? ""} />}
       sidebar={<SideBar />}
     >

@@ -1,4 +1,7 @@
-.site-frame {
+/* The site's colours. .site-tokens carries them where the frame does not: the
+   room pages wear the same header without the content pages' frame. */
+.site-frame,
+.site-tokens {
   --site-ink: var(--color-zinc-950);
   --site-muted: var(--color-zinc-600);
   --site-rule: var(--color-zinc-300);
@@ -6,6 +9,8 @@
   --site-surface: var(--color-zinc-50);
   --site-link: var(--color-orange-700);
   --site-grid: rgb(249 115 22 / 8%);
+}
+.site-frame {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
@@ -17,7 +22,9 @@
   flex: 1;
   min-width: 0;
 }
-.site-frame :focus-visible {
+.site-frame :focus-visible,
+.site-tokens:focus-visible,
+.site-tokens :focus-visible {
   outline: 2px solid var(--color-orange-500);
   outline-offset: 3px;
 }
@@ -43,6 +50,7 @@
 }
 .site-header {
   border-bottom: 2px solid var(--site-ink);
+  color: var(--site-ink);
 }
 .site-bar {
   max-width: 76rem;
@@ -427,7 +435,8 @@
   }
 }
 @media (prefers-color-scheme: dark) {
-  .site-frame {
+  .site-frame,
+  .site-tokens {
     --site-ink: var(--color-zinc-200);
     --site-muted: var(--color-zinc-300);
     --site-rule: var(--color-zinc-700);

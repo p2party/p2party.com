@@ -41,8 +41,8 @@ const Share: FC<ShareProps> = ({ inviteUrl, setShowQRCode }) => {
       <Dropdown>
         <DropdownButton
           as={NavbarItem}
-          aria-label='Share room'
-          title='Share room'
+          aria-label='Invite people to this room'
+          title='Invite people to this room'
         >
           <ShareIcon />
         </DropdownButton>
@@ -62,7 +62,11 @@ const Share: FC<ShareProps> = ({ inviteUrl, setShowQRCode }) => {
     );
   } else {
     return (
-      <NavbarItem aria-label='qr' onClick={() => setShowQRCode(true)}>
+      <NavbarItem
+        aria-label='Invite people to this room'
+        title='Invite people to this room'
+        onClick={() => setShowQRCode(true)}
+      >
         <QrCodeIcon />
       </NavbarItem>
     );
