@@ -96,6 +96,8 @@ export const useRoom = ({
       .roomSelector(state)
       .find((candidate) => candidate.url === roomUrl);
     return {
+      // The SDK holds the room once a join of it has started.
+      active: room !== undefined,
       id: room?.id ?? "",
       onlyConnectWithKnownAddresses:
         room?.onlyConnectWithKnownAddresses ?? false,
@@ -252,6 +254,7 @@ export const useRoom = ({
     keyPair,
     peerId: keyPair.peerId,
     roomId: roomView.id,
+    roomActive: roomView.active,
     onlyConnectWithKnownPeers: roomView.onlyConnectWithKnownAddresses,
     roomPolicy,
     signalingServerUrl,

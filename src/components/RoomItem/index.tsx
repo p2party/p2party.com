@@ -1,11 +1,11 @@
-import { useState, useEffect, memo } from "react";
+import { useState, useEffect, useMemo, memo } from "react";
 // import { useNavigate } from "react-router-dom";
 import p2party from "../../protocol/sdk";
 
 import { Avatar } from "../avatar";
 import { Link } from "../link";
 import { formatBytes } from "../../utils/formatBytes";
-import { roomInvitePath } from "../../protocol/roomAccess";
+import { savedRoomPath } from "../../protocol/localRoomAddress";
 import { immediateRoomPolicy } from "../../protocol/v4";
 
 import type { FC } from "react";
@@ -47,18 +47,22 @@ const RoomListItem: FC<UniqueRoom> = (room) => {
     read: LastMessageRead;
   } | null>(null);
   // A room persisted by a pre-v4 build carries a wireVersion-3 policy blob
-  // that the protocol-v4 decoder (and roomInvitePath) reject. One legacy record
-  // must degrade to a row without an invite link — it must never unmount the
-  // whole saved-rooms list (there is no error boundary above this row).
-  let inviteHref: string | undefined;
-  try {
-    const roomPolicy = room.roomPolicy
-      ? p2party.decodeRoomPolicyV1(new Uint8Array(room.roomPolicy))
-      : immediateRoomPolicy("nopin");
-    inviteHref = roomInvitePath(room.roomUrl, roomPolicy);
-  } catch {
-    inviteHref = undefined;
-  }
+  // that the protocol-v4 decoder rejects. One legacy record must degrade to a
+  // row without a link — it must never unmount the whole saved-rooms list
+  // (there is no error boundary above this row).
+  //
+  // The link is the room's local address, never its invitation: following it
+  // must not put the capability in the address bar or in history.
+  const inviteHref = useMemo(() => {
+    try {
+      const roomPolicy = room.roomPolicy
+        ? p2party.decodeRoomPolicyV1(new Uint8Array(room.roomPolicy))
+        : immediateRoomPolicy("nopin");
+      return savedRoomPath(room.roomUrl, roomPolicy);
+    } catch {
+      return undefined;
+    }
+  }, [room.roomPolicy, room.roomUrl]);
 
   useEffect(() => {
     if (!room.lastMessageMerkleRoot || room.lastMessageMerkleRoot.length === 0)

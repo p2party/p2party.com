@@ -3,6 +3,7 @@ import {
   CONNECT_DIALOG_DISMISSED,
   CONNECT_DIALOG_OPEN,
   ROOM_UI_KEY_PREFIXES,
+  forgetRoomAddresses,
   migrateLegacyRoomUiKeys,
   roomUiTagFromCapability,
   roomlessRoomUiKey,
@@ -30,7 +31,7 @@ export const roomUiTag = (roomUrl: string): string => {
   }
 };
 
-const tryRoomUiTag = (roomUrl: string): string | undefined => {
+export const tryRoomUiTag = (roomUrl: string): string | undefined => {
   try {
     return roomUiTag(roomUrl);
   } catch {
@@ -66,7 +67,8 @@ export const connectDialogDismissedKey = (
  *
  * Legacy keys are scrubbed first -- a tab still on an older build may have
  * written this room's capability since startup -- then the room's tagged keys
- * go. A value that is not a capability names no room and removes nothing more.
+ * and its local address go. A value that is not a capability names no room
+ * and removes nothing more.
  */
 export const forgetRoomUiState = (storage: Storage, roomUrl: string): void => {
   migrateLegacyRoomUiKeys(storage);
@@ -74,4 +76,5 @@ export const forgetRoomUiState = (storage: Storage, roomUrl: string): void => {
   if (tag === undefined) return;
   for (const prefix of ROOM_UI_KEY_PREFIXES)
     storage.removeItem(taggedRoomUiKey(prefix, tag));
+  forgetRoomAddresses(storage, tag);
 };

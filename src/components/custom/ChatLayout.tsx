@@ -6,13 +6,18 @@ import {
   lazy,
   Suspense,
 } from "react";
-import { Outlet, useLocation } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
 
 import { localNetwork } from "../../protocol/localNetwork";
 import { SidebarLayout } from "../sidebar-layout";
 
 import { useJoinRoom } from "../../hooks/useJoinRoom";
 import { useRoom } from "../../hooks/useRoom";
+import { useRoomInvite } from "../../hooks/useRoomInvite";
+import {
+  localRoomPath,
+  rememberLocalRoom,
+} from "../../protocol/localRoomAddress";
 import { advanceAutoConnectAttempt } from "../../lib/autoConnectGate";
 
 import type { PropsWithChildren } from "react";
@@ -35,7 +40,30 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     disconnectFromSignalingServer,
     roomUrl,
     roomInviteProblem,
+    roomActive,
   } = useRoom({ subscribeToMessages: false });
+  const roomInvite = useRoomInvite();
+  const navigate = useNavigate();
+
+  // Once an invitation is accepted -- the room is being joined -- its address
+  // stops carrying the capability: it becomes this room's local address, by
+  // replacing the history entry rather than adding one, so neither the
+  // address bar nor history keeps the invitation. Copy, Share and the QR code
+  // still give the invitation link.
+  useEffect(() => {
+    if (
+      roomInvite.kind !== "valid" ||
+      roomInvite.address !== "invitation" ||
+      !roomActive
+    )
+      return;
+    const localId = rememberLocalRoom(
+      roomInvite.roomUrl,
+      roomInvite.policy,
+      roomInvite.specifiedPolicy,
+    );
+    void navigate(localRoomPath(localId), { replace: true });
+  }, [navigate, roomActive, roomInvite]);
   const localNetworkDenied = useSyncExternalStore(
     localNetwork.subscribe,
     localNetwork.denied,

@@ -1,15 +1,19 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { useLocation } from "react-router";
 
+import p2party from "../protocol/sdk";
 import {
-  resolveRoomInvite,
-  type RoomInviteResolution,
-} from "../protocol/roomAccess";
+  lookUpLocalRoom,
+  resolveRoomAddress,
+} from "../protocol/localRoomAddress";
+import type { RoomInviteResolution } from "../protocol/roomAccess";
 
 import type { PropsWithChildren } from "react";
 
@@ -22,6 +26,8 @@ const RoomInviteContext = createContext<RoomInviteResolution | undefined>(
 const subscribeNever = () => () => undefined;
 const getHydrated = () => true;
 const getHydratedOnServer = () => false;
+
+const PENDING: RoomInviteResolution = { kind: "pending" };
 
 export const RoomInviteProvider = ({ children }: PropsWithChildren) => {
   const location = useLocation();
@@ -37,13 +43,48 @@ export const RoomInviteProvider = ({ children }: PropsWithChildren) => {
     getHydrated,
     getHydratedOnServer,
   );
-  const resolution = useMemo<RoomInviteResolution>(
+  const immediate = useMemo(
     () =>
       hydrated
-        ? resolveRoomInvite(location.pathname, location.hash, location.search)
-        : { kind: "pending" },
+        ? resolveRoomAddress(location.pathname, location.hash, location.search)
+        : PENDING,
     [hydrated, location.hash, location.pathname, location.search],
   );
+
+  // A local address this page has not opened yet is looked up among the
+  // rooms the SDK saved in this browser. Keyed by the address, so an answer
+  // for one address is never shown for another.
+  const [lookedUp, setLookedUp] = useState<{
+    hash: string;
+    resolution: RoomInviteResolution;
+  } | null>(null);
+  useEffect(() => {
+    if (immediate.kind !== "lookup") return;
+    let current = true;
+    const hash = location.hash;
+    void lookUpLocalRoom(
+      immediate.localId,
+      () => localStorage,
+      p2party.getAllExistingRooms,
+    )
+      .catch((): RoomInviteResolution => ({
+        kind: "invalid",
+        problem: "not-saved",
+      }))
+      .then((resolution) => {
+        if (current) setLookedUp({ hash, resolution });
+      });
+    return () => {
+      current = false;
+    };
+  }, [immediate, location.hash]);
+
+  const resolution =
+    immediate.kind !== "lookup"
+      ? immediate
+      : lookedUp?.hash === location.hash
+        ? lookedUp.resolution
+        : PENDING;
 
   return (
     <RoomInviteContext.Provider value={resolution}>

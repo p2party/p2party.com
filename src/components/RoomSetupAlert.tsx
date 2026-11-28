@@ -28,7 +28,12 @@ import { Description, Field, Label } from "./fieldset";
 import { Input } from "./input";
 import { Select } from "./select";
 import { Switch, SwitchField } from "./switch";
-import { rememberRoomAccess, roomInvitePath } from "../protocol/roomAccess";
+import { rememberRoomAccess } from "../protocol/roomAccess";
+import {
+  EVERYTHING_SPECIFIED,
+  localRoomPath,
+  rememberLocalRoom,
+} from "../protocol/localRoomAddress";
 import {
   coverBytesPerCycle,
   coverSlotMs,
@@ -153,7 +158,11 @@ const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
     const compact = p2party.encodeRoomCapabilityBase64Url(capability);
     const roomUrl = p2party.normalizeRoomCapability(compact);
     rememberRoomAccess(roomUrl, policy, pinBytes);
-    navigate(roomInvitePath(roomUrl, policy));
+    // Straight to the room's local address: the capability never enters the
+    // address bar or history. The invitation link is in the room's panel.
+    void navigate(
+      localRoomPath(rememberLocalRoom(roomUrl, policy, EVERYTHING_SPECIFIED)),
+    );
   };
 
   const createRoom = async () => {

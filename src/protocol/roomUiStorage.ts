@@ -171,8 +171,79 @@ export const scrubLegacyRoomUiKeysAtStartup = (
   }
 };
 
+/**
+ * The local addresses of rooms: `/r/#local.<id>` names a room this browser
+ * saved, without the capability. The id is random and means something only
+ * here; this one key maps each id to the room's tag, which cannot be turned
+ * back into the capability. The room itself is found among the SDK's saved
+ * rooms by that tag.
+ */
+export const ROOM_ADDRESSES = "roomAddresses";
+
+/** 16 random bytes in base64url, as a local id is spelled. */
+export const LOCAL_ROOM_ID = /^[A-Za-z0-9_-]{22}$/u;
+
+const TAG = new RegExp(`^[0-9a-f]{${String(ROOM_UI_TAG_HEX_LENGTH)}}$`, "u");
+
+/** The id → tag map, keeping only entries in the shape this module writes. */
+export const readRoomAddresses = (storage: Storage): Record<string, string> => {
+  let stored: unknown;
+  try {
+    stored = JSON.parse(storage.getItem(ROOM_ADDRESSES) ?? "{}");
+  } catch {
+    return {};
+  }
+  if (stored === null || typeof stored !== "object" || Array.isArray(stored))
+    return {};
+  return Object.fromEntries(
+    Object.entries(stored).filter(
+      ([id, tag]) =>
+        LOCAL_ROOM_ID.test(id) && typeof tag === "string" && TAG.test(tag),
+    ),
+  );
+};
+
+/** The tag a local id names here, if it names one. */
+export const tagForLocalRoomId = (
+  storage: Storage,
+  id: string,
+): string | undefined => readRoomAddresses(storage)[id];
+
+/**
+ * The local id of the room with this tag: the one already given, so a
+ * bookmark keeps working, or a new one from `newId`. Throws what the storage
+ * throws; the id is still usable for this page if the caller keeps it.
+ */
+export const localRoomIdForTag = (
+  storage: Storage,
+  tag: string,
+  newId: () => string,
+): string => {
+  const addresses = readRoomAddresses(storage);
+  const known = Object.keys(addresses).find((id) => addresses[id] === tag);
+  if (known !== undefined) return known;
+  const id = newId();
+  storage.setItem(ROOM_ADDRESSES, JSON.stringify({ ...addresses, [id]: tag }));
+  return id;
+};
+
+/** Forget the local addresses of one room (by tag), or of every room. */
+export const forgetRoomAddresses = (storage: Storage, tag?: string): void => {
+  if (tag === undefined) {
+    storage.removeItem(ROOM_ADDRESSES);
+    return;
+  }
+  const kept = Object.entries(readRoomAddresses(storage)).filter(
+    ([, roomTag]) => roomTag !== tag,
+  );
+  if (kept.length === 0) storage.removeItem(ROOM_ADDRESSES);
+  else
+    storage.setItem(ROOM_ADDRESSES, JSON.stringify(Object.fromEntries(kept)));
+};
+
 /** Remove every room's UI state, every spelling, and the room-less bucket. */
 export const forgetAllRoomUiState = (storage: Storage): void => {
   for (const key of storageKeys(storage))
     if (roomUiKeyPrefix(key) !== undefined) storage.removeItem(key);
+  forgetRoomAddresses(storage);
 };

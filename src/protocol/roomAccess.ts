@@ -87,6 +87,9 @@ export const clearTransientRoomAccess = (): void => {
  * opened bare). malformed: the fragment or one of its parameters cannot be
  * read. unsupported: it asks for something this build does not do.
  * outdated: it was written by an older build or for the retired protocol v3.
+ * unknown-local: a local address (`#local.<id>`) this browser never gave out,
+ * so it belongs to another device. not-saved: a local address this browser
+ * gave out whose room is no longer saved here.
  *
  * Every message an invitation error carries is fixed per throw site. None of
  * them repeats a parameter name or value: the fragment is whatever the link's
@@ -94,7 +97,12 @@ export const clearTransientRoomAccess = (): void => {
  * p2party.com inside an error box.
  */
 export type InviteProblemKind =
-  "missing" | "malformed" | "unsupported" | "outdated";
+  | "missing"
+  | "malformed"
+  | "unsupported"
+  | "outdated"
+  | "unknown-local"
+  | "not-saved";
 
 export class RoomInviteError extends Error {
   readonly kind: InviteProblemKind;
@@ -326,6 +334,11 @@ export type RoomInviteResolution =
       roomUrl: string;
       policy: RoomPolicyV1;
       specifiedPolicy: ParsedRoomPolicyInvite["specified"];
+      /**
+       * invitation: the capability is in the address, which is replaced by a
+       * local one once the room is accepted. local: `#local.<id>`.
+       */
+      address: "invitation" | "local";
     };
 
 /** Anything thrown while reading an invitation, as a kind. */
@@ -419,6 +432,7 @@ export const resolveRoomInvite = (
       // link to a saved PIN/non-768 room must not trip the policy-conflict
       // path merely because defaults were treated as explicit choices.
       specifiedPolicy: parsedPolicy.specified,
+      address: "invitation",
     };
   } catch (cause) {
     capability?.fill(0);

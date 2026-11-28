@@ -28,13 +28,17 @@ const ASK_AGAIN = "Ask the person who sent it to send it again.";
 
 const DAMAGED = "This invitation link is incomplete or damaged.";
 
-const DETAIL: Record<InviteProblemKind, string> = {
+type DamagedKind = Exclude<InviteProblemKind, "unknown-local" | "not-saved">;
+
+const DETAIL: Record<DamagedKind, string> = {
   missing: "The part of the link after # is missing. Some apps cut it off.",
   malformed: "The part of the link after # could not be read.",
   unsupported:
     "The link asks for a room setting this version of p2party does not support.",
   outdated: "The link was made by an older version of p2party.",
 };
+
+const ASK_FOR_LINK = "Ask for the invitation link.";
 
 const CONFLICT: Record<PolicyConflict, string> = {
   auth: "The link and the saved room disagree on whether the room needs a PIN.",
@@ -45,15 +49,37 @@ const CONFLICT: Record<PolicyConflict, string> = {
 
 export const inviteProblemWords = (
   problem: InviteProblem,
-): InviteProblemWords =>
-  problem.kind === "conflict"
-    ? {
+): InviteProblemWords => {
+  switch (problem.kind) {
+    case "conflict":
+      return {
         headline:
           "This invitation does not match the room saved on this device.",
         nextStep: ASK_AGAIN,
         detail: CONFLICT[problem.field],
-      }
-    : { headline: DAMAGED, nextStep: ASK_AGAIN, detail: DETAIL[problem.kind] };
+      };
+    case "unknown-local":
+      return {
+        headline: "This address only works on the device it was made on.",
+        nextStep: ASK_FOR_LINK,
+        detail:
+          "A room’s address in the address bar opens it only in the browser that joined it. The invitation link opens it anywhere.",
+      };
+    case "not-saved":
+      return {
+        headline: "This room is not saved on this device.",
+        nextStep: ASK_FOR_LINK,
+        detail:
+          "It was deleted from this browser, or it was never saved because the server could not be reached.",
+      };
+    default:
+      return {
+        headline: DAMAGED,
+        nextStep: ASK_AGAIN,
+        detail: DETAIL[problem.kind],
+      };
+  }
+};
 
 /** The whole message, as one string, for places that show only text. */
 export const inviteProblemMessage = (problem: InviteProblem): string => {
