@@ -1,4 +1,4 @@
-import { pagesForPath } from "../pages/registry";
+import { pagesForPath, routeOf } from "../pages/registry";
 
 /**
  * The `<meta name>` in which the prerenderer records the route a page's markup
@@ -23,10 +23,6 @@ export const NOT_FOUND_VIEW = "data-not-found";
  * once the right view is rendered.
  */
 export const ROUTE_PENDING = "data-route-pending";
-
-/** The route an address names; the host's trailing slash is not part of it. */
-export const routeOf = (pathname: string) =>
-  pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
 
 /**
  * Whether the markup in the page is what the app renders at this address, so

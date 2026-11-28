@@ -5,7 +5,7 @@ import { Capacitor } from "@capacitor/core";
 
 import "./index.css";
 import App from "./App";
-import { pagesForPath, resolvePages } from "./pages/registry";
+import { directoryAddress, pagesForPath, resolvePages } from "./pages/registry";
 import {
   canHydrate,
   PRERENDERED_ROUTE,
@@ -39,6 +39,21 @@ if (Capacitor.isNativePlatform())
     });
 
 const container = document.getElementById("root")!;
+
+// The bucket answers /protocol/index.html with the /protocol/ page, but the
+// route table knows only /protocol/, and would render "Page not found" there.
+// The address bar is moved to the directory before anything renders; the query
+// and the fragment, which can carry a room invitation, are kept.
+{
+  const { pathname, search, hash } = window.location;
+  const directory = directoryAddress(pathname);
+  if (directory !== pathname)
+    window.history.replaceState(
+      window.history.state,
+      "",
+      directory + search + hash,
+    );
+}
 
 /**
  * Adopt the prerendered page rather than replacing it.

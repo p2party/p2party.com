@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 import { canHydrate } from "../src/lib/prerenderedRoute";
+import { directoryAddress, pagesForPath } from "../src/pages/registry";
 
 /**
  * The host answers an unknown address with 404 and the landing page's bytes.
@@ -80,5 +81,37 @@ describe("hydrating or rendering fresh", () => {
     expect(canHydrate("*", "/this-does-not-exist-xyz")).toBe(true);
     // An unknown field note has its own not-found view.
     expect(canHydrate("*", "/blog/nonexistent-post/")).toBe(false);
+  });
+});
+
+describe("a directory's index.html is the directory's page", () => {
+  // The bucket serves dist/protocol/index.html at /protocol/ and also at
+  // /protocol/index.html. Both addresses name the protocol page.
+  test("the route guard leaves the page alone", () => {
+    expect(pending("/", "/index.html")).toBe(false);
+    expect(pending("/protocol", "/protocol/index.html")).toBe(false);
+    expect(pending("/explorer/testnet", "/explorer/testnet/index.html")).toBe(
+      false,
+    );
+    expect(pending("/protocol", "/roadmap/index.html")).toBe(true);
+  });
+
+  test("the app hydrates it and resolves the page's own module", () => {
+    expect(canHydrate("/", "/index.html")).toBe(true);
+    expect(canHydrate("/protocol", "/protocol/index.html")).toBe(true);
+    expect(canHydrate("*", "/protocol/index.html")).toBe(false);
+    expect(pagesForPath("/index.html")).toEqual(["Home"]);
+    expect(pagesForPath("/protocol/index.html")).toEqual(["Guide"]);
+    expect(pagesForPath("/blog/index.html")).toEqual(["Blog"]);
+  });
+
+  test("the router is shown the directory address", () => {
+    expect(directoryAddress("/index.html")).toBe("/");
+    expect(directoryAddress("/protocol/index.html")).toBe("/protocol/");
+    expect(directoryAddress("/protocol/")).toBe("/protocol/");
+    expect(directoryAddress("/r/")).toBe("/r/");
+    // Only a final index.html names a directory.
+    expect(directoryAddress("/index.html/x")).toBe("/index.html/x");
+    expect(directoryAddress("/blog/my-index.html")).toBe("/blog/my-index.html");
   });
 });

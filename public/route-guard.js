@@ -17,7 +17,9 @@
   // An unrendered shell (development server, native apps) has nothing stale
   // to hide, and 404.html is already the not-found view for any address.
   if (!route || route === "*") return;
-  var path = location.pathname;
+  // The bucket serves /protocol/index.html as well as /protocol/; both name
+  // the /protocol page (routeOf in src/pages/registry.ts).
+  var path = location.pathname.replace(/(^|\/)index\.html$/, "$1");
   if (path.length > 1) path = path.replace(/\/+$/, "");
   if (path !== route)
     document.documentElement.setAttribute("data-route-pending", "");

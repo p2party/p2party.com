@@ -63,6 +63,20 @@ export const lazyPages: RoutePages = Object.fromEntries(
 ) as unknown as RoutePages;
 
 /**
+ * The address of the directory a path names. The bucket serves
+ * dist/protocol/index.html at /protocol/ and also at /protocol/index.html; the
+ * route table knows only the first, so the second is shown to it as the first.
+ */
+export const directoryAddress = (pathname: string) =>
+  pathname.replace(/(^|\/)index\.html$/u, "$1");
+
+/** The route an address names; the host's trailing slash is not part of it. */
+export const routeOf = (pathname: string) => {
+  const directory = directoryAddress(pathname);
+  return directory.length > 1 ? directory.replace(/\/+$/u, "") : directory;
+};
+
+/**
  * The pages a given path renders, so the client can resolve exactly those
  * before hydrating and no more. The room routes render a layout around their
  * page, hence more than one.
@@ -72,8 +86,7 @@ export const pagesForPath = (rawPathname: string): PageKey[] => {
   // host serving /blog/ made this match the /blog/ prefix and resolve the post
   // page for the index, so the wrong chunk was fetched and the right one was
   // still lazy at hydration.
-  const pathname =
-    rawPathname.length > 1 ? rawPathname.replace(/\/+$/u, "") : rawPathname;
+  const pathname = routeOf(rawPathname);
   if (pathname === "/" || pathname === "") return ["Home"];
   if (pathname.startsWith("/blog/")) return ["BlogPost"];
   if (
