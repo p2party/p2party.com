@@ -42,6 +42,7 @@ const {
   localRoomPath,
   lookUpLocalRoom,
   rememberLocalRoom,
+  replaceInvitationOnceSaved,
   resolveRoomAddress,
 } = await import("../src/protocol/localRoomAddress");
 const { forgetRoomUiState } = await import("../src/protocol/roomUiKeys");
@@ -223,6 +224,96 @@ describe("a room's local address", () => {
     expect(Object.keys(left)).not.toContain(purgedId);
     forgetAllRoomUiState(here);
     expect(here.getItem(ROOM_ADDRESSES)).toBeNull();
+  });
+});
+
+describe("a joined invitation leaves the address only once the room is saved", () => {
+  // The SDK holds a room as soon as its join starts, with the id "" until the
+  // server assigns one. It saves the room only after that, and writes it after
+  // the id has reached the store. A reload or a bookmark of the local address
+  // looks among the saved rooms, so until the room is there the address keeps
+  // the invitation, and a reload joins from it again.
+  const SERVER_ID = "8c1c3a55-6a8f-4c3e-9e2b-2f5d8b4a7c10";
+  const settle = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
+  const watch = (
+    roomUrl: string,
+    roomId: string,
+    rooms: (read: number) => Promise<UniqueRoom[]>,
+  ) => {
+    const seen = { reads: 0, replaced: 0 };
+    const cancel = replaceInvitationOnceSaved({
+      roomUrl,
+      roomId,
+      savedRooms: () => rooms(++seen.reads),
+      replace: () => {
+        seen.replaced++;
+      },
+      retryMs: 1,
+    });
+    return { seen, cancel };
+  };
+
+  test("held, not saved: the server never answered, the invitation stays", async () => {
+    const room = newRoom();
+    const { seen } = watch(room.roomUrl, "", async () => []);
+    await settle();
+    expect(seen).toEqual({ reads: 0, replaced: 0 });
+  });
+
+  test("an id the SDK would not save under is not a saved room either", async () => {
+    const room = newRoom();
+    const { seen } = watch(room.roomUrl, "pending", async () => [
+      saved(room.roomUrl),
+    ]);
+    await settle();
+    expect(seen).toEqual({ reads: 0, replaced: 0 });
+  });
+
+  test("the server's id, not yet written: it waits, then replaces once", async () => {
+    const room = newRoom();
+    const other = newRoom();
+    const { seen } = watch(room.roomUrl, SERVER_ID, async (read) =>
+      read < 3
+        ? [saved(other.roomUrl)]
+        : [saved(other.roomUrl), saved(room.roomUrl)],
+    );
+    await settle();
+    // Read until saved, replaced once, and no read after that.
+    expect(seen).toEqual({ reads: 3, replaced: 1 });
+    await settle();
+    expect(seen).toEqual({ reads: 3, replaced: 1 });
+  });
+
+  test("saved already: replaced at the first read, once", async () => {
+    const room = newRoom();
+    const { seen } = watch(room.roomUrl, SERVER_ID, async () => [
+      saved(room.compact),
+    ]);
+    await settle();
+    expect(seen).toEqual({ reads: 1, replaced: 1 });
+  });
+
+  test("a failed read is tried again, not taken as saved", async () => {
+    const room = newRoom();
+    const { seen } = watch(room.roomUrl, SERVER_ID, async (read) => {
+      if (read === 1) throw new Error("storage busy");
+      return [saved(room.roomUrl)];
+    });
+    await settle();
+    expect(seen).toEqual({ reads: 2, replaced: 1 });
+  });
+
+  test("left before the room is saved: never replaced", async () => {
+    const room = newRoom();
+    let written = false;
+    const { seen, cancel } = watch(room.roomUrl, SERVER_ID, async () =>
+      written ? [saved(room.roomUrl)] : [],
+    );
+    await settle(5);
+    cancel();
+    written = true;
+    await settle();
+    expect(seen.replaced).toBe(0);
   });
 });
 

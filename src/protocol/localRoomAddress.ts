@@ -103,6 +103,79 @@ export const rememberLocalRoom = (
 export const savedRoomPath = (roomUrl: string, policy: RoomPolicyV1): string =>
   localRoomPath(rememberLocalRoom(roomUrl, policy, NOTHING_SPECIFIED));
 
+// The SDK's own test for a server-assigned room id (p2party's UUID_ANY format
+// check). It saves a room only when the room's id passes it.
+const SERVER_ROOM_ID =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/iu;
+const LONGEST_SAVE_WAIT_MS = 4000;
+
+/**
+ * Call `replace` once, when the room is saved on this device, and not before.
+ * Returns a function that stops waiting.
+ *
+ * The signal is the SDK's saved rooms themselves: the room is among them, as
+ * the read a reload or a bookmark of the local address makes (lookUpLocalRoom
+ * below, matched by the same one-way tag), so once it is there the local
+ * address will open it. Neither "the SDK holds the room" nor the room's id
+ * is enough on its own. The SDK holds a room as soon as its join starts, with
+ * the id "" while the server cannot be reached; it saves the room only once
+ * the server has assigned an id (setRoom with a 64-character capability and a
+ * UUID), and writes it after that id has reached the store. So the saved
+ * rooms are read only once the id is the server's, and read again, waiting a
+ * little longer each time, until the room is there.
+ */
+export const replaceInvitationOnceSaved = ({
+  roomUrl,
+  roomId,
+  savedRooms,
+  replace,
+  retryMs = 250,
+}: {
+  roomUrl: string;
+  /** The SDK's id for the room: "" until the server assigns one. */
+  roomId: string;
+  savedRooms: () => Promise<UniqueRoom[]>;
+  replace: () => void;
+  retryMs?: number;
+}): (() => void) => {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+  if (!SERVER_ROOM_ID.test(roomId)) return stop;
+  let tag: string | undefined;
+  try {
+    tag = tryRoomUiTag(p2party.normalizeRoomCapability(roomUrl));
+  } catch {
+    tag = undefined;
+  }
+  if (tag === undefined) return stop;
+  const check = async (wait: number) => {
+    let saved = false;
+    try {
+      saved = (await savedRooms()).some(
+        (room) => tryRoomUiTag(room.roomUrl) === tag,
+      );
+    } catch {
+      // Not readable now: not known to be saved. Try again.
+    }
+    if (stopped) return;
+    if (saved) {
+      stopped = true;
+      replace();
+      return;
+    }
+    timer = setTimeout(
+      () => void check(Math.min(wait * 2, LONGEST_SAVE_WAIT_MS)),
+      wait,
+    );
+  };
+  void check(retryMs);
+  return stop;
+};
+
 export type RoomAddressResolution =
   | RoomInviteResolution
   /** A local address this page has not opened: ask the saved rooms. */

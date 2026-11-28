@@ -9,6 +9,7 @@ import {
 import { Outlet, useLocation, useNavigate } from "react-router";
 
 import { localNetwork } from "../../protocol/localNetwork";
+import p2party from "../../protocol/sdk";
 import { SidebarLayout } from "../sidebar-layout";
 
 import { useJoinRoom } from "../../hooks/useJoinRoom";
@@ -17,6 +18,7 @@ import { useRoomInvite } from "../../hooks/useRoomInvite";
 import {
   localRoomPath,
   rememberLocalRoom,
+  replaceInvitationOnceSaved,
 } from "../../protocol/localRoomAddress";
 import { advanceAutoConnectAttempt } from "../../lib/autoConnectGate";
 
@@ -41,29 +43,33 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     roomUrl,
     roomInviteProblem,
     roomActive,
+    roomId,
   } = useRoom({ subscribeToMessages: false });
   const roomInvite = useRoomInvite();
   const navigate = useNavigate();
 
-  // Once an invitation is accepted -- the room is being joined -- its address
-  // stops carrying the capability: it becomes this room's local address, by
+  // Once an invitation's room is saved on this device, the address stops
+  // carrying the capability: it becomes this room's local address, by
   // replacing the history entry rather than adding one, so neither the
-  // address bar nor history keeps the invitation. Copy, Share and the QR code
-  // still give the invitation link.
+  // address bar nor the tab's history keeps the invitation. Until the room is
+  // saved -- the server not reached yet -- the address keeps the invitation,
+  // so a reload or a bookmark joins from it again (replaceInvitationOnceSaved
+  // says which signal means saved). Copy, Share and the QR code still give the
+  // invitation link.
   useEffect(() => {
-    if (
-      roomInvite.kind !== "valid" ||
-      roomInvite.address !== "invitation" ||
-      !roomActive
-    )
+    if (roomInvite.kind !== "valid" || roomInvite.address !== "invitation")
       return;
-    const localId = rememberLocalRoom(
-      roomInvite.roomUrl,
-      roomInvite.policy,
-      roomInvite.specifiedPolicy,
-    );
-    void navigate(localRoomPath(localId), { replace: true });
-  }, [navigate, roomActive, roomInvite]);
+    const { roomUrl: invited, policy, specifiedPolicy } = roomInvite;
+    return replaceInvitationOnceSaved({
+      roomUrl: invited,
+      roomId,
+      savedRooms: p2party.getAllExistingRooms,
+      replace: () => {
+        const localId = rememberLocalRoom(invited, policy, specifiedPolicy);
+        void navigate(localRoomPath(localId), { replace: true });
+      },
+    });
+  }, [navigate, roomId, roomInvite]);
   const localNetworkDenied = useSyncExternalStore(
     localNetwork.subscribe,
     localNetwork.denied,
