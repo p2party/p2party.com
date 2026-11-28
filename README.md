@@ -140,8 +140,12 @@ To adopt a new SDK, download the validated release archive from the matching
 into `vendor/`, update the `file:` dependency through npm, copy its packed WASM
 into the matching `public/vendor/p2party-<version>/` directory, and update
 `SELF_HOSTED_WASM_PATH`. Review the tarball, lockfile, source path, and public
-WASM together. Never replace a published archive without changing its version;
-keep older deployed assets available while clients may still reference them.
+WASM together. Never replace a published archive without changing its version.
+Delete the previous version's `public/vendor/` directory in the same change:
+the site loads only the version `SELF_HOSTED_WASM_PATH` names. Its files leave
+the bucket on the next upload run with `AWS_S3_PRUNE=true`, which removes
+objects the build no longer contains after a successful upload
+([deployment](docs/deployment.md)).
 
 ## Validate changes
 
