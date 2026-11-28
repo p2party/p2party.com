@@ -1,0 +1,118 @@
+import { describe, expect, test } from "bun:test";
+import { parse } from "parse5";
+
+import { builtSite, routeFile } from "./support/site";
+import { ROUTE_META, ROUTES, WALLET_ROUTE } from "../scripts/siteRoutes.mjs";
+
+/**
+ * Checks over the real build: the client bundle, the server bundle and the
+ * prerenderer, run from the working tree into a scratch directory. Every page
+ * the bucket would serve is read back and parsed.
+ */
+const site = builtSite();
+
+interface Element {
+  nodeName: string;
+  tagName?: string;
+  attrs?: { name: string; value: string }[];
+  childNodes?: Element[];
+  value?: string;
+  content?: Element;
+}
+
+const elements = (node: Element): Element[] => [
+  ...(node.tagName ? [node] : []),
+  ...(node.childNodes ?? []).flatMap(elements),
+  ...(node.content ? elements(node.content) : []),
+];
+const attribute = (element: Element, name: string) =>
+  element.attrs?.find((attr) => attr.name === name)?.value;
+const text = (element: Element): string =>
+  element.value ??
+  (element.childNodes ?? []).map((child) => text(child)).join("");
+
+const head = (html: string): Element[] => {
+  const document = parse(html) as unknown as Element;
+  const root = document.childNodes?.find((node) => node.tagName === "html");
+  const headElement = root?.childNodes?.find((node) => node.tagName === "head");
+  if (!headElement) throw new Error("The page has no head element");
+  return elements(headElement).slice(1);
+};
+
+/** The head elements a page's identity lives in, by a stable key. */
+const identity = (element: Element) => {
+  if (element.tagName === "title") return "title";
+  if (element.tagName === "link" && attribute(element, "rel") === "canonical")
+    return "canonical";
+  if (element.tagName !== "meta") return undefined;
+  return attribute(element, "name") ?? attribute(element, "property");
+};
+
+const IDENTITY = [
+  "title",
+  "description",
+  "canonical",
+  "og:title",
+  "og:description",
+  "og:url",
+  "og:image",
+  "twitter:title",
+  "twitter:description",
+  "twitter:image",
+] as const;
+
+const tags = (html: string) => {
+  const found = new Map<string, Element[]>();
+  for (const element of head(html)) {
+    const key = identity(element);
+    if (key === undefined) continue;
+    found.set(key, [...(found.get(key) ?? []), element]);
+  }
+  return found;
+};
+
+const value = (element: Element) =>
+  element.tagName === "title"
+    ? text(element)
+    : (attribute(element, "content") ?? attribute(element, "href"));
+
+const PAGES = ROUTES.filter((route) => route !== WALLET_ROUTE);
+
+describe("each prerendered page describes itself once", () => {
+  test.each(PAGES)("%s has exactly one of each identity tag", (route) => {
+    const found = tags(site.read(routeFile(route)));
+    for (const key of IDENTITY)
+      expect({ route, key, count: found.get(key)?.length ?? 0 }).toEqual({
+        route,
+        key,
+        count: 1,
+      });
+  });
+
+  test.each(PAGES)("%s carries its own description", (route) => {
+    const expected = ROUTE_META.get(route)?.description ?? "";
+    const found = tags(site.read(routeFile(route)));
+    for (const key of ["description", "og:description", "twitter:description"])
+      expect({ route, key, text: value(found.get(key)![0]) }).toEqual({
+        route,
+        key,
+        text: expected,
+      });
+  });
+
+  test("no two pages share a description unless their sources do", () => {
+    const owners = (describe: (route: string) => string) => {
+      const byText = new Map<string, string[]>();
+      for (const route of PAGES) {
+        const description = describe(route);
+        byText.set(description, [...(byText.get(description) ?? []), route]);
+      }
+      return [...byText.values()].filter((routes) => routes.length > 1);
+    };
+    const published = owners((route) =>
+      value(tags(site.read(routeFile(route))).get("description")![0])!,
+    );
+    const sourced = owners((route) => ROUTE_META.get(route)?.description ?? "");
+    expect(published).toEqual(sourced);
+  });
+});

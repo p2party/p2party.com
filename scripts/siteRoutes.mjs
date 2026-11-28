@@ -1,0 +1,109 @@
+// ============================================================================
+// The prerendered routes and what each one says about itself.
+//
+// One table, read by the prerenderer and by the tests that check its output,
+// so the two cannot disagree about which pages exist or what they are called.
+// ============================================================================
+import { readFileSync } from "node:fs";
+
+const content = (path) =>
+  JSON.parse(readFileSync(new URL(`../src/content/${path}`, import.meta.url)));
+
+export const ORIGIN = "https://p2party.com";
+
+export const manifest = content("blog/index.json");
+
+// One description and canonical per route. Without these every prerendered
+// page inherited the landing page's, so eleven URLs advertised themselves as
+// the same document -- the classic way to get your own pages treated as
+// duplicates of each other.
+const guides = content("guides.json");
+const explorer = content("explorer.json");
+const STATIC_ROUTES = [
+  ...Object.values(explorer).map((route) => ({
+    ...route,
+    title: `${route.title} · p2party`,
+  })),
+  ...Object.entries(guides).map(([slug, { title, description }]) => ({
+    path: `/${slug}`,
+    title: `${title} · p2party`,
+    description,
+  })),
+  {
+    path: "/",
+    description:
+      "End-to-end encrypted messaging and file transfer straight between browsers. No accounts, no cloud storage, no server that can read your messages.",
+  },
+  {
+    path: "/privacy-policy",
+    title: "Privacy policy · p2party",
+    description:
+      "What p2party's signaling service can and cannot see, what is stored, and for how long.",
+  },
+  {
+    path: "/terms-of-service",
+    title: "Terms of service · p2party",
+    description: "The terms covering use of p2party.com.",
+  },
+  {
+    path: "/session-lab",
+    title: "Session lab · p2party",
+    description:
+      "Run the protocol-v4 handshake and Double Ratchet in your browser, with no network and no room, and watch each step.",
+  },
+  {
+    path: "/blog",
+    title: "Field notes · p2party",
+    description:
+      "How p2party's protocol was built and what it does not claim: uniform cells, hybrid post-quantum key agreement, ratcheting, and cover traffic.",
+  },
+];
+
+export const ROUTE_META = new Map([
+  ...STATIC_ROUTES.map((route) => [route.path, route]),
+  ...manifest.posts.map((post) => [
+    post.href,
+    {
+      path: post.href,
+      title: `${post.title} · p2party`,
+      description: post.description,
+      article: post,
+    },
+  ]),
+]);
+
+/**
+ * Rendered for their chrome, never indexed.
+ *
+ * A room is addressed by a secret capability and the saved-room list is
+ * per-device, so neither belongs in an index -- but the sidebar, header and
+ * layout around them are the same for everyone, and shipping those as static
+ * HTML is what stops a room invite from opening on a blank page. The pages
+ * render their pre-data state here for free: server rendering never runs
+ * effects, so the room list is its skeleton rather than this machine's.
+ */
+export const PRIVATE_ROUTES = [
+  {
+    path: "/r",
+    title: "Room · p2party",
+    // What a link preview of a room invitation shows. The invitation itself
+    // is in the fragment, which is never sent to the server or the previewer.
+    description:
+      "Join a p2party room from an invitation link. Messages and files are encrypted end to end between the browsers in the room.",
+    noindex: true,
+  },
+  {
+    path: "/rooms",
+    title: "Your rooms · p2party",
+    description:
+      "The p2party rooms saved in this browser. Open one to reconnect with its peers.",
+    noindex: true,
+  },
+];
+
+for (const route of PRIVATE_ROUTES) ROUTE_META.set(route.path, route);
+
+export const ROUTES = [...ROUTE_META.keys()];
+
+/** The wallet is a separate first-party document with its own restricted CSP. */
+export const WALLET_ROUTE = "/wallet";
