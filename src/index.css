@@ -200,16 +200,82 @@
     line-height: 1.65;
   }
 
-  .blog-prose pre:has(.blog-mermaid)::before {
-    display: block;
-    margin-bottom: 0.75rem;
-    color: #fb923c;
-    content: "protocol sketch / mermaid source";
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+  /* A diagram rendered ahead of time by scripts/renderDiagrams.mjs. Its SVG
+   * draws with these variables, so it follows the page's palette in both
+   * colour schemes. The figure is the protocol walkthrough's: a dotted
+   * surface with a mono caption. */
+  .blog-diagram {
+    --diagram-ink: var(--site-ink, var(--color-zinc-950));
+    --diagram-paper: var(--site-paper, white);
+    --diagram-muted: var(--site-muted, var(--color-zinc-600));
+    --diagram-accent: var(--color-darkOrange);
+    --diagram-note: color-mix(
+      in srgb,
+      var(--color-darkOrange) 14%,
+      var(--diagram-paper)
+    );
+    --diagram-surface: var(--site-surface, var(--color-zinc-50));
+    margin-block: 1.75rem;
+    border: 1px solid var(--site-rule, var(--color-zinc-300));
+    background: radial-gradient(
+        circle,
+        var(--site-rule, var(--color-zinc-300)) 0.7px,
+        transparent 1px
+      )
+      0 0 / 15px 15px var(--diagram-surface);
+    color: var(--diagram-ink);
+  }
+
+  .blog-diagram-canvas {
+    overflow-x: auto;
+    padding: 1rem;
+  }
+
+  /* Drawn at its own size and scrolled inside the box on a phone, where
+   * shrinking would make the labels too small to read. A wider screen may
+   * shrink a diagram to fit the column, but never below 80%: past that it
+   * scrolls instead. renderDiagrams.mjs sets --diagram-width on each SVG. */
+  .blog-diagram-canvas svg {
+    width: var(--diagram-width);
+    max-width: none;
+    height: auto;
+    margin-inline: auto;
+  }
+
+  @media (min-width: 46rem) {
+    .blog-diagram-canvas svg {
+      width: clamp(
+        calc(var(--diagram-width) * 0.8),
+        100%,
+        var(--diagram-width)
+      );
+    }
+  }
+
+  .blog-diagram figcaption {
+    display: table;
+    margin: 0 1rem 0.75rem;
+    padding: 0.15rem 0.32rem;
+    background: var(--diagram-paper);
+    color: var(--site-muted, var(--color-zinc-600));
+    font: 600 0.75rem / 1.45 var(--font-mono, monospace);
+  }
+
+  .blog-diagram details {
+    border-top: 1px solid var(--site-rule, var(--color-zinc-300));
+    background: var(--diagram-paper);
+  }
+
+  .blog-diagram summary {
+    padding: 0.6rem 1rem;
+    color: var(--site-link, #c2410c);
+    font: 650 0.8rem / 1.55 var(--font-mono, monospace);
+    cursor: pointer;
+  }
+
+  .blog-diagram details pre {
+    margin: 0;
+    box-shadow: none;
   }
 
   .blog-prose table {

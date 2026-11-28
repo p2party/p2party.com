@@ -53,8 +53,9 @@ The marginal cost of a healing exchange in a **cover-enabled** room can be zero 
 
 "Free" is a dangerous word, which is why the [previous post](/blog/free-is-a-dangerous-word/) was named after it. What is actually true is that our cell geometry moved the expensive part of the problem from _bandwidth_ to _scheduling_, and scheduling is where our complexity went instead of erasure coding.
 
-<pre class="mermaid">
+```mermaid
 sequenceDiagram
+    accTitle: A healing exchange takes three flights, each saved before it is sent
     participant A as Alice
     participant B as Bob
     Note over A,B: 64 messages or 24h elapsed, quiescent boundary, Alice's turn
@@ -68,7 +69,7 @@ sequenceDiagram
     A->>A: serialize() BEFORE sending
     A->>B: ACK
     Note over A,B: epoch N+1 mixed into every subsequent message key
-</pre>
+```
 
 Three flights, one round trip and a half. Application traffic is blocked while an epoch is in flight. That is a deliberate fail-closed choice, because a message encrypted under an ambiguous epoch is worse than a message delayed by one RTT.
 

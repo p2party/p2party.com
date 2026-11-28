@@ -89,6 +89,7 @@ Production now treats ratchet advancement as speculative:
 
 ```mermaid
 flowchart LR
+    accTitle: Ratchet advancement stays speculative until the frame authenticates
     L[Live ratchet state] --> C[Clone]
     C --> R[Derive candidate key and successor]
     R --> A{AEAD and frame valid?}

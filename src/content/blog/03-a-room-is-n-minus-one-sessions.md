@@ -41,6 +41,7 @@ For a three-person room, the result is three direct or TURN-carried WebRTC assoc
 
 ```mermaid
 flowchart TB
+    accTitle: A three-person room is three independent pairwise sessions
     S[(Signaling)]
     A[Alice<br/>sessions: Bob, Carol]
     B[Bob<br/>sessions: Alice, Carol]

@@ -6,6 +6,8 @@ import remarkGfm from "remark-gfm";
 
 import { Link } from "../components/link";
 import { blogPosts, blogSeries, findBlogPost } from "../content/blog";
+import { diagramSvg } from "../content/blog/diagrams";
+import { diagramTitle } from "../lib/diagramSource";
 
 /**
  * react-markdown gives each custom component its syntax-tree `node`. It is not
@@ -18,6 +20,31 @@ const withoutNode = <T extends { node?: unknown }>(
   delete attributes.node;
   return attributes;
 };
+
+/**
+ * A diagram rendered ahead of time, inlined so it takes the page's colours and
+ * type. It keeps its own width and scrolls inside its box on a narrow screen;
+ * its title is the caption, and its source is one click away.
+ *
+ * The markup is first-party: an SVG committed beside the posts, written by
+ * scripts/renderDiagrams.mjs with Mermaid's strict security level, and checked
+ * by tests/blogDiagrams.test.ts to carry no script or event handler.
+ */
+const Diagram = ({ source, svg }: { source: string; svg: string }) => (
+  <figure className='blog-diagram'>
+    <div
+      className='blog-diagram-canvas'
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+    <figcaption>{diagramTitle(source)}</figcaption>
+    <details>
+      <summary>Diagram source</summary>
+      <pre>
+        <code>{source.trimEnd()}</code>
+      </pre>
+    </details>
+  </figure>
+);
 
 const BlogPostPage = () => {
   const { slug } = useParams();
@@ -94,17 +121,21 @@ const BlogPostPage = () => {
                   </a>
                 );
               },
-              code: ({ className, children, ...props }) => {
-                const isMermaid = className === "language-mermaid";
-                return (
-                  <code
-                    {...withoutNode(props)}
-                    className={isMermaid ? "blog-mermaid" : className}
-                    data-label={isMermaid ? "protocol sketch" : undefined}
-                  >
-                    {children}
-                  </code>
-                );
+              pre: ({ children, ...props }) => {
+                // A ```mermaid block is shown as the SVG rendered from it.
+                const code = props.node?.children[0];
+                const source =
+                  code?.type === "element" &&
+                  code.tagName === "code" &&
+                  String(code.properties.className) === "language-mermaid" &&
+                  code.children[0]?.type === "text"
+                    ? code.children[0].value
+                    : undefined;
+                const svg =
+                  source === undefined ? undefined : diagramSvg(source);
+                if (source !== undefined && svg !== undefined)
+                  return <Diagram source={source} svg={svg} />;
+                return <pre {...withoutNode(props)}>{children}</pre>;
               },
             }}
           >

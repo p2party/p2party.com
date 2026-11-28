@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { parse } from "parse5";
 
 import { builtSite, routeFile } from "./support/site";
+import { diagrams } from "../scripts/diagrams.mjs";
 import {
   ORIGIN,
   ROUTE_META,
@@ -183,4 +184,55 @@ describe("rendered Markdown carries only real attributes", () => {
       .map((element) => element.tagName);
     expect({ route, stray }).toEqual({ route, stray: [] });
   });
+});
+
+describe("diagrams are prerendered as SVG", () => {
+  const byPost = Map.groupBy(diagrams(), (diagram) => diagram.post.href);
+  test.each([...byPost.keys()])(
+    "%s shows each diagram as an image",
+    (route) => {
+      const document = parse(site.read(routeFile(route))) as unknown as Element;
+      const all = elements(document);
+      const figures = all.filter(
+        (element) =>
+          element.tagName === "figure" &&
+          attribute(element, "class")?.split(" ").includes("blog-diagram"),
+      );
+      expect(
+        figures.map((figure) => {
+          const inside = elements(figure);
+          const svg = inside.find((element) => element.tagName === "svg");
+          const summary = inside.find(
+            (element) => element.tagName === "summary",
+          );
+          return {
+            hash: svg && attribute(svg, "data-source-sha256"),
+            role: svg && attribute(svg, "role"),
+            caption: text(
+              inside.find((element) => element.tagName === "figcaption") ?? {
+                nodeName: "#text",
+                value: "",
+              },
+            ),
+            disclosure: summary && text(summary),
+          };
+        }),
+      ).toEqual(
+        byPost.get(route)!.map((diagram) => ({
+          hash: diagram.hash,
+          role: "img",
+          caption: diagram.title!,
+          disclosure: "Diagram source",
+        })),
+      );
+      // No Mermaid source is left as a code block outside the disclosure.
+      expect(
+        all.some((element) =>
+          /\b(?:language-mermaid|blog-mermaid)\b/u.test(
+            attribute(element, "class") ?? "",
+          ),
+        ),
+      ).toBe(false);
+    },
+  );
 });

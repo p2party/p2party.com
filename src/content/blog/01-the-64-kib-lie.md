@@ -44,6 +44,7 @@ The data plane was already a mesh. The signaling server introduced room members,
 
 ```mermaid
 flowchart TB
+    accTitle: The control plane is a star, the data plane a full mesh
     S[Signaling service]
     A[Alice]
     B[Bob]

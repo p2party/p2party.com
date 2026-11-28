@@ -113,6 +113,7 @@ The current flow chains three proofs:
 
 ```mermaid
 sequenceDiagram
+    accTitle: The handshake chains three proofs
     participant I as Initiator
     participant R as Responder
 

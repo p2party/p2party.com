@@ -110,6 +110,7 @@ At every epoch, each edge sends the declared cell whether or not a user has data
 
 ```mermaid
 flowchart LR
+    accTitle: Every epoch sends the same cell, whatever it carries
     E[Room epoch] --> Q{Real work queued?}
     Q -- no --> D[Authenticated cover cell]
     Q -- text or file --> M[Encrypted message cell]
