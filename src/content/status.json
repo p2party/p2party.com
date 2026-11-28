@@ -1,0 +1,191 @@
+[
+  {
+    "id": "rooms",
+    "state": "live",
+    "topic": "rooms",
+    "title": "Private rooms for messages and files",
+    "description": "Browsers in a room send each other end-to-end encrypted messages and files, directly or through a relay that cannot read them.",
+    "evidence": "/blog/rooms-after-signaling-v5/",
+    "evidenceLabel": "Results on the public service"
+  },
+  {
+    "id": "transfer-resume",
+    "state": "live",
+    "topic": "rooms",
+    "title": "Transfers that survive a reload",
+    "description": "A prepared file keeps its place for up to 24 hours if the sender reloads the page, and sends only the missing pieces.",
+    "evidence": "/blog/rooms-after-signaling-v5/",
+    "evidenceLabel": "Reload and recovery results"
+  },
+  {
+    "id": "room-pin",
+    "state": "live",
+    "topic": "rooms",
+    "title": "Room PINs",
+    "description": "A room can require a PIN. Each side proves it knows the PIN without sending it.",
+    "evidence": "https://github.com/p2party/p2party-js#pin-rooms",
+    "evidenceLabel": "How PIN rooms work"
+  },
+  {
+    "id": "cover-schedule",
+    "state": "live",
+    "topic": "rooms",
+    "title": "A fixed sending rhythm",
+    "description": "A room can be created to send on a fixed schedule whether or not anyone is typing. Its effect on real networks has not been measured.",
+    "evidence": "/protocol/#what-others-can-observe",
+    "evidenceLabel": "What others can observe"
+  },
+  {
+    "id": "re-keying",
+    "state": "live",
+    "topic": "rooms",
+    "title": "Sessions that change their keys",
+    "description": "A long conversation is due for a fresh post-quantum key exchange after 64 messages or 24 hours.",
+    "evidence": "https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md#guarantees-assuming-authenticated-peer-keys",
+    "evidenceLabel": "Security boundary"
+  },
+  {
+    "id": "contacts",
+    "state": "live",
+    "topic": "rooms",
+    "title": "Contacts you can check",
+    "description": "Save a peer as a contact. If their identity key later changes, the verify dialog says so and you can compare safety numbers.",
+    "evidence": "/protocol/#sending-and-recovering-a-message",
+    "evidenceLabel": "How peers are identified"
+  },
+  {
+    "id": "identity-recovery",
+    "state": "live",
+    "topic": "rooms",
+    "title": "An identity you can restore",
+    "description": "A chat identity created from a 24-word recovery phrase can be rebuilt in another browser.",
+    "evidence": "https://github.com/p2party/p2party-js#back-up-and-restore-your-identity",
+    "evidenceLabel": "Back up and restore an identity"
+  },
+  {
+    "id": "reconnect",
+    "state": "live",
+    "topic": "rooms",
+    "title": "Rooms that reconnect",
+    "description": "After a reload, a sleeping phone or a signaling restart, the room repairs the missing connections and leaves healthy ones open.",
+    "evidence": "/blog/room-history-and-purge/",
+    "evidenceLabel": "Room recovery"
+  },
+  {
+    "id": "testnet",
+    "state": "live",
+    "topic": "ledger",
+    "title": "P2PARTY Testnet 1",
+    "description": "A public test ledger with one validator. Its 128 units have no monetary value.",
+    "evidence": "/explorer/testnet/",
+    "evidenceLabel": "Browse the receipts"
+  },
+  {
+    "id": "wallet",
+    "state": "live",
+    "topic": "ledger",
+    "title": "Browser wallet",
+    "description": "Create a Testnet 1 wallet, back it up, restore it in another browser and check for payments.",
+    "evidence": "/wallet/help/",
+    "evidenceLabel": "Wallet help"
+  },
+  {
+    "id": "blind-rendezvous",
+    "state": "tested-locally",
+    "topic": "rooms",
+    "title": "Finding each other without the signaling service",
+    "description": "In a local prototype, two browsers met through two separate stores instead of the signaling service. Public rooms do not use it.",
+    "evidence": "/roadmap/#tested-locally",
+    "evidenceLabel": "Rendezvous timing"
+  },
+  {
+    "id": "ledger-replica",
+    "state": "tested-locally",
+    "topic": "ledger",
+    "title": "A second copy of the ledger",
+    "description": "A separate local database replayed the signed transfers from the same start and reached the same receipt history.",
+    "evidence": "/roadmap/#tested-locally",
+    "evidenceLabel": "Ledger verification"
+  },
+  {
+    "id": "relay-payments",
+    "state": "tested-locally",
+    "topic": "ledger",
+    "title": "Paying volunteer relays",
+    "description": "A local payer routed data through two or three volunteer browsers and paid each one test unit.",
+    "evidence": "/whitepaper/#buying-a-route-with-multiple-relays",
+    "evidenceLabel": "Relay pricing"
+  },
+  {
+    "id": "stake-validators",
+    "state": "tested-locally",
+    "topic": "ledger",
+    "title": "Several validators agreeing",
+    "description": "Four local processes, weighted by the units bonded to them, agreed on the ledger after two transfers.",
+    "evidence": "/whitepaper/#decisions-before-mainnet",
+    "evidenceLabel": "Evidence and open decisions"
+  },
+  {
+    "id": "network-measurements",
+    "state": "planned",
+    "topic": "rooms",
+    "title": "Measurements across real networks",
+    "description": "Repeat the timing, cover-traffic and recovery tests with more browsers and real network delay.",
+    "evidence": "/roadmap/#next-milestones",
+    "evidenceLabel": "Milestone 1"
+  },
+  {
+    "id": "independent-replica",
+    "state": "planned",
+    "topic": "ledger",
+    "title": "A replica run by someone else",
+    "description": "A second operator, with their own host and signing key, compares the ledger with the public validator.",
+    "evidence": "/roadmap/#next-milestones",
+    "evidenceLabel": "Milestone 2"
+  },
+  {
+    "id": "wallet-proofs",
+    "state": "planned",
+    "topic": "ledger",
+    "title": "Proofs and paid routes in the public wallet",
+    "description": "Show receipt proofs in the wallet and test paid relay routes across real networks.",
+    "evidence": "/roadmap/#next-milestones",
+    "evidenceLabel": "Milestone 3"
+  },
+  {
+    "id": "native-apps",
+    "state": "planned",
+    "topic": "rooms",
+    "title": "Android and iOS apps",
+    "description": "Test the native apps on physical devices and finish platform signing.",
+    "evidence": "/roadmap/#next-milestones",
+    "evidenceLabel": "Milestone 4"
+  },
+  {
+    "id": "independent-review",
+    "state": "planned",
+    "topic": "project",
+    "title": "An independent security review",
+    "description": "No independent audit has been completed.",
+    "evidence": "/roadmap/#next-milestones",
+    "evidenceLabel": "Milestone 4"
+  },
+  {
+    "id": "https-origin",
+    "state": "planned",
+    "topic": "project",
+    "title": "HTTPS from the site's storage to your browser",
+    "description": "Move the website's storage behind a certificate-checked HTTPS connection to the CDN.",
+    "evidence": "/roadmap/#next-milestones",
+    "evidenceLabel": "Milestone 5"
+  },
+  {
+    "id": "mainnet",
+    "state": "planned",
+    "topic": "ledger",
+    "title": "A mainnet",
+    "description": "Not launched. Its genesis, chain ID and endpoint have not been published, nor have its issuance and governance rules.",
+    "evidence": "/explorer/mainnet/",
+    "evidenceLabel": "Mainnet status"
+  }
+]
