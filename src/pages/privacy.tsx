@@ -107,12 +107,15 @@ const PrivacyPage = () => {
         <Para>
           What this means in practice: the operator of the signaling service can
           see which identity keys are in which room, and when they connect and
-          disconnect. It does not see the content of what you send, except in
-          the case section 3.4 describes. Room membership and timing are not
-          hidden from it, and we do not claim otherwise. Blind rendezvous,
-          private invitation retrieval, proof of work and optional passkeys
-          remain separate local research experiments; they are not modes in the
-          deployed room flow.
+          disconnect. It does not see the content of what you send unless it
+          acts dishonestly, as section 3.4 describes. Comparing safety numbers,
+          a number you and the other person read to each other in person or on a
+          call, checks for that only in the session in which you compare, and
+          the app does not warn you when a person&rsquo;s key differs from last
+          time. Room membership and timing are not hidden from it, and we do not
+          claim otherwise. Blind rendezvous, private invitation retrieval, proof
+          of work and optional passkeys remain separate local research
+          experiments; they are not modes in the deployed room flow.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -164,12 +167,13 @@ const PrivacyPage = () => {
           Ratchet, and split into fixed-size 65,490-byte cells that are padded
           to full whatever the payload was. Our servers do not store the content
           of your communications, and a relay or a network observer cannot read
-          it. Each browser checks the other&rsquo;s identity key, but that key
-          reaches it through the signaling service: a dishonest operator of that
-          service could give two people who have not compared safety numbers a
-          key of its own each and read what they send. Comparing safety numbers
-          in the app&rsquo;s Verify identity dialog, in person or on a call,
-          prevents this.
+          it. Each browser gets the other&rsquo;s identity key through the
+          signaling service, so a dishonest operator of that service could give
+          two people keys of its own and read what they send. Comparing safety
+          numbers in the app&rsquo;s Verify identity dialog shows whether this
+          happened in the session in which you compare. It cannot undo what was
+          read before, it says nothing about other sessions, and the app does
+          not warn you when a person&rsquo;s key differs from last time.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>

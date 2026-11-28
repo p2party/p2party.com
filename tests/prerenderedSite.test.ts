@@ -1033,55 +1033,55 @@ describe("/security/ says how to report and what is protected", () => {
     expect(body).not.toMatch(/\bthe app (?!does not)[a-z ]{0,20}warn/iu);
   });
 
-  test("content and the signaling operator carry the key-check condition", () => {
-    const row = (what: string) => {
-      const found = elements(
-        all.find((element) => element.tagName === "table")!,
-      )
-        .filter((element) => element.tagName === "tr")
-        .map((tr) =>
-          (tr.childNodes ?? [])
-            .filter((cell) => cell.tagName === "td")
-            .map((cell) => text(cell).replace(/\s+/gu, " ")),
-        )
-        .find((cells) => cells[0] === what)!;
-      return { protection: found[1], why: found[2] };
-    };
-    // The SDK guarantees confidentiality only for authenticated peer keys,
-    // and the keys arrive through the signaling service.
-    const content = row("Message and file content");
-    expect(content.protection).toBe("Partly");
-    expect(content.why).toContain(
-      "until you have compared safety numbers with a person",
-    );
-    expect(content.why).toContain("dishonest signaling operator");
-    // Without understating it: a relay or a network observer still cannot.
-    expect(content.why).toContain(
+  test("a safety-number check covers one session and nothing more", () => {
+    // ROADMAP.md: an edge authenticates "the Ed25519 key the signaling roster
+    // supplied for that session", with no automatic trust-on-first-use store.
+    for (const [where, words] of Object.entries(conditionTexts()))
+      expect({
+        where,
+        session: words.includes("in the session in which you compare"),
+        noWarning: words.includes("does not warn you"),
+        lasting:
+          /\bprevents?\b|until you have compared|unless you have compared|have not compared|warns you/iu.test(
+            words,
+          ),
+      }).toEqual({ where, session: true, noWarning: true, lasting: false });
+  });
+
+  test("what an honest operator, a relay and an observer cannot do stays said", () => {
+    const { contentRow, operatorRow } = conditionTexts();
+    expect(securityRow("Message and file content").protection).toBe("Partly");
+    expect(securityRow("The signaling operator").protection).toBe("Partly");
+    expect(contentRow).toContain(
       "the relay and anyone watching the network cannot read them",
     );
-    const operator = row("The signaling operator");
-    expect(operator.protection).toBe("Partly");
-    expect(operator.why).not.toContain("It cannot read messages");
-    expect(operator.why).toContain("unless you have compared safety numbers");
-    expect(operator.why).toContain("If it only watches, it cannot read");
-    // The term is explained where it first appears.
+    expect(contentRow).toContain(
+      "could swap in its own keys and read what you send",
+    );
+    expect(operatorRow).toContain(
+      "could swap in its own keys and read what you send",
+    );
+    expect(operatorRow).toContain(
+      "If it only watches, it cannot read messages",
+    );
+    expect(conditionTexts()["policy 3.4"]).toContain(
+      "a relay or a network observer cannot read it",
+    );
+    expect(conditionTexts()["policy 3.4"]).not.toContain(
+      "have the ability to decrypt",
+    );
+  });
+
+  test("the two rows stay as short as they were, with the term explained first", () => {
+    // Lengths of the two "Why" cells, link text included, at 01ffc13.
+    const { contentRow, operatorRow } = conditionTexts();
+    expect(contentRow.length).toBeLessThanOrEqual(420);
+    expect(operatorRow.length).toBeLessThanOrEqual(439);
     expect(body).toContain(
       "Safety numbers are a number your browser computes from your identity key and another person’s.",
     );
     expect(body.indexOf("Safety numbers are")).toBeLessThan(
-      body.indexOf("until you have compared safety numbers"),
-    );
-  });
-
-  test("the privacy policy it links to states the same condition", () => {
-    const policy = text(
-      elements(
-        parse(site.read(routeFile("/privacy-policy"))) as unknown as Element,
-      ).find((element) => element.tagName === "main")!,
-    ).replace(/\s+/gu, " ");
-    expect(policy).not.toContain("have the ability to decrypt");
-    expect(policy).toContain(
-      "a dishonest operator of that service could give two people who have not compared safety numbers a key of its own each and read what they send",
+      body.indexOf("safety numbers show"),
     );
   });
 
