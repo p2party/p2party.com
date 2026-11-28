@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
 import { parse } from "parse5";
 
 import { builtSite, routeFile, serverBundle } from "./support/site";
@@ -1207,5 +1207,44 @@ describe("the policies cover the wallet, the explorer and the testnet", () => {
     expect(visible("/terms-of-service")).toContain(
       "Its P2PARTY units have no monetary value and give no entitlement to units on any future network, and transfers you submit become part of its public history.",
     );
+  });
+});
+
+describe("nothing in the built site points at github.io", () => {
+  // The one citation allowed: a github.com address of a third party's
+  // repository whose name ends in .github.io, cited in a field note.
+  const ALLOWED =
+    "https://github.com/nigelsmart/nigelsmart.github.io/blob/01eec435d81050f804c541369a5ce3dfef06c175/Sub-Exp-LWE/main.pdf";
+  const files = (directory: string): string[] =>
+    readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory()
+        ? files(join(directory, entry.name))
+        : [join(directory, entry.name)],
+    );
+
+  test("no page, script, stylesheet or metadata names a github.io host", () => {
+    const found = files(site.dist).flatMap((file) => {
+      const content = readFileSync(file, "latin1").replaceAll(ALLOWED, "");
+      return [
+        ...content.matchAll(/[^\s"'<>()]{0,80}github\.io[^\s"'<>()]{0,80}/giu),
+      ].map(([match]) => `${relative(site.dist, file)}: ${match}`);
+    });
+    expect(found).toEqual([]);
+  });
+
+  test("the allowed citation is the one in the field note", () => {
+    expect(
+      readFileSync(
+        join(
+          import.meta.dir,
+          "..",
+          "src",
+          "content",
+          "blog",
+          "11-ai-math-and-p2party-keys.md",
+        ),
+        "utf8",
+      ),
+    ).toContain(ALLOWED);
   });
 });
