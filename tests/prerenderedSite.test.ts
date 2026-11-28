@@ -5,7 +5,12 @@ import { parse } from "parse5";
 
 import { builtSite, routeFile, serverBundle } from "./support/site";
 import releases from "../src/content/releases.json";
-import { capabilitiesIn, STATE_LABELS, STATES } from "../src/lib/status";
+import {
+  capabilities as capabilitiesAll,
+  capabilitiesIn,
+  STATE_LABELS,
+  STATES,
+} from "../src/lib/status";
 import { NOT_CHECKED } from "../src/lib/serviceStatus";
 import {
   DIAGRAM_DIRECTORY,
@@ -1390,5 +1395,39 @@ describe("nothing in the built site points at github.io", () => {
         "utf8",
       ),
     ).toContain(ALLOWED);
+  });
+});
+
+describe("no page says the app notices a changed key", () => {
+  // The room client cannot: its key-change warning compares the presented key
+  // with a contact found by that same key. A sentence that speaks of a key
+  // changing and of being told is a claim unless it is negated.
+  const claims = (words: string) =>
+    words
+      .split(/(?<=[.!?])\s+/u)
+      .filter(
+        (sentence) =>
+          /\bkeys?\b[^.]{0,80}\b(?:changes?|changed|differs?|different)\b|\b(?:changed|different)\b[^.]{0,40}\bkeys?\b/iu.test(
+            sentence,
+          ) &&
+          /\b(?:warns?|warning|flags?|flagged|notices?|alerts?|says so|tells you)\b/iu.test(
+            sentence,
+          ) &&
+          !/\b(?:does not|do not|cannot|never)\b/iu.test(sentence),
+      );
+
+  test.each(PAGES)("%s", (route) => {
+    const main = elements(
+      parse(site.read(routeFile(route))) as unknown as Element,
+    ).find((element) => element.tagName === "main");
+    const words = text(main ?? { nodeName: "#none" }).replace(/\s+/gu, " ");
+    expect({ route, claims: claims(words) }).toEqual({ route, claims: [] });
+  });
+
+  test("status.json, whose lines render on several pages", () => {
+    const found = capabilitiesAll.flatMap(({ id, description }) =>
+      claims(description).map((sentence) => `${id}: ${sentence}`),
+    );
+    expect(found).toEqual([]);
   });
 });

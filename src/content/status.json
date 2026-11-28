@@ -49,9 +49,9 @@
     "state": "live",
     "topic": "rooms",
     "title": "Contacts you can check",
-    "description": "Save a peer as a contact. If their identity key later changes, the verify dialog says so and you can compare safety numbers.",
-    "evidence": "/protocol/#sending-and-recovering-a-message",
-    "evidenceLabel": "How peers are identified"
+    "description": "Save a peer as a contact, and compare safety numbers to check that no one sat between you in that session.",
+    "evidence": "/security/#what-is-protected",
+    "evidenceLabel": "What safety numbers show"
   },
   {
     "id": "identity-recovery",
