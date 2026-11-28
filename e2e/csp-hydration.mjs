@@ -124,7 +124,7 @@ try {
       }
       if (["/protocol/", "/whitepaper/", "/roadmap/"].includes(pathname)) {
         const current = header.locator('a[aria-current="page"]');
-        assert.equal(await current.getAttribute("href"), pathname.slice(0, -1));
+        assert.equal(await current.getAttribute("href"), pathname);
         const sections = page.getByRole("navigation", {
           name: "On this page",
           exact: true,
@@ -148,9 +148,9 @@ try {
     }
     if (pathname === "/") {
       for (const [label, path, heading] of [
-        ["Protocol", "/protocol", "Protocol"],
-        ["Roadmap", "/roadmap", "Roadmap"],
-        ["Explorer", "/explorer", "Ledger explorer"],
+        ["Protocol", "/protocol/", "Protocol"],
+        ["Roadmap", "/roadmap/", "Roadmap"],
+        ["Explorer", "/explorer/", "Ledger explorer"],
       ]) {
         await page
           .getByRole("link", { name: label, exact: true })
@@ -166,7 +166,7 @@ try {
       await page
         .getByRole("link", { name: "Field notes", exact: true })
         .click();
-      await page.waitForURL(new URL("/blog", app).href);
+      await page.waitForURL(new URL("/blog/", app).href);
       await page
         .getByRole("heading", {
           level: 1,
@@ -178,7 +178,7 @@ try {
       await page
         .getByRole("link", { name: article.title, exact: true })
         .click();
-      await page.waitForURL(new URL(article.href, app).href);
+      await page.waitForURL(new URL(article.href + "/", app).href);
       await page
         .getByRole("heading", { level: 1, name: article.title, exact: true })
         .waitFor();
