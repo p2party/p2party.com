@@ -3,19 +3,20 @@ import { useEffect, useState } from "react";
 import {
   checkSignaling,
   checkValidator,
-  signalingText,
-  validatorText,
+  NOT_CHECKED,
+  statusSentence,
   type Signaling,
   type Validator,
 } from "../../lib/serviceStatus";
 
 /**
  * Whether the public services answer, checked from the visitor's browser when
- * the page opens. A failed check says "not reachable" and nothing more.
+ * the page opens. Until both answers are in, including in the prerendered
+ * page, the line says only what is true without them.
  */
 export function ServiceStatus() {
-  const [signaling, setSignaling] = useState<Signaling>({ state: "checking" });
-  const [validator, setValidator] = useState<Validator>({ state: "checking" });
+  const [signaling, setSignaling] = useState<Signaling | null>(null);
+  const [validator, setValidator] = useState<Validator | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -33,8 +34,10 @@ export function ServiceStatus() {
   return (
     <div role='status' aria-live='polite' className='service-status'>
       <p>
-        <strong>Right now.</strong>{" "}
-        {`Signaling service: ${signalingText(signaling)}. Testnet validator: ${validatorText(validator)}.`}
+        <strong>Service status.</strong>{" "}
+        {signaling && validator
+          ? statusSentence(signaling, validator)
+          : NOT_CHECKED}
       </p>
     </div>
   );

@@ -6,6 +6,7 @@ import { parse } from "parse5";
 import { builtSite, routeFile, serverBundle } from "./support/site";
 import releases from "../src/content/releases.json";
 import { capabilitiesIn, STATE_LABELS, STATES } from "../src/lib/status";
+import { NOT_CHECKED } from "../src/lib/serviceStatus";
 import {
   DIAGRAM_DIRECTORY,
   diagrams,
@@ -1134,8 +1135,10 @@ describe("/changelog/ lists releases with a live status line on top", () => {
     const first = (article.childNodes ?? []).find((child) => child.tagName);
     expect(attribute(first!, "role")).toBe("status");
     expect(attribute(first!, "aria-live")).toBe("polite");
-    // Prerendered, it says it is checking: nothing is claimed before an answer.
-    expect(text(first!)).toContain("checking");
+    // Prerendered, it claims nothing that needs a script or an answer.
+    expect(text(first!).replace(/\s+/gu, " ").trim()).toBe(
+      `Service status. ${NOT_CHECKED}`,
+    );
   });
 
   test("each release has a date heading above it and three to six lines", () => {

@@ -190,33 +190,29 @@ try {
       }
     }
     if (pathname === "/changelog/") {
-      // The status is announced politely, and says reachable or not
-      // reachable without any browser error text.
+      // The status is announced politely and states only what it read. The
+      // harness's answers are readable whatever their headers, so here the
+      // signaling half reads its protocol version.
       const status = page.getByRole("status").first();
       assert.equal(await status.getAttribute("aria-live"), "polite");
-      await page.waitForFunction(
-        () =>
-          !document
-            .querySelector("[role=status]")
-            .textContent.includes("checking"),
-      );
-      assert.match(
-        await status.innerText(),
-        // A fulfilled request is readable across origins in this harness, so
-        // either wording of a reachable service can appear here.
-        /Signaling service: reachable(?:, speaking signaling protocol 5| \(this page cannot read its protocol version\))\. Testnet validator: reachable, at ledger height 3\./u,
+      const settled = () =>
+        page.waitForFunction(
+          () =>
+            !document
+              .querySelector("[role=status]")
+              .textContent.includes("With JavaScript on"),
+        );
+      await settled();
+      assert.equal(
+        (await status.innerText()).replace(/\s+/gu, " ").trim(),
+        "Service status. Signaling service: reachable, speaking signaling protocol 5. Testnet validator: reachable, at ledger height 3.",
       );
       healthAnswers = false;
       await page.reload({ waitUntil: "networkidle" });
-      await page.waitForFunction(
-        () =>
-          !document
-            .querySelector("[role=status]")
-            .textContent.includes("checking"),
-      );
+      await settled();
       assert.equal(
         (await status.innerText()).replace(/\s+/gu, " ").trim(),
-        "Right now. Signaling service: not reachable from your browser. Testnet validator: not reachable from your browser.",
+        "Service status. Signaling service: this page cannot check it. Testnet validator: not reachable from your browser.",
       );
       healthAnswers = true;
     }
