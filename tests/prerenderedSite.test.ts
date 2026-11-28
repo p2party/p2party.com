@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "parse5";
@@ -18,6 +18,7 @@ import {
  * the bucket would serve is read back and parsed.
  */
 const site = builtSite();
+afterAll(() => site.remove());
 
 interface Element {
   nodeName: string;

@@ -19,6 +19,8 @@ export interface BuiltSite {
   /** Every HTML file in `dist`, keyed by its path relative to `dist`. */
   html: Map<string, string>;
   read: (path: string) => string;
+  /** Delete the build; call once every test that reads it has run. */
+  remove: () => void;
 }
 
 let site: BuiltSite | undefined;
@@ -55,18 +57,30 @@ const htmlFiles = (directory: string): string[] =>
  * sit inside the project for Node to find them. `dist/` is left alone, so a
  * test run never replaces what `npm run upload` would deploy.
  */
+const scratchRoot = join(root, "node_modules", ".cache", "site-tests");
+
+/** Whether a process with this ID is still running. */
+const running = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
+
 export const builtSite = (): BuiltSite => {
   if (site) return site;
-  const scratch = join(
-    root,
-    "node_modules",
-    ".cache",
-    "site-tests",
-    String(process.pid),
-  );
+  // One directory per test process, so two runs cannot overwrite each other;
+  // directories of runs that have ended are removed here, since nothing runs
+  // after the last test of a bun process to remove its own.
+  if (existsSync(scratchRoot))
+    for (const name of readdirSync(scratchRoot))
+      if (!/^\d+$/u.test(name) || !running(Number(name)))
+        rmSync(join(scratchRoot, name), { recursive: true, force: true });
+  const scratch = join(scratchRoot, String(process.pid));
   rmSync(scratch, { recursive: true, force: true });
   mkdirSync(scratch, { recursive: true });
-  process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 
   const dist = join(scratch, "dist");
   const ssr = join(scratch, "dist-ssr");
@@ -105,6 +119,7 @@ export const builtSite = (): BuiltSite => {
     ssr,
     html,
     read: (path) => readFileSync(join(dist, path), "utf8"),
+    remove: () => rmSync(scratch, { recursive: true, force: true }),
   };
   return site;
 };
