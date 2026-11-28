@@ -353,3 +353,22 @@ describe("pages call themselves one thing", () => {
     expect(text(footerLink!)).toBe(heading);
   });
 });
+
+describe("labels state what is installed", () => {
+  test("the blog's current documentation names the installed SDK", () => {
+    const { version } = JSON.parse(
+      readFileSync(
+        join(import.meta.dir, "..", "node_modules", "p2party", "package.json"),
+        "utf8",
+      ),
+    ) as { version: string };
+    const document = parse(site.read(routeFile("/blog"))) as unknown as Element;
+    const aside = elements(document).find(
+      (element) =>
+        element.tagName === "aside" &&
+        attribute(element, "aria-label") === "Current documentation",
+    )!;
+    const labels = text(aside).match(/SDK \S+/gu);
+    expect(labels).toEqual([`SDK ${version}`]);
+  });
+});

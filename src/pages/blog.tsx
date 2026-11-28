@@ -1,3 +1,5 @@
+import { version as sdkVersion } from "p2party/package.json";
+
 import { Link } from "../components/link";
 import { blogPosts } from "../content/blog";
 
@@ -40,7 +42,7 @@ const BlogPage = () => (
           </li>
           <li>
             <Link href='/blog/room-history-and-purge/'>
-              Room recovery and purge · SDK 0.15.1
+              Room recovery and purge · SDK {sdkVersion}
             </Link>
           </li>
         </ul>
