@@ -18,7 +18,7 @@ export const ServerNotice = ({ serverUrl }: { serverUrl: string }) => (
     <p className='mt-2'>
       By continuing, you agree to the{" "}
       <Link
-        href={"/privacy-policy"}
+        href={"/privacy-policy/"}
         target='_blank'
         rel='noopener noreferrer'
         className='underline'
@@ -27,7 +27,7 @@ export const ServerNotice = ({ serverUrl }: { serverUrl: string }) => (
       </Link>{" "}
       and the{" "}
       <Link
-        href={"/terms-of-service"}
+        href={"/terms-of-service/"}
         target='_blank'
         rel='noopener noreferrer'
         className='underline'
