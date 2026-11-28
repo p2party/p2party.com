@@ -18,8 +18,11 @@ const base: AutoConnectGateInput = {
   alertIsOpen: false,
   isConnected: false,
   isEstablishingConnection: false,
+  roomHeld: false,
   attemptedRoomUrl: null,
 };
+// This room's join has started and the socket is up: the socket serves it.
+const joined = { roomHeld: true, isConnected: true };
 
 // This is the actual transition used by ChatLayout, exercised across socket
 // lifetimes. The SDK alone decides whether a disconnect may be retried.
@@ -39,23 +42,30 @@ describe("room admission and SDK reconnect ownership", () => {
 
   test("a terminal 1008 eviction cannot turn two tabs into competing reconnectors", () => {
     let attempt = step(null).attemptedRoomUrl;
-    attempt = step(attempt, { isConnected: true }).attemptedRoomUrl;
+    attempt = step(attempt, joined).attemptedRoomUrl;
     for (let render = 0; render < 20; render++) {
-      const afterEviction = step(attempt);
+      const afterEviction = step(attempt, { roomHeld: true });
       expect(afterEviction.shouldConnect).toBe(false);
       attempt = afterEviction.attemptedRoomUrl;
     }
   });
 
   test("the first manual Connect also latches ownership before its socket drops", () => {
-    const manualAttempt = step(null, { isEstablishingConnection: true });
+    const manualAttempt = step(null, {
+      roomHeld: true,
+      isEstablishingConnection: true,
+    });
     expect(manualAttempt).toEqual({
       attemptedRoomUrl: ROOM,
       shouldConnect: false,
     });
-    expect(step(manualAttempt.attemptedRoomUrl).shouldConnect).toBe(false);
-    const alreadyConnected = step(null, { isConnected: true });
-    expect(step(alreadyConnected.attemptedRoomUrl).shouldConnect).toBe(false);
+    expect(
+      step(manualAttempt.attemptedRoomUrl, { roomHeld: true }).shouldConnect,
+    ).toBe(false);
+    const alreadyConnected = step(null, joined);
+    expect(
+      step(alreadyConnected.attemptedRoomUrl, { roomHeld: true }).shouldConnect,
+    ).toBe(false);
   });
 
   test("transient failures leave every reconnect delay and retry to the SDK", () => {
@@ -68,12 +78,12 @@ describe("room admission and SDK reconnect ownership", () => {
       true,
       false,
     ]) {
-      const next = step(attempt, { isEstablishingConnection });
+      const next = step(attempt, { roomHeld: true, isEstablishingConnection });
       expect(next.shouldConnect).toBe(false);
       expect(next.attemptedRoomUrl).toBe(ROOM);
       attempt = next.attemptedRoomUrl;
     }
-    expect(step(attempt, { isConnected: true }).shouldConnect).toBe(false);
+    expect(step(attempt, joined).shouldConnect).toBe(false);
   });
 
   test("a deliberate retry dialog releases admission while preventing an automatic join", () => {
@@ -87,6 +97,45 @@ describe("room admission and SDK reconnect ownership", () => {
   test("opening a different room does not inherit the prior room admission", () => {
     expect(step(ROOM, { roomUrl: OTHER_ROOM })).toEqual({
       attemptedRoomUrl: OTHER_ROOM,
+      shouldConnect: true,
+    });
+  });
+
+  // One socket carries every room this tab has joined. Another room opened
+  // in the same tab -- from a link, or from the rooms list -- finds the socket
+  // already up, serving the first room; it is joined over it all the same.
+  // Nothing else would join it: a known server and no PIN mean no dialog.
+  test("a second room opened while the first room's socket is up is joined over it", () => {
+    const first = step(null);
+    const serving = step(first.attemptedRoomUrl, joined);
+    expect(serving.shouldConnect).toBe(false);
+    const second = step(serving.attemptedRoomUrl, {
+      roomUrl: OTHER_ROOM,
+      isConnected: true,
+    });
+    expect(second).toEqual({
+      attemptedRoomUrl: OTHER_ROOM,
+      shouldConnect: true,
+    });
+    // While its join is under way it is not joined twice.
+    expect(
+      step(second.attemptedRoomUrl, { roomUrl: OTHER_ROOM, isConnected: true })
+        .shouldConnect,
+    ).toBe(false);
+    // Back in the first room, still joined over the same socket.
+    expect(step(OTHER_ROOM, joined)).toEqual({
+      attemptedRoomUrl: ROOM,
+      shouldConnect: false,
+    });
+  });
+
+  test("a room left and joined again connects although the SDK still holds it", () => {
+    // Leave room: the dialog flag is set and the socket closes.
+    const left = step(ROOM, { roomHeld: true, pressedCancelInConnect: true });
+    expect(left).toEqual({ attemptedRoomUrl: null, shouldConnect: false });
+    // Join this room: the flag is cleared and the room is joined again.
+    expect(step(left.attemptedRoomUrl, { roomHeld: true })).toEqual({
+      attemptedRoomUrl: ROOM,
       shouldConnect: true,
     });
   });

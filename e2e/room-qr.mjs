@@ -89,7 +89,7 @@ const bundled = await build({
           { filter: /^@capacitor\/core$/, namespace: "fixture" },
           () => ({
             contents:
-              'export const Capacitor = {getPlatform: () => window.fixtureNative ? "ios" : "web"};',
+              'export const Capacitor = {getPlatform: () => window.fixtureNative ? "ios" : "web", isNativePlatform: () => Boolean(window.fixtureNative)};',
             loader: "js",
           }),
         );

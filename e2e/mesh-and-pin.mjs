@@ -166,7 +166,7 @@ const run = async () => {
       const joiner = await newContext(browser, "joiner");
 
       const enterPin = async (page, pin) => {
-        const field = page.getByLabel("Room PIN", { exact: false });
+        const field = page.getByLabel("Room PIN", { exact: true });
         await field.waitFor({ timeout: 30000 });
         await field.fill(pin);
         await page
@@ -205,7 +205,10 @@ const run = async () => {
           `expected a PIN failure reason, got ${String(failure.reason)}`,
         );
 
+      // The PIN banner, inside the room's status area; the room's status
+      // line above it is a status of its own.
       const banner = await host.page
+        .getByRole("region", { name: "Room status", exact: true })
         .getByRole("status")
         .first()
         .textContent()
@@ -227,6 +230,7 @@ const run = async () => {
         `joiner roster: ${JSON.stringify(joinerRoster?.peers ?? null)} peer(s)`,
       );
       const joinerBanner = await joiner.page
+        .getByRole("region", { name: "Room status", exact: true })
         .getByRole("status")
         .first()
         .textContent()
@@ -244,7 +248,7 @@ const run = async () => {
           name: /Enter the PIN again|Try again in/,
         });
         await button.click({ timeout: 30000 });
-        const field = page.getByLabel("Room PIN");
+        const field = page.getByLabel("Room PIN", { exact: true });
         await field.waitFor();
         if (
           (await field.inputValue()) !== "" ||
@@ -292,7 +296,9 @@ const run = async () => {
       await Promise.all([host, joiner].map(({ page }) => page.goto(APP)));
       await host.page.goto(nextPath);
       await enterPin(host.page, "correct-horse-battery-staple");
-      await host.page.getByLabel("Room PIN").waitFor({ state: "hidden" });
+      await host.page
+        .getByLabel("Room PIN", { exact: true })
+        .waitFor({ state: "hidden" });
       const retryAfter = Date.now() + 60_000;
       await host.page.evaluate(
         ({ locator, peer, retryAfter }) =>

@@ -71,7 +71,10 @@ async function until(label, read, accept, timeout = 60_000) {
 
 async function startServer() {
   if (process.env.SIGNALING_URL) return;
-  const serverRoot = path.resolve(siteRoot, "../p2party-server");
+  // As in desync-local-stack.mjs: P2PARTY_SERVER_DIR points at a server copy.
+  const serverRoot = path.resolve(
+    process.env.P2PARTY_SERVER_DIR ?? path.join(siteRoot, "../p2party-server"),
+  );
   const serverManifest = JSON.parse(
     readFileSync(path.join(serverRoot, "package.json"), "utf8"),
   );
@@ -131,7 +134,7 @@ async function startServer() {
     30_000,
   );
   assert.equal(health.version, serverManifest.version);
-  assert.equal(health.protocolVersion, 4);
+  assert.equal(health.protocolVersion, 5);
   report.server = health;
 }
 

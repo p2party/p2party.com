@@ -87,7 +87,10 @@ automated. These limits remain explicit in release validation.
 
 The two live stack runners can start and stop their own sibling
 `p2party-server` process against an already migrated, disposable PostgreSQL
-database:
+database. `P2PARTY_SERVER_DIR` points them at a copy of the server instead, for
+example a `git archive` of its branch unpacked in a scratch directory with its
+dependencies installed, so that nothing runs in a server checkout whose working
+tree holds private configuration:
 
 ```bash
 APP_URL=http://127.0.0.1:5840 \

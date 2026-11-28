@@ -23,7 +23,12 @@ const siteRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
 );
-const serverRoot = path.resolve(siteRoot, "../p2party-server");
+// The server source the runner starts. P2PARTY_SERVER_DIR points it at a copy,
+// for example a `git archive` of the server's branch unpacked elsewhere, so it
+// never runs in a checkout whose working tree holds private configuration.
+const serverRoot = path.resolve(
+  process.env.P2PARTY_SERVER_DIR ?? path.join(siteRoot, "../p2party-server"),
+);
 const serverManifest = JSON.parse(
   readFileSync(path.join(serverRoot, "package.json"), "utf8"),
 );
@@ -151,7 +156,7 @@ async function startServer() {
     20000,
   );
   assert.equal(health.version, serverManifest.version);
-  assert.equal(health.protocolVersion, 4);
+  assert.equal(health.protocolVersion, 5);
   log("server ready", { pid: server.pid, ...health });
   return health;
 }
@@ -277,7 +282,7 @@ async function join(context, invitation, pin) {
   await page.goto(invitation.url, { waitUntil: "domcontentloaded" });
   if (pin)
     await page
-      .getByLabel("Room PIN", { exact: false })
+      .getByLabel("Room PIN", { exact: true })
       .fill(pin, { timeout: 30000 });
   // A second tab may reuse the user's room consent and connect automatically.
   // Both paths are normal UI behavior; never invoke the SDK connect function.
@@ -549,7 +554,7 @@ try {
   await joiner
     .getByRole("button", { name: "Enter the PIN again", exact: true })
     .click();
-  const retryPin = joiner.getByLabel("Room PIN", { exact: false });
+  const retryPin = joiner.getByLabel("Room PIN", { exact: true });
   await retryPin.fill("correct-horse-battery-staple");
   await joiner.getByRole("button", { name: "Connect", exact: true }).click();
   await authenticatedPair(pinPages, pinInvitation.roomUrl);

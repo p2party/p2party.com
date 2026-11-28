@@ -118,6 +118,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
       alertIsOpen,
       isConnected,
       isEstablishingConnection,
+      roomHeld: roomActive,
       attemptedRoomUrl: autoConnectAttemptedRoomRef.current,
     });
     autoConnectAttemptedRoomRef.current = admission.attemptedRoomUrl;
@@ -133,6 +134,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     roomUrl,
     isConnected,
     isEstablishingConnection,
+    roomActive,
     connect,
     hasPin,
     pinRequired,

@@ -18,8 +18,21 @@ export interface AutoConnectGateInput {
   readonly alertIsOpen: boolean;
   readonly isConnected: boolean;
   readonly isEstablishingConnection: boolean;
+  /**
+   * The SDK holds this room: a join of it started in this tab. It still holds
+   * it after Leave, so this alone does not mean joined.
+   */
+  readonly roomHeld: boolean;
   readonly attemptedRoomUrl: string | null;
 }
+
+/**
+ * Whether the signaling socket is this room's. One socket carries every room
+ * the SDK holds, so a socket that is up serves this room only once the SDK
+ * holds it; up for another room, it does not, and this room still needs a join.
+ */
+const socketServesRoom = (input: AutoConnectGateInput): boolean =>
+  input.roomHeld && (input.isConnected || input.isEstablishingConnection);
 
 /**
  * Whether joining needs the visitor first: a PIN room with no PIN in memory,
@@ -41,7 +54,7 @@ export const shouldAutoConnect = (input: AutoConnectGateInput): boolean =>
   !joinNeedsAnswer(input) &&
   !input.pressedCancelInConnect &&
   !input.alertIsOpen &&
-  !input.isConnected &&
+  !socketServesRoom(input) &&
   !input.isEstablishingConnection &&
   input.attemptedRoomUrl !== input.roomUrl;
 
@@ -52,7 +65,7 @@ export const advanceAutoConnectAttempt = (
   // Manual Connect bypasses the auto-connect branch. Observe its socket as
   // well, or its first later disconnect would still trigger an automatic retry.
   const admittedRoom =
-    input.roomUrl && (input.isConnected || input.isEstablishingConnection)
+    input.roomUrl && socketServesRoom(input)
       ? input.roomUrl
       : input.attemptedRoomUrl;
   const shouldConnect = shouldAutoConnect({
