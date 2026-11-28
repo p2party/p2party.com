@@ -1,15 +1,18 @@
 {
   "protocol": {
     "title": "Protocol",
-    "description": "How a room connects, how peers encrypt and recover messages, and how the signaling host validates native testnet transfers."
+    "description": "How a room connects, how peers encrypt and recover messages, and how the signaling host validates native testnet transfers.",
+    "updated": "2026-11-27"
   },
   "roadmap": {
     "title": "Roadmap",
-    "description": "What you can use today, what the local timing and ledger tests measured, and what it will take to run an independently verified testnet."
+    "description": "What you can use today, what the local timing and ledger tests measured, and what it will take to run an independently verified testnet.",
+    "updated": "2026-11-27"
   },
   "whitepaper": {
     "title": "P2PARTY whitepaper",
-    "description": "How a payer can buy a route through several relays, how validators agree on transfer order, and what a wallet can prove. A draft for review before mainnet."
+    "description": "How a payer can buy a route through several relays, how validators agree on transfer order, and what a wallet can prove. A draft for review before mainnet.",
+    "updated": "2026-11-27"
   },
   "wallet": {
     "title": "P2PARTY wallet",

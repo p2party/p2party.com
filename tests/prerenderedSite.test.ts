@@ -372,3 +372,49 @@ describe("labels state what is installed", () => {
     expect(labels).toEqual([`SDK ${version}`]);
   });
 });
+
+describe("guides date themselves from their own metadata", () => {
+  const guides = JSON.parse(
+    readFileSync(
+      join(import.meta.dir, "..", "src", "content", "guides.json"),
+      "utf8",
+    ),
+  ) as Record<string, { updated?: string }>;
+  const MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ];
+
+  test.each(["protocol", "roadmap", "whitepaper"])(
+    "/%s shows the date in guides.json",
+    (page) => {
+      const updated = guides[page].updated;
+      expect(updated).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+      const [year, month, day] = updated!.split("-").map(Number);
+      const document = parse(
+        site.read(routeFile(`/${page}`)),
+      ) as unknown as Element;
+      const meta = elements(document).find(
+        (element) =>
+          element.tagName === "p" &&
+          attribute(element, "class") === "site-meta" &&
+          text(element).startsWith("Updated"),
+      )!;
+      const time = elements(meta).find(
+        (element) => element.tagName === "time",
+      )!;
+      expect(attribute(time, "datetime")).toBe(updated);
+      expect(text(time)).toBe(`${day} ${MONTHS[month - 1]} ${year}`);
+    },
+  );
+});

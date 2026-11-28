@@ -13,6 +13,30 @@ import whitepaper from "../content/whitepaper.md?raw";
 
 const articles = { protocol, roadmap, whitepaper };
 
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/**
+ * "2026-11-27" as "27 November 2026". Written out rather than left to Intl, so
+ * the prerendered text and the browser's render cannot differ by locale data.
+ */
+const longDate = (isoDate: string) => {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return `${day} ${MONTHS[month - 1]} ${year}`;
+};
+
 const Guide = ({ page }: { page: Exclude<keyof typeof guides, "wallet"> }) => {
   const { title, description } = guides[page];
   useEffect(() => {
@@ -24,6 +48,7 @@ const Guide = ({ page }: { page: Exclude<keyof typeof guides, "wallet"> }) => {
   }, [title]);
 
   if (page === "wallet/help") return <WalletGuide />;
+  const { updated } = guides[page];
 
   const headings = [...articles[page].matchAll(/^## (.+)$/gm)].map(
     (match) => match[1],
@@ -42,7 +67,7 @@ const Guide = ({ page }: { page: Exclude<keyof typeof guides, "wallet"> }) => {
         <h1 className='site-title'>{title}</h1>
         <p className='site-intro'>{description}</p>
         <p className='site-meta'>
-          Updated <time dateTime='2026-11-27'>27 November 2026</time>
+          Updated <time dateTime={updated}>{longDate(updated)}</time>
         </p>
       </header>
       {page === "protocol" && <ProtocolWalkthrough />}
