@@ -66,7 +66,11 @@ const bundled = await build({
   write: false,
   format: "iife",
   jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
+  // Vite's import.meta.env does not exist in an esbuild bundle.
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    "import.meta.env": "undefined",
+  },
   plugins: [
     {
       name: "controlled-room-boundary",
@@ -461,8 +465,10 @@ try {
               for (const [name, title, actions, close] of [
                 ["Settings", "Settings", ["Done"], "Done"],
                 [
+                  // A fresh browser has not been told about the server, so
+                  // the PIN room's dialog is the one that also says so.
                   "PIN Join",
-                  "Join PIN-authenticated room",
+                  "Join this room",
                   ["Cancel", "Connect"],
                   "Cancel",
                 ],

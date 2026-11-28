@@ -34,6 +34,11 @@ Object.defineProperty(window,"visualViewport",{value:vv,configurable:true});
 window.scrollTrace=[];
 window.setFixtureViewport = value => {visual=value;vv.dispatchEvent(new Event("resize"));vv.dispatchEvent(new Event("scroll"));};
 const keyPair = {peerId:"local-peer",publicKey:""};
+// The fixture's server counts as one this browser was told about, as it is
+// for anyone who has joined a room before; otherwise the room waits on the
+// join dialog and shows no status.
+localStorage.setItem("signalingServersAcknowledged",JSON.stringify(["wss://fixture.invalid/ws"]));
+const roomPolicy = {version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
 const store = {getState:()=>({keyPair}),subscribe:()=>()=>{},dispatch:()=>{}};
 window.payloads = JSON.parse(sessionStorage.getItem("fixture-payloads")??"{}");
 function message(id, text, own=false, channel="main") {
@@ -57,7 +62,7 @@ function Fixture() {
     handshake:enabled=>change({handshake:enabled?{"remote-peer":{status:"failed",reason:"pin-mismatch",peerPublicKey:"fixture-key"}}:{}}),
     messages:()=>state.messages.map(m=>m.sha512Hex),
   };
-  const value={...state,peers:[{peerId:"remote-peer"}],channels:[{label:"main"}],handshakeStatusByPeer:state.handshake??{},signalingServerConnectionState:state.connection??{isConnected:true,isVerified:true},connectToSignalingServer:()=>{},disconnectFromSignalingServer:()=>{},sendMessage:(text,channel)=>{
+  const value={...state,roomPolicy,signalingServerUrl:"wss://fixture.invalid/ws",reachablePeers:[{peerId:"remote-peer"}],disconnectFromRoom:async()=>{},peers:[{peerId:"remote-peer"}],channels:[{label:"main"}],handshakeStatusByPeer:state.handshake??{},signalingServerConnectionState:state.connection??{isConnected:true,isVerified:true},connectToSignalingServer:()=>{},disconnectFromSignalingServer:()=>{},sendMessage:(text,channel)=>{
     if(window.fixtureSendFailure)throw new Error(window.fixtureSendFailure);
     const id="fixture-sent-"+Date.now();
     const next=message(id,text,true,channel);next.transferId=id;
@@ -74,7 +79,11 @@ const bundle = await build({
   write: false,
   format: "iife",
   jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
+  // Vite's import.meta.env does not exist in an esbuild bundle.
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    "import.meta.env": "undefined",
+  },
   plugins: [
     {
       name: "controlled-room-sdk",
@@ -652,10 +661,12 @@ try {
           window.setFixtureViewport({ height: 300, offsetTop: 200 });
         });
         await settle(page);
-        const badge = page.getByRole("button", {
-          name: "Press to connect to the signaling server and discover new peers",
+        // Disconnected, the room says it cannot reach its server.
+        const badge = page.getByRole("heading", {
+          name: "Can’t reach the server",
           exact: true,
         });
+        await badge.waitFor({ timeout: 10000 });
         const rect = await badge.boundingBox();
         assert(
           rect.y >= 200,
