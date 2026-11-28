@@ -8,6 +8,8 @@
 // - a room whose server refuses or never answers says so within five seconds,
 //   says when it tries next, offers "Try now" (which starts an attempt), tries
 //   again by itself, and clears when the connection succeeds;
+// - the tab's title counts people as the room's menus do, alone and with one
+//   other person;
 // - the rooms list shows a stored text message's words, a file as
 //   "File: <name>", "No messages yet" for an empty room, and nothing for a
 //   room whose last message the SDK cannot read in this page.
@@ -39,12 +41,15 @@ window.calls = {connect:0, disconnect:0};
 function Room() {
   const [signaling, setSignaling] = React.useState(window.initialSignaling);
   window.signaling = update => setSignaling(previous => ({...previous, ...update}));
+  // Who else is here, when a case sets it: the roster and who is reachable.
+  const [people, setPeople] = React.useState(window.initialPeople ?? null);
+  window.people = setPeople;
   const value = {
     roomUrl:"fixture-room", roomId:"fixture-room-id", roomPolicy,
     signalingServerUrl:"wss://fixture.invalid/ws",
     signalingServerConnectionState:signaling,
-    peers:[{peerId:"remote-peer"}],
-    reachablePeers:signaling.isVerified?[{peerId:"remote-peer"}]:[],
+    peers:people?people.peers:[{peerId:"remote-peer"}],
+    reachablePeers:people?people.reachable:signaling.isVerified?[{peerId:"remote-peer"}]:[],
     channels:[], messages:[], selectedChannel:"main", handshakeStatusByPeer:{},
     // How a started attempt behaves: "refuse" ends it at once, "hang" never.
     connectToSignalingServer:async()=>{
@@ -104,14 +109,15 @@ const bundle = await build({
           resolveDir: fileURLToPath(root),
         }));
         // What readMessage answers: a text, a file, and, for a room that is
-        // not loaded in the page, the SDK's own placeholder.
+        // not loaded in the page, the SDK's own placeholder. A room alone
+        // builds its invitation link from a fixed capability.
         plugin.onLoad({ filter: /^sdk$/, namespace: "fixture" }, () => ({
           contents: `const reads={
   "root-text":{message:"the latest words in this room",size:29,filename:"",category:"Text",extension:"txt",percentage:100,mimeType:"text/plain"},
   "root-file":{message:"",size:2048,filename:"report.pdf",category:"Document",extension:"pdf",percentage:100,mimeType:"application/pdf"},
 };
 const placeholder={message:"No message",percentage:0,size:0,filename:"",mimeType:"text/plain",extension:"",category:"Text"};
-export default {normalizeRoomCapability:value=>value,decodeRoomCapability:()=>{throw new Error("not a capability")},decodeRoomPolicyV1:()=>(${"{"}version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0${"}"}),WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,MessageCategory:{Text:"Text"},keyPairSelector:state=>state.keyPair,roomSelector:()=>[],store:{getState:()=>({})},readMessage:async root=>reads[root]??placeholder,getRoomStats:async()=>{throw new Error("no stats in this fixture")},getPeerAddressBookEntry:async()=>undefined,getPeerIsBlacklisted:async()=>false,listPendingMessages:async()=>[],cancelPendingMessage:async()=>{},getTransferAcks:()=>[]};`,
+export default {normalizeRoomCapability:value=>value,decodeRoomCapability:()=>new Uint8Array(32),encodeRoomInviteFragment:()=>"v1."+"A".repeat(43),decodeRoomPolicyV1:()=>(${"{"}version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0${"}"}),WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,MessageCategory:{Text:"Text"},keyPairSelector:state=>state.keyPair,roomSelector:()=>[],store:{getState:()=>({})},readMessage:async root=>reads[root]??placeholder,getRoomStats:async()=>{throw new Error("no stats in this fixture")},getPeerAddressBookEntry:async()=>undefined,getPeerIsBlacklisted:async()=>false,listPendingMessages:async()=>[],cancelPendingMessage:async()=>{},getTransferAcks:()=>[]};`,
           loader: "js",
         }));
       },
@@ -142,17 +148,21 @@ await context.route(
   (route) => route.abort(),
 );
 
-/** A room page whose connection starts as `initial`; `mode` shapes attempts. */
-const openRoom = async (initial, mode) => {
+/**
+ * A room page whose connection starts as `initial`; `mode` shapes attempts;
+ * `people`, when given, is the roster and who of it is reachable.
+ */
+const openRoom = async (initial, mode, people = null) => {
   const tab = await context.newPage();
   const errors = [];
   tab.on("pageerror", (error) => errors.push(error.message));
   await tab.addInitScript(
-    ({ initial, mode }) => {
+    ({ initial, mode, people }) => {
       window.initialSignaling = initial;
       window.attemptMode = mode;
+      window.initialPeople = people;
     },
-    { initial, mode },
+    { initial, mode, people },
   );
   await tab.goto(`${origin}/r/`);
   return { tab, errors };
@@ -246,6 +256,38 @@ try {
       nextTrySeconds: seconds,
       restartedAfterMs: restartedAfter,
     };
+    await tab.close();
+  }
+
+  // The tab's title: alone, then with one other person.
+  {
+    const { tab, errors } = await openRoom(
+      { isConnected: true, isEstablishingConnection: false, isVerified: true },
+      "refuse",
+      { peers: [], reachable: [] },
+    );
+    const titled = (previous) =>
+      tab.waitForFunction((was) => document.title !== was, previous, {
+        timeout: 5000,
+      });
+    await titled("Room fixture");
+    const alone = await tab.title();
+    const other = { peerId: "remote-peer" };
+    await tab.evaluate(
+      (other) => window.people({ peers: [other], reachable: [other] }),
+      other,
+    );
+    await titled(alone);
+    const withOne = await tab.title();
+    assert.deepEqual(
+      { alone, withOne },
+      {
+        alone: "Room · Only you · p2party",
+        withOne: "Room · You and 1 other · p2party",
+      },
+    );
+    assert.deepEqual(errors, []);
+    report.cases.title = { passed: true, alone, withOne };
     await tab.close();
   }
 

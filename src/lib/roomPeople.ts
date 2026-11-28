@@ -17,5 +17,14 @@ export const peopleHere = (reachable: number, connecting: number): string => {
     : others;
 };
 
+/**
+ * The room tab's title: the same count, between the page's name and the
+ * site's, as the other pages' titles are. Only counts go in: the tab strip,
+ * the window list and history show the title, so nothing about the room
+ * itself may.
+ */
+export const roomTitle = (reachable: number, connecting: number): string =>
+  `Room · ${peopleHere(reachable, connecting)} · p2party`;
+
 /** The menus' heading for that count. */
 export const PEOPLE_HERE_LABEL = "People in this room";

@@ -32,6 +32,7 @@ import { useJoinRoom } from "../hooks/useJoinRoom";
 import { useSignalingRecovery } from "../hooks/useSignalingRecovery";
 import { serverHost } from "../lib/serverNotice";
 import { roomStatus } from "../lib/roomStatus";
+import { roomTitle } from "../lib/roomPeople";
 import RoomStatusBar from "../components/room/RoomStatusBar";
 // Not lazy: it must appear the moment the room decides to show it, and a chunk
 // still loading then would leave the status area blank.
@@ -121,16 +122,17 @@ const ChatPage = () => {
 
   // What the room says about itself, and the separate control that leaves.
   const failures = unresolvedHandshakeFailures(handshakeStatusByPeer, peers);
+  const connectingPeers = Math.max(
+    0,
+    peers.length - reachablePeers.length - failures.length,
+  );
   const status = roomStatus({
     joined,
     connected: signalingServerConnectionState.isConnected,
     verified: signalingServerConnectionState.isVerified,
     unreachable: recovery.view.visible,
     reachable: reachablePeers.length,
-    connecting: Math.max(
-      0,
-      peers.length - reachablePeers.length - failures.length,
-    ),
+    connecting: connectingPeers,
     failed: failures.length > 0,
   });
   const leaveRoom = useCallback(() => {
@@ -313,11 +315,10 @@ const ChatPage = () => {
       document.removeEventListener("selectionchange", markSelectionIntent);
   }, [markReaderScrollIntent]);
 
+  // Counted as the room's menus count people: someone alone is "Only you".
   useEffect(() => {
-    const p = peers.length + 1;
-    document.title =
-      "P2Party: " + p + " peers, " + messages.length + " messages";
-  }, [peers.length, messages.length]);
+    document.title = roomTitle(reachablePeers.length, connectingPeers);
+  }, [reachablePeers.length, connectingPeers]);
 
   const selectedMessages = useMemo(
     () =>

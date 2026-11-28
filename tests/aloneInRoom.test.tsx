@@ -30,7 +30,7 @@ const { default: MessageInput, COMPOSER_WAITING } =
 const { ShareRoomWords } = await import("../src/components/alerts/QRCodeAlert");
 const { INVITE_FRAGMENT, INVITE_PIN, INVITE_WHO } =
   await import("../src/lib/inviteWords");
-const { peopleHere } = await import("../src/lib/roomPeople");
+const { peopleHere, roomTitle } = await import("../src/lib/roomPeople");
 const { immediateRoomPolicy } = await import("../src/protocol/v4");
 
 const LINK =
@@ -117,6 +117,17 @@ describe("a room whose creator is alone", () => {
       (file) => /Connected peers/u.test(readFileSync(file, "utf8")),
     );
     expect(counting).toEqual([]);
+  });
+
+  // The tab's title is read where the menus are not: in the tab strip, the
+  // window list and history. It used to say "1 peers" to someone alone.
+  test("the tab's title counts people the same way, and holds only counts", () => {
+    expect(roomTitle(0, 0)).toBe("Room · Only you · p2party");
+    expect(roomTitle(1, 0)).toBe("Room · You and 1 other · p2party");
+    expect(roomTitle(0, 1)).toBe("Room · Only you · 1 connecting · p2party");
+    expect(roomTitle(2, 0)).toBe("Room · You and 2 others · p2party");
+    for (const title of [roomTitle(0, 0), roomTitle(1, 0), roomTitle(0, 1)])
+      expect(title).not.toMatch(/\bpeers?\b/iu);
   });
 });
 
