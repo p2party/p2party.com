@@ -12,6 +12,7 @@ import {
 import { useRoom } from "../hooks/useRoom";
 import HandshakeStatusBanner from "../components/custom/HandshakeStatusBanner";
 import PendingTransfers from "../components/custom/PendingTransfers";
+import { guardReceiptAfterPurge } from "../protocol/roomUiStorage";
 import { unresolvedHandshakeFailures } from "../protocol/handshakeFailures";
 import {
   captureMessageReadingAnchor,
@@ -26,10 +27,13 @@ import type { SendMessageResult, MessageTransferHandle } from "../protocol/v4";
 import {
   applyRetry,
   settledTransfer,
+  saveDelivery,
+  readUnconfirmedDelivery,
   updateTransferHistory,
   type TrackedTransfer,
 } from "../protocol/delivery";
 
+import { tryRoomUiTag } from "../protocol/roomUiKeys";
 import { absoluteRoomInviteUrl } from "../protocol/roomAccess";
 import { useJoinRoom } from "../hooks/useJoinRoom";
 import { useSignalingRecovery } from "../hooks/useSignalingRecovery";
@@ -136,6 +140,15 @@ const ChatPage = () => {
 
   const [isDragging, setIsDragging] = useState(false);
   const [transfers, setTransfers] = useState<TrackedTransfer[]>([]);
+  const recentTransfers = useRef<TrackedTransfer[]>([]);
+  const roomTag = useMemo(() => roomUrl && tryRoomUiTag(roomUrl), [roomUrl]);
+  const recordTransfer = useCallback((row: TrackedTransfer) => {
+    recentTransfers.current = updateTransferHistory(
+      recentTransfers.current,
+      row,
+    );
+    setTransfers(recentTransfers.current);
+  }, []);
   const [sendError, setSendError] = useState("");
 
   const messageListRef = useRef<HTMLDivElement>(null);
@@ -388,20 +401,16 @@ const ChatPage = () => {
             : payload
           : payload.name;
       const transferId = handle.transferId;
+      const mayReport = guardReceiptAfterPurge(roomTag);
       liveHandles.current.set(transferId, handle);
-      setTransfers((current) =>
-        updateTransferHistory(current, {
-          transferId,
-          label,
-          status: "preparing",
-        }),
-      );
+      recordTransfer({ transferId, label, status: "preparing" });
       const finish = (
         result: SendMessageResult | undefined,
         error?: string,
       ) => {
         liveHandles.current.delete(transferId);
         const cancelled = cancelledTransfersRef.current.delete(transferId);
+        if (!mayReport()) return;
         const row = settledTransfer(
           transferId,
           label,
@@ -409,7 +418,14 @@ const ChatPage = () => {
           error,
           cancelled,
         );
-        setTransfers((current) => updateTransferHistory(current, row));
+        if (
+          !saveDelivery(roomTag, row) &&
+          (row.status === "failed" || row.status === "partial")
+        )
+          setSendError(
+            "This browser could not save the delivery status. It is visible in this tab for the 128 most recent sends.",
+          );
+        recordTransfer(row);
       };
       void handle.done.then(
         (result) =>
@@ -424,7 +440,7 @@ const ChatPage = () => {
 
       return true;
     },
-    [sendMessage, scrollToMessageBottom],
+    [sendMessage, scrollToMessageBottom, roomTag, recordTransfer],
   );
 
   const handleFiles = useCallback(
@@ -436,30 +452,53 @@ const ChatPage = () => {
     [selectedChannel, startTransfer],
   );
 
-  const cancelTransfer = useCallback((transferId: string) => {
-    const handle = liveHandles.current.get(transferId);
-    if (!handle) return;
-    cancelledTransfersRef.current.add(transferId);
-    setTransfers((current) =>
-      current.map((row) =>
-        row.transferId === transferId ? { ...row, status: "cancelling" } : row,
-      ),
-    );
-    void handle.cancel().catch((error) => {
-      const message = errorText(error);
-      setSendError(message);
-    });
-  }, []);
-
-  const forgetOutboxFailures = useCallback((removed: Set<string>) => {
-    setTransfers((current) =>
-      current.filter(
-        (row) =>
-          !removed.has(row.transferId) ||
-          (row.status !== "failed" && row.status !== "partial"),
-      ),
-    );
-  }, []);
+  const cancelTransfer = useCallback(
+    (transferId: string) => {
+      const handle = liveHandles.current.get(transferId);
+      if (!handle) return;
+      const previous = recentTransfers.current.find(
+        (row) => row.transferId === transferId,
+      );
+      if (!previous || previous.status === "cancelling") return;
+      const mayReport = guardReceiptAfterPurge(roomTag);
+      recordTransfer({ ...previous, status: "cancelling", error: undefined });
+      void handle.cancel().then(
+        () => {
+          if (!mayReport()) return;
+          if (liveHandles.current.has(transferId)) {
+            cancelledTransfersRef.current.add(transferId);
+          } else {
+            const latest = recentTransfers.current.find(
+              (row) => row.transferId === transferId,
+            );
+            if (latest?.status === "failed") {
+              const row = {
+                ...latest,
+                status: "cancelled" as const,
+                error: undefined,
+              };
+              saveDelivery(roomTag, row);
+              recordTransfer(row);
+            }
+          }
+        },
+        (error: unknown) => {
+          if (!mayReport()) return;
+          const latest = recentTransfers.current.find(
+            (row) => row.transferId === transferId,
+          );
+          if (latest)
+            recordTransfer({
+              ...latest,
+              status:
+                latest.status === "cancelling" ? "preparing" : latest.status,
+              error: errorText(error),
+            });
+        },
+      );
+    },
+    [recordTransfer, roomTag],
+  );
 
   // Delivery state now rides on the bubble, so it has to be findable from a
   // message. transferId is sender-only and is exactly the right key: a received
@@ -535,36 +574,39 @@ const ChatPage = () => {
 
           <PendingTransfers
             embedded
-            onRemovedFromOutbox={forgetOutboxFailures}
+            roomTag={roomTag}
             onRetried={(results) => {
-              const updated = new Map(
-                results.map((result) => [
+              for (const result of results) {
+                const previous =
+                  recentTransfers.current.find(
+                    (row) => row.transferId === result.transferId,
+                  ) ?? readUnconfirmedDelivery(roomTag, result.transferId);
+                const retry = settledTransfer(
                   result.transferId,
-                  settledTransfer(
-                    result.transferId,
-                    "",
-                    result,
-                    undefined,
-                    false,
-                  ),
-                ]),
-              );
-              setTransfers((current) =>
-                current.map((previous) => {
-                  const retry = updated.get(previous.transferId);
-                  return retry ? applyRetry(previous, retry) : previous;
-                }),
-              );
+                  "",
+                  result,
+                  undefined,
+                  false,
+                );
+                const row = previous ? applyRetry(previous, retry) : retry;
+                saveDelivery(roomTag, row);
+                recordTransfer(row);
+              }
             }}
-            onCancelled={(id) =>
-              setTransfers((current) =>
-                current.map((row) =>
-                  row.transferId === id
-                    ? { ...row, status: "cancelled", error: undefined }
-                    : row,
-                ),
-              )
-            }
+            onCancelled={(id) => {
+              const previous =
+                recentTransfers.current.find((row) => row.transferId === id) ??
+                readUnconfirmedDelivery(roomTag, id);
+              const row = {
+                transferId: id,
+                label: "",
+                ...previous,
+                status: "cancelled" as const,
+                error: undefined,
+              };
+              saveDelivery(roomTag, row);
+              recordTransfer(row);
+            }}
             key={roomId}
             roomId={roomId}
             channelLabel={selectedChannel}
@@ -643,6 +685,7 @@ const ChatPage = () => {
               <MessageItem
                 key={`${message.sha512Hex}-${message.timestamp}`}
                 message={message}
+                roomTag={roomTag || undefined}
                 roomId={roomId}
                 transfer={
                   message.transferId === undefined

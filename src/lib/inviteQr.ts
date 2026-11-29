@@ -1,3 +1,4 @@
+import { LOGO } from "./logo";
 import QRCode from "qrcode";
 
 /**
@@ -70,7 +71,7 @@ export const drawInviteQr = async (
       errorCorrectionLevel: "H",
       color: { dark: "#eb5e28", light: "#fff" },
     }),
-    loadImage("/logo-cat.svg", "room logo"),
+    loadImage(LOGO, "room logo"),
   ]);
   if (!stillWanted()) return false;
   drawCanvas(canvas, ctx, qrCanvas, logoImage);

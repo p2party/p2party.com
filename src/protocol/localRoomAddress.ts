@@ -103,6 +103,19 @@ export const rememberLocalRoom = (
 export const savedRoomPath = (roomUrl: string, policy: RoomPolicyV1): string =>
   localRoomPath(rememberLocalRoom(roomUrl, policy, NOTHING_SPECIFIED));
 
+/** Resolve once as the rooms list loads. Retired policies remain readable
+ * list entries without a link. Generating a local address writes storage. */
+export const savedRoomListEntry = (room: UniqueRoom) => {
+  try {
+    const policy = room.roomPolicy
+      ? p2party.decodeRoomPolicyV1(new Uint8Array(room.roomPolicy))
+      : immediateRoomPolicy("nopin");
+    return { ...room, inviteHref: savedRoomPath(room.roomUrl, policy) };
+  } catch {
+    return { ...room, inviteHref: undefined };
+  }
+};
+
 // The SDK's own test for a server-assigned room id (p2party's UUID_ANY format
 // check). It saves a room only when the room's id passes it.
 const SERVER_ROOM_ID =
@@ -135,7 +148,7 @@ export const replaceInvitationOnceSaved = ({
   /** The SDK's id for the room: "" until the server assigns one. */
   roomId: string;
   savedRooms: () => Promise<UniqueRoom[]>;
-  replace: () => void;
+  replace: (savedRoomCount: number) => void;
   retryMs?: number;
 }): (() => void) => {
   let stopped = false;
@@ -152,21 +165,24 @@ export const replaceInvitationOnceSaved = ({
     tag = undefined;
   }
   if (tag === undefined) return stop;
+  // Keep the invitation usable if IndexedDB never saves the room.
+  const deadline = Date.now() + 60_000;
   const check = async (wait: number) => {
-    let saved = false;
+    let savedRoomCount: number | undefined;
     try {
-      saved = (await savedRooms()).some(
-        (room) => tryRoomUiTag(room.roomUrl) === tag,
-      );
+      const rooms = await savedRooms();
+      if (rooms.some((room) => tryRoomUiTag(room.roomUrl) === tag))
+        savedRoomCount = rooms.length;
     } catch {
       // Not readable now: not known to be saved. Try again.
     }
     if (stopped) return;
-    if (saved) {
+    if (savedRoomCount !== undefined) {
       stopped = true;
-      replace();
+      replace(savedRoomCount);
       return;
     }
+    if (Date.now() + wait > deadline) return;
     timer = setTimeout(
       () => void check(Math.min(wait * 2, LONGEST_SAVE_WAIT_MS)),
       wait,

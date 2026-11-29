@@ -79,7 +79,7 @@ const diagram = (source, { svg, width }) =>
       className: "blog-diagram-canvas",
       dangerouslySetInnerHTML: { __html: svg },
     }),
-    h("figcaption", null, diagramTitle(source)),
+    h("figcaption", { "aria-hidden": "true" }, diagramTitle(source)),
     h(
       "details",
       null,

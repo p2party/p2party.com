@@ -1,3 +1,4 @@
+import { LOGO } from "../../lib/logo";
 import clsx from "clsx";
 
 import { Avatar } from "../avatar";
@@ -12,7 +13,7 @@ export interface CatAvatarProps {
   src?: string;
 }
 
-const CatAvatar = ({ className, src = "/logo-cat.svg" }: CatAvatarProps) => {
+const CatAvatar = ({ className, src = LOGO }: CatAvatarProps) => {
   return (
     <Avatar
       src={src}

@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   applyRetry,
+  saveDelivery,
+  readUnconfirmedDelivery,
+  summariseDelivery,
   settledTransfer,
   updateTransferHistory,
   type TrackedTransfer,
@@ -110,5 +113,60 @@ describe("chat transfer history", () => {
     expect(rows[0].transferId).toBe("active");
     expect(rows.at(-1)?.transferId).toBe("199");
     expect(rows.find((row) => row.transferId === "0")).toBeUndefined();
+  });
+  test("an old partial caption survives loss of its outbox row and merges a later receipt", () => {
+    const values = new Map<string, string>();
+    const storage = () =>
+      ({
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+        removeItem: (key: string) => values.delete(key),
+      }) as unknown as Storage;
+    const row: TrackedTransfer = {
+      transferId: "first",
+      label: "private message",
+      status: "partial",
+      result: {
+        outcomes: [
+          { peerId: "a", status: "delivered" },
+          {
+            peerId: "b",
+            status: "failed",
+            phase: "transfer",
+            reason: "private detail",
+          },
+        ],
+      },
+    };
+    expect(saveDelivery("room-tag", row, storage)).toBe(true);
+    expect([...values.values()].join("")).not.toContain("private");
+    let recent = [row];
+    for (let i = 0; i < 130; i++)
+      recent = updateTransferHistory(recent, {
+        transferId: String(i),
+        label: "",
+        status: "delivered",
+      });
+    expect(recent).toHaveLength(128);
+    expect(recent).not.toContain(row);
+    const original = readUnconfirmedDelivery("room-tag", "first", storage)!;
+    expect(original.status).toBe("partial");
+    expect(
+      readUnconfirmedDelivery("different", "first", storage),
+    ).toBeUndefined();
+    const resolved = applyRetry(original, {
+      ...row,
+      status: "delivered",
+      result: { outcomes: [{ peerId: "b", status: "delivered" }] },
+    });
+    expect(resolved.result?.outcomes).toHaveLength(2);
+    expect(resolved.status).toBe("delivered");
+    saveDelivery("room-tag", resolved, storage);
+    expect(
+      readUnconfirmedDelivery("room-tag", "first", storage),
+    ).toBeUndefined();
+    expect(
+      summariseDelivery("preparing", undefined, "storage unavailable"),
+    ).toMatchObject({ label: "Could not cancel", cancellable: true });
   });
 });

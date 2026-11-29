@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import {
   DeleteObjectsCommand,
   ListObjectsV2Command,
@@ -14,7 +14,7 @@ import { getMimeTypeFromExtension } from "./getMimeTypeFromExtension.mjs";
 const buildDir = path.resolve("dist");
 const offlineWallet = "wallet/restore-wallet.html";
 const walletAsset =
-  /^wallet\/assets\/(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css)$/u;
+  /^wallet\/assets\/(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css|cat-[a-f0-9]{20}\.svg)$/u;
 
 // Publish dependencies before pages linking to them, then switch the landing page.
 function uploadOrder(key) {
@@ -44,10 +44,9 @@ const environmentBoolean = (name, fallback) => {
   throw new Error(`${name} must be either true or false`);
 };
 
-const region = requiredEnvironment("AWS_S3_REGION");
-const bucket = requiredEnvironment("AWS_S3_BUCKET");
-const accessKeyId = requiredEnvironment("AWS_S3_ACCESS_KEY");
-const secretAccessKey = requiredEnvironment("AWS_S3_SECRET_KEY");
+const dryRun = process.argv.includes("--dry-run");
+const brotli = environmentBoolean("AWS_S3_BROTLI", false);
+const bucket = dryRun ? undefined : requiredEnvironment("AWS_S3_BUCKET");
 const endpointValue = process.env.AWS_S3_ENDPOINT?.trim();
 const endpointUrl = endpointValue ? new URL(endpointValue) : undefined;
 if (
@@ -68,11 +67,16 @@ const requireAndroidAppLinks = environmentBoolean(
   true,
 );
 
-const client = new S3Client({
-  region,
-  ...(endpoint ? { endpoint } : {}),
-  credentials: { accessKeyId, secretAccessKey },
-});
+const client = dryRun
+  ? undefined
+  : new S3Client({
+      region: requiredEnvironment("AWS_S3_REGION"),
+      ...(endpoint ? { endpoint } : {}),
+      credentials: {
+        accessKeyId: requiredEnvironment("AWS_S3_ACCESS_KEY"),
+        secretAccessKey: requiredEnvironment("AWS_S3_SECRET_KEY"),
+      },
+    });
 
 const getDirFiles = async (directory) => {
   const entries = await fs.readdir(directory, { withFileTypes: true });
@@ -266,30 +270,57 @@ const main = async () => {
     );
   });
 
-  console.log(
-    `Uploading ${objects.length} files to ${bucket}${endpoint ? ` via ${endpoint}` : ""}`,
-  );
+  if (!dryRun) console.log(`Uploading ${objects.length} files`);
   for (const { absolutePath, key } of objects) {
     const source = await fs.readFile(absolutePath);
     // Keep the checked public WASM bytes unchanged on disk. Content-Encoding
     // makes the browser decode this transport representation before its SRI
     // check and WebAssembly compilation.
-    const gzipWasm = key.endsWith(".wasm");
+    let body = source;
+    let encoding;
+    if (key.endsWith(".wasm")) {
+      body = gzipSync(source, { level: 9 });
+      encoding = "gzip";
+    } else if (
+      brotli &&
+      /\.(?:html|css|js|mjs|svg|json|txt|xml|webmanifest)$/iu.test(key)
+    ) {
+      const compressed = brotliCompressSync(source, {
+        params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
+      });
+      if (compressed.length < source.length) {
+        body = compressed;
+        encoding = "br";
+      }
+    }
+    if (dryRun) {
+      console.log(
+        JSON.stringify({
+          key,
+          contentType: contentTypeForKey(key),
+          encoding: encoding ?? "identity",
+          bytes: body.length,
+          decodedBytes: source.length,
+        }),
+      );
+      continue;
+    }
     await client.send(
       new PutObjectCommand({
         Bucket: bucket,
         Key: key,
-        Body: gzipWasm ? gzipSync(source, { level: 9 }) : source,
+        Body: body,
         ContentType: contentTypeForKey(key),
         ...(key === offlineWallet
           ? { ContentDisposition: 'attachment; filename="restore-wallet.html"' }
           : {}),
-        ...(gzipWasm ? { ContentEncoding: "gzip" } : {}),
+        ...(encoding ? { ContentEncoding: encoding } : {}),
         CacheControl: cacheControlForKey(key),
       }),
     );
   }
 
+  if (dryRun) return;
   if (prune) {
     const desiredKeys = new Set(objects.map(({ key }) => key));
     const remoteKeys = await listRemoteKeys();

@@ -15,6 +15,10 @@ import {
 } from "../../protocol/localRoomAddress";
 import { advanceAutoConnectAttempt } from "../../lib/autoConnectGate";
 import { prefetchCryptoModule } from "../../protocol/wasm";
+import {
+  refreshSavedRoomCount,
+  writeSavedRoomCount,
+} from "../../lib/savedRoomCount";
 
 import type { PropsWithChildren } from "react";
 
@@ -45,14 +49,6 @@ const ChatLayout: FC<PropsWithChildren> = () => {
   const roomInvite = useRoomInvite();
   const navigate = useNavigate();
 
-  // Once an invitation's room is saved on this device, the address stops
-  // carrying the capability: it becomes this room's local address, by
-  // replacing the history entry rather than adding one, so neither the
-  // address bar nor the tab's history keeps the invitation. Until the room is
-  // saved -- the server not reached yet -- the address keeps the invitation,
-  // so a reload or a bookmark joins from it again (replaceInvitationOnceSaved
-  // says which signal means saved). Copy, Share and the QR code still give the
-  // invitation link.
   // A room page is where rooms are made and joined: fetch the cryptography
   // module once the page has settled, so the first handshake does not wait
   // for it.
@@ -67,20 +63,47 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     return () => window.clearTimeout(timer);
   }, []);
 
+  // The landing page shows how many rooms are saved without loading the SDK
+  // (src/lib/savedRoomCount.ts). This page has it loaded: count them as it
+  // opens and once a room it opens has had time to be saved. Never after a
+  // teardown: a purge may just have deleted the database the count reads.
   useEffect(() => {
-    if (roomInvite.kind !== "valid" || roomInvite.address !== "invitation")
-      return;
-    const { roomUrl: invited, policy, specifiedPolicy } = roomInvite;
+    if (roomId) void refreshSavedRoomCount(p2party.getAllExistingRooms);
+  }, [roomId]);
+
+  const invitation =
+    roomInvite.kind === "valid" && roomInvite.address === "invitation"
+      ? roomInvite
+      : undefined;
+  const invitationUrl = invitation?.roomUrl;
+  const invitationPolicy = invitation?.policy;
+  const invitationFields = invitation?.specifiedPolicy;
+  // Once an invitation's room is saved on this device, the address stops
+  // carrying the capability: it becomes this room's local address, by
+  // replacing the history entry rather than adding one, so neither the
+  // address bar nor the tab's history keeps the invitation. Until the room is
+  // saved -- the server not reached yet -- the address keeps the invitation,
+  // so a reload or a bookmark joins from it again (replaceInvitationOnceSaved
+  // says which signal means saved). Copy, Share and the QR code still give the
+  // invitation link.
+  useEffect(() => {
+    if (!invitationUrl || !invitationPolicy || !invitationFields) return;
+
     return replaceInvitationOnceSaved({
-      roomUrl: invited,
+      roomUrl: invitationUrl,
       roomId,
-      savedRooms: p2party.getAllExistingRooms,
-      replace: () => {
-        const localId = rememberLocalRoom(invited, policy, specifiedPolicy);
+      savedRooms: () => p2party.getAllExistingRooms(),
+      replace: (count) => {
+        writeSavedRoomCount(count);
+        const localId = rememberLocalRoom(
+          invitationUrl,
+          invitationPolicy,
+          invitationFields,
+        );
         void navigate(localRoomPath(localId), { replace: true });
       },
     });
-  }, [navigate, roomId, roomInvite]);
+  }, [navigate, roomId, invitationUrl, invitationPolicy, invitationFields]);
   const localNetworkDenied = useSyncExternalStore(
     localNetwork.subscribe,
     localNetwork.denied,
@@ -197,8 +220,9 @@ const ChatLayout: FC<PropsWithChildren> = () => {
         <Outlet />
       )}
 
-      {roomUrl && !roomInviteProblem && (
+      {roomUrl && alertIsOpen && !roomInviteProblem && (
         <ConnectAlert
+          key={roomUrl}
           roomUrl={roomUrl}
           isOpen={alertIsOpen}
           setIsOpen={setAlertIsOpen}

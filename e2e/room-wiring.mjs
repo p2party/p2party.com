@@ -54,7 +54,7 @@ function Room() {
     signalingServerConnectionState:signaling,
     peers:people?people.peers:[{peerId:"remote-peer"}],
     reachablePeers:people?people.reachable:signaling.isVerified?[{peerId:"remote-peer"}]:[],
-    channels:[], messages:window.fixtureMessages ?? [], selectedChannel:"main", handshakeStatusByPeer:{},
+    channels:window.fixtureTransfer?["main"]:[], messages:window.fixtureMessages ?? [], selectedChannel:"main", handshakeStatusByPeer:{},
     // How a started attempt behaves: "refuse" ends it at once, "hang" never.
     connectToSignalingServer:async()=>{
       window.calls.connect++;
@@ -63,7 +63,11 @@ function Room() {
     },
     disconnectFromSignalingServer:async()=>{window.calls.disconnect++;window.signaling({isEstablishingConnection:false});},
     disconnectFromRoom:async()=>{},
-    sendMessage:()=>{throw new Error("not in this fixture");},
+    sendMessage:()=>{
+      if(!window.fixtureTransfer) throw new Error("unexpected send");
+      const done = new Promise((resolve,reject)=>{window.failSend=()=>reject(new Error("No delivery receipt"));});
+      return {transferId:"outbound-fixture", done, cancel:async()=>{window.cancelCalls=(window.cancelCalls??0)+1;throw new Error("storage unavailable");}};
+    },
   };
   return <RoomContext.Provider value={value}><ChatPage/></RoomContext.Provider>;
 }
@@ -98,6 +102,16 @@ const bundle = await build({
     {
       name: "controlled-room",
       setup(plugin) {
+        // This fixture renders rooms only. Navigation intent is exercised on
+        // the built site, where Vite provides its article and route manifests.
+        plugin.onResolve({ filter: /\/routePrefetch$/ }, () => ({
+          path: "navigation",
+          namespace: "fixture",
+        }));
+        plugin.onLoad({ filter: /^navigation$/, namespace: "fixture" }, () => ({
+          contents:
+            "export const linkPath=(href)=>href; export const prefetchRoute=()=>0; export const scheduleLikelyRoutes=()=>()=>{};",
+        }));
         plugin.onResolve({ filter: /(?:^|\/)useRoom$/ }, () => ({
           path: "room",
           namespace: "fixture",
@@ -388,6 +402,49 @@ try {
     );
     assert.deepEqual(errors, []);
     report.cases.identityNotes = { passed: true, saved, unsaved };
+    await tab.close();
+  }
+
+  // The actual send, rejected cancel and settlement handlers in ChatPage.
+  {
+    const mine = {
+      merkleRootHex: "root-text",
+      sha512Hex: "root-text",
+      fromPeerId: "local-peer",
+      fromPeerPublicKey: "11".repeat(32),
+      transferId: "outbound-fixture",
+      channelLabel: "main",
+      timestamp: 1700000000000,
+      totalSize: 29,
+      savedSize: 0,
+      totalChunks: 1,
+      chunksCreated: 1,
+    };
+    const peers = [{ peerId: "remote", peerPublicKey: "aa".repeat(32) }];
+    const { tab, errors } = await openRoom(
+      { isConnected: true, isEstablishingConnection: false, isVerified: true },
+      "refuse",
+      { peers, reachable: peers },
+      { fixtureTransfer: true, fixtureMessages: [mine] },
+    );
+    await tab
+      .getByRole("textbox", { name: "Message", exact: true })
+      .fill("local transfer");
+    await tab.getByRole("button", { name: "Send message" }).click();
+    const cancel = tab.getByRole("button", { name: /cancel/i }).last();
+    await cancel.click();
+    await tab.getByText("Could not cancel", { exact: true }).waitFor();
+    assert.equal(await tab.evaluate(() => window.cancelCalls), 1);
+    await tab.evaluate(() => window.failSend());
+    await tab
+      .getByText("No delivery receipt", { exact: true })
+      .first()
+      .waitFor();
+    assert.equal(await cancel.count(), 0);
+    await tab.reload();
+    await tab.getByText("Not delivered", { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    report.cases.failedTransfer = { passed: true };
     await tab.close();
   }
 

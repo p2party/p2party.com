@@ -1,5 +1,10 @@
 # Web client changelog
 
+## November 29, 2026
+
+- Serve each field note as HTML with only its own diagrams. Fetch room code on navigation intent and reuse one logo asset.
+- Explain the transfer-recovery measurements, v2 ownership checks and ordering work in the site’s field-note layout. [Field note](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/)
+
 ## November 27, 2026 — Wallet on p2party.com
 
 - Create, restore, receive and check a balance in the [wallet](https://p2party.com/wallet/). Create and Restore open within the same page. An encrypted backup and its separate recovery code still work when moving to another browser.

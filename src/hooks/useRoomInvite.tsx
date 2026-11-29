@@ -67,10 +67,14 @@ export const RoomInviteProvider = ({ children }: PropsWithChildren) => {
       () => localStorage,
       p2party.getAllExistingRooms,
     )
-      .catch((): RoomInviteResolution => ({
-        kind: "invalid",
-        problem: "not-saved",
-      }))
+      .catch((cause: unknown): RoomInviteResolution => {
+        // IndexedDB errors can carry user data. Log only the error class.
+        console.warn(
+          "Saved rooms could not be read",
+          cause instanceof Error ? cause.name : "StorageError",
+        );
+        return { kind: "invalid", problem: "not-saved" };
+      })
       .then((resolution) => {
         if (current) setLookedUp({ hash, resolution });
       });

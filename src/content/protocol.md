@@ -12,6 +12,8 @@ The browser keeps live session keys in memory and negotiates new ones after a re
 
 Text and files travel over WebRTC, directly or through a TURN relay. Each encrypted cell is 65,490 bytes. Recipients verify chunks against the message’s Merkle root before reassembling them. A prepared file can resume after a reload. On the public service, two browser pairs recovered a stored message and verified every byte of a 32 KiB file, one pair over a direct connection and the other over forced TURN. The 16 MiB and 64 MiB recovery runs used local infrastructure. [Transfer results](/blog/rooms-after-signaling-v5/)
 
+In a later local Chromium test, a receiver recovered a 64 MiB file after five dropped data frames. A second receiver reloaded twice during a 200 MiB transfer and recovered a file with the same SHA-256 digest as the sender’s copy. The field note explains when a sender retries a chunk and what a receipt tells it. [How a file survives a reconnect](/blog/recovering-transfers-and-verifying-ledger-moves/)
+
 ## What others can observe
 
 A fixed cell size hides the length of an individual chunk. An observer can still count cells and measure the interval between them. Rooms can select a fixed sending rhythm. Its wide-area privacy properties and the peer protocol’s independent cryptographic review remain open.

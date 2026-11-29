@@ -1,4 +1,7 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
+import { resolveInviteOrigin } from "./src/lib/resolveInviteOrigin";
+import { logoUrl } from "./scripts/siteLogo.mts";
+import { colorMixFallbacks } from "./scripts/colorMixFallbacks.mjs";
 import { resolve } from "path";
 import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -249,9 +252,21 @@ const walletDevelopmentPage = (): Plugin => ({
 // https://vitejs.dev/config/
 export default defineConfig((configEnv) => {
   const isDevelopment = configEnv.mode === "development";
+  resolveInviteOrigin(
+    loadEnv(configEnv.mode, process.cwd(), "VITE_INVITE_ORIGIN")
+      .VITE_INVITE_ORIGIN,
+  );
 
   return {
     plugins: [
+      {
+        name: "site-favicon",
+        transformIndexHtml: {
+          order: "post",
+          handler: (html) =>
+            html.replace('href="/logo-cat.svg"', 'href="' + logoUrl + '"'),
+        },
+      },
       walletDevelopmentPage(),
       react(),
       tailwindcss(),
@@ -274,6 +289,7 @@ export default defineConfig((configEnv) => {
     // src/lib/nativeShell.ts: a literal, so the web build drops the apps'
     // branches and the Capacitor code they import.
     define: {
+      __SITE_LOGO_URL__: JSON.stringify(logoUrl),
       __NATIVE_BUILD__: JSON.stringify(configEnv.mode === "native"),
     },
     resolve: {
@@ -284,6 +300,7 @@ export default defineConfig((configEnv) => {
       },
     },
     css: {
+      postcss: { plugins: [colorMixFallbacks] },
       modules: {
         generateScopedName: isDevelopment
           ? "[name]__[local]__[hash:base64:5]"

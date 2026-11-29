@@ -26,6 +26,8 @@ The web client uses SDK **{{sdk.version}}**, signaling server **{{signaling.serv
 
 **Wallet recovery.** A replacement browser restored both Testnet 1 spending suites from an encrypted recovery file and separate recovery code, then signed and verified a disposable transfer offline. The restored wallet totals its unspent units at a known height and can refresh from public history. A public watch link carries only a read handle. [Bring a wallet to another browser](/wallet/)
 
+**Progress on transfer recovery and ledger v2, 29 November.** The development SDK recovered a byte-identical 200 MiB file through two receiver reloads in Chromium. The native verifier now checks seven move forms, including key rotation and evidence of conflicting headers. Connecting it to durable state and independently operated validators is the next ledger milestone. [Read the field note](/blog/recovering-transfers-and-verifying-ledger-moves/)
+
 ## Next milestones
 
 Direction, not a schedule: nothing here is promised by a date. [SDK roadmap](https://github.com/p2party/p2party-js/blob/master/ROADMAP.md)

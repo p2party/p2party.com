@@ -49,10 +49,6 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
 
   return (
     <Navbar className='min-w-0 overflow-x-auto'>
-      {/* <NavbarItem>
-        <CatAvatar src='/logo-cat-tight.svg' />
-        <NavbarLabel>p2party</NavbarLabel>
-      </NavbarItem> */}
       <NavbarSpacer />
 
       {/* <ConnectButtonNavigation roomUrl={roomUrl ?? ""} /> */}

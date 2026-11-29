@@ -44,7 +44,7 @@ The SDK, the messages between browsers and the signaling service each have their
 
 {{part:versions}}
 
-## What works today
+## Room features and their status
 
 {{part:status-rooms}}
 

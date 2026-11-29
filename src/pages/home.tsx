@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, lazy, Suspense } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  lazy,
+  Suspense,
+} from "react";
 
 import { documentHref } from "../lib/nativeShell";
 import { releases } from "../lib/releases";
@@ -10,6 +16,11 @@ import { Link } from "../components/link";
 import HeroDemo from "../components/custom/HeroDemo";
 import { prefetchCryptoModule } from "../protocol/wasm";
 import { prefetchRoute } from "../lib/routePrefetch";
+import {
+  onSavedRoomCount,
+  readSavedRoomCount,
+  writeSavedRoomCount,
+} from "../lib/savedRoomCount";
 
 const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
 
@@ -186,42 +197,31 @@ const HomePage = () => {
     prefetchRoute("/r");
     prefetchCryptoModule();
   };
-  // A browser that has never been in a room has no rooms to count, and the SDK
-  // writes peerId on its first run -- so its absence is a reliable "there is
-  // nothing here". Resolved as initial state rather than in an effect: it is
-  // known before the first render, and setting it inside one would cascade.
-  const [storedRooms, setStoredRooms] = useState<number | null>(() =>
-    // Guarded: this initializer runs during the build's render too, where
-    // there is no storage. 0 is the honest answer there -- a machine building
-    // a static file has no saved rooms -- and it is what a first-time visitor
-    // renders as well, so the two agree.
-    typeof localStorage === "undefined" ||
-    localStorage.getItem("peerId") === null
-      ? 0
-      : null,
+  const roomCount = useSyncExternalStore(
+    onSavedRoomCount,
+    readSavedRoomCount,
+    () => null,
   );
-
-  // Anyone with a saved room used to have the landing page painted and then
-  // yanked out from under them by a redirect to /rooms. That is the flicker,
-  // and it also meant returning visitors could never read the page. The rooms
-  // are offered as a destination instead of imposed as one.
   useEffect(() => {
-    // First-time visitors, which is most of them, never load 406 KB of WebRTC
-    // and cryptography to be told zero.
-    if (localStorage.getItem("peerId") === null) return;
-    let cancelled = false;
-    // Otherwise: imported on demand, after paint, never before it.
+    // Older installations have an identity marker but no cached count.
+    try {
+      if (
+        readSavedRoomCount() !== null ||
+        localStorage.getItem("peerId") === null
+      )
+        return;
+    } catch {
+      return;
+    }
+    let current = true;
     void import("../protocol/sdk")
-      .then(({ default: p2party }) => p2party.getAllExistingRooms())
+      .then(({ default: sdk }) => sdk.getAllExistingRooms())
       .then((rooms) => {
-        if (!cancelled) setStoredRooms(rooms.length);
+        if (current) writeSavedRoomCount(rooms.length);
       })
-      .catch(() => {
-        // A storage failure should not cost anyone the landing page.
-        if (!cancelled) setStoredRooms(0);
-      });
+      .catch(() => {});
     return () => {
-      cancelled = true;
+      current = false;
     };
   }, []);
 
@@ -290,8 +290,8 @@ const HomePage = () => {
                 className='shadow-brutal-sm flex-1 rounded-none border-2! border-black! bg-white px-8 py-3 text-lg font-semibold whitespace-nowrap text-black transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none dark:border-white! dark:bg-black dark:text-white'
               >
                 Your Rooms
-                {storedRooms !== null && storedRooms > 0
-                  ? ` (${storedRooms > 99 ? "99+" : String(storedRooms)})`
+                {roomCount !== null && roomCount > 0
+                  ? ` (${roomCount > 99 ? "99+" : String(roomCount)})`
                   : ""}
               </Button>
             </div>
@@ -447,10 +447,10 @@ const HomePage = () => {
           {releases.signaling.protocol} to find peers and peer protocol v
           {releases.sdk.messageProtocol} to encrypt messages.{" "}
           <Link
-            href='/blog/room-history-and-purge/'
+            href='/blog/recovering-transfers-and-verifying-ledger-moves/'
             className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
           >
-            What happens when you reconnect or purge a room
+            How a file survives a reconnect
           </Link>
           .
         </p>

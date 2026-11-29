@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 
 import p2party from "../protocol/sdk";
 import { removeAppFileCopies } from "../protocol/nativeFiles";
+import { forgetSavedRoomCount } from "../lib/savedRoomCount";
 import { purgeFailed, purgeSucceeded } from "../protocol/purgeOutcome";
 import { forgetRoomUiState } from "../protocol/roomUiKeys";
 import { forgetAllRoomUiState } from "../protocol/roomUiStorage";
@@ -157,6 +158,9 @@ export const usePurge = (roomUrl: string | undefined): PurgeAction => {
           // future bug in it from becoming a discarded rejection.
           setOutcome(purgeFailed(target, cause));
         } finally {
+          // The landing page's count is stale now; the next room page that
+          // opens counts again.
+          forgetSavedRoomCount();
           setPending(null);
           inFlight.current = false;
         }

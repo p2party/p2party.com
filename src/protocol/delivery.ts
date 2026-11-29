@@ -1,3 +1,4 @@
+import { deliveryKey } from "./roomUiStorage";
 import type { SendMessageResult } from "./v4";
 
 /**
@@ -27,9 +28,8 @@ export interface TrackedTransfer {
   error?: string;
 }
 
-/** The bubble displays recent captions. Outstanding retries remain in the
- * SDK's durable pending list until delivered or cancelled, including those
- * whose original caption has fallen outside this window. */
+/** Keep at most 128 recent terminal rows in React. A failed or partial send's
+ * compact receipt summary can be read by its message even after this window. */
 export function updateTransferHistory(
   current: TrackedTransfer[],
   row: TrackedTransfer,
@@ -48,6 +48,72 @@ export function updateTransferHistory(
         ++settled <= 128,
     )
     .reverse();
+}
+
+/** Store only the recipient IDs and whether each one acknowledged delivery.
+ * Message text, file names, exceptions and native handles stay out of storage. */
+export function saveDelivery(
+  tag: string | undefined,
+  row: TrackedTransfer,
+  storage: () => Storage = () => localStorage,
+): boolean {
+  if (!tag) return false;
+  try {
+    const key = deliveryKey(tag, row.transferId);
+    if (row.status === "failed" || row.status === "partial") {
+      const receipts =
+        row.result?.outcomes.map((o) => [o.peerId, o.status === "delivered"]) ??
+        [];
+      storage().setItem(key, JSON.stringify(receipts));
+    } else if (row.status === "delivered" || row.status === "cancelled") {
+      storage().removeItem(key);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readUnconfirmedDelivery(
+  tag: string | undefined,
+  transferId: string,
+  storage: () => Storage = () => localStorage,
+): TrackedTransfer | undefined {
+  if (!tag) return;
+  try {
+    const value = storage().getItem(deliveryKey(tag, transferId));
+    if (value === null) return;
+    const receipts: unknown = JSON.parse(value);
+    if (!Array.isArray(receipts)) return;
+    const outcomes: DisplayOutcome[] = [];
+    for (const pair of receipts) {
+      if (
+        !Array.isArray(pair) ||
+        pair.length !== 2 ||
+        typeof pair[0] !== "string" ||
+        typeof pair[1] !== "boolean"
+      )
+        return;
+      outcomes.push(
+        pair[1]
+          ? { peerId: pair[0], status: "delivered" }
+          : {
+              peerId: pair[0],
+              status: "failed",
+              phase: "transfer",
+              reason: "No delivery receipt",
+            },
+      );
+    }
+    return {
+      transferId,
+      label: "",
+      status: deliveryStatus(outcomes),
+      result: { outcomes },
+    };
+  } catch {
+    return;
+  }
 }
 
 function deliveryStatus(outcomes: DisplayOutcome[]): TransferStatus {
@@ -98,7 +164,11 @@ export function settledTransfer(
       reason: reasonText(outcome.reason),
     };
   });
-  const status = cancelled ? "cancelled" : deliveryStatus(outcomes ?? []);
+  const hasReceipt = outcomes?.some(
+    (outcome) => outcome.status === "delivered",
+  );
+  const status =
+    cancelled && !hasReceipt ? "cancelled" : deliveryStatus(outcomes ?? []);
   return {
     transferId,
     label,
@@ -194,6 +264,14 @@ export const summariseDelivery = (
   error?: string,
   chunks?: ChunkProgress,
 ): DeliverySummary => {
+  if (status === "preparing" && error)
+    return {
+      tone: "warn",
+      label: "Could not cancel",
+      detail: [error],
+      cancellable: true,
+      ticks: 1,
+    };
   if (status === "preparing") {
     // Measured on a 24 MB file: chunksCreated climbs to its total in about two
     // seconds, then sits there for the five seconds the bytes are actually in
@@ -255,6 +333,8 @@ export const summariseDelivery = (
       return `${peer} · skipped (${outcome.reason})`;
     return `${peer} · failed (${reasonText(outcome.reason)})`;
   });
+
+  if (error && !detail.includes(error)) detail.push(error);
 
   // Cancelled and failed get no ticks at all: a tick is a claim that the
   // message got somewhere, and neither of these did.

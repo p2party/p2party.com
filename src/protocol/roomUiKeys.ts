@@ -4,6 +4,7 @@ import {
   CONNECT_DIALOG_OPEN,
   ROOM_UI_KEY_PREFIXES,
   forgetRoomAddresses,
+  forgetRoomDeliveries,
   migrateLegacyRoomUiKeys,
   roomUiTagFromCapability,
   roomlessRoomUiKey,
@@ -77,4 +78,5 @@ export const forgetRoomUiState = (storage: Storage, roomUrl: string): void => {
   for (const prefix of ROOM_UI_KEY_PREFIXES)
     storage.removeItem(taggedRoomUiKey(prefix, tag));
   forgetRoomAddresses(storage, tag);
+  forgetRoomDeliveries(storage, tag);
 };

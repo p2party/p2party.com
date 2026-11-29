@@ -241,9 +241,63 @@ export const forgetRoomAddresses = (storage: Storage, tag?: string): void => {
     storage.setItem(ROOM_ADDRESSES, JSON.stringify(Object.fromEntries(kept)));
 };
 
+/** One local receipt summary per unresolved message. The key contains only
+ * the room's one-way tag and the sender's opaque transfer ID. */
+const DELIVERY_PREFIX = "unconfirmedDelivery:";
+export const deliveryKey = (tag: string, id: string) =>
+  DELIVERY_PREFIX + tag + ":" + id;
+
+const pendingReceipts = new Set<{ tag?: string; purged: boolean }>();
+
+/** A late SDK response may still arrive after the user purges its room.
+ * Call the returned function at settlement, on success or failure. */
+export function guardReceiptAfterPurge(
+  tag?: string,
+  storage: () => Storage = () => localStorage,
+): () => boolean {
+  const pending = { tag, purged: false };
+  pendingReceipts.add(pending);
+  let address: string | undefined;
+  try {
+    address = Object.entries(readRoomAddresses(storage())).find(
+      ([, savedTag]) => savedTag === tag,
+    )?.[0];
+  } catch {
+    // The in-page purge still invalidates the pending receipt.
+  }
+  return () => {
+    if (!pendingReceipts.delete(pending)) return !pending.purged;
+    if (pending.purged) return false;
+    if (address === undefined) return true;
+    try {
+      // A purge in another tab also removes the original local address.
+      return tagForLocalRoomId(storage(), address) === tag;
+    } catch {
+      return false;
+    }
+  };
+}
+
+function invalidatePendingReceipts(tag?: string): void {
+  for (const pending of pendingReceipts) {
+    if (tag === undefined || pending.tag === tag) {
+      pending.purged = true;
+      pendingReceipts.delete(pending);
+    }
+  }
+}
+
+export function forgetRoomDeliveries(storage: Storage, tag: string): void {
+  invalidatePendingReceipts(tag);
+  for (const key of storageKeys(storage))
+    if (key.startsWith(DELIVERY_PREFIX + tag + ":")) storage.removeItem(key);
+}
+
 /** Remove every room's UI state, every spelling, and the room-less bucket. */
 export const forgetAllRoomUiState = (storage: Storage): void => {
+  invalidatePendingReceipts();
   for (const key of storageKeys(storage))
-    if (roomUiKeyPrefix(key) !== undefined) storage.removeItem(key);
+    if (roomUiKeyPrefix(key) !== undefined || key.startsWith(DELIVERY_PREFIX))
+      storage.removeItem(key);
   forgetRoomAddresses(storage);
 };

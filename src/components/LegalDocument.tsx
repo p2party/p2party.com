@@ -1,3 +1,4 @@
+import { longDate } from "../lib/longDate";
 import {
   Children,
   isValidElement,
@@ -14,27 +15,6 @@ const sectionId = (heading: string) => "section-" + heading.split(".")[0];
 export function SectionHeading({ children }: { children: string }) {
   return <h2 id={sectionId(children)}>{children}</h2>;
 }
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-/** "2026-11-28" as "28 November 2026", the same in every locale. */
-const longDate = (isoDate: string) => {
-  const [year, month, day] = isoDate.split("-").map(Number);
-  return `${String(day)} ${MONTHS[month - 1]} ${String(year)}`;
-};
 
 export function LegalDocument({
   title,

@@ -173,6 +173,18 @@
       "author": "P2Party",
       "sdkVersion": "0.15.1",
       "commitAnchors": []
+    },
+    {
+      "order": 13,
+      "slug": "recovering-transfers-and-verifying-ledger-moves",
+      "href": "/blog/recovering-transfers-and-verifying-ledger-moves",
+      "file": "13-recovering-transfers-and-verifying-ledger-moves.md",
+      "title": "How a file survives a reconnect, and what a validator can prove",
+      "description": "A browser transfer with five missing frames, a 200 MiB file across two reloads, and the evidence a validator needs to accept a change of key.",
+      "date": "2026-11-29",
+      "author": "P2Party",
+      "commitAnchors": [],
+      "sdkVersion": "0.15.2"
     }
   ]
 }

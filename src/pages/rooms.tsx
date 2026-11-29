@@ -9,8 +9,9 @@ import CatAvatar from "../components/avatars/cat";
 import RoomListItem from "../components/RoomItem";
 import RoomSetupAlert from "../components/RoomSetupAlert";
 import RestoreIdentityAlert from "../components/alerts/RestoreIdentityAlert";
+import { writeSavedRoomCount } from "../lib/savedRoomCount";
 
-import type { UniqueRoom } from "p2party";
+import { savedRoomListEntry } from "../protocol/localRoomAddress";
 
 const RoomsPage = () => {
   const location = useLocation();
@@ -23,7 +24,9 @@ const RoomsPage = () => {
   // are none". Starting at [] rendered the empty state for a frame on every
   // visit, so a returning user's first impression of their own room list was
   // the words "no saved rooms".
-  const [rooms, setRooms] = useState<UniqueRoom[] | null>(null);
+  const [rooms, setRooms] = useState<
+    ReturnType<typeof savedRoomListEntry>[] | null
+  >(null);
   const [roomSetupOpen, setRoomSetupOpen] = useState(false);
 
   useEffect(() => {
@@ -31,8 +34,15 @@ const RoomsPage = () => {
 
     void getAllPastRooms()
       .then((saved) => {
-        if (!cancelled)
-          setRooms([...saved].sort((a, b) => b.updatedAt - a.updatedAt));
+        // What the landing page shows as "Your Rooms (n)".
+        if (!cancelled) {
+          writeSavedRoomCount(saved.length);
+          setRooms(
+            saved
+              .map(savedRoomListEntry)
+              .sort((a, b) => b.updatedAt - a.updatedAt),
+          );
+        }
       })
       .catch(() => {
         if (!cancelled) setRooms([]);

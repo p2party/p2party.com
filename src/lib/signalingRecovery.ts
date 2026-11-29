@@ -16,10 +16,9 @@
  */
 
 /**
- * Shown within five seconds of a failed or stalled connection: two and a half
- * seconds of not being connected, which a working connection never needs.
+ * Allow a slow mobile connection four seconds before the next half-second tick shows the notice.
  */
-export const SHOW_AFTER_MS = 2_500;
+export const SHOW_AFTER_MS = 4_000;
 
 /** An attempt that has neither opened nor failed by then is started again. */
 export const ATTEMPT_LIMIT_MS = 10_000;

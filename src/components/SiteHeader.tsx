@@ -1,4 +1,5 @@
 import { Link } from "./link";
+import { LOGO_TIGHT } from "../lib/logo";
 import { AccountMenu } from "./SharedWalletBalance";
 
 // Links name the slashed URLs the host answers directly; the bare form costs a
@@ -38,7 +39,7 @@ export function SiteHeader({
           aria-label='p2party home'
           aria-current={path === "" ? "page" : undefined}
         >
-          <img src='/logo-cat-tight.svg' width='36' height='36' alt='' />
+          <img src={LOGO_TIGHT} width='36' height='36' alt='' />
           p2party
         </Link>
         <div className='site-sections'>

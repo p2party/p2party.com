@@ -2,6 +2,10 @@
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## 29 November 2026
+
+Room pages now load the code for the next screen as you approach it. Field notes arrive as readable HTML with only their own diagrams. We also measured transfer recovery in the development SDK and checked the native v2 ledger rules against 259 reference vectors. The public wallet still uses Testnet 1. [Read the field note](/blog/recovering-transfers-and-verifying-ledger-moves/)
+
 ## 27 November 2026
 
 ### Website
@@ -81,4 +85,4 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 - Creates an identity record only after the browser proves it holds the key.
 - Limits connections, identities, messages and room joins, and checks its database connection is encrypted.
-- Removes request addresses and headers from the web server’s logs.
+- Removes requested URLs and request headers from the web server’s logs.

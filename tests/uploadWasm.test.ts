@@ -227,4 +227,33 @@ describe("self-hosted WASM upload", () => {
     expect(result.puts.at(-1)?.key).toBe("index.html");
     expect(result.localWasmUnchanged).toBe(true);
   });
+
+  test("dry runs prepare Brotli text without credentials or bucket access", () => {
+    const result = spawnSync(
+      process.execPath,
+      ["--no-env-file", new URL(uploaderUrl).pathname, "--dry-run"],
+      {
+        cwd: repoRoot,
+        encoding: "utf8",
+        timeout: 30000,
+        env: {
+          PATH: process.env.PATH,
+          AWS_S3_BROTLI: "true",
+          AWS_S3_PRUNE: "true",
+          AWS_S3_REQUIRE_ANDROID_APP_LINKS: "false",
+        },
+      },
+    );
+    expect(result.status).toBe(0);
+    const rows = result.stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(rows.at(-1)?.key).toBe("index.html");
+    expect(rows.at(-1)?.encoding).toBe("br");
+    expect(rows.at(-1)?.bytes).toBeLessThan(rows.at(-1)?.decodedBytes);
+    expect(rows.find((row) => row.key.endsWith(".wasm"))?.encoding).toBe(
+      "gzip",
+    );
+  });
 });

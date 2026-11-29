@@ -10,8 +10,8 @@
 // orange shadow, in headless Chromium, and writes a PNG. Rerun it after the
 // logo or the palette changes; index.html names the result.
 // ============================================================================
-import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { tightArtwork as logo } from "./siteLogo.mts";
 import { chromium } from "playwright";
 
 const WIDTH = 1200;
@@ -19,11 +19,6 @@ const HEIGHT = 630;
 const OUTPUT = fileURLToPath(
   new URL("../public/share-preview.png", import.meta.url),
 );
-const logo = await readFile(
-  new URL("../public/logo-cat-tight.svg", import.meta.url),
-  "utf8",
-);
-
 // The values src/index.css and Tailwind's theme give these tokens.
 const page = `<!doctype html>
 <html>

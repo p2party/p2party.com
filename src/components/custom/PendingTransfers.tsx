@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import p2party from "../../protocol/sdk";
+import { guardReceiptAfterPurge } from "../../protocol/roomUiStorage";
 import { displayFileName } from "../../lib/fileName";
 import type { SendMessageResult } from "../../protocol/v4";
 import type { PendingMessage } from "p2party";
 
 interface PendingTransfersProps {
   roomId: string;
+  roomTag?: string;
   channelLabel: string;
   /** Transfers whose original live handle is already shown on a message. */
   liveTransferIds: readonly string[];
@@ -14,7 +16,6 @@ interface PendingTransfersProps {
   embedded?: boolean;
   onRetried?: (results: SendMessageResult[]) => void;
   onCancelled?: (transferId: string) => void;
-  onRemovedFromOutbox?: (ids: Set<string>) => void;
 }
 
 const messageOf = (error: unknown): string =>
@@ -24,12 +25,12 @@ type RoomError = { roomId: string; message: string } | null;
 
 export default function PendingTransfers({
   roomId,
+  roomTag,
   channelLabel,
   liveTransferIds,
   embedded = false,
   onRetried,
   onCancelled,
-  onRemovedFromOutbox,
 }: PendingTransfersProps) {
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [readError, setReadError] = useState<RoomError>(null);
@@ -58,23 +59,6 @@ export default function PendingTransfers({
     (actionError?.roomId === roomId ? actionError.message : "") ||
     (readError?.roomId === roomId ? readError.message : "");
 
-  const lastPending = useRef(new Set<string>());
-  const showPending = useCallback(
-    (rows: PendingMessage[], afterAction = false) => {
-      setPending(rows);
-      // The SDK may retry automatically. Once a row disappears its original
-      // failure no longer describes the outbox. Absence alone is not a receipt.
-      if (currentOperations.current.size && !afterAction) return;
-      const ids = new Set(rows.map((row) => row.transferId));
-      const removed = new Set(
-        [...lastPending.current].filter((id) => !ids.has(id)),
-      );
-      lastPending.current = ids;
-      if (removed.size) onRemovedFromOutbox?.(removed);
-    },
-    [onRemovedFromOutbox],
-  );
-
   useEffect(() => {
     const current = ++generation.current;
     let cancelled = false;
@@ -88,7 +72,7 @@ export default function PendingTransfers({
       try {
         const rows = await p2party.listPendingMessages(roomId);
         if (!cancelled && current === generation.current) {
-          showPending(rows);
+          setPending(rows);
           setClock(Date.now());
           setReadError(null);
         }
@@ -105,23 +89,27 @@ export default function PendingTransfers({
       generation.current = current + 1;
       clearTimeout(timer);
     };
-  }, [roomId, showPending]);
+  }, [roomId]);
 
-  const act = async (key: string, operation: () => Promise<unknown>) => {
+  const act = async (key: string, operation: () => Promise<() => void>) => {
     if (currentOperations.current.has(key)) return;
     const current = generation.current;
     const token = Symbol(key);
     currentOperations.current.set(key, token);
     setOperations((previous) => new Map(previous).set(key, token));
     setActionError(null);
+    const mayReport = guardReceiptAfterPurge(roomTag);
     try {
-      await operation();
+      const report = await operation();
+      if (!mayReport()) return;
+      report();
       const rows = await p2party.listPendingMessages(roomId);
-      if (current === generation.current) showPending(rows, true);
+      if (current === generation.current) setPending(rows);
     } catch (cause) {
       if (current === generation.current)
         setActionError({ roomId, message: messageOf(cause) });
     } finally {
+      mayReport();
       // Completion belongs to this operation even when the user is viewing a
       // different room. A token prevents an older completion clearing a newer
       // operation's indicator when they revisit the same room.
@@ -164,7 +152,7 @@ export default function PendingTransfers({
             onClick={() =>
               void act(retryKey, async () => {
                 const results = await p2party.resumePendingMessages(roomId);
-                onRetried?.(results);
+                return () => onRetried?.(results);
               })
             }
             className='border border-current px-2 py-1 font-medium disabled:opacity-50'
@@ -210,7 +198,7 @@ export default function PendingTransfers({
                       roomId,
                       message.transferId,
                     );
-                    onCancelled?.(message.transferId);
+                    return () => onCancelled?.(message.transferId);
                   })
                 }
                 className='shrink-0 underline disabled:opacity-50'

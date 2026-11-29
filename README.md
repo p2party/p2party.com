@@ -35,6 +35,10 @@ The [public balance refresh](https://p2party.com/wallet/snapshot/) reads a pinne
 
 The release checkpoint was reproduced from the published genesis and public RPC using the native C verifier. To prepare a new checkpoint, run `python3 scripts/wallet-checkpoint.py --native-verifier /path/to/demos-ledger-verify --output /path/to/candidate.json`, check the candidate against a second verified replay, and release the same reviewed prefix and pins to the signer and the public broker together. The current wallet reads up to 32 receipts per page from the common checkpoint to a fixed public head. It acknowledges each verified page before the broker fetches the next one. Both ends of the selected range are rechecked before the new balance is accepted. Older wallets can still use the single-response endpoint, with its 256-transfer and 8 MiB limits. This single-operator testnet still depends on the reporting validator for timely, complete history.
 
+## November 29 field note
+
+Room pages preload their route code, and each field note ships as HTML with its own diagrams. The latest report traces a file through two receiver reloads and explains which checks a node must perform after a native v2 signature verifies. It links the SDK measurements, the commitment paper, the signature standards and the consensus papers. [Read on p2party.com](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/)
+
 ## What works
 
 - Text and file transfers with authenticated receipts and selective retry.
@@ -262,3 +266,5 @@ and explain what was tested and what remains uncertain.
 
 Report suspected vulnerabilities privately to **security@p2party.com** according
 to [SECURITY.md](SECURITY.md), rather than opening a public issue.
+
+To inspect the upload locally, run `node scripts/uploadAllToS3.mjs --dry-run` after building. Each output row gives the object key, encoding and sizes. `AWS_S3_BROTLI=true` prepares quality-11 Brotli for text assets when it saves bytes. This option defaults to off. The existing Wasm upload uses gzip. Dry runs require no storage credentials and make no bucket requests.

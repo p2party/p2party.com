@@ -88,7 +88,12 @@ export const useSignalingRecovery = ({
     const tick = () => {
       const next = advanceRecovery(state, input());
       state = next.state;
-      setView(next.view);
+      setView((previous) =>
+        previous.visible === next.view.visible &&
+        previous.secondsToNextAttempt === next.view.secondsToNextAttempt
+          ? previous
+          : next.view,
+      );
       const url = latest.current.roomUrl;
       if (next.action && url) act(next.action, url);
     };

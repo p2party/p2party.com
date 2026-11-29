@@ -1,3 +1,4 @@
+import { deliveryKey } from "../../protocol/roomUiStorage";
 import { isLocalMessage } from "../../protocol/messageIdentity";
 import { useState } from "react";
 
@@ -38,6 +39,7 @@ import type { Message, FileExtension } from "p2party";
 export interface MessageDropdownProps {
   message: Message;
   roomId: string;
+  roomTag?: string;
   msg: string;
   msgSize: number;
   msgFilename: string;
@@ -54,6 +56,7 @@ export interface MessageDropdownProps {
 const MessageDropdown = ({
   message,
   roomId,
+  roomTag,
   msg,
   msgSize,
   msgFilename,
@@ -310,13 +313,17 @@ const MessageDropdown = ({
       )} */}
 
           <DropdownItem
-            onClick={async () =>
+            onClick={async () => {
               await p2party.deleteMessage(
                 roomId,
                 message.merkleRootHex || undefined,
                 message.sha512Hex,
-              )
-            }
+              );
+              if (roomTag && message.transferId)
+                localStorage.removeItem(
+                  deliveryKey(roomTag, message.transferId),
+                );
+            }}
           >
             <TrashIcon />
             <DropdownLabel>Delete</DropdownLabel>

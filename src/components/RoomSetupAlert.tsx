@@ -160,7 +160,7 @@ const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
     rememberRoomAccess(roomUrl, policy, pinBytes);
     // Straight to the room's local address: the capability never enters the
     // address bar or history. The invitation link is in the room's panel.
-    void navigate(
+    return navigate(
       localRoomPath(rememberLocalRoom(roomUrl, policy, EVERYTHING_SPECIFIED)),
     );
   };
@@ -178,8 +178,8 @@ const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
     try {
       capability = p2party.generateRoomCapability();
       const policy = selectedPolicy();
+      await enterRoom(capability, policy, pinBytes);
       acknowledge();
-      enterRoom(capability, policy, pinBytes);
       setPin("");
       setIsOpen(false);
     } catch (cause) {

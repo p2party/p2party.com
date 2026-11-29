@@ -94,16 +94,16 @@ const ConnectAlert = ({
       if (pinBytes) rememberRoomAccess(roomUrl, roomPolicy, pinBytes);
       else if (!pinRequired) rememberRoomAccess(roomUrl, roomPolicy);
       // Pressing Connect is the answer to the notice above it.
-      acknowledge();
       await connect(roomUrl);
+      acknowledge();
       setPin("");
       setIsOpen(false);
       setPressedCancel(false);
     } catch (cause) {
+      setIsConnecting(false);
       setError(cause instanceof Error ? cause.message : "Connection failed");
     } finally {
       pinBytes?.fill(0);
-      setIsConnecting(false);
     }
   };
 

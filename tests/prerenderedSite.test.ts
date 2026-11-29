@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parse } from "parse5";
@@ -100,6 +101,28 @@ const value = (element: Element) =>
     : (attribute(element, "content") ?? attribute(element, "href"));
 
 const PAGES = ROUTES.filter((route) => route !== WALLET_ROUTE);
+
+test("the site and hosted wallet use one content-addressed favicon; the offline wallet embeds it", () => {
+  const icon = (file: string) =>
+    elements(parse(site.read(file)) as unknown as Element)
+      .filter(
+        (element) =>
+          element.tagName === "link" && attribute(element, "rel") === "icon",
+      )
+      .map((element) => attribute(element, "href"));
+  const artwork = site.read("logo-cat.svg");
+  const digest = createHash("sha256")
+    .update(artwork)
+    .digest("hex")
+    .slice(0, 20);
+  const path = "/wallet/assets/cat-" + digest + ".svg";
+  expect(icon("index.html")).toEqual([path]);
+  expect(icon("wallet/index.html")).toEqual([path]);
+  expect(site.read(path.slice(1))).toBe(artwork);
+  expect(icon("wallet/restore-wallet.html")[0]).toMatch(
+    /^data:image\/svg\+xml;base64,/u,
+  );
+});
 
 describe("each prerendered page describes itself once", () => {
   test.each(PAGES)("%s has exactly one of each identity tag", (route) => {

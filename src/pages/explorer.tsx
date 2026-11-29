@@ -1,3 +1,4 @@
+import { LOGO } from "../lib/logo";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Link } from "../components/link";
@@ -492,13 +493,7 @@ export default function Explorer({ page }: { page: Page }) {
             </Link>
           </p>
         </div>
-        <img
-          className='ex-mark'
-          src='/logo-cat.svg'
-          width='116'
-          height='116'
-          alt=''
-        />
+        <img className='ex-mark' src={LOGO} width='116' height='116' alt='' />
       </header>
       <nav className='ex-nav' aria-label='Explorer networks'>
         {(Object.keys(networks) as Page[]).map((k) => (

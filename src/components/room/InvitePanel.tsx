@@ -25,6 +25,7 @@ const InvitePanel = ({
   const headingId = useId();
   const linkId = useId();
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [drawnUrl, setDrawnUrl] = useState("");
   const [copied, setCopied] = useState({ inviteUrl: "", text: "" });
   const copyStatus = copied.inviteUrl === inviteUrl ? copied.text : "";
 
@@ -35,9 +36,13 @@ const InvitePanel = ({
     let current = true;
     // A code that cannot be drawn leaves the box empty; the link and its two
     // buttons above it still work, so there is nothing to report.
-    void drawInviteQr(canvas, ctx, inviteUrl, () => current).catch(
-      () => undefined,
-    );
+    void drawInviteQr(canvas, ctx, inviteUrl, () => current)
+      .then((drawn) => {
+        if (current && drawn) setDrawnUrl(inviteUrl);
+      })
+      .catch(() => {
+        if (current) setDrawnUrl("");
+      });
     return () => {
       current = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -125,7 +130,12 @@ const InvitePanel = ({
         <canvas
           ref={setCanvas}
           role='img'
-          aria-label='QR code of the invitation link'
+          aria-hidden={drawnUrl !== inviteUrl}
+          aria-label={
+            drawnUrl === inviteUrl
+              ? "QR code of the invitation link"
+              : undefined
+          }
           width={INVITE_QR_PIXELS}
           height={INVITE_QR_PIXELS}
           className='size-40 shrink-0 self-center border-2 border-zinc-950 sm:self-start dark:border-zinc-200'

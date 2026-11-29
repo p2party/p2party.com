@@ -5,7 +5,10 @@ import p2party from "../../protocol/sdk";
 
 import { DeliveryCaption } from "../custom/MessageBubble";
 import { formatBytes, formatBytesLike } from "../../utils/formatBytes";
-import { summariseDelivery } from "../../protocol/delivery";
+import {
+  readUnconfirmedDelivery,
+  summariseDelivery,
+} from "../../protocol/delivery";
 import { displayFileName } from "../../lib/fileName";
 
 import MessageSenderDropdown from "./MessageSenderDropdown";
@@ -18,6 +21,7 @@ import type { DeliverySummary, TrackedTransfer } from "../../protocol/delivery";
 export interface MessageItemProps {
   message: Message;
   roomId: string;
+  roomTag?: string;
   /** Present only for messages this device sent, and only while tracked. */
   transfer?: TrackedTransfer;
   onCancelTransfer?: (transferId: string) => void;
@@ -52,11 +56,17 @@ export interface MessageItemProps {
 const MessageItem: FC<MessageItemProps> = ({
   message,
   roomId,
-  transfer,
+  roomTag,
+  transfer: recent,
   onCancelTransfer,
 }) => {
   const localPublicKey = useSelector(p2party.keyPairSelector).publicKey;
   const own = isLocalMessage(message, localPublicKey);
+  const transfer =
+    recent ??
+    (own && message.transferId
+      ? readUnconfirmedDelivery(roomTag, message.transferId)
+      : undefined);
 
   const [state, setState] = useState<{
     msg: string;
@@ -342,6 +352,7 @@ const MessageItem: FC<MessageItemProps> = ({
         )}
 
         <MessageDropdown
+          roomTag={roomTag}
           message={message}
           roomId={roomId}
           msg={msg}

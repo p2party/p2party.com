@@ -53,7 +53,7 @@ const buttons = (html: string): string[] =>
   );
 
 describe("a room whose creator is alone", () => {
-  test("says the room is ready and gives the link, a Copy button and the QR code", () => {
+  test("says the room is ready and gives the link, a Copy button and space for the QR code", () => {
     const html = renderToString(
       <InvitePanel inviteUrl={LINK} pinRequired={false} canShare={false} />,
     );
@@ -65,9 +65,7 @@ describe("a room whose creator is alone", () => {
     expect(html).toContain(`value="${LINK}"`);
     expect(html).toMatch(/<label[^>]*>Invitation link<\/label>/u);
     expect(buttons(html)).toEqual(["Copy link"]);
-    expect(html).toMatch(
-      /<canvas[^>]*role="img"[^>]*aria-label="QR code of the invitation link"/u,
-    );
+    expect(html).toMatch(/<canvas[^>]*role="img"[^>]*aria-hidden="true"/u);
   });
 
   test("offers Share only where the browser can share", () => {

@@ -15,7 +15,7 @@ const Ul = ({ children }: { children: React.ReactNode }) => (
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-11-28'>
+    <LegalDocument title='Privacy Policy' updated='2026-11-29'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -111,11 +111,13 @@ const PrivacyPage = () => {
           acts dishonestly, as section 3.4 describes. Comparing safety numbers,
           a number you and the other person read to each other in person or on a
           call, checks for that only in the session in which you compare, and
-          the app does not warn you when a person&rsquo;s key differs from last
-          time. Room membership and timing are not hidden from it, and we do not
-          claim otherwise. Blind rendezvous, private invitation retrieval, proof
-          of work and optional passkeys remain separate local research
-          experiments; they are not modes in the deployed room flow.
+          the app does not warn you about an unfamiliar key by default. After
+          comparing, you can save the contact and enable &ldquo;Connect only
+          with known peers&rdquo; in room settings to refuse keys outside your
+          saved contacts. Room membership and timing are not hidden from it, and
+          we do not claim otherwise. Blind rendezvous, private invitation
+          retrieval, proof of work and optional passkeys remain separate local
+          research experiments; they are not modes in the deployed room flow.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -173,9 +175,11 @@ const PrivacyPage = () => {
           dishonest operator of that service could give two people keys of its
           own and read what they send. Comparing safety numbers in the
           app&rsquo;s Verify identity dialog shows whether this happened in the
-          session in which you compare. It cannot undo what was read before, it
-          says nothing about other sessions, and the app does not warn you when
-          a person&rsquo;s key differs from last time.
+          session in which you compare. It cannot undo what was read before, and
+          the app does not warn you about an unfamiliar key by default. To
+          restrict later connections to saved keys, enable &ldquo;Connect only
+          with known peers&rdquo; in that room after saving the verified
+          contact.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -234,7 +238,11 @@ const PrivacyPage = () => {
             Checking for payments asks for a range of public ledger heights. It
             does not name your receive requests.
           </li>
-          <li>The explorer asks for the receipts and heights you look up.</li>
+          <li>
+            Opening the testnet explorer requests the chain head and up to six
+            recent receipts. Looking up a height or receipt ID sends that query
+            to the validator.
+          </li>
           <li>
             A balance lookup sends the public handle you enter, so it shares
             that handle with the operator, together with when you checked it.
@@ -420,8 +428,9 @@ const PrivacyPage = () => {
             reflects your public address back to you and carries nothing else.
           </li>
           <li>
-            Servers never see decrypted content. The signaling database holds
-            only what section 3.1 lists.
+            A TURN relay forwards encrypted data. A dishonest signaling operator
+            could substitute identity keys as described in section 3.4. The
+            signaling database holds the records described in section 3.1.
           </li>
           <li>
             The signaling and relay hosts run on Hetzner in the EU. Static web
@@ -469,7 +478,9 @@ const PrivacyPage = () => {
             All user-generated content (messages, files) is end-to-end encrypted
             with ChaCha20-Poly1305 and travels directly between browsers. Our
             signaling server never carries it; a TURN relay carries it only when
-            a direct connection is impossible, and cannot read it.
+            a direct connection is unavailable. The relay sees encrypted data.
+            Section 3.4 explains how a signaling operator could impersonate a
+            peer.
           </li>
           <li>
             Peer identities are pseudonymous. They are cryptographic public

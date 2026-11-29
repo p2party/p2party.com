@@ -1,5 +1,6 @@
 // Build the wallet separately from the React application. The hosted document
 // permits only the exact signing bundle and sends no network requests itself.
+import { artwork, tightArtwork, logoFilename, logoUrl } from "./siteLogo.mts";
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
@@ -44,9 +45,8 @@ const common =
   "default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none';";
 const assets = new URL("assets/", output);
 await mkdir(assets, { recursive: true });
-const logo = await read(new URL("public/logo-cat-tight.svg", root));
 const dataLogo =
-  "data:image/svg+xml;base64," + Buffer.from(logo).toString("base64");
+  "data:image/svg+xml;base64," + Buffer.from(tightArtwork).toString("base64");
 const notices = [];
 for (const [name, license] of [
   ["@p2party/ledger-client", "LICENSE.md"],
@@ -96,8 +96,8 @@ function page(offline) {
         '" integrity="' +
         integrity(style) +
         '" />',
-    LOGO: offline ? dataLogo : "/logo-cat-tight.svg",
-    ICON: offline ? dataLogo : "/logo-cat.svg",
+    LOGO: offline ? dataLogo : logoUrl + "#svgView(viewBox(210,45,591,837))",
+    ICON: offline ? dataLogo : logoUrl,
   };
   let html = offline
     ? template.replaceAll('href="/', 'href="https://p2party.com/')
@@ -115,6 +115,7 @@ function page(offline) {
 const offline = page(true);
 await Promise.all([
   writeFile(new URL("index.html", output), page(false)),
+  writeFile(new URL(logoFilename, assets), artwork),
   writeFile(new URL(scriptName, assets), script),
   writeFile(new URL(styleName, assets), style),
   writeFile(new URL("restore-wallet.html", output), offline),
@@ -127,7 +128,10 @@ for (const name of await readdir(assets)) {
   if (
     name !== scriptName &&
     name !== styleName &&
-    /^(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css)$/.test(name)
+    name !== logoFilename &&
+    /^(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css|cat-[a-f0-9]{20}\.svg)$/.test(
+      name,
+    )
   )
     await unlink(new URL(name, assets));
 }

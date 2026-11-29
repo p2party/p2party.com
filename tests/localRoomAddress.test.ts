@@ -45,9 +45,14 @@ const {
   replaceInvitationOnceSaved,
   resolveRoomAddress,
 } = await import("../src/protocol/localRoomAddress");
-const { forgetRoomUiState } = await import("../src/protocol/roomUiKeys");
-const { forgetAllRoomUiState, LOCAL_ROOM_ID, ROOM_ADDRESSES } =
-  await import("../src/protocol/roomUiStorage");
+const { forgetRoomUiState, tryRoomUiTag } =
+  await import("../src/protocol/roomUiKeys");
+const {
+  forgetAllRoomUiState,
+  guardReceiptAfterPurge,
+  LOCAL_ROOM_ID,
+  ROOM_ADDRESSES,
+} = await import("../src/protocol/roomUiStorage");
 const { inviteProblemWords } = await import("../src/lib/inviteProblems");
 const { immediateRoomPolicy } = await import("../src/protocol/v4");
 
@@ -218,11 +223,25 @@ describe("a room's local address", () => {
       EVERYTHING_SPECIFIED,
       () => here,
     );
+    const keptReceipt = () =>
+      guardReceiptAfterPurge(tryRoomUiTag(kept.roomUrl), () => here);
+    const late = guardReceiptAfterPurge(
+      tryRoomUiTag(purged.roomUrl),
+      () => here,
+    );
+    const otherRoom = keptReceipt();
     forgetRoomUiState(here, purged.roomUrl);
+    expect(late()).toBe(false);
+    expect(otherRoom()).toBe(true);
     const left = JSON.parse(here.getItem(ROOM_ADDRESSES) ?? "{}");
     expect(Object.keys(left)).toEqual([keptId]);
     expect(Object.keys(left)).not.toContain(purgedId);
+    const fromAnotherTab = keptReceipt();
+    here.removeItem(ROOM_ADDRESSES);
+    expect(fromAnotherTab()).toBe(false);
+    const afterFullPurge = keptReceipt();
     forgetAllRoomUiState(here);
+    expect(afterFullPurge()).toBe(false);
     expect(here.getItem(ROOM_ADDRESSES)).toBeNull();
   });
 });

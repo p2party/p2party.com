@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import {
+  ROUTES,
+  PRIVATE_ROUTES,
+  WALLET_ROUTE,
+  servedPath,
+} from "../scripts/siteRoutes.mjs";
 
 const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5840");
 assert(["127.0.0.1", "localhost", "[::1]"].includes(app.hostname));
@@ -27,27 +33,11 @@ const guides = [
   "/token/",
 ];
 const routes = [
-  "/",
-  "/privacy-policy/",
-  "/terms-of-service/",
-  "/session-lab/",
-  "/protocol/",
-  "/roadmap/",
-  "/explorer/",
-  "/explorer/mainnet/",
-  "/whitepaper/",
-  "/developers/",
-  "/security/",
-  "/self-hosting/",
-  "/about/",
-  "/changelog/",
-  "/token/",
-  "/wallet/",
-  "/wallet/help/",
-  "/blog/",
-  ...manifest.posts.map((post) => post.href + "/"),
-  "/rooms/",
-  "/r/",
+  ...new Set(
+    [...ROUTES, ...PRIVATE_ROUTES.map((route) => route.path), WALLET_ROUTE].map(
+      servedPath,
+    ),
+  ),
 ];
 const HEALTH = new Map([
   [
@@ -94,6 +84,30 @@ try {
         body: HEALTH.get(url.href),
       });
     }
+    if (
+      url.href === "https://signaling.p2party.com/rpc" &&
+      route.request().method() === "POST"
+    ) {
+      const request = route.request().postDataJSON();
+      const answer = ({ id, method }) => ({
+        jsonrpc: "2.0",
+        id,
+        result:
+          method === "eth_chainId"
+            ? "0x50325054"
+            : method === "demos_getHead"
+              ? {
+                  chainId:
+                    "0x09a0ffa8e6af6aeb11d26671c6c76648965d60509cc3b7a1a4b454b6ec73c760",
+                  height: "0x0",
+                }
+              : null,
+      });
+      return route.fulfill({
+        json: Array.isArray(request) ? request.map(answer) : answer(request),
+        headers: { "access-control-allow-origin": "*" },
+      });
+    }
     if (url.origin !== app.origin) {
       report.unexpectedRequests.push(url.origin + url.pathname);
       await route.abort();
@@ -126,7 +140,9 @@ try {
     });
     assert.equal(response.status(), 200, pathname);
     const scripts = await page
-      .locator("script:not([src]):not([type='application/ld+json'])")
+      .locator(
+        "script:not([src]):not([type='application/ld+json']):not([type='application/json']#p2party-route-chunks)",
+      )
       .allTextContents();
     assert(
       scripts.every((text) => !text.trim()),
