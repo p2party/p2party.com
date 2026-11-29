@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { builtSite, routeFile } from "./support/site";
 import { NOT_FOUND, ROUTES, WALLET_ROUTE } from "../scripts/siteRoutes.mjs";
 import { loaders, PAGE_MODULES, pagesForPath } from "../src/pages/registry";
+import { ROUTE_CHUNKS_ID } from "../src/lib/routePrefetch";
 
 import type { PageKey } from "../src/pages/registry";
 
@@ -221,4 +222,44 @@ describe("a cold room page asks for its scripts at once", () => {
       expect(atOnce + later.length).toBeLessThanOrEqual(budget);
     },
   );
+});
+
+describe("each prerendered page carries the chunk map links fetch ahead from", () => {
+  const chunks = viteManifest();
+  const statically = (key: string, seen = new Set<string>()): Set<string> => {
+    if (seen.has(key)) return seen;
+    seen.add(key);
+    for (const imported of chunks[key].imports ?? [])
+      statically(imported, seen);
+    return seen;
+  };
+  const entry = Object.keys(chunks).find((key) => chunks[key].isEntry) ?? "";
+  const entryFiles = new Set(
+    [...statically(entry)].map((key) => chunks[key].file),
+  );
+  const expected = Object.fromEntries(
+    (Object.keys(PAGE_MODULES) as PageKey[]).map((page) => [
+      page,
+      [...statically(PAGE_MODULES[page])]
+        .map((key) => chunks[key].file)
+        .filter((file) => !entryFiles.has(file))
+        .map((file) => `/${file}`)
+        .sort(),
+    ]),
+  );
+  const map = (html: string) => {
+    const found = new RegExp(
+      `<script type="application/json" id="${ROUTE_CHUNKS_ID}">([^<]*)</script>`,
+      "u",
+    ).exec(html);
+    return found === null ? null : (JSON.parse(found[1]) as unknown);
+  };
+
+  test.each([
+    ...ROUTES.filter((route) => route !== WALLET_ROUTE),
+    NOT_FOUND.render,
+  ])("%s: every page's chunks, from the build manifest", (route) => {
+    const path = route === NOT_FOUND.render ? NOT_FOUND.file : routeFile(route);
+    expect(map(site.read(path))).toEqual(expected);
+  });
 });

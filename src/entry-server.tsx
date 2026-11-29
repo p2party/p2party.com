@@ -8,6 +8,9 @@ import { PAGE_MODULES, pagesForPath, resolvePages } from "./pages/registry";
 export const routeModules = (url: string): string[] =>
   pagesForPath(url).map((page) => PAGE_MODULES[page]);
 
+/** Each page's source module, for the chunk map a page fetches ahead from. */
+export const pageModules = (): Record<string, string> => ({ ...PAGE_MODULES });
+
 /**
  * Render one route to complete, hydratable HTML.
  *

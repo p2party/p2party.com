@@ -12,6 +12,7 @@ import {
   ROUTE_PENDING,
 } from "./lib/prerenderedRoute";
 import { scrubLegacyRoomUiKeysAtStartup } from "./protocol/roomUiStorage";
+import { scheduleLikelyRoutes } from "./lib/routePrefetch";
 
 // Earlier builds named per-room UI flags in localStorage by the room
 // capability. Move them to the room's tag now, on every route and before
@@ -98,6 +99,7 @@ const boot = async () => {
     else root.render(app);
   }
   document.documentElement.removeAttribute(ROUTE_PENDING);
+  scheduleLikelyRoutes(window.location.pathname);
 };
 
 void boot();

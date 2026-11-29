@@ -79,7 +79,7 @@ globalThis.indexedDB ??= {
   databases: async () => [],
 };
 
-const { render, routeModules } = await import(
+const { render, routeModules, pageModules } = await import(
   pathToFileURL(resolve(directories.ssr, "entry-server.js")).href
 );
 
@@ -92,13 +92,8 @@ const entryChunk = Object.values(chunks).find((chunk) => chunk.isEntry);
 if (entryChunk === undefined)
   throw new Error("The build manifest names no entry chunk");
 
-/**
- * `<link rel="modulepreload">` for every chunk the route's own modules import
- * statically. Without them the browser learns of those chunks only once the
- * entry has downloaded and run, a round trip after it could have; with them
- * they download beside the entry. The entry itself already has its script tag.
- */
-const routePreloads = (route) => {
+/** A module's chunk and every chunk it imports statically, by file. */
+const staticChunks = (keys) => {
   const files = new Set();
   const visit = (key) => {
     const chunk = chunks[key];
@@ -108,12 +103,44 @@ const routePreloads = (route) => {
     files.add(chunk.file);
     for (const imported of chunk.imports ?? []) visit(imported);
   };
-  for (const module of routeModules(route)) visit(module);
-  files.delete(entryChunk.file);
-  return [...files]
-    .sort()
-    .map((file) => `<link rel="modulepreload" crossorigin href="/${file}">`);
+  keys.forEach(visit);
+  return files;
 };
+const entryChunks = staticChunks([
+  Object.keys(chunks).find((key) => chunks[key].isEntry),
+]);
+
+/**
+ * Each page's chunks beyond the entry's, for src/lib/routePrefetch.ts to fetch
+ * when a link to the page is pointed at or the page is a likely next one. The
+ * same on every page, in an inert JSON element: no script runs from it, and it
+ * names exactly this build's files.
+ */
+const routeChunkMap = Object.fromEntries(
+  Object.entries(pageModules()).map(([page, module]) => [
+    page,
+    [...staticChunks([module])]
+      .filter((file) => !entryChunks.has(file))
+      .sort()
+      .map((file) => `/${file}`),
+  ]),
+);
+const ROUTE_CHUNKS_ID = "p2party-route-chunks";
+const routeChunkScript = `<script type="application/json" id="${ROUTE_CHUNKS_ID}">${JSON.stringify(routeChunkMap).replace(/</gu, "\\u003c")}</script>`;
+
+/**
+ * `<link rel="modulepreload">` for every chunk the route's own modules import
+ * statically. Without them the browser learns of those chunks only once the
+ * entry has downloaded and run, a round trip after it could have; with them
+ * they download beside the entry. The entry itself already has its script tag.
+ */
+const routePreloads = (route) => [
+  ...[...staticChunks(routeModules(route))]
+    .filter((file) => file !== entryChunk.file)
+    .sort()
+    .map((file) => `<link rel="modulepreload" crossorigin href="/${file}">`),
+  routeChunkScript,
+];
 
 // Vite's own index.html: correct script and stylesheet tags, empty #root.
 const shellHtml = await readFile(join(DIST, "index.html"), "utf8");

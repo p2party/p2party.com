@@ -2,6 +2,7 @@ import * as Headless from "@headlessui/react";
 import React, { forwardRef } from "react";
 import { Link as RouterLink } from "react-router";
 import { walletDocumentHref } from "../lib/walletRestore";
+import { linkPath, prefetchRoute } from "../lib/routePrefetch";
 
 /**
  * Catalyst ships this as a plain `<a>` with a TODO to wire it to the router.
@@ -44,9 +45,32 @@ export const Link = forwardRef(function Link(
     );
   }
 
+  // Pointing at, focusing or touching the link fetches its route's code, so
+  // the click finds it already here.
+  const intent = () => {
+    const path = linkPath(href);
+    if (path !== null) prefetchRoute(path);
+  };
+
   return (
     <Headless.DataInteractive>
-      <RouterLink {...rest} to={href} ref={ref} />
+      <RouterLink
+        {...rest}
+        onPointerEnter={(event) => {
+          intent();
+          rest.onPointerEnter?.(event);
+        }}
+        onFocus={(event) => {
+          intent();
+          rest.onFocus?.(event);
+        }}
+        onTouchStart={(event) => {
+          intent();
+          rest.onTouchStart?.(event);
+        }}
+        to={href}
+        ref={ref}
+      />
     </Headless.DataInteractive>
   );
 });
