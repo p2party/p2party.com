@@ -1,20 +1,16 @@
 "use client";
 
-import { useState, lazy, Suspense, useEffect } from "react";
+import { useState, useEffect } from "react";
 
 import { useLocation, useNavigate } from "react-router";
 import { Button } from "../components/button";
 import { useRoom } from "../hooks/useRoom";
+import CatAvatar from "../components/avatars/cat";
+import RoomListItem from "../components/RoomItem";
+import RoomSetupAlert from "../components/RoomSetupAlert";
+import RestoreIdentityAlert from "../components/alerts/RestoreIdentityAlert";
 
 import type { UniqueRoom } from "p2party";
-
-const CatAvatar = lazy(() => import("../components/avatars/cat"));
-const RoomListItem = lazy(() => import("../components/RoomItem"));
-const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
-
-const RestoreIdentityAlert = lazy(
-  () => import("../components/alerts/RestoreIdentityAlert"),
-);
 
 const RoomsPage = () => {
   const location = useLocation();
@@ -57,9 +53,7 @@ const RoomsPage = () => {
   return (
     <div className='relative flex min-h-0 flex-1 flex-col overflow-y-auto scroll-smooth'>
       <div className='pointer-events-none fixed inset-0 z-0 flex items-center justify-center lg:ml-64'>
-        <Suspense fallback={null}>
-          <CatAvatar className='w-full max-w-3xl opacity-[0.12] md:w-4/5 lg:w-3/4 dark:opacity-[0.20]' />
-        </Suspense>
+        <CatAvatar className='w-full max-w-3xl opacity-[0.12] md:w-4/5 lg:w-3/4 dark:opacity-[0.20]' />
       </div>
 
       <div className='relative z-10 mx-auto w-full max-w-3xl px-5 pb-28 sm:px-8'>
@@ -106,14 +100,7 @@ const RoomsPage = () => {
         {rooms !== null && rooms.length > 0 && (
           <ul className='space-y-2'>
             {rooms.map((room) => (
-              <Suspense
-                key={room.roomId}
-                fallback={
-                  <li className='h-[4.5rem] border-2 border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900' />
-                }
-              >
-                <RoomListItem {...room} />
-              </Suspense>
+              <RoomListItem key={room.roomId} {...room} />
             ))}
           </ul>
         )}
@@ -133,23 +120,19 @@ const RoomsPage = () => {
         </div>
       )}
 
-      <Suspense fallback={null}>
-        <RoomSetupAlert isOpen={roomSetupOpen} setIsOpen={setRoomSetupOpen} />
-      </Suspense>
+      <RoomSetupAlert isOpen={roomSetupOpen} setIsOpen={setRoomSetupOpen} />
       {location.hash === "#restore-room-identity" &&
         identityBackupIsAvailable() && (
-          <Suspense>
-            <RestoreIdentityAlert
-              isOpen
-              setIsOpen={(open) => {
-                if (!open)
-                  void navigate(
-                    { pathname: location.pathname, search: location.search },
-                    { replace: true },
-                  );
-              }}
-            />
-          </Suspense>
+          <RestoreIdentityAlert
+            isOpen
+            setIsOpen={(open) => {
+              if (!open)
+                void navigate(
+                  { pathname: location.pathname, search: location.search },
+                  { replace: true },
+                );
+            }}
+          />
         )}
     </div>
   );

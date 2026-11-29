@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "../button";
 import { Link } from "../link";
@@ -6,8 +6,7 @@ import {
   inviteProblemWords,
   type InviteProblem,
 } from "../../lib/inviteProblems";
-
-const RoomSetupAlert = lazy(() => import("../RoomSetupAlert"));
+import RoomSetupAlert from "../RoomSetupAlert";
 
 /**
  * A room address that cannot be opened: what is wrong in a fixed sentence,
@@ -57,9 +56,7 @@ const InvitationProblem = ({ problem }: { problem: InviteProblem }) => {
           <p className='mt-1'>{words.detail}</p>
         </details>
       </section>
-      <Suspense>
-        <RoomSetupAlert isOpen={roomSetupOpen} setIsOpen={setRoomSetupOpen} />
-      </Suspense>
+      <RoomSetupAlert isOpen={roomSetupOpen} setIsOpen={setRoomSetupOpen} />
     </div>
   );
 };

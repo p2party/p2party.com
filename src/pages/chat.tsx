@@ -7,8 +7,6 @@ import {
   useRef,
   useCallback,
   useMemo,
-  lazy,
-  Suspense,
 } from "react";
 
 import { useRoom } from "../hooks/useRoom";
@@ -43,11 +41,13 @@ import RoomStatusBar from "../components/room/RoomStatusBar";
 // still loading then would leave the status area blank.
 import ServerUnreachable from "../components/room/ServerUnreachable";
 
-const CatAvatar = lazy(() => import("../components/avatars/cat"));
-const MessageItem = lazy(() => import("../components/MessageItem"));
-const MessageInput = lazy(() => import("../components/MessageInput"));
-const InvitePanel = lazy(() => import("../components/room/InvitePanel"));
-const NotJoined = lazy(() => import("../components/room/NotJoined"));
+// Not lazy either: each is small, and as separate chunks they arrived in two
+// more round trips after the room had hydrated.
+import CatAvatar from "../components/avatars/cat";
+import MessageItem from "../components/MessageItem";
+import MessageInput from "../components/MessageInput";
+import InvitePanel from "../components/room/InvitePanel";
+import NotJoined from "../components/room/NotJoined";
 
 const deliveryResultFrom = (error: unknown): SendMessageResult | undefined => {
   if (!error || typeof error !== "object" || !("result" in error))
@@ -490,15 +490,13 @@ const ChatPage = () => {
       className='relative flex min-h-0 flex-1 flex-col overflow-hidden lg:my-2'
     >
       <div className='pointer-events-none absolute inset-0 z-0 flex items-center justify-center'>
-        <Suspense>
-          <CatAvatar
-            className={`w-full max-w-3xl transition-opacity duration-500 md:w-4/5 lg:w-3/4 ${
-              messages.length > 0
-                ? "opacity-[0.09] dark:opacity-[0.14]"
-                : "opacity-[0.16] dark:opacity-[0.26]"
-            }`}
-          />
-        </Suspense>
+        <CatAvatar
+          className={`w-full max-w-3xl transition-opacity duration-500 md:w-4/5 lg:w-3/4 ${
+            messages.length > 0
+              ? "opacity-[0.09] dark:opacity-[0.14]"
+              : "opacity-[0.16] dark:opacity-[0.26]"
+          }`}
+        />
       </div>
 
       {isDragging && (
@@ -580,11 +578,7 @@ const ChatPage = () => {
           />
         </div>
 
-        {notJoined && (
-          <Suspense>
-            <NotJoined onJoin={join} />
-          </Suspense>
-        )}
+        {notJoined && <NotJoined onJoin={join} />}
 
         {/* Outside the status area above, whose height is capped: the notice
             and its buttons must show whole on a phone. */}
@@ -600,13 +594,11 @@ const ChatPage = () => {
 
         {inviteUrl.length > 0 && (
           <div className='max-h-[75%] min-h-0 shrink-0 overflow-y-auto overscroll-contain'>
-            <Suspense>
-              <InvitePanel
-                inviteUrl={inviteUrl}
-                pinRequired={roomPolicy.authMode === "pin"}
-                canShare={typeof navigator.share === "function"}
-              />
-            </Suspense>
+            <InvitePanel
+              inviteUrl={inviteUrl}
+              pinRequired={roomPolicy.authMode === "pin"}
+              canShare={typeof navigator.share === "function"}
+            />
           </div>
         )}
 
@@ -648,25 +640,22 @@ const ChatPage = () => {
         >
           <div ref={messageContentRef} className='flow-root'>
             {selectedMessages.map((message) => (
-              <Suspense key={`${message.sha512Hex}-${message.timestamp}`}>
-                <MessageItem
-                  message={message}
-                  roomId={roomId}
-                  transfer={
-                    message.transferId === undefined
-                      ? undefined
-                      : transfersByMessage.get(message.transferId)
-                  }
-                  onCancelTransfer={cancelTransfer}
-                />
-              </Suspense>
+              <MessageItem
+                key={`${message.sha512Hex}-${message.timestamp}`}
+                message={message}
+                roomId={roomId}
+                transfer={
+                  message.transferId === undefined
+                    ? undefined
+                    : transfersByMessage.get(message.transferId)
+                }
+                onCancelTransfer={cancelTransfer}
+              />
             ))}
           </div>
         </div>
 
-        <Suspense>
-          <MessageInput handleFiles={handleFiles} onSend={startTransfer} />
-        </Suspense>
+        <MessageInput handleFiles={handleFiles} onSend={startTransfer} />
       </div>
     </div>
   );

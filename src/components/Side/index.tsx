@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 
 import {
   ArchiveBoxXMarkIcon,
@@ -22,15 +22,14 @@ import RestoreIdentityAlert from "../alerts/RestoreIdentityAlert";
 import AddressBookAlert from "../alerts/AddressBookAlert";
 import BlacklistAlert from "../alerts/BlacklistAlert";
 import QRCodeAlert from "../alerts/QRCodeAlert";
+import SignalingDropdown from "./SignalingDropdown";
+import PeerDropdown from "./PeerDropdown";
+import IdentityDropdown from "./IdentityDropdown";
+import DeleteDropdown from "./DeleteDropdown";
 
 import { useRoom } from "../../hooks/useRoom";
 import { absoluteRoomInviteUrl } from "../../protocol/roomAccess";
 import p2party from "../../protocol/sdk";
-
-const SignalingDropdown = lazy(() => import("./SignalingDropdown"));
-const PeerDropdown = lazy(() => import("./PeerDropdown"));
-const IdentityDropdown = lazy(() => import("./IdentityDropdown"));
-const DeleteDropdown = lazy(() => import("./DeleteDropdown"));
 
 export interface SideBarProps {
   roomUrl: string;
@@ -57,11 +56,7 @@ const SideBar = () => {
       {/* The logo that goes home and the account menu are in the site's
           header above this, as on every other page. */}
       <SidebarBody>
-        {roomUrl && (
-          <Suspense>
-            <PeerDropdown />
-          </Suspense>
-        )}
+        {roomUrl && <PeerDropdown />}
 
         {/* The room id and peer id used to sit here as two unlabelled icons
             with a dash, which told the user nothing. Both are shown, labelled,
@@ -138,12 +133,10 @@ const SideBar = () => {
             on the row that opened it and reopen what it had just closed. */}
         {canBackUpIdentity && (
           <>
-            <Suspense>
-              <IdentityDropdown
-                setShowIdentityBackup={setShowIdentityBackup}
-                setShowIdentityRestore={setShowIdentityRestore}
-              />
-            </Suspense>
+            <IdentityDropdown
+              setShowIdentityBackup={setShowIdentityBackup}
+              setShowIdentityRestore={setShowIdentityRestore}
+            />
             <IdentityBackupAlert
               // Remounting on every open and close is what drops the recovery
               // phrase from memory even when something other than the dialog's
@@ -162,9 +155,7 @@ const SideBar = () => {
           </>
         )}
 
-        <Suspense>
-          <DeleteDropdown />
-        </Suspense>
+        <DeleteDropdown />
 
         <SidebarSpacer />
 

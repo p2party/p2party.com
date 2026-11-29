@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense } from "react";
+import { useState } from "react";
 import {
   ChartBarSquareIcon,
   Cog8ToothIcon,
@@ -7,29 +7,22 @@ import {
 
 import { Navbar, NavbarItem, NavbarSection, NavbarSpacer } from "../navbar";
 
-import Spinner from "../custom/spinner";
 import CoverStatusPill from "../custom/CoverStatusPill";
+import SettingsAlert from "../alerts/SettingsAlert";
+import QRCodeAlert from "../alerts/QRCodeAlert";
+import AddressBookAlert from "../alerts/AddressBookAlert";
+import BlacklistAlert from "../alerts/BlacklistAlert";
+import DiagnosticsAlert from "../alerts/DiagnosticsAlert";
+import IdentityBackupAlert from "../alerts/IdentityBackupAlert";
+import RestoreIdentityAlert from "../alerts/RestoreIdentityAlert";
+import RoomSetupAlert from "../RoomSetupAlert";
+import PeerDropdown from "./PeerDropdown";
+import Share from "./ShareDropdown";
+import IdentityDropdown from "./IdentityDropdown";
+import DeleteDropdown from "./DeleteDropdown";
 
 import { useRoom } from "../../hooks/useRoom";
 import { absoluteRoomInviteUrl } from "../../protocol/roomAccess";
-
-const SettingsAlert = lazy(() => import("../alerts/SettingsAlert"));
-const QRCodeAlert = lazy(() => import("../alerts/QRCodeAlert"));
-const AddressBookAlert = lazy(() => import("../alerts/AddressBookAlert"));
-const BlacklistAlert = lazy(() => import("../alerts/BlacklistAlert"));
-const DiagnosticsAlert = lazy(() => import("../alerts/DiagnosticsAlert"));
-const IdentityBackupAlert = lazy(() => import("../alerts/IdentityBackupAlert"));
-const RestoreIdentityAlert = lazy(
-  () => import("../alerts/RestoreIdentityAlert"),
-);
-
-// const SignalingDropdown = lazy(() => import("./SignalingDropdown"));
-const PeerDropdown = lazy(() => import("./PeerDropdown"));
-// const MessagesDropdown = lazy(() => import("./MessagesDropdown"));
-const Share = lazy(() => import("./ShareDropdown"));
-const IdentityDropdown = lazy(() => import("./IdentityDropdown"));
-const DeleteDropdown = lazy(() => import("./DeleteDropdown"));
-const RoomSetupAlert = lazy(() => import("../RoomSetupAlert"));
 
 export interface NavBarProps {
   roomUrl: string;
@@ -78,34 +71,26 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
         {roomUrl.length > 0 && (
           <>
             <CoverStatusPill />
-            <Suspense fallback={<Spinner />}>
-              <PeerDropdown
-                setAddressBookIsOpen={setShowAddressBook}
-                setBlacklistIsOpen={setShowBlacklist}
-              />
-              <AddressBookAlert
-                isOpen={showAddressBook}
-                setIsOpen={setShowAddressBook}
-              />
-              <BlacklistAlert
-                isOpen={showBlacklist}
-                setIsOpen={setShowBlacklist}
-              />
-            </Suspense>
+            <PeerDropdown
+              setAddressBookIsOpen={setShowAddressBook}
+              setBlacklistIsOpen={setShowBlacklist}
+            />
+            <AddressBookAlert
+              isOpen={showAddressBook}
+              setIsOpen={setShowAddressBook}
+            />
+            <BlacklistAlert
+              isOpen={showBlacklist}
+              setIsOpen={setShowBlacklist}
+            />
 
-            {/* <Suspense fallback={<Spinner />}>
-          <MessagesDropdown />
-        </Suspense> */}
-
-            <Suspense fallback={<Spinner />}>
-              <Share inviteUrl={inviteUrl} setShowQRCode={setShowQRCode} />
-              <QRCodeAlert
-                inviteUrl={inviteUrl}
-                roomPolicy={roomPolicy}
-                isOpen={showQRCode}
-                setIsOpen={setShowQRCode}
-              />
-            </Suspense>
+            <Share inviteUrl={inviteUrl} setShowQRCode={setShowQRCode} />
+            <QRCodeAlert
+              inviteUrl={inviteUrl}
+              roomPolicy={roomPolicy}
+              isOpen={showQRCode}
+              setIsOpen={setShowQRCode}
+            />
           </>
         )}
 
@@ -116,12 +101,10 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
             onClick={() => setShowDiagnostics(true)}
           >
             <ChartBarSquareIcon />
-            <Suspense fallback={<Spinner />}>
-              <DiagnosticsAlert
-                isOpen={showDiagnostics}
-                setIsOpen={setShowDiagnostics}
-              />
-            </Suspense>
+            <DiagnosticsAlert
+              isOpen={showDiagnostics}
+              setIsOpen={setShowDiagnostics}
+            />
           </NavbarItem>
         )}
 
@@ -131,9 +114,7 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
           onClick={() => setShowSettings(true)}
         >
           <Cog8ToothIcon />
-          <Suspense fallback={<Spinner />}>
-            <SettingsAlert isOpen={showSettings} setIsOpen={setShowSettings} />
-          </Suspense>
+          <SettingsAlert isOpen={showSettings} setIsOpen={setShowSettings} />
         </NavbarItem>
 
         {/* The same menu the sidebar carries, worded the same. This bar is the
@@ -143,44 +124,34 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
             destruction, and the item that hands a lost identity back does not
             belong one tap away from the item that destroys it.
 
-            The dialogs are mounted out here, in a boundary of their own: a
-            Headless UI menu unmounts its panel as it closes and would take an
-            open dialog with it, and sharing the menu's boundary would swap the
-            button for a spinner while their chunks load. */}
+            The dialogs are mounted out here: a Headless UI menu unmounts its
+            panel as it closes and would take an open dialog with it. */}
         {canBackUpIdentity && (
           <>
-            <Suspense fallback={<Spinner />}>
-              <IdentityDropdown
-                setShowIdentityBackup={setShowIdentityBackup}
-                setShowIdentityRestore={setShowIdentityRestore}
-              />
-            </Suspense>
-            <Suspense>
-              <IdentityBackupAlert
-                // Remounting on every open and close is what drops the
-                // recovery phrase from memory even when something other than
-                // the dialog's own buttons closes it.
-                key={`backup-${String(showIdentityBackup)}`}
-                isOpen={showIdentityBackup}
-                setIsOpen={setShowIdentityBackup}
-              />
-              <RestoreIdentityAlert
-                // Same reason as above: the phrase typed in here must not
-                // outlive the panel, whoever closed it.
-                key={`restore-${String(showIdentityRestore)}`}
-                isOpen={showIdentityRestore}
-                setIsOpen={setShowIdentityRestore}
-              />
-            </Suspense>
+            <IdentityDropdown
+              setShowIdentityBackup={setShowIdentityBackup}
+              setShowIdentityRestore={setShowIdentityRestore}
+            />
+            <IdentityBackupAlert
+              // Remounting on every open and close is what drops the recovery
+              // phrase from memory even when something other than the
+              // dialog's own buttons closes it.
+              key={`backup-${String(showIdentityBackup)}`}
+              isOpen={showIdentityBackup}
+              setIsOpen={setShowIdentityBackup}
+            />
+            <RestoreIdentityAlert
+              // Same reason as above: the phrase typed in here must not
+              // outlive the panel, whoever closed it.
+              key={`restore-${String(showIdentityRestore)}`}
+              isOpen={showIdentityRestore}
+              setIsOpen={setShowIdentityRestore}
+            />
           </>
         )}
 
-        <Suspense fallback={<Spinner />}>
-          <DeleteDropdown />
-        </Suspense>
-        <Suspense>
-          <RoomSetupAlert isOpen={showRoomSetup} setIsOpen={setShowRoomSetup} />
-        </Suspense>
+        <DeleteDropdown />
+        <RoomSetupAlert isOpen={showRoomSetup} setIsOpen={setShowRoomSetup} />
       </NavbarSection>
     </Navbar>
   );

@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useSyncExternalStore,
-  FC,
-  lazy,
-  Suspense,
-} from "react";
+import { useEffect, useRef, useSyncExternalStore, FC } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 
 import { localNetwork } from "../../protocol/localNetwork";
@@ -31,8 +24,11 @@ import type { PropsWithChildren } from "react";
 import NavBar from "../Nav";
 import SideBar from "../Side";
 import { SiteHeader } from "../SiteHeader";
-const ConnectAlert = lazy(() => import("../alerts/ConnectAlert"));
-const InvitationProblem = lazy(() => import("../room/InvitationProblem"));
+// The join dialog and the invitation problem are small and decide what an
+// invitation opens on, so they come with the layout rather than a round trip
+// after it.
+import ConnectAlert from "../alerts/ConnectAlert";
+import InvitationProblem from "../room/InvitationProblem";
 
 const ChatLayout: FC<PropsWithChildren> = () => {
   const path = useLocation().pathname.replace(/\/+$/, "");
@@ -181,9 +177,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
         </aside>
       )}
       {roomInviteProblem ? (
-        <Suspense>
-          <InvitationProblem problem={roomInviteProblem} />
-        </Suspense>
+        <InvitationProblem problem={roomInviteProblem} />
       ) : (
         <Outlet />
       )}

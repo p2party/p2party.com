@@ -155,3 +155,70 @@ describe("each prerendered page preloads its own route's chunks", () => {
     );
   });
 });
+
+describe("a cold room page asks for its scripts at once", () => {
+  const chunks = viteManifest();
+  const entry = Object.keys(chunks).find((key) => chunks[key].isEntry);
+  const pageModules = new Set(Object.values(PAGE_MODULES));
+
+  const statically = (keys: string[]) => {
+    const seen = new Set<string>();
+    const visit = (key: string) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      for (const imported of chunks[key].imports ?? []) visit(imported);
+    };
+    keys.forEach(visit);
+    return seen;
+  };
+
+  /**
+   * Every script a cold visit to the route can request before anyone clicks:
+   * the entry and what it imports, the route's own chunks, and whatever those
+   * chunks import lazily (a lazy component rendered on the page is a request
+   * that starts only after its parent has run, one more round trip each). The
+   * entry's own lazy imports are the other routes, not this one's.
+   */
+  const scripts = (route: string) => {
+    const atOnce = statically([entry ?? "", ...routeModulesOf(route)]);
+    const later = new Set<string>();
+    let frontier = [...atOnce].filter((key) => key !== entry);
+    while (frontier.length > 0) {
+      const next: string[] = [];
+      for (const key of frontier)
+        for (const lazy of chunks[key].dynamicImports ?? [])
+          if (!pageModules.has(lazy))
+            for (const reached of statically([lazy]))
+              if (!atOnce.has(reached) && !later.has(reached)) {
+                later.add(reached);
+                next.push(reached);
+              }
+      frontier = next;
+    }
+    return {
+      atOnce: atOnce.size,
+      later: [...later].map((key) => chunks[key].file),
+    };
+  };
+
+  const routeModulesOf = (route: string) =>
+    pagesForPath(route).map((page) => PAGE_MODULES[page]);
+
+  // Measured when the room components became static imports: /rooms 20
+  // scripts at once and /r 21, then two Capacitor plugins' web code (55 and
+  // 59 scripts before, 30 and 32 of them lazy). Two of headroom.
+  const SCRIPT_BUDGET = { "/rooms": 24, "/r": 25 };
+
+  test.each(Object.entries(SCRIPT_BUDGET))(
+    "%s: at most %d",
+    (route, budget) => {
+      const { atOnce, later } = scripts(route);
+      expect({ route, scripts: atOnce + later.length, later }).toEqual({
+        route,
+        scripts: expect.any(Number) as number,
+        later,
+      });
+      expect(atOnce + later.length).toBeLessThanOrEqual(budget);
+    },
+  );
+});
