@@ -208,6 +208,53 @@ describe("internal URLs are the ones the host serves directly", () => {
     expect(value(found.get("og:url")![0])).toBe(ORIGIN + served(route));
   });
 
+  // Every address on this site that any built file names, page or not: the
+  // JSON-LD a post describes itself with, the manifest, the robots file and
+  // every script. The one exception is the invitation link, /r#…: the iOS and
+  // Android app-link files match that path exactly, so the host's redirect to
+  // /r/ is removed at the edge rather than by changing every invitation.
+  test("every address any built file names is served without a redirect", () => {
+    const textFiles = (directory: string): string[] =>
+      readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(directory, entry.name);
+        if (entry.isDirectory())
+          return entry.name === ".vite" ? [] : textFiles(path);
+        return /\.(?:html|xml|txt|json|webmanifest|m?js)$/u.test(entry.name)
+          ? [path]
+          : [];
+      });
+    const found: string[] = [];
+    for (const path of textFiles(site.dist))
+      for (const [address] of readFileSync(path, "utf8").matchAll(
+        /https:\/\/p2party\.com\/[^\s"'`<>)\\]*/gu,
+      )) {
+        const url = new URL(address);
+        if (url.pathname === "/r" && url.hash.startsWith("#")) continue;
+        if (
+          ROUTE_SET.has(routeOf(url.pathname)) &&
+          url.pathname !== served(routeOf(url.pathname))
+        )
+          found.push(`${relative(site.dist, path)}: ${address}`);
+      }
+    expect(found).toEqual([]);
+  });
+
+  test("a post's structured data names its served URL", () => {
+    for (const route of PAGES.filter((page) => page.startsWith("/blog/"))) {
+      const data = [
+        ...site
+          .read(routeFile(route))
+          .matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/gu),
+      ].map(([, json]) => JSON.parse(json) as Record<string, unknown>);
+      const post = data.find((entry) => entry["@type"] === "BlogPosting");
+      expect({ route, url: post?.url, page: post?.mainEntityOfPage }).toEqual({
+        route,
+        url: ORIGIN + served(route),
+        page: ORIGIN + served(route),
+      });
+    }
+  });
+
   test("every sitemap entry is a served URL", () => {
     const locations = [
       ...site.read("sitemap.xml").matchAll(/<loc>([^<]*)<\/loc>/gu),
