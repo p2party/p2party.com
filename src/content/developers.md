@@ -38,6 +38,10 @@ Our automated check opens this exact file in two separate headless Chromium brow
 - API reference: the SDK has no separate reference document yet. Each function is documented where it is declared, starting from [src/index.ts](https://github.com/p2party/p2party-js/blob/master/src/index.ts). The cryptography-only API, without WebRTC or browser storage, is described in the [store-free session API](https://github.com/p2party/p2party-js/blob/master/docs/session-api.md).
 - [Security boundary](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md): what the protocol protects, what observers still learn, and what is not yet a guarantee.
 
+## Check a ledger v2 payment locally
+
+The Linux x86-64 worker preview and the server's `ledger:v2:verify` command let you reproduce a signed payment offline. Download the worker, verify its archive and executable checksums, then supply the trusted rules digest and a public move fixture. The example returns the same move and output IDs as the reference implementation. Public wallets continue to use Testnet 1. [Linux preview and checksums](https://github.com/p2party/libdemos/releases/tag/ledger-worker-v2-preview.1) · [Command and example input](https://github.com/p2party/p2party-server/tree/45ea17132a38f01a73840388c4265e08f0d62caf/src/ledger/v2)
+
 ## Versions
 
 The SDK, the messages between browsers and the signaling service each have their own version number. Two browsers talk only if they use the same message protocol, and a browser joins a room only through a server that speaks its signaling protocol. Neither side negotiates or falls back to an older version. This site runs SDK {{sdk.version}} with signaling server {{signaling.server}}.

@@ -2,12 +2,12 @@
   "protocol": {
     "title": "Protocol",
     "description": "How a room connects, how peers encrypt and recover messages, and how the signaling host validates native testnet transfers.",
-    "updated": "2026-11-29"
+    "updated": "2026-11-30"
   },
   "roadmap": {
     "title": "Roadmap",
     "description": "What you can use today, what the local timing and ledger tests measured, and what it will take to run an independently verified testnet.",
-    "updated": "2026-11-29"
+    "updated": "2026-11-30"
   },
   "whitepaper": {
     "title": "P2PARTY whitepaper",
@@ -17,7 +17,7 @@
   "developers": {
     "title": "Developers",
     "description": "Install the p2party SDK from its release archive or the CDN, run a two-browser example, and see which versions work together.",
-    "updated": "2026-11-29"
+    "updated": "2026-11-30"
   },
   "security": {
     "title": "Security",
@@ -45,7 +45,7 @@
   "changelog": {
     "title": "Changelog",
     "description": "What changed in each release of the p2party website, SDK and signaling server, newest first, with a line that checks from your browser whether the public services answer.",
-    "updated": "2026-11-29"
+    "updated": "2026-11-30"
   },
   "token": {
     "title": "P2PARTY on Testnet 1",

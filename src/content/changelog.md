@@ -6,6 +6,8 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## 30 November 2026
 
+Testnet 1 will upgrade in place at **height 4**. The three earlier receipts remain part of its history. Owners will be able to move their existing units into v2 by signing an ownership proof in their wallet. No holder action is required during the announcement. [Upgrade announcement](/protocol/#testnet-1-upgrade-at-height-4)
+
 The development server can now tell a wallet whether a v2 move is invalid or whether the machine failed to verify it. Two local workers checked all 259 reference cases. A new section of the field note explains retries, the identifiers a wallet can compare and how the two signature families store keys. The public wallet and explorer still show Testnet 1. [Read about the validator](/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment) · [Roadmap](/roadmap/)
 
 Developers on Linux x86-64 can download the native worker with its build record, executable checksum and rules digest. The preview passed the release build, sanitizers and 20,000 fuzz inputs in Linux CI. [Native worker preview 1](https://github.com/p2party/libdemos/releases/tag/ledger-worker-v2-preview.1) · [Build and test results](https://github.com/p2party/libdemos/actions/runs/46317949057)

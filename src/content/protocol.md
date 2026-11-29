@@ -28,6 +28,12 @@ Signaling server 0.2.3 introduced the read-only genesis check. Before replaying 
 
 The first grant at height 1 and the transfers at heights 2 and 3 let you follow the same unit. An ethers client spent it with ML-DSA-65, and a viem client spent the resulting output with SLH-DSA-SHA2-192s. The adapters support native balances and transfers. Smart-contract execution is outside the current testnet. [Browse Testnet 1](/explorer/testnet/) · [Check the public receipts](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md#verify-the-first-public-transfers) · [Validator health](https://signaling.p2party.com/rpc/health) · [Native verifier source](https://github.com/p2party/libdemos)
 
+## Testnet 1 upgrade at height 4
+
+The announced boundary for the in-place v2 upgrade is **height 4**, the next height after the three existing receipts. The chain ID, genesis and first three receipts stay verifiable. Each existing unit keeps its weight and remains available to its owner. After activation, moving a legacy unit into v2 requires its owner's post-quantum signature. An address, public commitment or balance lookup is insufficient. The new commitment belongs to that same key and receive nonce. The upgrade does not allocate additional units.
+
+Keep your encrypted wallet backup and its separate recovery code. The intended wallet flow verifies the public ledger and produces the ownership proof on your own device. Activation is pending until the validator and wallet pass the migration checks. [Testnet explorer](/explorer/testnet/) · [Wallet](/wallet/)
+
 ## The commitment tree
 
 Figure 1 in D. Karoukis’s 2023 paper follows a single voting unit through three owners. The interactive tree uses the figure’s labels for the previous root. In the same paper, equation (1) explicitly hashes the previous identifier before combining it with the new owner branch. [Play the commitment tree](#walkthrough-commitments) · [D. Karoukis, _Publicly verifiable delegative democracy with secret voting power_, arXiv:2302.14421v2, §3, Definition 3.3 and Figure 1, pp. 6–7 (2023)](https://arxiv.org/pdf/2302.14421v2#page=7)
