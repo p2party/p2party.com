@@ -3,6 +3,11 @@ import {
   readHandle,
   signTransfer,
   transferIds,
+  receiveOwnerV2,
+  signOwnershipClaim,
+  signPaymentV2,
+  ledgerTransferIds,
+  testnet1Upgrade,
 } from "@p2party/ledger-client";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import {
@@ -43,6 +48,7 @@ export async function restoreWallet(archive, code, progress) {
         records.set(owner.commitment, {
           signer,
           nonce,
+          upgraded: Object.freeze(receiveOwnerV2(CHAIN, signer, nonce)),
           descriptor: Object.freeze({
             ...owner,
             readHandle: readHandle(owner),
@@ -113,8 +119,13 @@ function openedWallet(records, walletId, revision, base) {
   const accounts = Object.freeze(
     [...records.values()].map(({ descriptor }) => descriptor),
   );
+  const allOwners = Object.freeze(
+    [...records.values()].flatMap((r) => [r.descriptor, r.upgraded]),
+  );
   function entry(commitment) {
-    const value = records.get(commitment);
+    const value =
+      records.get(commitment) ??
+      [...records.values()].find((r) => r.upgraded.commitment === commitment);
     if (!value)
       throw new WalletError(
         "Open the wallet and choose one of its receive requests.",
@@ -142,22 +153,42 @@ function openedWallet(records, walletId, revision, base) {
   function reviewTransfer(request) {
     if (records.size === 0)
       throw new WalletError("Open your wallet to review a transfer.");
-    return reviewPayment(request, accounts);
+    if (request.version === 2 && BigInt(request.input.createdHeight) < 4n)
+      throw new WalletError("Upgrade this unit before sending it.");
+    if (
+      request.version !== 2 &&
+      BigInt(request.input.createdHeight) >= 4n &&
+      entry(request.input.commitment).upgraded.commitment ===
+        request.input.commitment
+    )
+      throw new WalletError(
+        "Use a version 2 receive request from the recipient.",
+      );
+    const { version, ...proposal } = request;
+    if (version !== undefined && version !== 2)
+      throw new WalletError("Unknown payment format.");
+    return reviewPayment(proposal, allOwners);
   }
   return Object.freeze({
     accounts,
+    owners: allOwners,
+    upgradedOwner(commitment) {
+      return entry(commitment).upgraded;
+    },
     revision,
     walletId,
     reviewTransfer,
     prepareReceive,
-    paymentRequest(commitment) {
+    paymentRequest(commitment, version = 1) {
+      if (version === 2)
+        return serializePaymentRequest(entry(commitment).upgraded, 2);
       const { suite } = entry(commitment).descriptor;
       return serializePaymentRequest({ suite, commitment });
     },
     balance(snapshot) {
       if (records.size === 0)
         throw new WalletError("Open your wallet to check its balance.");
-      const report = reportedBalance(snapshot, accounts);
+      const report = reportedBalance(snapshot, allOwners);
       return { ...report, fingerprint: snapshotFingerprint(snapshot) };
     },
     async prove(commitment) {
@@ -184,14 +215,66 @@ function openedWallet(records, walletId, revision, base) {
         1n,
       );
     },
-    async signPayment(request) {
+    async signPayment(request, headHeight) {
       reviewTransfer(request);
+      if (request.version === 2) {
+        const { signer, nonce } = entry(request.input.commitment);
+        const created = BigInt(request.input.createdHeight),
+          expiry = BigInt(request.expiryHeight);
+        const next =
+          headHeight === undefined
+            ? expiry > created + 86401n
+              ? expiry - 86400n
+              : created + 1n
+            : BigInt(headHeight) + 1n;
+        const wire = await signPaymentV2(
+          testnet1Upgrade,
+          request.input,
+          request.recipient,
+          next,
+          expiry,
+          signer,
+          nonce,
+        );
+        const {
+          id: moveId,
+          inputId,
+          outputId,
+        } = ledgerTransferIds(wire, CHAIN);
+        return {
+          chainId: CHAIN,
+          moveId,
+          inputId,
+          outputId,
+          wire,
+          recipient: request.recipient,
+        };
+      }
       return signed(
         CHAIN,
         request.input,
         request.recipient,
         BigInt(request.expiryHeight),
       );
+    },
+    async claimUnit(input, height) {
+      const { signer, nonce, upgraded } = entry(input.commitment);
+      const wire = await signOwnershipClaim(
+        testnet1Upgrade,
+        input,
+        height,
+        signer,
+        nonce,
+      );
+      const { id: moveId, inputId, outputId } = ledgerTransferIds(wire, CHAIN);
+      return {
+        chainId: CHAIN,
+        moveId,
+        inputId,
+        outputId,
+        wire,
+        recipient: upgraded,
+      };
     },
     lock,
   });

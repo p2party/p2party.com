@@ -32,7 +32,7 @@ The first grant at height 1 and the transfers at heights 2 and 3 let you follow 
 
 The announced boundary for the in-place v2 upgrade is **height 4**, the next height after the three existing receipts. The chain ID, genesis and first three receipts stay verifiable. Each existing unit keeps its weight and remains available to its owner. After activation, moving a legacy unit into v2 requires its owner's post-quantum signature. An address, public commitment or balance lookup is insufficient. The new commitment belongs to that same key and receive nonce. The upgrade does not allocate additional units.
 
-Keep your encrypted wallet backup and its separate recovery code. The intended wallet flow verifies the public ledger and produces the ownership proof on your own device. Activation is pending until the validator and wallet pass the migration checks. [Testnet explorer](/explorer/testnet/) · [Wallet](/wallet/)
+Keep your encrypted wallet backup and its separate recovery code. Open the wallet, choose **Check for payments**, select a legacy unit, then choose **Upgrade this unit** when the validator is ready. The wallet shows the destination and the zero fee before signing on your device. Until the public validator advertises the announced rules, the hosted wallet lets you check balances and check transfer availability. The explorer can display either an ownership upgrade or a payment. [Testnet explorer](/explorer/testnet/) · [Wallet](/wallet/)
 
 ## The commitment tree
 

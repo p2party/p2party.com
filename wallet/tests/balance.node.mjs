@@ -104,7 +104,7 @@ test("shipped prefix plus public receipts reproduces canonical membership, rejec
   final.height = "0x5";
   changeUnit(final, 0, carol, second.outputId);
   const valid = packet(base, final, [first.wire, second.wire]);
-  const verified = await verifyPublicHistory(base, valid);
+  const verified = await verifyPublicHistory(base, valid, undefined, 1000n);
   assert.equal(browser.balance(verified).amount, "1");
   assert.equal(snapshotFingerprint(verified), snapshotFingerprint(final));
   if (process.env.P2PARTY_WALLET_VERIFIER) {
@@ -150,11 +150,13 @@ test("shipped prefix plus public receipts reproduces canonical membership, rejec
     },
     { ...valid, receipts: Array(257).fill(first.wire) },
   ])
-    await assert.rejects(verifyPublicHistory(base, altered));
+    await assert.rejects(verifyPublicHistory(base, altered, undefined, 1000n));
   const aborted = AbortSignal.abort();
-  await assert.rejects(verifyPublicHistory(base, valid, aborted));
+  await assert.rejects(verifyPublicHistory(base, valid, aborted, 1000n));
   assert.equal(
-    snapshotFingerprint(await verifyPublicHistory(base, valid)),
+    snapshotFingerprint(
+      await verifyPublicHistory(base, valid, undefined, 1000n),
+    ),
     snapshotFingerprint(final),
   );
   wallet.destroy();

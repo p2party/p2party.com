@@ -17,7 +17,10 @@ export function receiveStatus(report, account) {
   );
 }
 function attach(report, wallet, evidence) {
-  evidenceByReport.set(report, reconcileReceives(wallet.accounts, evidence));
+  evidenceByReport.set(
+    report,
+    reconcileReceives(wallet.owners ?? wallet.accounts, evidence),
+  );
   return report;
 }
 

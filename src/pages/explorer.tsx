@@ -155,6 +155,14 @@ function ReceiptData({ receipt }: { receipt: ExplorerReceipt }) {
         </Link>
       </div>
       <dl className='ex-fields'>
+        <dt>Record</dt>
+        <dd>
+          {receipt.kind === "claim"
+            ? "Ownership upgrade"
+            : receipt.kind === "payment"
+              ? "V2 payment"
+              : "Legacy payment"}
+        </dd>
         <dt>Move ID</dt>
         <dd>
           <code>{receipt.id}</code>

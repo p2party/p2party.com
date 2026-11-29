@@ -12,6 +12,9 @@
     "protocol": 5,
     "server": "0.3.0"
   },
+  "testnet1": {
+    "acceptsOwnershipClaims": false
+  },
   "compatibility": [
     {
       "sdk": ["0.15.0", "0.15.2"],

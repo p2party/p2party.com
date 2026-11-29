@@ -22,10 +22,11 @@ function publicOwner(value) {
   checkSuite(value.suite);
   return { suite: value.suite, commitment: value.commitment };
 }
-export function serializePaymentRequest(owner) {
+export function serializePaymentRequest(owner, version = 1) {
+  if (version !== 1 && version !== 2) throw wrongRequest();
   return JSON.stringify({
     type: "p2party.payment-request",
-    version: 1,
+    version,
     chainId: CHAIN,
     genesis: GENESIS,
     weight: "0x1",
@@ -51,7 +52,7 @@ export function parsePaymentRequest(text) {
         "recipient",
       ]) ||
       data.type !== "p2party.payment-request" ||
-      data.version !== 1 ||
+      (data.version !== 1 && data.version !== 2) ||
       data.chainId !== CHAIN ||
       data.genesis !== GENESIS ||
       data.weight !== "0x1"
@@ -60,7 +61,7 @@ export function parsePaymentRequest(text) {
     const recipient = publicOwner(data.recipient);
     return {
       type: data.type,
-      version: 1,
+      version: data.version,
       chainId: CHAIN,
       genesis: GENESIS,
       weight: "0x1",
@@ -71,18 +72,24 @@ export function parsePaymentRequest(text) {
   }
 }
 export function composeTransfer(input, requestText, expiryHeight) {
-  const { recipient, weight } = parsePaymentRequest(requestText);
+  const { recipient, weight, version } = parsePaymentRequest(requestText);
   if (!input || input.weight !== weight)
     throw new WalletError(
       "Choose one unspent Testnet 1 unit for this payment request.",
     );
-  return { chainId: CHAIN, genesis: GENESIS, input, recipient, expiryHeight };
+  return {
+    ...(version === 2 && { version }),
+    chainId: CHAIN,
+    genesis: GENESIS,
+    input,
+    recipient,
+    expiryHeight,
+  };
 }
 
 export function requestQrDataUrl(text) {
-  const canonical = serializePaymentRequest(
-    parsePaymentRequest(text).recipient,
-  );
+  const request = parsePaymentRequest(text);
+  const canonical = serializePaymentRequest(request.recipient, request.version);
   return encodeQR(canonical, "data-url", {
     ecc: "medium",
     border: 4,

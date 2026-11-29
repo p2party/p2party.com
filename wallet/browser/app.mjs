@@ -200,11 +200,13 @@ function startWalletPage() {
     el("archive-text").value = "";
     choose({ kind: "text", archive });
   }
-  function resetPayment() {
+  function resetPayment(preserveSigned = false) {
+    if (preserveSigned === true && signed) return;
     reviewed = signed = null;
     el("review-details").replaceChildren();
     show("review-panel", false);
     show("signed-panel", false);
+    show("submitted-receipt", false);
   }
   function lock(message, focus) {
     generation++;
@@ -531,9 +533,17 @@ function startWalletPage() {
   });
   function showReview(request) {
     resetPayment();
+    if (request.version !== 2)
+      throw Error(
+        "Ask the recipient for a new Testnet 1 receive request. Older units can be upgraded from the unit selector.",
+      );
     el("payment-panel").open = true;
     const info = wallet.reviewTransfer(request);
     reviewed = request;
+    el("review-heading").textContent = "Review this payment";
+    el("sign").textContent = "Sign this payment";
+    el("review-instructions").textContent =
+      "Check the recipient’s commitment before signing.";
     const list = el("review-details");
     for (const [label, value] of [
       ["Amount", info.weight + " P2PARTY"],
@@ -580,8 +590,11 @@ function startWalletPage() {
     run(async (token) => {
       const request = reviewed;
       if (!request) return;
-      status("Signing the reviewed payment offline…");
-      const result = await wallet.signPayment(request);
+      status("Signing locally…");
+      const result =
+        request.kind === "claim"
+          ? await wallet.claimUnit(request.input, request.height)
+          : await wallet.signPayment(request, balance.current().report?.height);
       if (token !== generation || reviewed !== request) return;
       const { chainId, inputId, moveId, outputId, recipient, wire } = result;
       receive?.markSigned(inputId);
@@ -589,8 +602,75 @@ function startWalletPage() {
       reviewed = null;
       show("review-panel", false);
       show("signed-panel", true);
+      el("signed-heading").textContent =
+        request.kind === "claim"
+          ? "Ownership upgrade signed"
+          : "Payment signed";
+      show(
+        "submit-signed",
+        location.protocol === "https:" ||
+          location.hostname === "localhost" ||
+          location.hostname === "127.0.0.1",
+      );
       el("signed-heading").focus();
       status("");
+    }),
+  );
+  async function askValidator(action) {
+    const worker = new Worker("/wallet/snapshot/submit.mjs", {
+      type: "module",
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const timeout = setTimeout(
+          () =>
+            reject(
+              Error("The validator timed out. Check again before retrying."),
+            ),
+          15000,
+        );
+        worker.onmessage = ({ data }) => {
+          clearTimeout(timeout);
+          if (data && !data.error) resolve(data);
+          else
+            reject(
+              Error(
+                data?.error || "The validator did not confirm this record.",
+              ),
+            );
+        };
+        worker.onerror = () => {
+          clearTimeout(timeout);
+          reject(Error("The validator connection failed."));
+        };
+        worker.postMessage(action);
+      });
+    } finally {
+      worker.terminate();
+    }
+  }
+  el("submit-signed").addEventListener(
+    "click",
+    run(async (token) => {
+      const record = signed;
+      if (!record) return;
+      status("Submitting the signed record…");
+      const reply = await askValidator({ wire: record.wire });
+      if (token !== generation || signed !== record) return;
+      if (reply.ready === false)
+        throw Error(
+          "The validator has not enabled the height 4 rules. Keep the signed file and check again later.",
+        );
+      if (reply.id !== record.moveId)
+        throw Error(
+          "The receipt does not match this signed record. Check the explorer before retrying.",
+        );
+      el("submitted-receipt").href =
+        "/explorer/testnet/?receipt=" + record.moveId;
+      show("submitted-receipt", true);
+      show("submit-signed", false);
+      status("Accepted on Testnet 1. Check your balance for the updated unit.");
+      await balance.refresh();
     }),
   );
   el("download").addEventListener("click", () => {
@@ -613,7 +693,21 @@ function startWalletPage() {
   });
   receive = installReceiveUI({
     balance,
+    checkUpgrade: () => askValidator({ type: "status" }),
     review: showReview,
+    reviewClaim(input, height) {
+      resetPayment();
+      reviewed = { kind: "claim", input, height };
+      el("payment-panel").open = true;
+      el("review-heading").textContent = "Upgrade 1 P2PARTY";
+      el("sign").textContent = "Sign ownership upgrade";
+      el("review-instructions").textContent =
+        "The validator will move this unit to its new commitment. Your existing backup controls it. The fee is zero.";
+      detailsRow(el("review-details"), "Unit", input.id);
+      detailsRow(el("review-details"), "Destination", "This wallet");
+      show("review-panel", true);
+      el("review-heading").focus();
+    },
     resetPayment,
     isRemembered: () =>
       Boolean(currentArchive && currentArchive === loadSaved()),
@@ -622,7 +716,7 @@ function startWalletPage() {
       busy = false;
       const previousRemembered =
         currentArchive && currentArchive === loadSaved();
-      let message = "Backup verified. Your public request is ready.";
+      let message = "Backup verified. Your wallet is open.";
       try {
         if (remember) localStorage.setItem(storedKey, archive);
         else if (previousRemembered) localStorage.removeItem(storedKey);

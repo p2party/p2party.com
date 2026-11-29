@@ -1,7 +1,9 @@
 // Accept the canonical PKCS#8 envelopes written by Node/OpenSSL. DER tags, lengths and
 // parameterless algorithm OIDs are fixed by RFC 9881 §5 (ML) and RFC 9909 §5 (SLH).
-import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { slh_dsa_sha2_192s } from "@noble/post-quantum/slh-dsa.js";
+import {
+  openNativeKey,
+  verifyNativeSignature,
+} from "@p2party/ledger-client/crypto";
 import { hexToBytes, concatBytes } from "@noble/hashes/utils.js";
 
 const ML_PREFIX = hexToBytes("020100300b0609608648016503040312");
@@ -29,29 +31,26 @@ function single(input, tag) {
   if (size !== input.length - start) throw new Error("Invalid native key");
   return input.subarray(start);
 }
+function checkedExpanded(key, expected) {
+  const expanded = key.expanded();
+  try {
+    if (!equal(expanded, expected)) throw new Error("Inconsistent native key");
+    return key;
+  } catch (error) {
+    key.lock();
+    throw error;
+  } finally {
+    expanded.fill(0);
+  }
+}
 function mlKeys(encoded) {
-  if (encoded[0] === 0x80) return ml_dsa65.keygen(single(encoded, 0x80));
-  if (encoded[0] === 0x04) {
-    const raw = single(encoded, 0x04);
-    if (raw.length !== ml_dsa65.lengths.secretKey)
-      throw new Error("Invalid ML key length");
-    const publicKey = ml_dsa65.getPublicKey(raw);
-    // The expanded-only representation has no seed. Test correspondence using a fresh
-    // local proof before trusting it. Most companion exports contain the seed only.
-    const challenge = crypto.getRandomValues(new Uint8Array(32));
-    if (!ml_dsa65.verify(ml_dsa65.sign(challenge, raw), challenge, publicKey))
-      throw new Error("Inconsistent ML key");
-    return { secretKey: raw.slice(), publicKey };
-  }
+  if (encoded[0] === 0x80) return openNativeKey(1, single(encoded, 0x80));
+  if (encoded[0] === 0x04) return openNativeKey(1, single(encoded, 0x04), true);
   const both = single(encoded, 0x30);
-  const seed = single(both.subarray(0, 34), 0x04);
-  const expanded = single(both.subarray(34), 0x04);
-  const keys = ml_dsa65.keygen(seed);
-  if (!equal(keys.secretKey, expanded)) {
-    keys.secretKey.fill(0);
-    throw new Error("Inconsistent ML key");
-  }
-  return keys;
+  return checkedExpanded(
+    openNativeKey(1, single(both.subarray(0, 34), 0x04)),
+    single(both.subarray(34), 0x04),
+  );
 }
 export function importSigner(der, suite) {
   const outer = single(der, 0x30);
@@ -62,44 +61,90 @@ export function importSigner(der, suite) {
   )
     throw new Error("Wrong signing suite");
   const raw = single(outer.subarray(prefix.length), 0x04);
-  const algorithm = suite === 1 ? ml_dsa65 : slh_dsa_sha2_192s;
-  let keys;
-  if (suite === 1) keys = mlKeys(raw);
-  else {
-    if (raw.length !== algorithm.lengths.secretKey)
-      throw new Error("Invalid SLH key length");
-    // Rebuild PK.root from SK.seed, SK.prf and PK.seed; getPublicKey only extracts the stored root.
-    keys = algorithm.keygen(raw.subarray(0, algorithm.lengths.seed));
-    if (!equal(keys.secretKey, raw)) {
-      keys.secretKey.fill(0);
-      throw new Error("Inconsistent SLH key");
-    }
+  if (suite === 1) {
+    const key = mlKeys(raw);
+    // Web Crypto can natively import ML-DSA on supporting runtimes. The
+    // compiled provider also handles the expanded encodings in older backups.
+    let live = true;
+    let imported = crypto.subtle
+      .importKey("pkcs8", der, "ML-DSA-65", false, ["sign"])
+      .catch((error) => {
+        if (error.name === "NotSupportedError" || error.name === "DataError")
+          return null;
+        throw error;
+      });
+    return {
+      suite,
+      publicKey: key.publicKey,
+      async sign(digest, context = new Uint8Array()) {
+        const native = await imported;
+        if (!live) throw new Error("Wallet is locked");
+        if (!native) return key.sign(digest, context);
+        const signature = new Uint8Array(
+          await crypto.subtle.sign(
+            { name: "ML-DSA-65", context },
+            native,
+            digest,
+          ),
+        );
+        if (
+          !live ||
+          !verifyNativeSignature(
+            suite,
+            signature,
+            digest,
+            key.publicKey,
+            context,
+          )
+        )
+          throw new Error("Native signature self-check failed");
+        return signature;
+      },
+      lock() {
+        live = false;
+        imported = null;
+        key.lock();
+      },
+    };
   }
-  const { publicKey, secretKey } = keys;
-  return {
-    suite,
-    publicKey,
-    sign(digest) {
-      const signature = algorithm.sign(digest, secretKey);
-      if (!algorithm.verify(signature, digest, publicKey))
-        throw new Error("Signature verification failed");
-      return signature;
-    },
-    lock() {
-      secretKey.fill(0);
-    },
-  };
+  if (raw.length !== 96) throw new Error("Invalid SLH key length");
+  return checkedExpanded(openNativeKey(2, raw.subarray(0, 72)), raw);
 }
 
-// RFC 9881 seed-only ML-DSA and RFC 9909 raw expanded SLH-DSA inside PKCS#8.
-// The outer DER lengths, version and OIDs are fixed for these two standard representations.
-export function generateNativeReceive(suite) {
-  if (suite !== 1 && suite !== 2) throw new Error("Unsupported signing suite.");
-  const algorithm = suite === 1 ? ml_dsa65 : slh_dsa_sha2_192s;
-  const seed = crypto.getRandomValues(new Uint8Array(algorithm.lengths.seed));
-  let keys;
+// Preserve the original RFC 9881 seed-only and RFC 9909 expanded PKCS#8 backups.
+export async function generateNativeReceive(suite) {
+  if (suite !== 1 && suite !== 2) throw new Error("Unsupported signing suite");
+  if (suite === 1) {
+    let pair;
+    try {
+      pair = await crypto.subtle.generateKey("ML-DSA-65", true, [
+        "sign",
+        "verify",
+      ]);
+    } catch (error) {
+      if (error.name !== "NotSupportedError") throw error;
+    }
+    if (pair) {
+      const der = new Uint8Array(
+        await crypto.subtle.exportKey("pkcs8", pair.privateKey),
+      );
+      try {
+        return {
+          der,
+          publicKey: new Uint8Array(
+            await crypto.subtle.exportKey("raw-public", pair.publicKey),
+          ),
+        };
+      } catch (error) {
+        der.fill(0);
+        throw error;
+      }
+    }
+  }
+  const seed = crypto.getRandomValues(new Uint8Array(suite === 1 ? 32 : 72));
+  let key, expanded;
   try {
-    keys = algorithm.keygen(seed);
+    key = openNativeKey(suite, seed);
     const der =
       suite === 1
         ? concatBytes(
@@ -112,11 +157,12 @@ export function generateNativeReceive(suite) {
             hexToBytes("3072"),
             SLH_PREFIX,
             hexToBytes("0460"),
-            keys.secretKey,
+            (expanded = key.expanded()),
           );
-    return { der, publicKey: keys.publicKey };
+    return { der, publicKey: key.publicKey };
   } finally {
     seed.fill(0);
-    keys?.secretKey.fill(0);
+    expanded?.fill(0);
+    key?.lock();
   }
 }

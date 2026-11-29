@@ -49,6 +49,13 @@ const server = createServer(async (req, res) => {
       path === "/wallet/snapshot/worker.mjs"
     )
       return res.end(workerScript);
+    if (
+      process.env.WALLET_PUBLIC_HISTORY !== "1" &&
+      path === "/wallet/snapshot/submit.mjs"
+    )
+      return res.end(
+        "onmessage = ({data}) => postMessage(data.type === 'status' ? {ready:true} : {error:'unexpected broadcast'});",
+      );
     if (path === "/wallet/help/") return res.end("<title>Wallet help</title>");
     res.end(await readFile(new URL(file, publicRoot)));
   } catch {
@@ -106,9 +113,14 @@ try {
         .getByRole("button", { name: "Check backup and open request" })
         .click();
       await expect(page.locator("#dashboard")).toBeVisible();
+      assert.ok(!urls.some((v) => v.includes("/snapshot/")));
+      if (await page.locator("#check-upgrade").isVisible()) {
+        await expect(page.locator("#request-public-data")).toBeHidden();
+        await page.locator("#check-upgrade").click();
+      }
+      await expect(page.locator("#request-public-data")).toBeVisible();
       const request = await page.locator("#receive-text").inputValue();
       assert.ok(request.includes('"commitment"'));
-      assert.ok(!urls.some((v) => v.includes("/snapshot/")));
       kit ??= { file, code, request };
       await ctx.close();
 
@@ -124,6 +136,9 @@ try {
       await tab.locator("#code").fill(kit.code);
       await tab.locator("#open").click();
       await expect(tab.locator("#dashboard")).toBeVisible();
+      if (await tab.locator("#check-upgrade").isVisible())
+        await tab.locator("#check-upgrade").click();
+      await expect(tab.locator("#request-public-data")).toBeVisible();
       assert.equal(
         await tab.locator("#receive-text").inputValue(),
         kit.request,

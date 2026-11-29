@@ -11,6 +11,9 @@ server-blind rendezvous and Sybil resistance are not shipped guarantees.
 Read the [security policy](SECURITY.md) before relying on it for sensitive use.
 
 The web client uses SDK **0.15.2** and signaling server **0.3.0** (protocol **5**).
+
+Testnet 1 has announced its in-place ownership upgrade at height 4. The wallet recognizes the old and new commitments backed by the same key and nonce, and asks the public validator for its rules before submitting a signed claim or payment. The explorer reads both formats. Bun handles binary-to-hex conversion on the server and the browser uses a compiled libdemos decoder for a complete payment. [Migration guide](https://p2party.com/wallet/help/#upgrading-an-existing-unit) · [Measured costs](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
+
 Peer encryption uses protocol **4**. The browser re-establishes missing peer connections after signaling returns and
 keeps live session keys in memory. Identity and full-device purges report rooms
 whose leave the server did not acknowledge. The public server expires offline

@@ -61,3 +61,7 @@ Measured from the {{sdk.version}} release archive this site is built with. A pag
 ## Licence
 
 The SDK is released under the [Apache License 2.0](https://github.com/p2party/p2party-js/blob/master/LICENSE.md).
+
+## Sign an upgraded Testnet 1 payment
+
+The ledger client supports native balances and signed transfers over ethers or viem. A wallet can derive both receive commitments from the key and nonce in its encrypted backup. Call `demos_getProtocol` for the activation height and canonical genesis fingerprint. Submit the signed record with `demos_sendRawTransfer`, then check its receipt by ID. [Installable client](/downloads/testnet-1/p2party-ledger-client-0.2.0-testnet.1.tgz) · [Client source and build script](/downloads/testnet-1/p2party-ledger-client-0.2.0-testnet.1-source.tar.gz) · [Wire format and measurements](https://github.com/p2party/p2party-server/blob/master/src/ledger/v2/TESTNET1.md)

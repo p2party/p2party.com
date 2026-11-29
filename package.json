@@ -47,7 +47,7 @@
     "@heroicons/react": "^2.2.0",
     "@noble/hashes": "2.4.0",
     "@noble/post-quantum": "0.7.1",
-    "@p2party/ledger-client": "file:public/downloads/testnet-1/p2party-ledger-client-0.1.0-testnet.0.tgz",
+    "@p2party/ledger-client": "file:public/downloads/testnet-1/p2party-ledger-client-0.2.0-testnet.1.tgz",
     "clsx": "^2.1.1",
     "framer-motion": "^14.14.0",
     "jose": "6.2.18",

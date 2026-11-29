@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { upgradedReceipt } from "./testnetReceiptFixture.mjs";
 import { readFile } from "node:fs/promises";
 import {
   endpoint,
@@ -27,6 +28,14 @@ function tag(domain, body) {
 // The broker checks native layout, hashes, ordering and output conservation.
 // The standalone signer separately checks real post-quantum signatures.
 function receipt(height, inputId, variant = "") {
+  if (height >= 4)
+    return upgradedReceipt(
+      height,
+      1,
+      1,
+      Buffer.from(inputId.slice(2), "hex"),
+      bytes("owner " + height + variant),
+    );
   const native = Buffer.alloc(5505);
   native.set([1, 1]);
   native.set(Buffer.from(chain.slice(2), "hex"), 2);

@@ -1,16 +1,17 @@
+import {
+  hexBytes,
+  publicReceipt as checkReceipt,
+  testnet1Protocol,
+} from "./receipt.mjs";
 // Every wallet reads the same public ledger range. RPC requests contain only
 // the network, anchor and consecutive heights.
 export const endpoint = "https://signaling.p2party.com/rpc";
-const chain =
-  "0x09a0ffa8e6af6aeb11d26671c6c76648965d60509cc3b7a1a4b454b6ec73c760";
-const genesis =
-  "0x6bd2366c1034c93827cb1a79118f3cd18d403a35865e4baed5f2d3b3f6adab21";
+const { chainId: chain, genesisHash: genesis } = testnet1Protocol;
 const baseHash =
   "22044ffc5c6d133249b0e2e7c2ae626cbc9f586e8b5d61fb96c9df861b8c1397";
 const lastReceipt =
   "0x5f50f7ceb77dc372a5a5ea15c934b3a89dd4d56f9f0fe8753a7e7df4a1a3974811712b948d6487fa37c9959246a46120ab4d095d34089929108fa855bef3a59b";
-const hex = (bytes) =>
-  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+const hex = (bytes) => hexBytes(bytes).slice(2);
 const quantity = (n) => "0x" + n.toString(16);
 async function readBytes(response, max) {
   if (!response.ok || !response.body)
@@ -77,42 +78,6 @@ async function rpc(calls, signal, fetcher) {
     map.set(item.id, item.result);
   }
   return requested.map((_, id) => map.get(id));
-}
-async function tagged(tag, bytes) {
-  const name = new TextEncoder().encode(tag),
-    data = new Uint8Array(1 + name.length + bytes.length);
-  data[0] = name.length;
-  data.set(name, 1);
-  data.set(bytes, 1 + name.length);
-  return new Uint8Array(await crypto.subtle.digest("SHA-512", data));
-}
-async function checkReceipt(r, height) {
-  if (
-    !r ||
-    r.height !== quantity(height) ||
-    typeof r.wire !== "string" ||
-    ![11012, 33034].includes(r.wire.length) ||
-    !/^0x[0-9a-f]+$/.test(r.wire)
-  )
-    throw Error("Unexpected native receipt.");
-  const wire = Uint8Array.from(r.wire.slice(2).match(/../g), (h) =>
-    parseInt(h, 16),
-  );
-  const move = await tagged("move/id", wire),
-    prior = new Uint8Array(68);
-  prior.set(move);
-  if (
-    wire[0] !== 1 ||
-    wire[1] !== 1 ||
-    "0x" + hex(wire.subarray(2, 34)) !== chain ||
-    "0x" + hex(wire.subarray(34, 98)) !== r.inputId ||
-    "0x" + hex(move) !== r.id ||
-    "0x" + hex(await tagged("unit/id", prior)) !== r.outputId ||
-    ![1, 2].includes(wire[115]) ||
-    wire.length !== { 1: 5505, 2: 16516 }[wire[114]]
-  )
-    throw Error("Receipt and signed bytes disagree.");
-  return wire;
 }
 async function trustedStart(fetcher, signal) {
   const response = await fetcher(
@@ -182,16 +147,13 @@ async function completeSnapshot(start, { fetcher, signal, deliverPage }) {
         fetcher,
       );
       for (const [i, receipt] of batch.entries()) {
-        const wire = await checkReceipt(receipt, heights[i]),
+        const receiptData = await checkReceipt(receipt, heights[i]),
           source = utxos.get(receipt.inputId);
-        const expiry = new DataView(wire.buffer).getBigUint64(106);
-        const dest = "0x" + hex(wire.subarray(116, 180));
+        const dest = receiptData.destination;
         if (
           !source ||
-          source.suite !== wire[114] ||
-          BigInt(source.weight) !==
-            new DataView(wire.buffer).getBigUint64(98) ||
-          (expiry !== 0n && heights[i] > expiry) ||
+          source.suite !== receiptData.suite ||
+          BigInt(source.weight) !== receiptData.weight ||
           ids.has(receipt.outputId) ||
           owners.has(dest)
         )
@@ -202,7 +164,7 @@ async function completeSnapshot(start, { fetcher, signal, deliverPage }) {
         utxos.set(receipt.outputId, {
           id: receipt.outputId,
           weight: source.weight,
-          suite: wire[115],
+          suite: receiptData.suiteOut,
           commitment: dest,
         });
         receipts.push(receipt.wire);

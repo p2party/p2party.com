@@ -1,8 +1,15 @@
 import prefix from "./checkpoint-history.json" with { type: "json" };
-import { transferIds } from "@p2party/ledger-client";
-import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { slh_dsa_sha2_192s } from "@noble/post-quantum/slh-dsa.js";
-import { sha512 } from "@noble/hashes/sha2.js";
+import {
+  transferIds,
+  parseUpgrade,
+  checkUpgradeInput,
+  testnet1Upgrade,
+  hasUpgradeHexLength,
+} from "@p2party/ledger-client";
+import {
+  verifyNativeSignature,
+  nativePaymentBody,
+} from "@p2party/ledger-client/crypto";
 import {
   bytesToHex,
   concatBytes,
@@ -17,23 +24,45 @@ import {
 } from "../snapshot.mjs";
 
 const SUITES = new Map([
-  [1, ml_dsa65],
-  [2, slh_dsa_sha2_192s],
+  [1, { key: 1952, signature: 3309 }],
+  [2, { key: 48, signature: 16224 }],
 ]);
 const wireHexLengths = new Set(
-  Array.from(
-    SUITES.values(),
-    (suite) =>
-      2 + 2 * (244 + suite.lengths.publicKey + suite.lengths.signature),
-  ),
+  [...SUITES.values()].map((s) => 2 + 2 * (244 + s.key + s.signature)),
 );
 const LIMIT_BYTES = 8 * 1024 * 1024;
 const MAX_MOVES = 256;
 const hex = (data) => "0x" + bytesToHex(data);
-function tag(name, ...data) {
+const sha512 = async (data) =>
+  new Uint8Array(await crypto.subtle.digest("SHA-512", data));
+async function tag(name, ...data) {
   return sha512(
     concatBytes(Uint8Array.of(name.length), utf8ToBytes(name), ...data),
   );
+}
+async function verified(suite, sig, msg, pk, context = new Uint8Array()) {
+  if (suite === 1) {
+    let key;
+    try {
+      key = await crypto.subtle.importKey(
+        "raw-public",
+        pk,
+        "ML-DSA-65",
+        false,
+        ["verify"],
+      );
+    } catch (error) {
+      if (!["NotSupportedError", "TypeError"].includes(error.name)) throw error;
+    }
+    if (key)
+      return crypto.subtle.verify(
+        { name: "ML-DSA-65", context },
+        key,
+        sig,
+        msg,
+      );
+  }
+  return verifyNativeSignature(suite, sig, msg, pk, context);
 }
 function invalid() {
   throw new WalletError(
@@ -82,7 +111,9 @@ function checkPointState(checkpoint) {
   );
   return { unspent, ids, commitments, created, spent };
 }
-function applyWire(state, wire, height) {
+async function applyWire(state, wire, height, activationHeight) {
+  if (height >= activationHeight)
+    return applyUpgrade(state, wire, height, activationHeight);
   if (
     typeof wire !== "string" ||
     !wireHexLengths.has(wire.length) ||
@@ -95,14 +126,14 @@ function applyWire(state, wire, height) {
   const suite = SUITES.get(raw[114]);
   if (!input || !suite || input.suite !== raw[114] || !SUITES.has(raw[115]))
     invalid();
-  const bodyLength = 244 + suite.lengths.publicKey;
+  const bodyLength = 244 + suite.key;
   const publicKey = raw.subarray(244, bodyLength);
   const source = hex(
-    tag(
+    await tag(
       "unit/owner",
       Uint8Array.of(raw[114]),
       raw.subarray(180, 244),
-      sha512(publicKey),
+      await sha512(publicKey),
     ),
   );
   const destination = hex(raw.subarray(116, 180));
@@ -115,29 +146,86 @@ function applyWire(state, wire, height) {
     (expiry !== 0n && height > expiry) ||
     state.ids.has(outputId) ||
     state.commitments.has(destination) ||
-    !suite.verify(
+    !(await verified(
+      raw[114],
       raw.subarray(bodyLength),
-      tag("move/body", raw.subarray(0, bodyLength)),
+      await tag("move/body", raw.subarray(0, bodyLength)),
       publicKey,
-    )
+    ))
   )
     invalid();
+  recordPayment(state, input, outputId, destination, raw[115], height);
+  return moveId;
+}
+function recordPayment(state, input, outputId, destination, suite, height) {
   state.spent.set(input.commitment, {
     ...input,
     createdHeight: state.created.get(input.id) ?? "0x0",
     spentHeight: hexHeight(height),
   });
   state.created.set(outputId, "0x" + height.toString(16));
-  state.unspent.delete(inputId);
+  state.unspent.delete(input.id);
   state.unspent.set(outputId, {
     id: outputId,
-    suite: raw[115],
+    suite,
     commitment: destination,
     weight: input.weight,
   });
   state.ids.add(outputId);
   state.commitments.add(destination);
-  return moveId;
+}
+async function applyUpgrade(state, wire, height, activationHeight) {
+  if (
+    typeof wire !== "string" ||
+    !hasUpgradeHexLength(wire.length) ||
+    !/^0x[0-9a-f]+$/.test(wire)
+  )
+    invalid();
+  const raw = hexToBytes(wire.slice(2)),
+    move = parseUpgrade(raw, CHAIN),
+    input = state.unspent.get(move.inputId);
+  if (
+    move.kind === "payment" &&
+    nativePaymentBody(raw) !== raw.length - move.signature.length
+  )
+    invalid();
+  if (
+    !input ||
+    !SUITES.has(move.source.suite) ||
+    !SUITES.has(move.destination.suite) ||
+    state.ids.has(move.outputId) ||
+    state.commitments.has(move.destination.commitment)
+  )
+    invalid();
+  checkUpgradeInput(
+    move,
+    { ...testnet1Upgrade, activationHeight: hexHeight(activationHeight) },
+    {
+      ...input,
+      spentHeight: null,
+      createdHeight: state.created.get(input.id) ?? "0x0",
+    },
+    height,
+  );
+  if (
+    !(await verified(
+      input.suite,
+      move.signature,
+      move.message,
+      move.publicKey,
+      move.context,
+    ))
+  )
+    invalid();
+  recordPayment(
+    state,
+    input,
+    move.outputId,
+    move.destination.commitment,
+    move.destination.suite,
+    height,
+  );
+  return move.id;
 }
 
 const hexHeight = (h) => "0x" + h.toString(16);
@@ -150,7 +238,12 @@ function isHeight(h) {
     BigInt(h) <= 0x7fff_ffff_ffff_ffffn
   );
 }
-export function createReplay(checkpoint, headHeight, headMoveId) {
+export function createReplay(
+  checkpoint,
+  headHeight,
+  headMoveId,
+  activationHeight = BigInt(testnet1Upgrade.activationHeight),
+) {
   if (
     !isHeight(headHeight) ||
     BigInt(headHeight) < BigInt(checkpoint.snapshot.height) ||
@@ -184,7 +277,7 @@ export function createReplay(checkpoint, headHeight, headMoveId) {
       try {
         for (const wire of wires) {
           signal?.throwIfAborted();
-          last = applyWire(state, wire, ++height);
+          last = await applyWire(state, wire, ++height, activationHeight);
           await new Promise((resolve) => setTimeout(resolve, 0));
         }
         signal?.throwIfAborted();
@@ -227,7 +320,12 @@ export function createReplay(checkpoint, headHeight, headMoveId) {
   };
 }
 // Retain the old single-response validator for version-one clients and regression vectors.
-export async function verifyPublicHistory(checkpoint, response, signal) {
+export async function verifyPublicHistory(
+  checkpoint,
+  response,
+  signal,
+  activationHeight,
+) {
   try {
     if (
       !exactFields(response, [
@@ -248,7 +346,12 @@ export async function verifyPublicHistory(checkpoint, response, signal) {
       invalid();
     if (response.receipts.length > MAX_MOVES)
       throw new WalletError("This history exceeds the legacy refresh limit.");
-    const stream = createReplay(checkpoint, response.headHeight, null);
+    const stream = createReplay(
+      checkpoint,
+      response.headHeight,
+      null,
+      activationHeight,
+    );
     let size = 0;
     for (let i = 0; i < response.receipts.length; i += 32) {
       const wires = response.receipts.slice(i, i + 32);

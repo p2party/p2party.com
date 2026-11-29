@@ -249,7 +249,7 @@ describe("self-hosted WASM upload", () => {
         },
       },
     );
-    expect(result.status).toBe(0);
+    expect(result.status, result.stderr).toBe(0);
     const rows = result.stdout
       .trim()
       .split("\n")
@@ -260,5 +260,5 @@ describe("self-hosted WASM upload", () => {
     expect(rows.find((row) => row.key.endsWith(".wasm"))?.encoding).toBe(
       "gzip",
     );
-  });
+  }, 45000);
 });

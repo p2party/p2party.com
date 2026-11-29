@@ -1,6 +1,7 @@
 import { prepareNewWallet } from "./core.mjs";
 import { composeTransfer, requestQrDataUrl } from "./receive.mjs";
 import { publicBridgeAvailable, receiveStatus } from "./balance.mjs";
+import releases from "../../src/content/releases.json" with { type: "json" };
 
 const el = (id) => document.getElementById(id);
 const show = (id, visible) => {
@@ -14,7 +15,9 @@ export function installReceiveUI({
   adopt,
   isRemembered,
   review,
+  reviewClaim,
   resetPayment,
+  checkUpgrade,
 }) {
   let wallet,
     stage,
@@ -25,6 +28,8 @@ export function installReceiveUI({
     publicText;
   const signedInputs = new Set(),
     spendable = new Map();
+  let canTransfer =
+    releases.testnet1.acceptsOwnershipClaims || location.protocol === "file:";
   const tell = (text) => {
     el("receive-status").textContent = text;
   };
@@ -56,10 +61,15 @@ export function installReceiveUI({
     el("receive-qr").open = false;
     show("request-public-data", false);
   }
-  function chooseUnit() {
+  function chooseUnit(preserveSigned = false) {
     el("payer-manual").hidden = !!el("payer-source").value;
     el("payer-unit").required = !el("payer-source").value;
-    resetPayment();
+    resetPayment(preserveSigned === true);
+    const unit = spendable.get(el("payer-source").value);
+    show(
+      "upgrade-unit",
+      Boolean(canTransfer && unit && BigInt(unit.createdHeight) < 4n),
+    );
   }
   function observe() {
     const { report, stale, busy } = balance.current();
@@ -70,7 +80,14 @@ export function installReceiveUI({
     }
     const account = wallet.accounts[Number(el("receive-account").value)];
     if (!account) return;
-    const result = receiveStatus(report, account);
+    const upgraded = receiveStatus(
+      report,
+      wallet.upgradedOwner(account.commitment),
+    );
+    const result =
+      upgraded.state === "received" || upgraded.state === "spent"
+        ? upgraded
+        : receiveStatus(report, account);
     const words = {
       received: "Payment received and unspent",
       spent: "Payment received, then spent",
@@ -106,9 +123,10 @@ export function installReceiveUI({
     const used =
       result.verified &&
       (result.state === "received" || result.state === "spent");
-    if (used) clearPublic();
+    show("upgrade-availability", !canTransfer);
+    if (used || !canTransfer) clearPublic();
     else {
-      const text = wallet.paymentRequest(account.commitment);
+      const text = wallet.paymentRequest(account.commitment, 2);
       if (text !== publicText) {
         clearPublic();
         publicText = text;
@@ -125,7 +143,7 @@ export function installReceiveUI({
       oldKeys = [...spendable.keys()].join(",");
     spendable.clear();
     if (!stale)
-      for (const entry of wallet.accounts) {
+      for (const entry of wallet.owners) {
         const state = receiveStatus(report, entry);
         if (
           state.verified &&
@@ -146,7 +164,7 @@ export function installReceiveUI({
         option("", "Enter unit details"),
       );
       if (spendable.has(previous)) select.value = previous;
-      chooseUnit();
+      chooseUnit(true);
     }
   }
   function display(walletSession) {
@@ -309,8 +327,30 @@ export function installReceiveUI({
         );
     }
   });
+  el("check-upgrade").addEventListener("click", async () => {
+    const button = el("check-upgrade");
+    button.disabled = true;
+    try {
+      canTransfer = (await checkUpgrade()).ready === true;
+      if (canTransfer) {
+        observe();
+        chooseUnit(true);
+      } else
+        el("upgrade-availability-text").textContent =
+          "The validator has not enabled height 4 yet. You can restore your wallet and check existing balances now.";
+    } catch {
+      el("upgrade-availability-text").textContent =
+        "The validator could not be reached. Your wallet is available. Check again when connected.";
+    } finally {
+      button.disabled = false;
+    }
+  });
   el("receive-sync").addEventListener("click", () => balance.refresh());
   el("payer-source").addEventListener("change", chooseUnit);
+  el("upgrade-unit").addEventListener("click", () => {
+    const unit = spendable.get(el("payer-source").value);
+    if (unit) reviewClaim(unit, BigInt(balance.current().report.height) + 1n);
+  });
   el("compose-form").addEventListener("input", resetPayment);
   el("compose-form").addEventListener("submit", (event) => {
     event.preventDefault();

@@ -12,9 +12,9 @@ import {
 import { generateNativeReceive } from "./keys.mjs";
 
 const codeFor = (bytes) => "P2W1-" + base64url.encode(bytes);
-function freshRecord(suite) {
+async function freshRecord(suite) {
   checkSuite(suite);
-  const { der, publicKey } = generateNativeReceive(suite);
+  const { der, publicKey } = await generateNativeReceive(suite);
   const nonce = crypto.getRandomValues(new Uint8Array(32));
   try {
     const owner = receiveOwner({ suite, publicKey }, nonce);
@@ -66,7 +66,7 @@ export async function prepareKit(suite, base, restore, onClose) {
       throw new WalletError(
         "This wallet already contains 64 receive requests.",
       );
-    data.receives.push(freshRecord(suite));
+    data.receives.push(await freshRecord(suite));
     data.revision++;
     archive = await packArchive(data, key);
     const { walletId, revision } = data;

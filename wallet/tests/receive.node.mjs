@@ -94,7 +94,7 @@ test("browser creation and backup refresh protect both suites and the lower-leve
       { genesis: "wrong" },
       { chainId: "wrong" },
       { weight: "0x2" },
-      { version: 2 },
+      { version: 3 },
       { privateKey: "forbidden" },
       { recipient: { ...request.recipient, nonce: "forbidden" } },
       { recipient: { suite: 3, commitment: account.commitment } },
@@ -238,7 +238,7 @@ test("reconnecting after 257 offline receipts discovers an incoming unit, anothe
     weight: "0x1",
   };
   const replacement = await restoreWallet(saved, code),
-    stream = catchUpSession(base);
+    stream = catchUpSession(base, 1000n);
   const head = start(snapshot.height, last);
   assert.equal((await stream.accept(head)).ack.height, "0x3");
   for (let i = 0; i < wires.length; i += 32) {

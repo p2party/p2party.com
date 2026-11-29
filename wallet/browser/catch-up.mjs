@@ -7,7 +7,7 @@ const isNonce = (value) =>
   typeof value === "string" &&
   value.length === 64 &&
   /^[0-9a-f]{64}$/.test(value);
-export function catchUpSession(checkpoint) {
+export function catchUpSession(checkpoint, activationHeight) {
   let nonce,
     stream,
     busy = false,
@@ -52,6 +52,7 @@ export function catchUpSession(checkpoint) {
             checkpoint,
             message.headHeight,
             message.headMoveId,
+            activationHeight,
           );
         } else {
           if (!stream || message.nonce !== nonce) throw error();

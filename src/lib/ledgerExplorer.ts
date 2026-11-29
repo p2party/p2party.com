@@ -1,3 +1,4 @@
+import { publicReceipt } from "../../public/wallet/snapshot/receipt.mjs";
 export const TESTNET_RPC = "https://signaling.p2party.com/rpc";
 export const TESTNET_CHAIN_ID =
   "0x09a0ffa8e6af6aeb11d26671c6c76648965d60509cc3b7a1a4b454b6ec73c760";
@@ -20,6 +21,7 @@ export interface ExplorerReceipt {
   spendSuite: string;
   receiveSuite: string;
   wireBytes: number;
+  kind?: string;
 }
 
 export interface ExplorerOverview {
@@ -164,77 +166,44 @@ async function read(calls: Call[], signal?: AbortSignal): Promise<unknown[]> {
   return calls.map((_, i) => results.get(i));
 }
 
-const hex = (bytes: Uint8Array) =>
-  "0x" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 const heightHex = (height: bigint) => "0x" + height.toString(16);
-
-// This is the native wallet's length-prefixed SHA-512 domain encoding.
-async function tagged(tag: string, bytes: Uint8Array): Promise<Uint8Array> {
-  const domain = new TextEncoder().encode(tag);
-  const input = new Uint8Array(1 + domain.length + bytes.length);
-  input[0] = domain.length;
-  input.set(domain, 1);
-  input.set(bytes, 1 + domain.length);
-  return new Uint8Array(await crypto.subtle.digest("SHA-512", input));
-}
-
 async function receipt(
   value: unknown,
   expected: bigint | string,
 ): Promise<ExplorerReceipt> {
-  const item = record(value);
+  const item = record(value),
+    height = quantity(item.height);
   const { wire, id, inputId, outputId } = item;
-  const height = quantity(item.height);
   if (
     height === 0n ||
     typeof wire !== "string" ||
-    !(wire.length === 2 + 2 * 5505 || wire.length === 2 + 2 * 16516) ||
-    !/^0x[0-9a-f]+$/u.test(wire) ||
     typeof id !== "string" ||
-    !MOVE_ID.test(id) ||
     typeof inputId !== "string" ||
-    !MOVE_ID.test(inputId) ||
     typeof outputId !== "string" ||
+    !MOVE_ID.test(id) ||
+    !MOVE_ID.test(inputId) ||
     !MOVE_ID.test(outputId) ||
-    (typeof expected === "bigint" ? height !== expected : id !== expected)
+    (typeof expected === "bigint" ? height : id) !== expected
   )
     throw invalidResponse();
-  const bytes = new Uint8Array((wire.length - 2) / 2);
-  for (let i = 0; i < bytes.length; i++)
-    bytes[i] = Number.parseInt(wire.slice(2 + 2 * i, 4 + 2 * i), 16);
-  const spend = SUITES.get(bytes[114]);
-  const receive = SUITES.get(bytes[115]);
-  if (
-    !spend ||
-    !receive ||
-    bytes.length !== spend.bytes ||
-    bytes[0] !== 1 ||
-    bytes[1] !== 1 ||
-    hex(bytes.subarray(2, 34)) !== TESTNET_CHAIN_ID ||
-    hex(bytes.subarray(34, 98)) !== inputId
-  )
+  try {
+    const move = await publicReceipt(item, height);
+    return {
+      height,
+      id,
+      inputId,
+      outputId,
+      wire,
+      weight: move.weight,
+      expiryHeight: move.expiry,
+      kind: move.kind,
+      spendSuite: SUITES.get(move.suite)!.name,
+      receiveSuite: SUITES.get(move.suiteOut)!.name,
+      wireBytes: move.wireBytes,
+    };
+  } catch {
     throw invalidResponse();
-  const move = await tagged("move/id", bytes);
-  const outputPreimage = new Uint8Array(68);
-  outputPreimage.set(move);
-  if (
-    hex(move) !== id ||
-    hex(await tagged("unit/id", outputPreimage)) !== outputId
-  )
-    throw invalidResponse();
-  const view = new DataView(bytes.buffer);
-  return {
-    height,
-    id,
-    inputId,
-    outputId,
-    wire,
-    weight: view.getBigUint64(98),
-    expiryHeight: view.getBigUint64(106),
-    spendSuite: spend.name,
-    receiveSuite: receive.name,
-    wireBytes: bytes.length,
-  };
+  }
 }
 
 const identityCalls: Call[] = [

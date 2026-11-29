@@ -50,9 +50,11 @@ const dataLogo =
 const notices = [];
 for (const [name, license] of [
   ["@p2party/ledger-client", "LICENSE.md"],
-  ["@noble/post-quantum", "LICENSE"],
+  ...["libdemos", "libsodium", "openssl"].map((name) => [
+    "@p2party/ledger-client",
+    "native/LICENSE." + name,
+  ]),
   ["@noble/hashes", "LICENSE"],
-  ["@noble/curves", "LICENSE"],
   ["jose", "LICENSE.md"],
   ["qr", "LICENSE"],
   ["qr", "LICENSE-MIT"],
@@ -75,11 +77,11 @@ function page(offline) {
       ? common +
         " worker-src 'none'; img-src data:; style-src '" +
         integrity(style) +
-        "'; script-src '" +
+        "'; script-src 'wasm-unsafe-eval' '" +
         integrity(script) +
         "'"
       : common +
-        " worker-src 'self'; img-src 'self' data:; style-src 'self'; script-src '" +
+        " worker-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'wasm-unsafe-eval' '" +
         integrity(script) +
         "'",
     SCRIPT: offline

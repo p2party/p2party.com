@@ -1,3 +1,4 @@
+import { upgradedReceipt } from "./testnetReceiptFixture.mjs";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
@@ -21,6 +22,14 @@ function tag(domain: string, bytes: Buffer): Buffer {
 // Synthetic signed-byte layouts exercise receipt identifiers. The explorer
 // checks the byte commitment and does not verify the post-quantum signature.
 function fixture(height: number, suite = 1) {
+  if (height >= 4)
+    return upgradedReceipt(
+      height,
+      suite,
+      3 - suite,
+      Buffer.alloc(64, height),
+      Buffer.alloc(64, height + 1),
+    );
   const body = Buffer.alloc(suite === 1 ? 5505 : 16516);
   body[0] = 1;
   body[1] = 1;
