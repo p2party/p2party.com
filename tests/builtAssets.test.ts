@@ -315,3 +315,96 @@ describe("the entry carries only what every page uses", () => {
     expect(compressed.length).toBeLessThan(ENTRY_GZIP_BUDGET);
   });
 });
+
+describe("a field note ships as HTML, with only its own diagrams", () => {
+  const modules = JSON.parse(
+    readFileSync(file(".vite/chunk-modules.json"), "utf8"),
+  ) as Record<string, string[]>;
+  const posts = (
+    JSON.parse(
+      readFileSync(
+        new URL("../src/content/blog/index.json", import.meta.url),
+        "utf8",
+      ),
+    ) as { posts: { slug: string; href: string; file: string }[] }
+  ).posts;
+  const diagramDirectory = new URL(
+    "../src/content/blog/diagrams/",
+    import.meta.url,
+  );
+  // A string each post's first diagram carries and no other file does: its
+  // source hash, which renderDiagrams.mjs writes into the SVG.
+  const diagramMarker = (post: { file: string }) => {
+    const name = post.file.replace(/\.md$/u, "-1.svg");
+    try {
+      return /data-source-sha256="([0-9a-f]{64})"/u.exec(
+        readFileSync(new URL(name, diagramDirectory), "utf8"),
+      )?.[1];
+    } catch {
+      return undefined;
+    }
+  };
+  const withDiagrams = posts.filter((post) => diagramMarker(post));
+
+  /** Every script a post page loads before anyone clicks: its preloads. */
+  const loads = (post: { href: string }) => {
+    const html = site.read(routeFile(post.href));
+    const entry = /<script type="module" crossorigin src="\/([^"]+)"/u.exec(
+      html,
+    )?.[1];
+    return [
+      entry ?? "",
+      ...[
+        ...html.matchAll(
+          /<link rel="modulepreload" crossorigin href="\/([^"]+)"/gu,
+        ),
+      ].map(([, path]) => path),
+    ];
+  };
+
+  test("the diagrams used to look for are there", () => {
+    expect(withDiagrams.length).toBeGreaterThanOrEqual(6);
+  });
+
+  test.each(posts.map((post) => [post.slug, post] as const))(
+    "%s: no Markdown engine and no other post's text or diagram",
+    (_, post) => {
+      const files = loads(post);
+      expect(files.length).toBeGreaterThan(1);
+      const engine = files.flatMap((path) =>
+        (modules[path] ?? []).filter((id) =>
+          /node_modules\/(?:react-markdown|remark-|micromark|mdast-|unified)/u.test(
+            id,
+          ),
+        ),
+      );
+      expect(engine).toEqual([]);
+      const code = files.map((path) => site.read(path)).join("\n");
+      for (const other of withDiagrams.filter((entry) => entry !== post))
+        expect({
+          other: other.slug,
+          found: code.includes(diagramMarker(other)!),
+        }).toEqual({
+          other: other.slug,
+          found: false,
+        });
+      // No other post's text either: the first sentence-long line of each.
+      for (const other of posts.filter((entry) => entry !== post)) {
+        const line = readFileSync(
+          new URL(`../src/content/blog/${other.file}`, import.meta.url),
+          "utf8",
+        )
+          .split("\n")
+          .find((text) => /^[A-Z][^#|`*>-].{60,}/u.test(text));
+        if (line !== undefined)
+          expect({
+            other: other.slug,
+            found: code.includes(line.slice(0, 50)),
+          }).toEqual({
+            other: other.slug,
+            found: false,
+          });
+      }
+    },
+  );
+});

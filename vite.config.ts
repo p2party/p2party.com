@@ -6,6 +6,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import react from "@vitejs/plugin-react-swc";
 import tailwindcss from "@tailwindcss/vite";
+import { blogArticles } from "./scripts/blogArticles.mjs";
 
 import type { Plugin } from "vite";
 
@@ -256,6 +257,7 @@ export default defineConfig((configEnv) => {
       tailwindcss(),
       previewLikeTheBucket(),
       nativeContentSecurityPolicyMeta(configEnv.mode),
+      blogArticles({ native: configEnv.mode === "native" }),
       chunkModules(
         configEnv.isSsrBuild !== true && configEnv.mode !== "native",
       ),
