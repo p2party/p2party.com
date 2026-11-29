@@ -189,6 +189,8 @@ commit them, or copy them into `public/`. The uploader checks the association
 files, rejects symlinks, uploads assets before the entrypoint, and keeps remote
 pruning disabled unless explicitly enabled.
 
+For pages with an email link, the uploader sets `Cache-Control: no-transform`. Visitors can read and use the public contact address with JavaScript disabled, and React receives the same HTML the site rendered. [Cloudflare email address obfuscation](https://developers.cloudflare.com/waf/tools/scrape-shield/email-address-obfuscation/)
+
 The uploader gzip-compresses WASM for transfer, retaining `application/wasm`
 and setting `Content-Encoding: gzip`. The local and public WASM files stay
 unchanged; browsers decode the response before checking the SDK's integrity pin.

@@ -4,6 +4,7 @@
 
 - Serve each field note as HTML with only its own diagrams. Fetch room code on navigation intent and reuse one logo asset. The browser study reports the first-paint and hydration tradeoff for Rooms on an emulated phone. [Test conditions](docs/browser-testing.md#cold-page-loads)
 - Explain the transfer-recovery measurements, v2 ownership checks and ordering work in the site’s field-note layout. [Field note](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/)
+- Keep public contact links usable with JavaScript disabled. Pages with an email link now ask the CDN to preserve the HTML sent by the website. [Cloudflare email address obfuscation](https://developers.cloudflare.com/waf/tools/scrape-shield/email-address-obfuscation/)
 
 ## November 27, 2026 — Wallet on p2party.com
 

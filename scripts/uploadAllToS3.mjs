@@ -124,7 +124,10 @@ const contentTypeForKey = (key) => {
   return getMimeTypeFromExtension(path.extname(key).slice(1));
 };
 
-const cacheControlForKey = (key) => {
+const cacheControlForKey = (key, source) => {
+  // An edge email decoder rewrites these links and the HTML React hydrates.
+  if (key.endsWith(".html") && source.includes('href="mailto:'))
+    return "no-cache, no-store, must-revalidate, no-transform";
   // Page entrypoints and crawler discovery files can change on each release.
   if (
     key.endsWith(".html") ||
@@ -315,7 +318,7 @@ const main = async () => {
           ? { ContentDisposition: 'attachment; filename="restore-wallet.html"' }
           : {}),
         ...(encoding ? { ContentEncoding: encoding } : {}),
-        CacheControl: cacheControlForKey(key),
+        CacheControl: cacheControlForKey(key, source),
       }),
     );
   }

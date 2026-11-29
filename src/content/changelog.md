@@ -8,6 +8,8 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 The public service is on signaling server 0.2.4. The 0.3.0 source has passed its release checks and is awaiting production cutover. Room pages now load the code for the next screen as you approach it. Field notes arrive as readable HTML with only their own diagrams. We also measured transfer recovery in the development SDK and checked the native v2 ledger rules against 259 reference vectors. The public wallet still uses Testnet 1. [Read the field note](/blog/recovering-transfers-and-verifying-ledger-moves/)
 
+The contact addresses on the security, about and legal pages are readable with JavaScript switched off. [Security contact](/security/)
+
 ### Signaling server 0.3.0 release candidate
 
 - A returning browser can reconnect to a different worker. PostgreSQL records connection ownership, queued messages and departures.
