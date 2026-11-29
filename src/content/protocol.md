@@ -36,4 +36,6 @@ Testnet 1 uses a domain-separated SHA-512 owner commitment. Its signed move name
 
 ## Experimental relay and validator protocols
 
+For ledger v2, the development server checks the native executable and its rule set before handing it a signed move. A valid payment yields identifiers for the move and its outputs. If a worker fails, the node retries once and can report that it could not reach a verdict. This step can run without access to signing keys. A node that votes on balances also needs a common transaction order and a durable record of spent inputs. [How the validator checks a payment](/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment)
+
 A local payer can select multiple consenting browser relays, cap the total price and transfer a whole test unit to each provider after an authenticated delivery. Local validators also certify proposal data and vote on the history they will execute. The receipt log and spent-state tree let a wallet tie a unit to its owner commitment at a given checkpoint. The public room and testnet paths above describe the deployed protocols. [Worked relay purchase](/whitepaper/#buying-a-route-with-multiple-relays) · [Consensus and state proofs](/whitepaper/#how-validators-agree-on-transaction-order) · [Roadmap](/roadmap/)

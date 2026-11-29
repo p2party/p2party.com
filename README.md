@@ -23,6 +23,8 @@ Choose **Account → Open wallet** to create a Testnet 1 wallet or restore one o
 
 The [interactive walkthrough](https://p2party.com/protocol#walkthrough) illustrates encrypted rooms, the public ledger, the commitment tree from Figure 1, offline receipt discovery and the local stake-weighted consensus experiment.
 
+The ledger v2 field note follows a signed payment through the development server and describes the evidence it returns or withholds after a verifier failure. It includes the 259-case local result, the open work on durable balances and references to the IETF standards for lattice-based and hash-based keys. [Read the field note](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment)
+
 The public [protocol guide](https://p2party.com/protocol) explains the room handshake, metadata visibility and native testnet RPC. The [roadmap](https://p2party.com/roadmap) records measured results from the local two-store timing study and signed receipt-history proofs, and tracks work toward separately administered validators.
 
 The [whitepaper](https://p2party.com/whitepaper) gives a worked purchase through two volunteer relays, specifies what a wallet checks against its receiving commitment and explains the local four-validator ordering experiment.

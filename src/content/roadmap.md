@@ -28,6 +28,8 @@ The web client uses SDK **{{sdk.version}}**, signaling server **{{signaling.serv
 
 **Progress on transfer recovery and ledger v2, 29 November.** The development SDK recovered a byte-identical 200 MiB file through two receiver reloads in Chromium. The native verifier now checks seven move forms, including key rotation and evidence of conflicting headers. Connecting it to durable state and independently operated validators is the next ledger milestone. [Read the field note](/blog/recovering-transfers-and-verifying-ledger-moves/)
 
+**Server verification, 30 November.** Two read-only server workers checked all 259 v2 reference cases. For each valid move they returned the expected move, witness and output identifiers. The server also recovered from a lost worker and reported a local failure when the replacement could not complete a check. The next database work is to read the authorizing records at one agreed state, apply each ordered spend once and reproduce the same root after a restart. [Walk through a payment check](/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment) · [Run the server tests](https://github.com/p2party/p2party-server/tree/45ea17132a38f01a73840388c4265e08f0d62caf/src/ledger/v2)
+
 ## Next milestones
 
 Direction, not a schedule: nothing here is promised by a date. [SDK roadmap](https://github.com/p2party/p2party-js/blob/master/ROADMAP.md)

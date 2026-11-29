@@ -1,5 +1,9 @@
 # Web client changelog
 
+## November 30, 2026
+
+- Document the server's local v2 move checks, its behavior after a verification process fails, and the key formats used by the two post-quantum signature families. The protocol, roadmap and field note link to the implementation, vectors and primary standards. [Validator field note](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment)
+
 ## November 29, 2026
 
 - Signaling server 0.3.0 is live on protocol 5. The public validator returned the original genesis and the wallet’s three pinned receipts after cutover. [Release source](https://github.com/p2party/p2party-server/tree/4ce8f27146ddd7e1b4e0bc77c27be4d04a732eb7)

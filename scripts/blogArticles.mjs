@@ -57,6 +57,11 @@ const appHref = (href) =>
 /** react-markdown's syntax-tree `node` is not a DOM attribute. */
 const withoutNode = ({ node: _node, ...attributes }) => attributes;
 
+const headingText = (node) =>
+  node.type === "text"
+    ? node.value
+    : (node.children ?? []).map(headingText).join("");
+
 /**
  * A diagram rendered ahead of time, inlined so it takes the page's colours and
  * type. It keeps its own width and scrolls inside its box on a narrow screen;
@@ -94,6 +99,18 @@ export const renderBlogArticle = (post, { native = false } = {}) => {
     readFileSync(new URL(post.file, BLOG_DIRECTORY), "utf8"),
   );
   const diagrams = renderedDiagrams();
+  const headingIds = new Set();
+  const heading = ({ node, children }) => {
+    const base =
+      headingText(node)
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, "-")
+        .replace(/^-|-$/g, "") || "section";
+    let id = base;
+    for (let suffix = 2; headingIds.has(id); suffix++) id = base + "-" + suffix;
+    headingIds.add(id);
+    return h(node.tagName, { id }, children);
+  };
   return renderToStaticMarkup(
     h(ReactMarkdown, {
       urlTransform: (url) => {
@@ -102,6 +119,8 @@ export const renderBlogArticle = (post, { native = false } = {}) => {
       },
       remarkPlugins: [remarkGfm],
       components: {
+        h2: heading,
+        h3: heading,
         a: ({ href = "", children, ...props }) => {
           // These IDs describe the original development history, which is
           // retained privately and is not a public GitHub reference.

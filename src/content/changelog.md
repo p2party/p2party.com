@@ -4,6 +4,12 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## 30 November 2026
+
+The development server can now tell a wallet whether a v2 move is invalid or whether the machine failed to verify it. Two local workers checked all 259 reference cases. A new section of the field note explains retries, the identifiers a wallet can compare and how the two signature families store keys. The public wallet and explorer still show Testnet 1. [Read about the validator](/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment) · [Roadmap](/roadmap/)
+
+Developers on Linux x86-64 can download the native worker with its build record, executable checksum and rules digest. The preview passed the release build, sanitizers and 20,000 fuzz inputs in Linux CI. [Native worker preview 1](https://github.com/p2party/libdemos/releases/tag/ledger-worker-v2-preview.1) · [Build and test results](https://github.com/p2party/libdemos/actions/runs/46317949057)
+
 ## 29 November 2026
 
 Signaling server 0.3.0 is live. After deployment, the public validator returned the same genesis and the three receipts already recorded in the wallet. Room pages now load the code for the next screen as you approach it. Field notes arrive as readable HTML with only their own diagrams. We also measured transfer recovery in the development SDK and checked the native v2 ledger rules against 259 reference vectors. The public wallet still uses Testnet 1. [Read the field note](/blog/recovering-transfers-and-verifying-ledger-moves/)

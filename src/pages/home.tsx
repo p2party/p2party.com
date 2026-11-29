@@ -183,7 +183,7 @@ const results = [
   },
   {
     title: "Four stake-backed processes agreed on two native spends",
-    body: "Four local processes derived voting power from bonded units. A validator retrieved the same ledger state after disconnection. Public Testnet 1 still uses one operator.",
+    body: "Four local processes voted using bonded units and recovered the same state after a disconnect. In a separate test, two server workers checked all 259 v2 move cases. Public Testnet 1 still uses one operator.",
     href: "/roadmap/",
   },
 ];
@@ -450,7 +450,7 @@ const HomePage = () => {
             href='/blog/recovering-transfers-and-verifying-ledger-moves/'
             className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
           >
-            How a file survives a reconnect
+            How a file survives a reconnect and how a validator checks a payment
           </Link>
           .
         </p>
