@@ -119,7 +119,12 @@ export const builtSite = (): BuiltSite => {
     ssr,
     html,
     read: (path) => readFileSync(join(dist, path), "utf8"),
-    remove: () => rmSync(scratch, { recursive: true, force: true }),
+    // Several test files read the build. The next one to ask after a file
+    // has removed it builds again rather than reading a deleted directory.
+    remove: () => {
+      site = undefined;
+      rmSync(scratch, { recursive: true, force: true });
+    },
   };
   return site;
 };
