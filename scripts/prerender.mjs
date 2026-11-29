@@ -79,9 +79,41 @@ globalThis.indexedDB ??= {
   databases: async () => [],
 };
 
-const { render } = await import(
+const { render, routeModules } = await import(
   pathToFileURL(resolve(directories.ssr, "entry-server.js")).href
 );
+
+// Vite's build manifest: for each module, the chunk it is in and the chunks
+// that chunk imports statically.
+const chunks = JSON.parse(
+  await readFile(join(DIST, ".vite", "manifest.json"), "utf8"),
+);
+const entryChunk = Object.values(chunks).find((chunk) => chunk.isEntry);
+if (entryChunk === undefined)
+  throw new Error("The build manifest names no entry chunk");
+
+/**
+ * `<link rel="modulepreload">` for every chunk the route's own modules import
+ * statically. Without them the browser learns of those chunks only once the
+ * entry has downloaded and run, a round trip after it could have; with them
+ * they download beside the entry. The entry itself already has its script tag.
+ */
+const routePreloads = (route) => {
+  const files = new Set();
+  const visit = (key) => {
+    const chunk = chunks[key];
+    if (chunk === undefined)
+      throw new Error(`The build manifest has no chunk for ${key}`);
+    if (files.has(chunk.file)) return;
+    files.add(chunk.file);
+    for (const imported of chunk.imports ?? []) visit(imported);
+  };
+  for (const module of routeModules(route)) visit(module);
+  files.delete(entryChunk.file);
+  return [...files]
+    .sort()
+    .map((file) => `<link rel="modulepreload" crossorigin href="/${file}">`);
+};
 
 // Vite's own index.html: correct script and stylesheet tags, empty #root.
 const shellHtml = await readFile(join(DIST, "index.html"), "utf8");
@@ -157,7 +189,8 @@ for (const route of ROUTES) {
     metaName(PRERENDERED_ROUTE, route),
   ];
   if (meta?.noindex) set.push(metaName("robots", "noindex, nofollow"));
-  const append = [];
+  // The shell's stylesheet is the last element of its head, so these follow it.
+  const append = routePreloads(route);
   if (meta?.article) {
     set.push(metaProperty("og:type", "article"));
     const article = {
@@ -206,6 +239,7 @@ for (const route of ROUTES) {
         metaName(PRERENDERED_ROUTE, NOT_FOUND.route),
       ],
       remove: ["link rel=canonical", "meta property=og:url"],
+      append: routePreloads(NOT_FOUND.render),
     });
     await writeFile(
       join(DIST, NOT_FOUND.file),

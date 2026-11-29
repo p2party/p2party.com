@@ -69,6 +69,27 @@ export const loaders: {
   RoomProviders: () => import("../components/custom/RoomProviders"),
 };
 
+/**
+ * The source module each loader above imports, as Vite's build manifest
+ * names it. The prerenderer looks a route's pages up here to preload their
+ * chunks; tests/builtAssets.test.ts checks each entry against its loader.
+ */
+export const PAGE_MODULES: { [K in PageKey]: string } = {
+  Home: "src/pages/home.tsx",
+  Rooms: "src/pages/rooms.tsx",
+  Chat: "src/pages/chat.tsx",
+  TOS: "src/pages/tos.tsx",
+  Privacy: "src/pages/privacy.tsx",
+  SessionLab: "src/pages/session-lab.tsx",
+  Guide: "src/pages/guide.tsx",
+  Explorer: "src/pages/explorer.tsx",
+  Blog: "src/pages/blog.tsx",
+  BlogPost: "src/pages/blog-post.tsx",
+  NotFound: "src/pages/not-found.tsx",
+  ChatLayout: "src/components/custom/ChatLayout.tsx",
+  RoomProviders: "src/components/custom/RoomProviders.tsx",
+};
+
 const KEYS = Object.keys(loaders) as PageKey[];
 
 export const lazyPages: RoutePages = Object.fromEntries(

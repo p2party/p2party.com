@@ -258,6 +258,10 @@ export default defineConfig((configEnv) => {
       // The server build renders HTML and is never served, so it has no use
       // for a copy of public/ -- which includes the WASM module and every logo.
       copyPublicDir: !configEnv.isSsrBuild,
+      // dist/.vite/manifest.json: which chunks each module needs. The
+      // prerenderer preloads a route's chunks from it; the uploader skips it.
+      // The apps' bundles are not prerendered and need none.
+      manifest: configEnv.isSsrBuild !== true && configEnv.mode !== "native",
       target: BROWSER_TARGET,
       rolldownOptions: {
         output: {

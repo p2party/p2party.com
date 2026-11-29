@@ -2,7 +2,11 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { builtSite } from "./support/site";
+import { builtSite, routeFile } from "./support/site";
+import { NOT_FOUND, ROUTES, WALLET_ROUTE } from "../scripts/siteRoutes.mjs";
+import { loaders, PAGE_MODULES, pagesForPath } from "../src/pages/registry";
+
+import type { PageKey } from "../src/pages/registry";
 
 /**
  * What the built site makes a browser download, read from the output the
@@ -57,5 +61,97 @@ describe("the web manifest's icons", () => {
   test("none is offered as maskable, as the artwork has no safe zone", () => {
     for (const icon of manifest.icons)
       expect(icon.purpose ?? "any").toBe("any");
+  });
+});
+
+/** One chunk of Vite's build manifest (dist/.vite/manifest.json). */
+interface Chunk {
+  file: string;
+  isEntry?: boolean;
+  isDynamicEntry?: boolean;
+  imports?: string[];
+  dynamicImports?: string[];
+}
+
+const viteManifest = (): Record<string, Chunk> =>
+  JSON.parse(readFileSync(file(".vite/manifest.json"), "utf8")) as Record<
+    string,
+    Chunk
+  >;
+
+describe("each prerendered page preloads its own route's chunks", () => {
+  const chunks = viteManifest();
+  const entry = Object.values(chunks).find((chunk) => chunk.isEntry === true);
+
+  /** A chunk and every chunk it imports statically, by manifest key. */
+  const statically = (key: string, seen = new Set<string>()): Set<string> => {
+    if (seen.has(key)) return seen;
+    seen.add(key);
+    for (const imported of chunks[key].imports ?? [])
+      statically(imported, seen);
+    return seen;
+  };
+  /** What the route's own modules need before they can render. */
+  const needed = (route: string) =>
+    [
+      ...new Set(
+        pagesForPath(route).flatMap((page) => [
+          ...statically(PAGE_MODULES[page]),
+        ]),
+      ),
+    ]
+      .map((key) => `/${chunks[key].file}`)
+      .filter((path) => path !== `/${entry?.file ?? ""}`)
+      .sort();
+
+  const preloaded = (html: string) =>
+    [
+      ...html.matchAll(
+        /<link rel="modulepreload" crossorigin href="([^"]+)"\s*\/?>/gu,
+      ),
+    ].map(([, href]) => href);
+
+  const pages = [
+    ...ROUTES.filter((route) => route !== WALLET_ROUTE).map((route) => [
+      route,
+      routeFile(route),
+    ]),
+    [NOT_FOUND.render, NOT_FOUND.file],
+  ];
+
+  test("the build manifest names the entry and every page module", () => {
+    expect(entry?.file).toMatch(/^assets\/index-[\w-]+\.js$/u);
+    for (const page of Object.keys(PAGE_MODULES) as PageKey[])
+      expect({
+        page,
+        dynamic: chunks[PAGE_MODULES[page]]?.isDynamicEntry,
+      }).toEqual({
+        page,
+        dynamic: true,
+      });
+  });
+
+  test("each page module is the one its loader imports", () => {
+    for (const [page, load] of Object.entries(loaders)) {
+      const specifier = /import\(\s*["']([^"']+)["']\s*\)/u.exec(
+        load.toString(),
+      )?.[1];
+      const module = new URL(specifier ?? "", "file:///src/pages/").pathname;
+      expect({ page, module }).toEqual({
+        page,
+        module: `/${PAGE_MODULES[page as PageKey].replace(/\.tsx?$/u, "")}`,
+      });
+    }
+  });
+
+  test.each(pages)("%s, exactly, after the stylesheet", (route, path) => {
+    const html = site.read(path);
+    expect(preloaded(html).sort()).toEqual(needed(route));
+    expect(preloaded(html).length).toBeGreaterThan(0);
+    const stylesheet = html.indexOf('<link rel="stylesheet"');
+    expect(stylesheet).toBeGreaterThan(0);
+    expect(html.indexOf('<link rel="modulepreload"')).toBeGreaterThan(
+      stylesheet,
+    );
   });
 });

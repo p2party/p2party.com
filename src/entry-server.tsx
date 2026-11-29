@@ -2,7 +2,11 @@ import { prerenderToNodeStream } from "react-dom/static";
 import { StaticRouter } from "react-router";
 
 import { AppRoutes } from "./routes";
-import { pagesForPath, resolvePages } from "./pages/registry";
+import { PAGE_MODULES, pagesForPath, resolvePages } from "./pages/registry";
+
+/** The source modules a route renders; the prerenderer preloads their chunks. */
+export const routeModules = (url: string): string[] =>
+  pagesForPath(url).map((page) => PAGE_MODULES[page]);
 
 /**
  * Render one route to complete, hydratable HTML.

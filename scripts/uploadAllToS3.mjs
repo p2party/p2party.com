@@ -81,6 +81,8 @@ const getDirFiles = async (directory) => {
   const files = [];
   for (const entry of entries) {
     if (entry.name === ".DS_Store") continue;
+    // Vite's build manifest, read by the prerenderer; no page loads it.
+    if (directory === buildDir && entry.name === ".vite") continue;
     const absolutePath = path.join(directory, entry.name);
     if (entry.isSymbolicLink())
       throw new Error(`Refusing to deploy symbolic link ${absolutePath}`);

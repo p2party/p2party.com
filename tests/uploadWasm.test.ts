@@ -51,6 +51,7 @@ const runUpload = (prune: boolean): UploadResult => {
         "sitemap.xml": Buffer.from("<urlset/>"),
         "manifest.webmanifest": Buffer.from(JSON.stringify({ name: "P2Party" })),
         "assets/client.js": Buffer.from("globalThis.fixture = true;"),
+        ".vite/manifest.json": Buffer.from(JSON.stringify({ "index.html": { file: "assets/client.js", isEntry: true } })),
         "downloads/testnet-1/wallet.tgz": gzipSync("wallet fixture"),
         "downloads/testnet-1/wallet.tgz.sha256": Buffer.from("checksum fixture"),
         [wasmKey]: wasm,
@@ -84,7 +85,7 @@ const runUpload = (prune: boolean): UploadResult => {
           }
           if (command instanceof ListObjectsV2Command) {
             listCalls++;
-            return { Contents: [...Object.keys(files), "assets/older-client.js", "wallet/assets/signer-00000000000000000000.js", "obsolete.txt", "apple-developer-merchantid-domain-association"].map(Key => ({ Key })) };
+            return { Contents: [...Object.keys(files).filter((key) => !key.startsWith(".vite/")), "assets/older-client.js", "wallet/assets/signer-00000000000000000000.js", "obsolete.txt", "apple-developer-merchantid-domain-association"].map(Key => ({ Key })) };
           }
           if (command instanceof DeleteObjectsCommand) {
             deletedKeys.push(...input.Delete.Objects.map(({Key}) => Key));
@@ -211,6 +212,12 @@ describe("self-hosted WASM upload", () => {
     }
     expect(result.listCalls).toBe(0);
     expect(result.deletedKeys).toEqual([]);
+  });
+
+  test("Vite's build manifest stays out of the bucket", () => {
+    const keys = runUpload(false).puts.map((asset) => asset.key);
+    expect(keys).toContain("assets/client.js");
+    expect(keys.filter((key) => key.startsWith(".vite/"))).toEqual([]);
   });
 
   test("optional pruning still retains old hashed assets and protected remote keys", () => {
