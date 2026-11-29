@@ -501,6 +501,13 @@ const HomePage = () => {
               >
                 Restore a wallet
               </a>
+              {" · "}
+              <Link
+                href='/token/'
+                className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
+              >
+                What is P2PARTY?
+              </Link>
             </p>
           </div>
 

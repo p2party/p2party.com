@@ -2,7 +2,7 @@
 
 ## November 29, 2026
 
-- Serve each field note as HTML with only its own diagrams. Fetch room code on navigation intent and reuse one logo asset.
+- Serve each field note as HTML with only its own diagrams. Fetch room code on navigation intent and reuse one logo asset. The browser study reports the first-paint and hydration tradeoff for Rooms on an emulated phone. [Test conditions](docs/browser-testing.md#cold-page-loads)
 - Explain the transfer-recovery measurements, v2 ownership checks and ordering work in the site’s field-note layout. [Field note](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/)
 
 ## November 27, 2026 — Wallet on p2party.com

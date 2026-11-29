@@ -983,7 +983,7 @@ describe("/security/ says how to report and what is protected", () => {
   const main = all.find((element) => element.tagName === "main")!;
   const body = text(main).replace(/\s+/gu, " ");
 
-  test("reports go where the SDK's SECURITY.md sends them", () => {
+  test("the security page uses the SDK package's security contact", () => {
     const sdkPolicy = readFileSync(
       join(import.meta.dir, "..", "node_modules", "p2party", "package.json"),
       "utf8",
@@ -1117,7 +1117,7 @@ describe("/security/ says how to report and what is protected", () => {
         session: words.includes("in the session in which you compare"),
         noWarning: words.includes("does not warn you"),
         lasting:
-          /\bprevents?\b|until you have compared|unless you have compared|have not compared|warns you/iu.test(
+          /\bprevents?\b|\bstops?\b|protects? against|rules? out|until you have compared|unless you have compared|have not compared|warns you/iu.test(
             words,
           ),
         // Nothing is pinned: no record of a person's key outlives a session.
@@ -1165,8 +1165,8 @@ describe("/security/ says how to report and what is protected", () => {
     expect(body).toContain(
       "Safety numbers are a number your browser computes from your identity key and another person’s.",
     );
-    expect(body.indexOf("Safety numbers are")).toBeLessThan(
-      body.indexOf("safety numbers show"),
+    expect(body.search(/\bsafety numbers?\b/iu)).toBe(
+      body.indexOf("Safety numbers are"),
     );
   });
 
@@ -1289,12 +1289,9 @@ describe("/about/ says what the repositories publish about who runs p2party", ()
 
 describe("the author's name has one spelling", () => {
   test.each([...site.html.keys()])("%s spells it as the SDK does", (file) => {
-    expect({ file, other: site.html.get(file)!.includes("Dimitrios") }).toEqual(
-      {
-        file,
-        other: false,
-      },
-    );
+    const names =
+      site.html.get(file)!.match(/\bD\p{L}{3,}\s+Karoukis\b/gu) ?? [];
+    for (const name of names) expect(name).toBe("Dimitris Karoukis");
   });
 });
 
@@ -1500,7 +1497,8 @@ describe("no page says the app notices a changed key", () => {
     const main = elements(
       parse(site.read(routeFile(route))) as unknown as Element,
     ).find((element) => element.tagName === "main");
-    const words = text(main ?? { nodeName: "#none" }).replace(/\s+/gu, " ");
+    expect(main).toBeDefined();
+    const words = text(main!).replace(/\s+/gu, " ");
     expect({ route, claims: claims(words) }).toEqual({ route, claims: [] });
   });
 

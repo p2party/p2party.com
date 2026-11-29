@@ -5,6 +5,19 @@ The `e2e/` runners use Playwright and Chromium. Install the browser once with
 serve it with `npm run preview -- --host 127.0.0.1 --port 5840 --strictPort`.
 Browser tests are separate from CI's unit tests and static build.
 
+## Cold page loads
+
+On November 29 we compared the previously deployed website at `d36236f` with the build at `f1542ff`. Both used the same local HTTP/2 server, TLS and Zstandard compression. Chromium used a fresh browser profile per visit, a 412 × 823 viewport, fourfold CPU throttling, 165 ms network latency, 8.1 Mbit/s downstream and 1.35 Mbit/s upstream. We alternated both builds for each route, discarded the first pair, and took the median of the next four. First contentful paint came from the browser's paint timing entries. The React reading marks the first commit, measured from navigation start.
+
+| Route                        | First contentful paint, earlier → released | First React commit, earlier → released |
+| ---------------------------- | -----------------------------------------: | -------------------------------------: |
+| Rooms                        |                               506 → 652 ms |                         1,316 → 942 ms |
+| Field note, “The 64 KiB lie” |                               542 → 548 ms |                           979 → 610 ms |
+
+Rooms painted its first content 146 ms later and reached the first React commit 374 ms earlier. On the field note, the paint readings were 6 ms apart. The measurements cover cold visits on one machine. A physical handset, a warm cache or a different network can give different results.
+
+We repeated the four measured visits on an unthrottled 1440 × 900 desktop profile, using a frozen copy of each build. Rooms painted in 70 → 64 ms and reached its first React commit in 100 → 96 ms. The field note painted in 84 → 72 ms and reached its first commit in 93 → 69 ms.
+
 To check recovery after a recipient backgrounds its tab, point the runner at
 the built site and a disposable local signaling stack. Start the signaling
 process from a server source archive (`P2PARTY_SERVER_DIR`) against a throwaway

@@ -49,7 +49,7 @@
     "state": "live",
     "topic": "rooms",
     "title": "Contacts you can check",
-    "description": "Save a peer as a contact, and compare safety numbers to check that no one sat between you in that session.",
+    "description": "Compare safety numbers with a peer to check the session in which you compare. Save their verified key as a contact to recognise it later.",
     "evidence": "/security/#what-is-protected",
     "evidenceLabel": "What safety numbers show"
   },

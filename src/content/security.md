@@ -21,11 +21,13 @@ No independent audit has been completed. The protocol, the SDK and the signaling
 
 ## What is protected
 
-After comparing a safety number with someone over a separate trusted channel, save their key as a contact. You can enable **Connect only with known peers** in room settings to refuse connections from unfamiliar keys. This setting is off by default.
-
 The table sums up what p2party protects today, against whom, and where each point is explained in full. “Signaling” is the service that introduces browsers to each other. A relay (TURN) carries encrypted traffic between two browsers that cannot connect directly.
 
 Safety numbers are a number your browser computes from your identity key and another person’s. You read them to each other in person or on a call where you recognise their voice; if they match, no one is sitting between you. In a room, open a person’s message menu and choose **Verify identity**.
+
+A reload or a replacement peer connection starts a fresh session. A phone waking from sleep or a signaling restart requires a fresh check if the browsers replace their connection. After a comparison, save the verified key as a contact. Enable **Connect only with known peers** in room settings to refuse connections from unfamiliar keys. This setting is off by default. [SDK session and identity security](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md)
+
+A cell is one fixed-size encrypted chunk sent between peers.
 
 | What                                             | Protection    | Why                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------------------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

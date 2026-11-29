@@ -6,7 +6,6 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,17 +120,12 @@ describe("scripts/sdkSizes.mjs measures the vendored archive", () => {
     [["--check", "--bogus"]],
     [["--write", "x"]],
   ])("arguments %j are refused and nothing is written", (args) => {
-    run(["--check"]);
-    const before = statSync(join(scratch, SIZES)).mtimeMs;
     const altered = shifted("bytes", 7);
     const result = run(args, altered);
     const written = readFileSync(join(scratch, SIZES), "utf8");
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("Usage");
     expect(written).toBe(`${JSON.stringify(altered, null, 2)}\n`);
-    expect(statSync(join(scratch, SIZES)).mtimeMs).toBeGreaterThanOrEqual(
-      before,
-    );
   });
 
   test("--write rewrites the file from the archive", () => {

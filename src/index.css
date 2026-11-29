@@ -337,6 +337,41 @@ html[data-route-pending] #site-content {
     text-transform: uppercase;
   }
 
+  @media (max-width: 40rem) {
+    [data-guide="security"] table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    [data-guide="security"] table tbody {
+      display: block;
+    }
+
+    [data-guide="security"] table tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      border-top: 1px solid currentColor;
+      padding-block: 0.75rem;
+      gap: 0.4rem 0.75rem;
+    }
+
+    [data-guide="security"] table td {
+      border: 0;
+      padding: 0;
+    }
+
+    [data-guide="security"] table td:first-child {
+      font-weight: 700;
+    }
+
+    [data-guide="security"] table td:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
   @media (prefers-color-scheme: dark) {
     .blog-prose a {
       color: #fb923c;

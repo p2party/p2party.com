@@ -106,7 +106,7 @@ const Guide = ({ page }: { page: GuidePage }) => {
       <div className='site-reading-grid'>
         <ArticleContents sections={sections} />
         <div className='site-article-column'>
-          <article className='site-paper blog-prose'>
+          <article className='site-paper blog-prose' data-guide={page}>
             {pieces(articles[page]).map((piece, index) =>
               "part" in piece ? (
                 <Fragment key={index}>{piece.part}</Fragment>
@@ -116,6 +116,11 @@ const Guide = ({ page }: { page: GuidePage }) => {
                   remarkPlugins={[remarkGfm]}
                   urlTransform={(url) => documentHref(defaultUrlTransform(url))}
                   components={{
+                    ...(page === "security" && {
+                      table: ({ children }) => (
+                        <table role='table'>{children}</table>
+                      ),
+                    }),
                     h2: ({ children }) => (
                       <h2 id={anchor(String(children))}>{children}</h2>
                     ),

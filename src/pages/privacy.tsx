@@ -70,18 +70,18 @@ const PrivacyPage = () => {
         </Para>
         <Para>
           The server keeps a PostgreSQL database on the same EU infrastructure
-          for stable identity and room membership. The supported deployment uses
-          one signaling process; an experimental cross-process routing path uses
-          the same database. It holds:
+          for stable identity and room membership. Each open connection belongs
+          to one signaling worker. Workers use this database to find the current
+          owner and route messages between connections.
         </Para>
         <Ul>
           <li>
             <strong>One row per identity:</strong> your client&rsquo;s Ed25519
             public key, the time it was first seen and last seen, and which
-            server process currently holds its socket. That last field is
-            cleared when you disconnect; the row itself remains, and
-            reconnecting with the same key reuses it. New identity rows are
-            created only after the client proves possession of the key.
+            server process currently holds its socket. Disconnecting clears the
+            current owner. The row remains, and reconnecting with the same key
+            reuses it. New identity rows are created only after the client
+            proves possession of the key.
           </li>
           <li>
             <strong>One row per room:</strong> the room identifier and the

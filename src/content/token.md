@@ -12,10 +12,10 @@ In the whitepaper’s words: “Testnet 1 began with 128 valueless units. That a
 - Make a receive request and check whether a payment to it has arrived. [Receive a payment](/wallet/help/#receive-a-payment)
 - Look up any transfer on the [explorer](/explorer/testnet/), and the balance of a public receive request on [wallet help](/wallet/help/#watch-public-request).
 - If you write code, read balances and send signed transfers with ethers or viem, using the testnet wallet package. [Testnet 1 guide](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md)
+- Ask the operator for one of the 128 test units. There is no faucet. Create a fresh receive request in your wallet and follow the guide to share its public part. Both the request and any resulting transfer are public. [Request one test unit](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md#request-one-test-unit)
 
 ## What you cannot do
 
-- Get a unit from this site. There is no faucet, and the wallet cannot ask for one. The Testnet 1 guide describes one way to ask by hand: open a public GitHub issue with the public part of a freshly generated receive key, and the operator can transfer one of the 128 units to it. The request and the transfer are public. [Request one test unit](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md#request-one-test-unit)
 - Use it in a room: rooms do not use the ledger at all.
 - Rely on more than one operator. Testnet 1 has a single validator, which decides the order of transfers.
 

@@ -299,6 +299,52 @@ try {
     );
   await elsewhere.close();
 
+  // A second room on the same tab must get its own history and local address.
+  const openRooms = () =>
+    A.page
+      .getByRole("navigation", { name: "Site navigation" })
+      .getByRole("link", { name: "Rooms", exact: true })
+      .click();
+  await openRooms();
+  await A.page
+    .getByRole("button", { name: "Generate Room", exact: true })
+    .click();
+  await A.page
+    .getByRole("button", { name: "Generate room", exact: true })
+    .click();
+  await until(A.page, bodyHas, "Your room is ready", "A's second room");
+  check(
+    "the second room gets its own local address",
+    A.page.url() !== address && /#local\./u.test(A.page.url()),
+  );
+  check(
+    "the first room's messages stay in the first room",
+    !(await A.page.locator("main").innerText()).includes(
+      "after back and forward",
+    ),
+  );
+  await openRooms();
+  const original = new URL(address);
+  await A.page
+    .locator(`a[href="${original.pathname}${original.hash}"]`)
+    .first()
+    .click();
+  await A.page.waitForURL(address);
+  await until(
+    A.page,
+    authenticated,
+    null,
+    "A and B after visiting a second room",
+  );
+  await sendText(A, "back from the second room");
+  await until(
+    B.page,
+    bodyHas,
+    "back from the second room",
+    "B receives a new message",
+  );
+  check("returning to the original room restores live delivery", true);
+
   check("no page error", A.errors.length + B.errors.length === 0, [
     ...A.errors,
     ...B.errors,
