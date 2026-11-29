@@ -14,6 +14,44 @@
  */
 export const SELF_HOSTED_WASM_PATH = "/vendor/p2party-0.15.2/libcrypto.wasm";
 
+/**
+ * The SHA-384 the vendored SDK pins for that module, and the init it passes to
+ * its fetch. tests/wasmPrefetch.test.ts reads both from the vendored package
+ * and from the module's bytes, so a new SDK build fails it until these follow.
+ */
+export const SELF_HOSTED_WASM_INTEGRITY =
+  "sha384-vDjnb66aoxATbFGr+3bH1k6zuofJfgPMrEBXnVIPO9iRUIVoIoeyGpT7ZrXtaHis";
+export const SDK_WASM_REQUEST: RequestInit = {
+  integrity: SELF_HOSTED_WASM_INTEGRITY,
+};
+
+let prefetched: Promise<void> | undefined;
+
+/**
+ * Fetch the module before the SDK needs it, as the same request the SDK will
+ * make: the same address, integrity, mode and credentials. The response is
+ * read through, so the HTTP cache holds all of it, and dropped; the SDK's own
+ * fetch is then answered from the cache, still checks the hash itself, and is
+ * the only place the bytes are compiled. Called when someone is about to make
+ * or join a room: on the room pages, and when the landing page's button that
+ * makes one is pointed at or focused.
+ */
+export const prefetchCryptoModule = (): void => {
+  if (typeof window === "undefined" || prefetched !== undefined) return;
+  prefetched = fetch(
+    new URL(SELF_HOSTED_WASM_PATH, window.location.href),
+    SDK_WASM_REQUEST,
+  )
+    .then((response) => response.arrayBuffer())
+    .then(
+      () => undefined,
+      () => {
+        // The SDK will fetch it, and report a failure, when it needs it.
+        prefetched = undefined;
+      },
+    );
+};
+
 let cachedWasmBinary: Promise<ArrayBuffer> | undefined;
 
 /** Fetch (once per page) the self-hosted WASM bytes for `p2party/session`. */

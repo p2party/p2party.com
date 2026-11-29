@@ -14,6 +14,7 @@ import {
   replaceInvitationOnceSaved,
 } from "../../protocol/localRoomAddress";
 import { advanceAutoConnectAttempt } from "../../lib/autoConnectGate";
+import { prefetchCryptoModule } from "../../protocol/wasm";
 
 import type { PropsWithChildren } from "react";
 
@@ -52,6 +53,20 @@ const ChatLayout: FC<PropsWithChildren> = () => {
   // so a reload or a bookmark joins from it again (replaceInvitationOnceSaved
   // says which signal means saved). Copy, Share and the QR code still give the
   // invitation link.
+  // A room page is where rooms are made and joined: fetch the cryptography
+  // module once the page has settled, so the first handshake does not wait
+  // for it.
+  useEffect(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      const idle = window.requestIdleCallback(prefetchCryptoModule, {
+        timeout: 3000,
+      });
+      return () => window.cancelIdleCallback(idle);
+    }
+    const timer = window.setTimeout(prefetchCryptoModule, 1000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     if (roomInvite.kind !== "valid" || roomInvite.address !== "invitation")
       return;

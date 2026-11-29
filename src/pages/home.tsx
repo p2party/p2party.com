@@ -8,6 +8,8 @@ import { capabilitiesIn } from "../lib/status";
 import { Button } from "../components/button";
 import { Link } from "../components/link";
 import HeroDemo from "../components/custom/HeroDemo";
+import { prefetchCryptoModule } from "../protocol/wasm";
+import { prefetchRoute } from "../lib/routePrefetch";
 
 const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
 
@@ -177,6 +179,13 @@ const results = [
 
 const HomePage = () => {
   const [roomSetupOpen, setRoomSetupOpen] = useState(false);
+  // Pointing at or focusing the button that makes a room fetches what making
+  // one needs: the room's code, with the SDK that loads the cryptography
+  // module, and the module itself. Nothing of it runs until the room opens.
+  const aboutToMakeRoom = () => {
+    prefetchRoute("/r");
+    prefetchCryptoModule();
+  };
   // A browser that has never been in a room has no rooms to count, and the SDK
   // writes peerId on its first run -- so its absence is a reliable "there is
   // nothing here". Resolved as initial state rather than in an effect: it is
@@ -259,6 +268,9 @@ const HomePage = () => {
             <div className='flex w-full flex-col gap-3 sm:flex-row'>
               <Button
                 onClick={() => setRoomSetupOpen(true)}
+                onPointerEnter={aboutToMakeRoom}
+                onFocus={aboutToMakeRoom}
+                onTouchStart={aboutToMakeRoom}
                 color='orange'
                 className='shadow-brutal-sm flex-1 rounded-none border-2 border-zinc-950 px-8 py-3 text-lg font-semibold whitespace-nowrap transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none dark:border-zinc-200'
               >
