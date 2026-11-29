@@ -2,6 +2,8 @@
 
 ## November 29, 2026
 
+- Signaling server 0.3.0 is live on protocol 5. The public validator returned the original genesis and the wallet’s three pinned receipts after cutover. [Release source](https://github.com/p2party/p2party-server/tree/4ce8f27146ddd7e1b4e0bc77c27be4d04a732eb7)
+
 - Serve each field note as HTML with only its own diagrams. Fetch room code on navigation intent and reuse one logo asset. The browser study reports the first-paint and hydration tradeoff for Rooms on an emulated phone. [Test conditions](docs/browser-testing.md#cold-page-loads)
 - Explain the transfer-recovery measurements, v2 ownership checks and ordering work in the site’s field-note layout. [Field note](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/)
 - Keep public contact links usable with JavaScript disabled. Pages with an email link now ask the CDN to preserve the HTML sent by the website. [Cloudflare email address obfuscation](https://developers.cloudflare.com/waf/tools/scrape-shield/email-address-obfuscation/)

@@ -42,7 +42,7 @@ const routes = [
 const HEALTH = new Map([
   [
     "https://signaling.p2party.com/health",
-    '{"status":"ok","protocolVersion":5,"version":"0.2.4","serverId":"fixture"}',
+    '{"status":"ok","protocolVersion":5,"version":"0.3.0","serverId":"fixture"}',
   ],
   [
     "https://signaling.p2party.com/rpc/health",

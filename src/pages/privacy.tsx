@@ -79,9 +79,10 @@ const PrivacyPage = () => {
             <strong>One row per identity:</strong> your client&rsquo;s Ed25519
             public key, the time it was first seen and last seen, and which
             server process currently holds its socket. Disconnecting clears the
-            current owner. The row remains, and reconnecting with the same key
-            reuses it. New identity rows are created only after the client
-            proves possession of the key.
+            current owner. The row retains its last connection generation so the
+            server can identify the right departure. Reconnecting with the same
+            key reuses the row. New identity rows are created only after the
+            client proves possession of the key.
           </li>
           <li>
             <strong>One row per room:</strong> the room identifier and the
@@ -321,11 +322,11 @@ const PrivacyPage = () => {
             room-hash membership described in section 3.1 outlive a disconnect.
             An acknowledged leave removes that room membership. The public
             server expires offline identities and their memberships after 90
-            days without authentication. When the identity table is full,
-            eligible offline identities can be reclaimed sooner, with a
-            ten-minute reconnect window. You can authenticate again with the
-            same key and rejoin using the invitation. Empty rooms become
-            eligible for cleanup after 24 hours without an update.
+            days since the most recent creation, authentication or disconnect.
+            When the table is full of recent identities, a newcomer is asked to
+            retry. You can authenticate again with the same key and rejoin using
+            the invitation. Empty rooms become eligible for cleanup after 24
+            hours without an update.
           </li>
           <li>
             <strong>Optional public testnet:</strong> if you submit a native

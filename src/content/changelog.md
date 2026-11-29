@@ -6,15 +6,15 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## 29 November 2026
 
-The public service is on signaling server 0.2.4. The 0.3.0 source has passed its release checks and is awaiting production cutover. Room pages now load the code for the next screen as you approach it. Field notes arrive as readable HTML with only their own diagrams. We also measured transfer recovery in the development SDK and checked the native v2 ledger rules against 259 reference vectors. The public wallet still uses Testnet 1. [Read the field note](/blog/recovering-transfers-and-verifying-ledger-moves/)
+Signaling server 0.3.0 is live. After deployment, the public validator returned the same genesis and the three receipts already recorded in the wallet. Room pages now load the code for the next screen as you approach it. Field notes arrive as readable HTML with only their own diagrams. We also measured transfer recovery in the development SDK and checked the native v2 ledger rules against 259 reference vectors. The public wallet still uses Testnet 1. [Read the field note](/blog/recovering-transfers-and-verifying-ledger-moves/)
 
 The contact addresses on the security, about and legal pages are readable with JavaScript switched off. [Security contact](/security/)
 
-### Signaling server 0.3.0 release candidate
+### Signaling server 0.3.0
 
 - A returning browser can reconnect to a different worker. PostgreSQL records connection ownership, queued messages and departures.
 - The server keeps offline identities and room memberships for 90 days by default. When all places belong to recent users, a new identity is asked to retry.
-- A disconnected RPC client gives up its place in the request queue. Wallets and the explorer continue to use the same Testnet 1 genesis. [Server source and tests](https://github.com/p2party/p2party-server/tree/9adf98863823de68d05c4e47fd6a8c15e997fc17)
+- A disconnected RPC client gives up its place in the request queue. Wallets and the explorer continue to use the same Testnet 1 genesis. [Server source and tests](https://github.com/p2party/p2party-server/tree/4ce8f27146ddd7e1b4e0bc77c27be4d04a732eb7)
 - During the first rollout attempt, the public ledger temporarily returned HTTP 503. The playbook had issued the database certificate for an example address. Restoring the certificate and access rule restored reads at height 3. The playbook now checks the address and subnet before touching PostgreSQL. [Deployment correction](https://github.com/p2party/p2party-server/commit/c9340c4f57a7297029ed3528324db27d39813886)
 
 ## 27 November 2026
