@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { NATIVE_BUILD, nativePlatform } from "../lib/nativeShell";
 
 interface LocalNetworkPlugin {
   beginRoom(): Promise<{ denied: boolean }>;
@@ -6,7 +6,21 @@ interface LocalNetworkPlugin {
   openSettings(): Promise<void>;
 }
 
-const plugin = registerPlugin<LocalNetworkPlugin>("RoomLocalNetwork");
+// Registered when an Android room first asks, and in the apps' bundle only.
+// The promise holds the module, never the plugin: a Capacitor plugin answers
+// every property, `then` included.
+let core: Promise<typeof import("@capacitor/core")> | undefined;
+const registered = async () => {
+  if (!NATIVE_BUILD) throw new Error("The local network plugin is the apps'");
+  core ??= import("@capacitor/core");
+  const { registerPlugin } = await core;
+  return { plugin: registerPlugin<LocalNetworkPlugin>("RoomLocalNetwork") };
+};
+const plugin: LocalNetworkPlugin = {
+  beginRoom: async () => (await registered()).plugin.beginRoom(),
+  currentAccess: async () => (await registered()).plugin.currentAccess(),
+  openSettings: async () => (await registered()).plugin.openSettings(),
+};
 
 export function createLocalNetworkAccess(
   platform: () => string,
@@ -48,7 +62,4 @@ export function createLocalNetworkAccess(
   };
 }
 
-export const localNetwork = createLocalNetworkAccess(
-  () => Capacitor.getPlatform(),
-  plugin,
-);
+export const localNetwork = createLocalNetworkAccess(nativePlatform, plugin);

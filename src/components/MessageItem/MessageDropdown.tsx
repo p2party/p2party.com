@@ -1,19 +1,15 @@
 import { isLocalMessage } from "../../protocol/messageIdentity";
 import { useState } from "react";
 
-import { Capacitor } from "@capacitor/core";
-import { Filesystem } from "@capacitor/filesystem";
-import { FileOpener } from "@capawesome-team/capacitor-file-opener";
 import { useSelector } from "react-redux";
 import p2party from "../../protocol/sdk";
 import {
   openPeerMessageUrl,
   peerMessageUrl,
 } from "../../protocol/peerMessageUrl";
-import {
-  openFileNatively,
-  openableMimeType,
-} from "../../protocol/attachmentOpen";
+import { openableMimeType } from "../../protocol/openableTypes";
+import { openFileInApp } from "../../protocol/nativeFiles";
+import { nativePlatform } from "../../lib/nativeShell";
 
 import { FileCard, MessageBubble } from "../custom/MessageBubble";
 
@@ -172,7 +168,7 @@ const MessageDropdown = ({
     try {
       const blob = await materializeFile();
 
-      if (Capacitor.getPlatform() === "web") {
+      if (nativePlatform() === "web") {
         const objectUrl = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = objectUrl;
@@ -182,10 +178,7 @@ const MessageDropdown = ({
         document.body.removeChild(link);
         setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
       } else {
-        await openFileNatively(blob, msgFilename, {
-          filesystem: Filesystem,
-          opener: FileOpener,
-        });
+        await openFileInApp(blob, msgFilename);
       }
     } catch (error) {
       console.error(error);
@@ -264,7 +257,7 @@ const MessageDropdown = ({
 
           {msgPercentage === 100 &&
             msgCategory !== p2party.MessageCategory.Text &&
-            Capacitor.getPlatform() === "web" && (
+            nativePlatform() === "web" && (
               <>
                 <DropdownItem onClick={handleOpen}>
                   <ArrowTopRightOnSquareIcon />
@@ -285,7 +278,7 @@ const MessageDropdown = ({
 
           {msgPercentage === 100 &&
             msgCategory !== p2party.MessageCategory.Text &&
-            Capacitor.getPlatform() !== "web" && (
+            nativePlatform() !== "web" && (
               <DropdownItem onClick={handleDownload}>
                 <ArrowDownOnSquareIcon />
                 <DropdownLabel>Download file</DropdownLabel>

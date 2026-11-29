@@ -3,7 +3,7 @@ import { ArticleContents } from "../components/ArticleContents";
 import { WalletGuide } from "./wallet";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { walletDocumentHref } from "../lib/walletRestore";
+import { documentHref } from "../lib/nativeShell";
 import { withReleaseValues } from "../lib/releases";
 
 import { ProtocolWalkthrough } from "../components/protocol-walkthrough/Walkthrough";
@@ -137,9 +137,7 @@ const Guide = ({ page }: { page: GuidePage }) => {
                 <ReactMarkdown
                   key={index}
                   remarkPlugins={[remarkGfm]}
-                  urlTransform={(url) =>
-                    walletDocumentHref(defaultUrlTransform(url))
-                  }
+                  urlTransform={(url) => documentHref(defaultUrlTransform(url))}
                   components={{
                     h2: ({ children }) => (
                       <h2 id={anchor(String(children))}>{children}</h2>

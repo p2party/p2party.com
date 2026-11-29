@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
-import { App } from "@capacitor/app";
-
 import { resolveUniversalLinkTarget } from "../protocol/universalLink";
+import { NATIVE_BUILD } from "../lib/nativeShell";
 
 import type { URLOpenListenerEvent } from "@capacitor/app";
 
@@ -14,6 +13,8 @@ export const UniversalLinkProvider = ({
   const navigate = useNavigate();
 
   useEffect(() => {
+    // Universal links reach only the apps; the web bundle loads no Capacitor.
+    if (!NATIVE_BUILD) return;
     let active = true;
     let receivedWarmLink = false;
 
@@ -26,8 +27,14 @@ export const UniversalLinkProvider = ({
       navigateToInvite(url);
     };
 
-    const listener = App.addListener("appUrlOpen", handleUrlOpen);
-    void App.getLaunchUrl()
+    // The module, not the plugin: a Capacitor plugin answers every property,
+    // `then` included, so a promise must never resolve to one.
+    const app = import("@capacitor/app");
+    const listener = app.then(({ App }) =>
+      App.addListener("appUrlOpen", handleUrlOpen),
+    );
+    void app
+      .then(({ App }) => App.getLaunchUrl())
       .then((launch) => {
         if (!receivedWarmLink && launch?.url) navigateToInvite(launch.url);
       })

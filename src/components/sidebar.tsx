@@ -2,8 +2,7 @@
 
 import * as Headless from "@headlessui/react";
 import clsx from "clsx";
-import { LayoutGroup, motion } from "framer-motion";
-import React, { forwardRef, useId } from "react";
+import React, { forwardRef } from "react";
 import { TouchTarget } from "./button";
 import { Link } from "./link";
 
@@ -71,16 +70,12 @@ export function SidebarSection({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div">) {
-  const id = useId();
-
   return (
-    <LayoutGroup id={id}>
-      <div
-        {...props}
-        data-slot='section'
-        className={clsx(className, "flex flex-col gap-0.5")}
-      />
-    </LayoutGroup>
+    <div
+      {...props}
+      data-slot='section'
+      className={clsx(className, "flex flex-col gap-0.5")}
+    />
   );
 }
 
@@ -154,10 +149,7 @@ export const SidebarItem = forwardRef(function SidebarItem(
   return (
     <span className={clsx(className, "relative")}>
       {current && (
-        <motion.span
-          layoutId='current-indicator'
-          className='absolute inset-y-2 -left-4 w-0.5 rounded-full bg-zinc-950 dark:bg-white'
-        />
+        <span className='absolute inset-y-2 -left-4 w-0.5 rounded-full bg-zinc-950 dark:bg-white' />
       )}
       {"href" in props ? (
         <Headless.CloseButton

@@ -1,8 +1,6 @@
 import { useEffect } from "react";
 import { BrowserRouter } from "react-router";
 
-import { Capacitor, SystemBars } from "@capacitor/core";
-import { StatusBar } from "@capacitor/status-bar";
 // import { ScreenOrientation } from "@capacitor/screen-orientation";
 
 import { useDarkMode } from "usehooks-ts";
@@ -10,7 +8,7 @@ import { UniversalLinkProvider } from "./hooks/useUniversalLink";
 import { AppRoutes } from "./routes";
 import { lazyPages } from "./pages/registry";
 import { useVisualViewport } from "./hooks/useVisualViewport";
-import { applySystemBarTheme } from "./protocol/systemBars";
+import { NATIVE_BUILD } from "./lib/nativeShell";
 
 import type { RoutePages } from "./pages/registry";
 
@@ -37,13 +35,25 @@ const App = ({ pages = lazyPages }: { pages?: RoutePages }) => {
   // The theme follows the system appearance (prefers-color-scheme), so this
   // runs at start-up and again whenever the appearance changes while the app
   // is open.
+  // Only the apps have a status bar to style, so only their bundle loads the
+  // plugins that do it.
   useEffect(() => {
-    applySystemBarTheme(Capacitor.getPlatform(), isDarkMode, {
-      systemBars: SystemBars,
-      statusBar: StatusBar,
-    }).catch((error: unknown) => {
-      console.error("Could not style the status bar", error);
-    });
+    if (!NATIVE_BUILD) return;
+    Promise.all([
+      import("@capacitor/core"),
+      import("@capacitor/status-bar"),
+      import("./protocol/systemBars"),
+    ])
+      .then(
+        ([{ Capacitor, SystemBars }, { StatusBar }, { applySystemBarTheme }]) =>
+          applySystemBarTheme(Capacitor.getPlatform(), isDarkMode, {
+            systemBars: SystemBars,
+            statusBar: StatusBar,
+          }),
+      )
+      .catch((error: unknown) => {
+        console.error("Could not style the status bar", error);
+      });
   }, [isDarkMode]);
 
   return (

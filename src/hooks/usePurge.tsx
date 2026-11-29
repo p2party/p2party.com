@@ -1,9 +1,7 @@
 import { useCallback, useRef, useState } from "react";
-import { Capacitor } from "@capacitor/core";
-import { Filesystem } from "@capacitor/filesystem";
 
 import p2party from "../protocol/sdk";
-import { removeNativeFileCopies } from "../protocol/attachmentOpen";
+import { removeAppFileCopies } from "../protocol/nativeFiles";
 import { purgeFailed, purgeSucceeded } from "../protocol/purgeOutcome";
 import { forgetRoomUiState } from "../protocol/roomUiKeys";
 import { forgetAllRoomUiState } from "../protocol/roomUiStorage";
@@ -151,7 +149,7 @@ export const usePurge = (roomUrl: string | undefined): PurgeAction => {
               roomUrl,
               p2party,
               () => window.localStorage,
-              () => removeNativeFileCopies(Capacitor.getPlatform(), Filesystem),
+              removeAppFileCopies,
             ),
           );
         } catch (cause) {

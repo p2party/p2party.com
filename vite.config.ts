@@ -155,6 +155,39 @@ const previewLikeTheBucket = () => ({
   },
 });
 
+/**
+ * dist/.vite/chunk-modules.json: the source modules in each emitted chunk,
+ * beside Vite's manifest, for the tests that check what a page downloads (the
+ * manifest names chunks and their imports, not what is inside them). Written
+ * by the web build only; the uploader skips .vite/.
+ */
+const chunkModules = (enabled: boolean): Plugin => ({
+  name: "chunk-modules",
+  generateBundle(_, bundle) {
+    if (!enabled) return;
+    const root = import.meta.dirname + "/";
+    const modules = Object.fromEntries(
+      Object.values(bundle)
+        .filter((output) => output.type === "chunk")
+        .map((chunk) => [
+          chunk.fileName,
+          Object.keys(chunk.modules)
+            .map((id) =>
+              id.startsWith(root)
+                ? id.slice(root.length)
+                : id.replace(/^\0/u, ""),
+            )
+            .sort(),
+        ]),
+    );
+    this.emitFile({
+      type: "asset",
+      fileName: ".vite/chunk-modules.json",
+      source: JSON.stringify(modules, null, 1),
+    });
+  },
+});
+
 // Public HTML normally falls through to Vite's SPA transform. The wallet
 // must serve its actual signing document without development or React scripts.
 const walletDevelopmentPage = (): Plugin => ({
@@ -223,6 +256,9 @@ export default defineConfig((configEnv) => {
       tailwindcss(),
       previewLikeTheBucket(),
       nativeContentSecurityPolicyMeta(configEnv.mode),
+      chunkModules(
+        configEnv.isSsrBuild !== true && configEnv.mode !== "native",
+      ),
     ],
     // `vite preview` is this project's stand-in for the real origin, and by
     // default it is a liar: with the SPA fallback on, every prerendered route
@@ -233,6 +269,11 @@ export default defineConfig((configEnv) => {
     // Scoped to preview on purpose: the dev server has no prerendered output to
     // serve and still needs the fallback for client-side routes.
     appType: configEnv.isPreview === true ? "mpa" : "spa",
+    // src/lib/nativeShell.ts: a literal, so the web build drops the apps'
+    // branches and the Capacitor code they import.
+    define: {
+      __NATIVE_BUILD__: JSON.stringify(configEnv.mode === "native"),
+    },
     resolve: {
       alias: {
         app: resolve(import.meta.dirname, "src"),

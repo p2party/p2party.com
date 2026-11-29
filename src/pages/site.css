@@ -125,6 +125,14 @@
   color: var(--color-zinc-950);
   box-shadow: var(--shadow-brutal-sm);
 }
+/* The panel is a popover in the top layer; src/components/SharedWalletBalance.tsx
+   sets its top and left beside the button, as the anchored panel was placed. */
+.account-panel[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow: auto;
+}
 .account-panel h2 {
   font-weight: 800;
   font-size: 1.1rem;

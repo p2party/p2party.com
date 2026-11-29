@@ -1,13 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
-import {
-  WALLET_HOME_URL,
-  WALLET_RESTORE_URL,
-  WALLET_RECEIVE_URL,
-  WALLET_BALANCE_URL,
-  walletDocumentHref,
-} from "../lib/walletRestore";
+import { documentHref } from "../lib/nativeShell";
 import { WalletBalance } from "../components/WalletBalance";
 import { Link } from "../components/link";
 import help from "../content/wallet.md?raw";
@@ -33,7 +27,7 @@ export function WalletGuide() {
             What is P2PARTY?
           </Link>
         </p>
-        <a className='ex-button mt-4' href={WALLET_HOME_URL}>
+        <a className='ex-button mt-4' href={documentHref("/wallet/")}>
           Open wallet
         </a>
       </header>
@@ -43,13 +37,14 @@ export function WalletGuide() {
           Save the latest encrypted backup from your wallet. In the other
           browser, open Restore, choose the backup file or paste its contents,
           and enter the recovery code you saved separately.{" "}
-          <a href={WALLET_RESTORE_URL}>Restore a wallet</a>
+          <a href={documentHref("/wallet/#restore")}>Restore a wallet</a>
         </p>
         <h2 id='receive-a-payment'>Receive a payment</h2>
         <p>
           Create a receive request, save the updated backup and confirm it. Give
           the payer the public request or its QR code. Your backup and recovery
-          code stay with you. <a href={WALLET_RECEIVE_URL}>Receive P2PARTY</a>
+          code stay with you.{" "}
+          <a href={documentHref("/wallet/#receive")}>Receive P2PARTY</a>
         </p>
         <h2 id='check-a-payment'>
           Check a payment sent while you were offline
@@ -58,10 +53,10 @@ export function WalletGuide() {
           Restore the backup that contains the request you gave the payer. Check
           for payments to see your available amount and the ledger height it
           covers. You can choose to show that amount in Account for this tab.{" "}
-          <a href={WALLET_BALANCE_URL}>Check your balance</a>
+          <a href={documentHref("/wallet/#balance")}>Check your balance</a>
         </p>
         <ReactMarkdown
-          urlTransform={(url) => walletDocumentHref(defaultUrlTransform(url))}
+          urlTransform={(url) => documentHref(defaultUrlTransform(url))}
         >
           {help}
         </ReactMarkdown>

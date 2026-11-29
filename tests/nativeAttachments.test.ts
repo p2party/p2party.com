@@ -251,15 +251,20 @@ describe("native attachment opening", () => {
       mimeType: "image/png",
     });
 
-    // Neither the attachment path nor the room QR writes anywhere else.
+    // Neither the attachment path nor the room QR writes anywhere else: both
+    // go through openFileInApp, which loads the plugins and calls this.
     for (const source of [
       read("../src/components/MessageItem/MessageDropdown.tsx"),
       read("../src/components/alerts/QRCodeAlert.tsx"),
     ]) {
-      expect(source).toContain("openFileNatively(");
+      expect(source).toContain("openFileInApp(");
       expect(source).not.toMatch(/Directory\.(Documents|Data|External)/);
       expect(source).not.toMatch(/Filesystem\.(writeFile|appendFile)/);
     }
+    const appFiles = read("../src/protocol/nativeFiles.ts");
+    expect(appFiles).toContain("await openFileNatively(blob, filename, {");
+    expect(appFiles).not.toMatch(/Directory\.(Documents|Data|External)/);
+    expect(appFiles).not.toMatch(/Filesystem\.(writeFile|appendFile)/);
   });
 
   test("stale native attachments are removed at startup", async () => {

@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 
 import { builtSite, routeFile } from "./support/site";
 import { NOT_FOUND, ROUTES, WALLET_ROUTE } from "../scripts/siteRoutes.mjs";
@@ -188,7 +189,15 @@ describe("a cold room page asks for its scripts at once", () => {
       const next: string[] = [];
       for (const key of frontier)
         for (const lazy of chunks[key].dynamicImports ?? [])
-          if (!pageModules.has(lazy))
+          // The manifest keeps a dynamic import the build then removed as
+          // unreachable (the apps' branches in the web build); one the chunk
+          // can still make names the target's file in its code.
+          if (
+            !pageModules.has(lazy) &&
+            site
+              .read(chunks[key].file)
+              .includes(chunks[lazy].file.replace(/^assets\//u, ""))
+          )
             for (const reached of statically([lazy]))
               if (!atOnce.has(reached) && !later.has(reached)) {
                 later.add(reached);
@@ -207,7 +216,8 @@ describe("a cold room page asks for its scripts at once", () => {
 
   // Measured when the room components became static imports: /rooms 20
   // scripts at once and /r 21, then two Capacitor plugins' web code (55 and
-  // 59 scripts before, 30 and 32 of them lazy). Two of headroom.
+  // 59 scripts before, 30 and 32 of them lazy); since Capacitor left the web
+  // build, 18 and 20 and nothing after. Two of headroom on the first count.
   const SCRIPT_BUDGET = { "/rooms": 24, "/r": 25 };
 
   test.each(Object.entries(SCRIPT_BUDGET))(
@@ -261,5 +271,47 @@ describe("each prerendered page carries the chunk map links fetch ahead from", (
   ])("%s: every page's chunks, from the build manifest", (route) => {
     const path = route === NOT_FOUND.render ? NOT_FOUND.file : routeFile(route);
     expect(map(site.read(path))).toEqual(expected);
+  });
+});
+
+describe("the entry carries only what every page uses", () => {
+  const modules = JSON.parse(
+    readFileSync(file(".vite/chunk-modules.json"), "utf8"),
+  ) as Record<string, string[]>;
+  const chunks = viteManifest();
+  const entry =
+    Object.values(chunks).find((chunk) => chunk.isEntry)?.file ?? "";
+
+  test("no Headless UI, framer-motion or Capacitor module is in it", () => {
+    expect(modules[entry].length).toBeGreaterThan(50);
+    expect(
+      modules[entry].filter((id) =>
+        /node_modules\/(?:@headlessui|@floating-ui|@react-aria|react-aria|framer-motion|motion-dom|motion-utils|@capacitor|@capawesome)/u.test(
+          id,
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  test("framer-motion is in no chunk a page loads", () => {
+    expect(
+      Object.entries(modules).flatMap(([chunk, ids]) =>
+        ids
+          .filter((id) =>
+            /node_modules\/(?:framer-motion|motion-dom)\//u.test(id),
+          )
+          .map((id) => `${chunk}: ${id}`),
+      ),
+    ).toEqual([]);
+  });
+
+  // Measured when Headless UI, Capacitor and framer-motion left the entry:
+  // 283.5 KB, 90.6 KB at gzip level 9 (372.5 KB and 120.8 KB before). About 5 %
+  // of headroom; growing past it is a decision for review, not an accident.
+  const ENTRY_GZIP_BUDGET = 95_000;
+
+  test(`the entry is under ${String(ENTRY_GZIP_BUDGET)} bytes compressed`, () => {
+    const compressed = gzipSync(readFileSync(file(entry)), { level: 9 });
+    expect(compressed.length).toBeLessThan(ENTRY_GZIP_BUDGET);
   });
 });

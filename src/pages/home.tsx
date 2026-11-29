@@ -2,7 +2,7 @@
 
 import { useEffect, useState, lazy, Suspense } from "react";
 
-import { WALLET_RESTORE_URL } from "../lib/walletRestore";
+import { documentHref } from "../lib/nativeShell";
 import { releases } from "../lib/releases";
 import { capabilitiesIn } from "../lib/status";
 import { Button } from "../components/button";
@@ -495,7 +495,7 @@ const HomePage = () => {
             <p className='mt-4 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400'>
               Bringing a wallet to this browser?{" "}
               <a
-                href={WALLET_RESTORE_URL}
+                href={documentHref("/wallet/#restore")}
                 referrerPolicy='no-referrer'
                 className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
               >

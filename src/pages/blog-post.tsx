@@ -1,7 +1,7 @@
 import { useEffect, type CSSProperties } from "react";
 import { useParams } from "react-router";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
-import { walletDocumentHref } from "../lib/walletRestore";
+import { documentHref } from "../lib/nativeShell";
 import remarkGfm from "remark-gfm";
 
 import { Link } from "../components/link";
@@ -115,7 +115,7 @@ const BlogPostPage = () => {
       <div className='site-reading-grid'>
         <article className='site-paper site-article-column blog-prose'>
           <ReactMarkdown
-            urlTransform={(url) => walletDocumentHref(defaultUrlTransform(url))}
+            urlTransform={(url) => documentHref(defaultUrlTransform(url))}
             remarkPlugins={[remarkGfm]}
             components={{
               a: ({ href = "", children, ...props }) => {

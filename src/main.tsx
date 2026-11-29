@@ -1,7 +1,6 @@
 import { StrictMode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot } from "react-dom/client";
-import { Capacitor } from "@capacitor/core";
 
 import "./index.css";
 import App from "./App";
@@ -13,6 +12,7 @@ import {
 } from "./lib/prerenderedRoute";
 import { scrubLegacyRoomUiKeysAtStartup } from "./protocol/roomUiStorage";
 import { scheduleLikelyRoutes } from "./lib/routePrefetch";
+import { NATIVE_BUILD } from "./lib/nativeShell";
 
 // Earlier builds named per-room UI flags in localStorage by the room
 // capability. Move them to the room's tag now, on every route and before
@@ -26,14 +26,18 @@ scrubLegacyRoomUiKeysAtStartup(() => window.localStorage);
 // runs left behind are removed at each start. This runs in the background and
 // is not awaited: a file opened within the first moments of a start could be
 // removed along with them. Imported only here, so the web's entry chunk does
-// not load the Filesystem plugin.
-if (Capacitor.isNativePlatform())
+// not load the Filesystem plugin, and only in the apps' bundle, so the web's
+// does not load Capacitor at all.
+if (NATIVE_BUILD)
   void Promise.all([
+    import("@capacitor/core"),
     import("@capacitor/filesystem"),
     import("./protocol/attachmentOpen"),
   ])
-    .then(([{ Filesystem }, { removeNativeFilesAtStartup }]) =>
-      removeNativeFilesAtStartup(Capacitor.getPlatform(), Filesystem),
+    .then(([{ Capacitor }, { Filesystem }, { removeNativeFilesAtStartup }]) =>
+      Capacitor.isNativePlatform()
+        ? removeNativeFilesAtStartup(Capacitor.getPlatform(), Filesystem)
+        : undefined,
     )
     .catch((error: unknown) => {
       console.error("Could not remove earlier attachment copies", error);

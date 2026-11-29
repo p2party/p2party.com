@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Capacitor } from "@capacitor/core";
-import { Filesystem } from "@capacitor/filesystem";
-import { FileOpener } from "@capawesome-team/capacitor-file-opener";
 
 import { Alert, AlertActions, AlertTitle, AlertBody } from "../alert";
 import { Button } from "../button";
 import { coverModeSummary, roomPqModeParameterSet } from "../../protocol/v4";
-import { openFileNatively } from "../../protocol/attachmentOpen";
+import { openFileInApp } from "../../protocol/nativeFiles";
+import { nativePlatform } from "../../lib/nativeShell";
 import { drawInviteQr, INVITE_QR_PIXELS } from "../../lib/inviteQr";
 import { INVITE_FRAGMENT } from "../../lib/inviteWords";
 
@@ -111,7 +109,7 @@ const QRCodeAlert = ({
     setDownloadError("");
     try {
       const png = canvas.toDataURL("image/png");
-      if (Capacitor.getPlatform() === "web") {
+      if (nativePlatform() === "web") {
         const link = document.createElement("a");
         link.href = png;
         link.download = "p2party-room-invite.png";
@@ -129,10 +127,9 @@ const QRCodeAlert = ({
           atob(png.slice(png.indexOf(",") + 1)),
           (character) => character.charCodeAt(0),
         );
-        await openFileNatively(
+        await openFileInApp(
           new Blob([bytes], { type: "image/png" }),
           "p2party-room-invite.png",
-          { filesystem: Filesystem, opener: FileOpener },
         );
       }
       if (generation === downloadGeneration.current) close();
