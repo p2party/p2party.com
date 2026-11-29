@@ -2,6 +2,8 @@
 
 ## November 30, 2026
 
+- Compute wallet snapshot fingerprints with native SHA-256 in Bun or Web Crypto. A replay compares the two complete, canonically ordered output sets directly. The saved fingerprint remains byte-for-byte compatible with earlier snapshots. [Wallet implementation](wallet/snapshot.mjs)
+
 - Add in-place ownership upgrades, new-format payment requests and receipt replay to the wallet and explorer. A restored wallet checks both formats and can verify an incoming payment after reconnecting. The signer checks the published rule set before transmitting a signed record. The field note reports native serialization timings for both signature suites. [Wallet guide](https://p2party.com/wallet/help/#upgrading-an-existing-unit) · [Codec measurements](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 
 - Document the server's local v2 move checks, its behavior after a verification process fails, and the key formats used by the two post-quantum signature families. The protocol, roadmap and field note link to the implementation, vectors and primary standards. [Validator field note](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment)

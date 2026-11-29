@@ -54,7 +54,7 @@ function payment(wallet, input, { suite, commitment }, expiryHeight = "0x10") {
 
 test("opening an unfunded wallet has a known zero at the shipped height; matched totals and stale/conflicting imports stay distinct", async () => {
   const { browser } = await testWallet();
-  const zero = initialBalance(browser);
+  const zero = await initialBalance(browser);
   assert.equal(isPublicBalance(zero), true);
   assert.equal(isPublicBalance({ ...zero }), false);
   assert.equal(zero.amount, "0");
@@ -64,29 +64,32 @@ test("opening an unfunded wallet has a known zero at the shipped height; matched
   latest.height = "0x4";
   changeUnit(latest, 0, browser.accounts[0]);
   changeUnit(latest, 1, browser.accounts[1]);
-  const funded = readSnapshotFile(browser, latest, zero);
+  const funded = await readSnapshotFile(browser, latest, zero);
   assert.equal(funded.amount, "2");
   assert.equal(isPublicBalance(funded), false);
   await assert.rejects(presentPublicBalance(funded), /Refresh against/);
   await assert.rejects(presentPublicBalance({ ...zero }), /Refresh against/);
   latest.units.reverse();
-  assert.deepEqual(readSnapshotFile(browser, latest, funded), funded);
+  assert.deepEqual(await readSnapshotFile(browser, latest, funded), funded);
   const changed = structuredClone(latest);
   changed.units[3].id = "0x" + randomBytes(64).toString("hex");
-  assert.throws(() => readSnapshotFile(browser, changed, funded), /disagree/);
-  assert.throws(
+  await assert.rejects(
+    () => readSnapshotFile(browser, changed, funded),
+    /disagree/,
+  );
+  await assert.rejects(
     () => readSnapshotFile(browser, checkpoint.snapshot, funded),
     /older/,
   );
   const conflict = structuredClone(checkpoint.snapshot);
   changeUnit(conflict, 0, browser.accounts[0]);
-  assert.throws(
+  await assert.rejects(
     () => readSnapshotFile(browser, conflict, undefined),
     /disagree/,
   );
-  assert.throws(() => readSnapshotFile(browser, null, undefined));
+  await assert.rejects(() => readSnapshotFile(browser, null, undefined));
   browser.lock();
-  assert.throws(() => initialBalance(browser), /Open your wallet/);
+  await assert.rejects(() => initialBalance(browser), /Open your wallet/);
 });
 
 test("shipped prefix plus public receipts reproduces canonical membership, rejects invalid signatures, double spends and stale destinations", async () => {
@@ -105,8 +108,11 @@ test("shipped prefix plus public receipts reproduces canonical membership, rejec
   changeUnit(final, 0, carol, second.outputId);
   const valid = packet(base, final, [first.wire, second.wire]);
   const verified = await verifyPublicHistory(base, valid, undefined, 1000n);
-  assert.equal(browser.balance(verified).amount, "1");
-  assert.equal(snapshotFingerprint(verified), snapshotFingerprint(final));
+  assert.equal((await browser.balance(verified)).amount, "1");
+  assert.equal(
+    await snapshotFingerprint(verified),
+    await snapshotFingerprint(final),
+  );
   if (process.env.P2PARTY_WALLET_VERIFIER) {
     assertVerified(first, alice);
     assertVerified(second, bob);
@@ -154,10 +160,10 @@ test("shipped prefix plus public receipts reproduces canonical membership, rejec
   const aborted = AbortSignal.abort();
   await assert.rejects(verifyPublicHistory(base, valid, aborted, 1000n));
   assert.equal(
-    snapshotFingerprint(
+    await snapshotFingerprint(
       await verifyPublicHistory(base, valid, undefined, 1000n),
     ),
-    snapshotFingerprint(final),
+    await snapshotFingerprint(final),
   );
   wallet.destroy();
   browser.lock();
@@ -166,7 +172,7 @@ test("shipped prefix plus public receipts reproduces canonical membership, rejec
 test("original public three-receipt checkpoint checks its own zero-length extension", async () => {
   const observed = await verifyPublicHistory(checkpoint, packet(checkpoint));
   assert.equal(
-    snapshotFingerprint(observed),
+    await snapshotFingerprint(observed),
     "372f97170a0968aeddfc2f16e30bab88235bdf7c8cd3d356c91c6327eb1d36b0",
   );
   const counterfeit = structuredClone(checkpoint.snapshot);

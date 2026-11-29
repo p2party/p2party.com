@@ -20,7 +20,7 @@ import { CHAIN, WalletError, exactFields } from "../format.mjs";
 import {
   CANONICAL_GENESIS,
   reportedBalance,
-  snapshotFingerprint,
+  canonicalSnapshot,
 } from "../snapshot.mjs";
 
 const SUITES = new Map([
@@ -304,7 +304,7 @@ export function createReplay(
         height: headHeight,
         units: [...state.unspent.values()],
       };
-      if (snapshotFingerprint(verified) !== snapshotFingerprint(snapshot))
+      if (canonicalSnapshot(verified) !== canonicalSnapshot(snapshot))
         invalid();
       const evidence = {
         snapshot: verified,

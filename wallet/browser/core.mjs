@@ -185,11 +185,11 @@ function openedWallet(records, walletId, revision, base) {
       const { suite } = entry(commitment).descriptor;
       return serializePaymentRequest({ suite, commitment });
     },
-    balance(snapshot) {
+    async balance(snapshot) {
       if (records.size === 0)
         throw new WalletError("Open your wallet to check its balance.");
       const report = reportedBalance(snapshot, allOwners);
-      return { ...report, fingerprint: snapshotFingerprint(snapshot) };
+      return { ...report, fingerprint: await snapshotFingerprint(snapshot) };
     },
     async prove(commitment) {
       const {

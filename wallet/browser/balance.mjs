@@ -32,10 +32,15 @@ function publicReport(fields) {
   publicReports.add(report);
   return report;
 }
-const floor = {
-  height: BigInt(checkpoint.snapshot.height).toString(),
-  fingerprint: snapshotFingerprint(checkpoint.snapshot),
-};
+let floor;
+function trustedFloor() {
+  return (floor ??= snapshotFingerprint(checkpoint.snapshot).then(
+    (fingerprint) => ({
+      height: BigInt(checkpoint.snapshot.height).toString(),
+      fingerprint,
+    }),
+  ));
+}
 export function publicBridgeAvailable() {
   return (
     window.isSecureContext &&
@@ -43,10 +48,10 @@ export function publicBridgeAvailable() {
     window.top === window.self
   );
 }
-export function initialBalance(wallet) {
+export async function initialBalance(wallet) {
   return attach(
     publicReport({
-      ...wallet.balance(checkpoint.snapshot),
+      ...(await wallet.balance(checkpoint.snapshot)),
       observedAt: checkpoint.observedAt,
     }),
     wallet,
@@ -78,9 +83,9 @@ function compareHead(before, next) {
       "Two snapshots disagree at the same height. The previous balance was kept.",
     );
 }
-export function readSnapshotFile(wallet, snapshot, previous) {
-  const report = wallet.balance(snapshot);
-  compareHead(floor, report);
+export async function readSnapshotFile(wallet, snapshot, previous) {
+  const report = await wallet.balance(snapshot);
+  compareHead(await trustedFloor(), report);
   compareHead(previous, report);
   return attach(report, wallet, { snapshot });
 }
@@ -131,9 +136,10 @@ export async function requestPublicSnapshot(wallet, previous, signal) {
     session.cancel();
   }
   signal?.throwIfAborted();
-  const checked = wallet.balance(evidence.snapshot);
-  compareHead(floor, checked);
+  const checked = await wallet.balance(evidence.snapshot);
+  compareHead(await trustedFloor(), checked);
   compareHead(previous, checked);
+  signal?.throwIfAborted();
   return attach(
     publicReport({ ...checked, observedAt: new Date().toISOString() }),
     wallet,

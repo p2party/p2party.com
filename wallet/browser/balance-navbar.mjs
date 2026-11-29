@@ -205,18 +205,11 @@ export function installWalletBalance(onChange = () => {}) {
     unlock(session) {
       clear();
       wallet = session;
-      try {
-        record(
-          initialBalance(wallet),
-          "Snapshot bundled with this release",
-          "This historical balance uses the snapshot included with the wallet. Refresh it or import a newer file.",
-        );
-      } catch {
-        status(
-          "The included checkpoint is unavailable. Try refreshing or importing a snapshot.",
-        );
-      }
-      render();
+      return run(
+        () => initialBalance(session),
+        "Snapshot bundled with this release",
+        "This historical balance uses the snapshot included with the wallet. Refresh it or import a newer file.",
+      );
     },
   };
 }

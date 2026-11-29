@@ -1,4 +1,3 @@
-import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { CHAIN, WalletError, exactFields } from "./format.mjs";
 
@@ -65,9 +64,8 @@ export function reportedBalance(snapshot, accounts) {
   };
 }
 
-// Hash canonical rows independent of SQL/JSON ordering. This is a comparison fingerprint,
-// not a signed checkpoint or a proof that the operator published its newest state.
-export function snapshotFingerprint(snapshot) {
+// A replica may return the same complete output set in a different row order.
+export function canonicalSnapshot(snapshot) {
   const rows = snapshot.units.map(({ id, suite, commitment, weight }) => [
     id,
     suite,
@@ -75,17 +73,22 @@ export function snapshotFingerprint(snapshot) {
     weight,
   ]);
   rows.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return JSON.stringify([
+    snapshot.version,
+    snapshot.chainId,
+    snapshot.genesisHash,
+    snapshot.height,
+    rows,
+  ]);
+}
+
+export async function snapshotFingerprint(snapshot) {
+  const bytes = utf8ToBytes(canonicalSnapshot(snapshot));
+  if (globalThis.Bun?.CryptoHasher)
+    return new globalThis.Bun.CryptoHasher("sha256")
+      .update(bytes)
+      .digest("hex");
   return bytesToHex(
-    sha256(
-      utf8ToBytes(
-        JSON.stringify([
-          snapshot.version,
-          snapshot.chainId,
-          snapshot.genesisHash,
-          snapshot.height,
-          rows,
-        ]),
-      ),
-    ),
+    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
   );
 }

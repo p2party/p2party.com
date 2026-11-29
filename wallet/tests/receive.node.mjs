@@ -261,11 +261,11 @@ test("reconnecting after 257 offline receipts discovers an incoming unit, anothe
   assert.equal(lookup(toHold).unit.createdHeight, hx(260));
   assert.equal(lookup(toHold).unit.id, input.id);
   assert.equal(lookup(unused).state, "awaiting");
-  assert.equal(replacement.balance(evidence.snapshot).amount, "1");
-  const file = readSnapshotFile(
+  assert.equal((await replacement.balance(evidence.snapshot)).amount, "1");
+  const file = await readSnapshotFile(
     replacement,
     snapshot,
-    initialBalance(replacement),
+    await initialBalance(replacement),
   );
   assert.equal(receiveStatus(file, toSpend).state, "unknown");
   assert.equal(receiveStatus(file, toHold).verified, false);

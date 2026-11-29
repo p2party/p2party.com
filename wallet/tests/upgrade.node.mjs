@@ -55,7 +55,7 @@ test("a restored backup claims a unit, sends it, and an offline recipient recove
       units: [upgraded, ...base.snapshot.units.slice(1)],
     };
     const replacement = await restoreWallet(first, code);
-    assert.equal(replacement.balance(snapshot).amount, "1");
+    assert.equal((await replacement.balance(snapshot)).amount, "1");
     const request = receiver.paymentRequest(receiver.accounts[0].commitment, 2);
     assert.equal(parsePaymentRequest(request).version, 2);
     const proposal = composeTransfer(
@@ -85,8 +85,8 @@ test("a restored backup claims a unit, sends it, and an offline recipient recove
     await stream.append("0x3", [claim.wire, payment.wire]);
     const evidence = stream.finish(final);
     const fresh = await restoreWallet(second, secondCode);
-    assert.equal(fresh.balance(evidence.snapshot).amount, "1");
-    assert.equal(payer.balance(evidence.snapshot).amount, "0");
+    assert.equal((await fresh.balance(evidence.snapshot)).amount, "1");
+    assert.equal((await payer.balance(evidence.snapshot)).amount, "0");
     fresh.lock();
     const tampered = createReplay(base, "0x4", claim.moveId);
     const altered =
