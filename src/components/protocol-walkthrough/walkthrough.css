@@ -90,6 +90,9 @@
 .walk-stage {
   min-width: 0;
 }
+.walk-chart {
+  scroll-margin-block-start: 0.75rem;
+}
 .walk figure {
   position: relative;
   background: radial-gradient(circle, var(--site-rule) 0.8px, transparent 1px) 0

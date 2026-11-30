@@ -93,7 +93,7 @@ const bundled = await build({
         }));
         plugin.onLoad({ filter: /^sdk$/, namespace: "fixture" }, () => ({
           contents:
-            "export default {WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,normalizeRoomCapability:value=>value,getAllPeersInAddressBook:async()=>window.fixturePeers,getAllPeersInBlacklist:async()=>window.fixturePeers};",
+            "export default {WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,generateNamedRoomName:()=>'garden-party',normalizeRoomCapability:value=>value,getAllPeersInAddressBook:async()=>window.fixturePeers,getAllPeersInBlacklist:async()=>window.fixturePeers};",
           loader: "js",
         }));
         plugin.onLoad({ filter: /^useRoom$/, namespace: "fixture" }, () => ({

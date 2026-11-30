@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { MicrophoneIcon } from "@heroicons/react/24/solid";
+import { useEffect, useRef, useState } from "react";
+import { MicrophoneIcon, StopIcon } from "@heroicons/react/24/solid";
 import { Button } from "../button";
 
 export interface MessageInputProps {
@@ -14,7 +14,15 @@ const MicrophoneButton = ({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
-  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const mounted = useRef(true);
+  const changing = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
   const [isRecording, setIsRecording] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,6 +48,10 @@ const MicrophoneButton = ({
   const startRecording = async () => {
     if (isRecording) return;
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (!mounted.current) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
     streamRef.current = stream;
 
     try {
@@ -87,7 +99,7 @@ const MicrophoneButton = ({
           ? "ogg"
           : "webm";
       const file = new File([blob], `recording-${Date.now()}.${ext}`, { type });
-      if (file.size > 0) {
+      if (file.size > 0 && mounted.current) {
         handleFiles(synthFileList(file));
       }
     } finally {
@@ -98,14 +110,9 @@ const MicrophoneButton = ({
     }
   };
 
-  const onPointerDown: React.PointerEventHandler<HTMLButtonElement> = async (
-    e,
-  ) => {
-    try {
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-    } catch {
-      /* empty */
-    }
+  const toggleRecording = async () => {
+    if (changing.current) return;
+    changing.current = true;
     // React drops this handler's promise, so an unhandled rejection here would
     // be invisible — and a denied permission prompt is the single most common
     // outcome, not an edge case.
@@ -123,46 +130,34 @@ const MicrophoneButton = ({
             ? "No microphone was found."
             : "Recording failed. Check that another app is not using the microphone.",
       );
+    } finally {
+      changing.current = false;
     }
-  };
-
-  const onPointerUp: React.PointerEventHandler<HTMLButtonElement> = async (
-    e,
-  ) => {
-    try {
-      e.currentTarget.releasePointerCapture?.(e.pointerId);
-    } catch {
-      /* empty */
-    }
-  };
-
-  const onPointerCancelOrLeave: React.PointerEventHandler<
-    HTMLButtonElement
-  > = async () => {
-    // await stopRecording();
   };
 
   return (
     <div className='relative shrink-0'>
       <Button
-        ref={btnRef}
         plain
-        disabled={disabled}
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancelOrLeave}
-        onPointerLeave={onPointerCancelOrLeave}
+        disabled={disabled && !isRecording}
+        onClick={toggleRecording}
         aria-pressed={isRecording}
         aria-label='Record a voice message'
-        className={`mr-2 shrink-0 cursor-pointer touch-none select-none ${isRecording ? "animate-pulse bg-red-500! text-white! hover:bg-red-600!" : ""}`}
-        title={isRecording ? "Recording... press to stop" : "Hold to record"}
+        className='composer-tool composer-microphone'
+        title={
+          isRecording ? "Stop and send voice message" : "Record a voice message"
+        }
       >
-        <MicrophoneIcon className='pointer-events-none select-none' />
+        {isRecording ? (
+          <StopIcon aria-hidden='true' />
+        ) : (
+          <MicrophoneIcon aria-hidden='true' />
+        )}
       </Button>
       {error.length > 0 && (
         <p
           role='alert'
-          className='absolute bottom-full left-0 z-10 mb-1 w-64 border border-red-500 bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-200'
+          className='absolute bottom-full left-0 z-10 mb-1 w-64 max-w-[60vw] border border-red-500 bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-200'
         >
           {error}
         </p>

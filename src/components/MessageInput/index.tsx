@@ -1,9 +1,5 @@
 import { useState, useRef, useLayoutEffect, useCallback, memo } from "react";
 
-import { Textarea } from "../textarea";
-// import { Input } from "../input";
-import { Button } from "../button";
-
 import {
   ArrowsRightLeftIcon,
   PaperAirplaneIcon,
@@ -30,8 +26,7 @@ export interface MessageInputProps {
 }
 
 /** Why the box is disabled, in a few words. */
-export const COMPOSER_WAITING =
-  "You can send messages once someone else is in the room.";
+export const COMPOSER_WAITING = "Waiting for a guest…";
 
 const MessageInput = ({
   handleFiles,
@@ -49,40 +44,71 @@ const MessageInput = ({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputBarRef = useRef<HTMLDivElement>(null);
+  const measuredDraft = useRef({
+    value: "",
+    width: -1,
+    waiting: false,
+    contentHeight: 0,
+  });
 
-  // The shell owns keyboard avoidance. Only the draft scrolls once it uses
-  // a quarter of the available height; never reserve a second keyboard inset.
+  const sending = useRef(false);
+  const canSend = channels.length > 0 && !relayStatus;
+  const waiting = channels.length === 0 && !relayStatus;
+
+  // The room shell already accounts for the keyboard. Once the draft reaches
+  // its share of that space, only the text scrolls.
+  const resizeDraft = useCallback(() => {
+    const input = textareaRef.current;
+    if (!input) return;
+    const available = input.closest("main")?.clientHeight ?? window.innerHeight;
+    const width = input.clientWidth;
+    const previous = measuredDraft.current;
+    // During a keyboard animation only the available height changes. Keep
+    // the measured line wrapping so the textarea never collapses for a frame.
+    if (
+      previous.width !== width ||
+      previous.value !== input.value ||
+      previous.waiting !== waiting
+    ) {
+      input.style.height = "auto";
+      measuredDraft.current = {
+        value: input.value,
+        width,
+        waiting,
+        contentHeight: input.scrollHeight,
+      };
+    }
+    const content = measuredDraft.current.contentHeight;
+    const height = boundedComposerHeight(
+      content,
+      composerHeightLimit(available),
+    );
+    input.style.height = height + "px";
+    input.style.overflowY = content > height ? "auto" : "hidden";
+  }, [waiting]);
+  useLayoutEffect(resizeDraft, [newMessage, resizeDraft]);
   useLayoutEffect(() => {
-    const textarea = textareaRef.current;
     const shell = inputBarRef.current?.closest("main");
-    if (!textarea) return;
-    const resize = () => {
-      textarea.style.height = "auto";
-      const contentHeight = textarea.scrollHeight + 2;
-      const availableHeight = shell?.clientHeight ?? window.innerHeight;
-      const height = boundedComposerHeight(
-        contentHeight,
-        composerHeightLimit(availableHeight),
-      );
-      textarea.style.height = `${height}px`;
-      textarea.style.overflowY = contentHeight > height ? "auto" : "hidden";
-    };
-    resize();
-    const observer = new ResizeObserver(resize);
-    if (shell) observer.observe(shell);
+    if (!shell) return;
+    const observer = new ResizeObserver(resizeDraft);
+    observer.observe(shell);
     return () => observer.disconnect();
-  }, [newMessage, channels.length]);
+  }, [resizeDraft]);
 
   const handleSend = useCallback(async () => {
-    if (newMessage.length === 0) return;
-    if (!(await onSend(newMessage, selectedChannel))) return;
-    setNewMessage("");
-
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      requestAnimationFrame(() => textareaRef.current?.focus());
+    if (!canSend || !newMessage.length || sending.current) return;
+    sending.current = true;
+    try {
+      if (!(await onSend(newMessage, selectedChannel))) return;
+      setNewMessage((current) => (current === newMessage ? "" : current));
+      requestAnimationFrame(() => {
+        if (inputBarRef.current?.contains(document.activeElement))
+          textareaRef.current?.focus({ preventScroll: true });
+      });
+    } finally {
+      sending.current = false;
     }
-  }, [newMessage, onSend, selectedChannel]);
+  }, [canSend, newMessage, onSend, selectedChannel]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -98,78 +124,63 @@ const MessageInput = ({
     [handleSend],
   );
 
-  // The box is always there, so a new room has somewhere to type; until a
-  // secure channel to someone exists there is nowhere to send to, and the box
-  // says so rather than vanishing.
-  const canSend = channels.length > 0 && !relayStatus;
-
+  const showTools = !waiting || !!newMessage || !!relayReceipt;
   return (
-    <div
-      ref={inputBarRef}
-      className='relative z-50 w-full shrink-0 border-t-2 border-zinc-950 bg-white px-2 py-1 sm:px-4 sm:py-2 lg:px-14 dark:border-zinc-200 dark:bg-black'
-    >
-      {onRelayChange && (
-        <div className='composer-route'>
+    <div ref={inputBarRef} className='chat-composer' data-waiting={waiting}>
+      <div className='composer-frame'>
+        <textarea
+          ref={textareaRef}
+          aria-label='Message'
+          aria-describedby={
+            waiting ? "message-input-waiting" : "message-input-hint"
+          }
+          value={newMessage}
+          disabled={!canSend}
+          onChange={(event) => setNewMessage(event.target.value)}
+          onKeyDown={handleKeyDown}
+          rows={1}
+          placeholder={waiting ? COMPOSER_WAITING : "Write a message…"}
+        />
+        <div className='composer-tools' data-collapsed={!showTools}>
+          <FileButton handleFiles={handleFiles} disabled={!canSend} />
+          <MicrophoneButton handleFiles={handleFiles} disabled={!canSend} />
+          {onRelayChange && (!waiting || !!relayReceipt) && (
+            <div className='composer-route'>
+              <button
+                type='button'
+                aria-label='Relay once'
+                title='Use TURN for this message only'
+                aria-pressed={relayNext}
+                disabled={!canSend}
+                onClick={() => onRelayChange(!relayNext)}
+              >
+                <ArrowsRightLeftIcon aria-hidden='true' /> Relay once
+              </button>
+            </div>
+          )}
           <button
             type='button'
-            aria-pressed={relayNext}
-            disabled={Boolean(relayStatus)}
-            onClick={() => onRelayChange(!relayNext)}
-            aria-describedby={relayNext ? "composer-relay-hint" : undefined}
+            className='composer-send'
+            onClick={handleSend}
+            disabled={!canSend || newMessage.length === 0}
+            aria-label='Send message'
+            title='Send message'
           >
-            <ArrowsRightLeftIcon aria-hidden='true' />
-            Relay this message
+            <span className='composer-send-label'>Send</span>
+            <PaperAirplaneIcon aria-hidden='true' />
           </button>
-          {relayNext && !relayStatus && (
-            <span id='composer-relay-hint'>
-              Send once through TURN. Applies to text, files or a voice note.
-            </span>
-          )}
-          <span role='status'>{relayStatus || relayReceipt}</span>
         </div>
-      )}
-      {!canSend && !relayStatus && (
-        <p
-          id='message-input-waiting'
-          className='px-1 pb-1 text-sm text-zinc-600 dark:text-zinc-300'
-        >
+      </div>
+      <p className='composer-feedback' role='status'>
+        {relayStatus ||
+          relayReceipt ||
+          (relayNext ? "This send will use TURN." : "")}
+      </p>
+      {waiting && (
+        <p id='message-input-waiting' className='sr-only'>
           {COMPOSER_WAITING}
         </p>
       )}
-      <div className='flex max-w-full items-end gap-1.5'>
-        <FileButton handleFiles={handleFiles} disabled={!canSend} />
-
-        <MicrophoneButton handleFiles={handleFiles} disabled={!canSend} />
-
-        <Textarea
-          ref={textareaRef}
-          value={newMessage}
-          disabled={!canSend}
-          onChange={(e) => setNewMessage(e.target.value)}
-          onKeyDown={(e) => handleKeyDown(e)}
-          placeholder='Type your message…'
-          aria-label='Message'
-          aria-describedby={
-            canSend || relayStatus
-              ? "message-input-hint"
-              : "message-input-waiting message-input-hint"
-          }
-          resizable={false}
-          style={{ fontSize: "max(16px, 1em)" }}
-          className='shadow-brutal-sm min-w-0 flex-1 overflow-hidden rounded-none border-2 border-zinc-950 font-medium dark:border-zinc-200'
-          rows={1}
-        />
-        <Button
-          onClick={handleSend}
-          color='orange'
-          disabled={!canSend || newMessage.length === 0}
-          aria-label='Send message'
-          title='Send message'
-          className='shadow-brutal-sm shrink-0 cursor-pointer rounded-none border-2 border-zinc-950 dark:border-zinc-200'
-        >
-          <PaperAirplaneIcon />
-        </Button>
-      </div>
       <p id='message-input-hint' className='sr-only'>
         Press Enter to send. Press Shift+Enter for a new line.
       </p>

@@ -403,9 +403,22 @@ html[data-route-pending] #site-content {
 .room-shell {
   container-type: size;
 }
+@container (height > 540px) {
+  .room-short-toolbar {
+    display: none;
+  }
+}
 @container (max-height: 540px) {
   .room-site-header,
   .room-status-bar {
+    display: none;
+  }
+}
+@container (max-height: 420px) {
+  .room-mobile-toolbar > :first-child {
+    padding-block: 0;
+  }
+  .room-shell:has(.chat-composer:focus-within) .room-heading {
     display: none;
   }
 }

@@ -72,6 +72,21 @@ try {
       .waitFor();
     const graph = panel.locator("canvas");
     await graph.waitFor();
+    async function chartAtTop() {
+      await page.waitForFunction(() => {
+        const chart = document.querySelector("#walk-chart");
+        const bounds = chart?.getBoundingClientRect();
+        return (
+          chart === document.activeElement &&
+          bounds &&
+          bounds.top >= 0 &&
+          bounds.top < 32 &&
+          document.querySelector("#walkthrough canvas").getBoundingClientRect()
+            .bottom <= window.innerHeight
+        );
+      });
+    }
+    await chartAtTop();
     if (mobile) {
       await graph.scrollIntoViewIfNeeded();
       await page.waitForTimeout(2000);
@@ -103,6 +118,7 @@ try {
     }
     for (const [label, finalTitle] of cases) {
       await panel.getByRole("link", { name: label, exact: true }).click();
+      await chartAtTop();
       await panel.getByText("Step 1 of 4", { exact: true }).waitFor();
       assert(
         await panel.getByRole("button", { name: "Previous step" }).isDisabled(),
@@ -148,6 +164,17 @@ try {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     );
+    await panel
+      .getByRole("link", { name: "Commitment tree", exact: true })
+      .click();
+    await chartAtTop();
+    await panel
+      .getByRole("link", { name: "Community voting", exact: true })
+      .click();
+    await chartAtTop();
+    await page.goBack();
+    await chartAtTop();
+    assert(page.url().endsWith("#walkthrough-commitments"));
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -157,6 +184,10 @@ try {
     .getByRole("heading", { name: "Walkthrough transcripts" })
     .waitFor();
   assert.equal(await noJs.locator("#walkthrough noscript li").count(), 32);
+  await noJs
+    .getByRole("link", { name: "Commitment tree", exact: true })
+    .click();
+  assert.equal(await noJs.locator(":target").evaluate((e) => e.tagName), "H4");
   console.log(
     "Seven illustrated paths and both offline outcomes passed at desktop and mobile sizes, including visible autoplay, pause, reduced motion and script-free transcripts.",
   );

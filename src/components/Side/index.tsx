@@ -18,6 +18,7 @@ import {
 } from "../sidebar";
 
 import SettingsAlert from "../alerts/SettingsAlert";
+import DiagnosticsAlert from "../alerts/DiagnosticsAlert";
 import IdentityBackupAlert from "../alerts/IdentityBackupAlert";
 import RestoreIdentityAlert from "../alerts/RestoreIdentityAlert";
 import AddressBookAlert from "../alerts/AddressBookAlert";
@@ -46,6 +47,7 @@ const SideBar = () => {
   const canBackUpIdentity = identityBackupIsAvailable();
 
   const [showSettings, setShowSettings] = useState(false);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [showIdentityBackup, setShowIdentityBackup] = useState(false);
   const [showIdentityRestore, setShowIdentityRestore] = useState(false);
   const [showAddressBook, setShowAddressBook] = useState(false);
@@ -72,36 +74,23 @@ const SideBar = () => {
               </span>
             </span>
           </span>
-          <SettingsAlert isOpen={showSettings} setIsOpen={setShowSettings} />
         </SidebarItem>
-
-        <SidebarItem onClick={() => setShowAddressBook(true)}>
-          <span className='flex min-w-0 items-center gap-3'>
-            <BookOpenIcon className='size-9 lg:size-7' />
-            <span className='min-w-0'>
-              <span className='block truncate text-sm/5 font-medium text-zinc-100'>
-                Address Book
-              </span>
-            </span>
-          </span>
-          <AddressBookAlert
-            isOpen={showAddressBook}
-            setIsOpen={setShowAddressBook}
-          />
-        </SidebarItem>
+        <SettingsAlert isOpen={showSettings} setIsOpen={setShowSettings} />
 
         {roomUrl && (
-          <SidebarItem onClick={() => setShowQRCode(true)}>
-            <span className='flex min-w-0 items-center gap-3'>
-              <QrCodeIcon className='size-9 lg:size-7' />
-              <span className='min-w-0'>
-                <span className='block truncate text-sm/5 font-medium text-zinc-100'>
-                  {sharedRoomName(roomUrl)
-                    ? "Share room name and PIN"
-                    : "Show room QR code"}
+          <>
+            <SidebarItem onClick={() => setShowQRCode(true)}>
+              <span className='flex min-w-0 items-center gap-3'>
+                <QrCodeIcon className='size-9 lg:size-7' />
+                <span className='min-w-0'>
+                  <span className='block truncate text-sm/5 font-medium text-zinc-100'>
+                    {sharedRoomName(roomUrl)
+                      ? "Invite to room"
+                      : "Show room QR code"}
+                  </span>
                 </span>
               </span>
-            </span>
+            </SidebarItem>
             <QRCodeAlert
               room={roomUrl}
               inviteUrl={inviteUrl}
@@ -109,38 +98,49 @@ const SideBar = () => {
               isOpen={showQRCode}
               setIsOpen={setShowQRCode}
             />
-          </SidebarItem>
+          </>
         )}
 
-        <SidebarItem onClick={() => setShowBlacklist(true)}>
-          <span className='flex min-w-0 items-center gap-3'>
-            <ArchiveBoxXMarkIcon className='size-9 lg:size-7' />
-            <span className='min-w-0'>
-              <span className='block truncate text-sm/5 font-medium text-zinc-100'>
-                Blacklist
+        <details className='sidebar-tools'>
+          <summary>Manage on this device</summary>
+          <SidebarSection>
+            <SidebarItem onClick={() => setShowAddressBook(true)}>
+              <span className='flex min-w-0 items-center gap-3'>
+                <BookOpenIcon className='size-9 lg:size-7' />
+                <span className='truncate text-sm/5 font-medium text-zinc-100'>
+                  Address Book
+                </span>
               </span>
-            </span>
-          </span>
-          <BlacklistAlert isOpen={showBlacklist} setIsOpen={setShowBlacklist} />
-        </SidebarItem>
+            </SidebarItem>
+            <SidebarItem onClick={() => setShowBlacklist(true)}>
+              <span className='flex min-w-0 items-center gap-3'>
+                <ArchiveBoxXMarkIcon className='size-9 lg:size-7' />
+                <span className='min-w-0'>
+                  <span className='block truncate text-sm/5 font-medium text-zinc-100'>
+                    Blacklist
+                  </span>
+                </span>
+              </span>
+            </SidebarItem>
 
-        {/* Backing an identity up and restoring one are a menu of their own,
-            sitting beside the delete menu rather than inside it: that menu is
-            destruction — purge the identity, the room, everything — and the
-            item that hands a lost identity back does not belong one tap away
-            from the item that destroys it.
-
-            Both dialogs are mounted out here rather than in the menu. A
-            Headless UI menu unmounts its panel as it closes, which would take
-            an open dialog with it, and a portal's clicks still bubble through
-            the React tree, so a click on the dialog's Done button would land
-            on the row that opened it and reopen what it had just closed. */}
+            {canBackUpIdentity && (
+              <IdentityDropdown
+                setShowIdentityBackup={setShowIdentityBackup}
+                setShowIdentityRestore={setShowIdentityRestore}
+              />
+            )}
+            <DeleteDropdown />
+          </SidebarSection>
+        </details>
+        {/* A menu unmounts its panel on selection. Mount dialogs alongside
+            their triggers so closing a dialog cannot reopen it. */}
+        <AddressBookAlert
+          isOpen={showAddressBook}
+          setIsOpen={setShowAddressBook}
+        />
+        <BlacklistAlert isOpen={showBlacklist} setIsOpen={setShowBlacklist} />
         {canBackUpIdentity && (
           <>
-            <IdentityDropdown
-              setShowIdentityBackup={setShowIdentityBackup}
-              setShowIdentityRestore={setShowIdentityRestore}
-            />
             <IdentityBackupAlert
               // Remounting on every open and close is what drops the recovery
               // phrase from memory even when something other than the dialog's
@@ -159,19 +159,24 @@ const SideBar = () => {
           </>
         )}
 
-        <DeleteDropdown />
-
         <SidebarSpacer />
 
         <SidebarSection>
-          <SidebarHeading>Servers</SidebarHeading>
-
-          <SignalingDropdown />
+          <details className='sidebar-connection-info'>
+            <summary>Server details</summary>
+            <SignalingDropdown />
+            {roomUrl && (
+              <SidebarItem onClick={() => setShowDiagnostics(true)}>
+                Advanced diagnostics
+              </SidebarItem>
+            )}
+            <SidebarHeading>Using p2party-js v{p2party.VERSION}</SidebarHeading>
+          </details>
         </SidebarSection>
-
-        <SidebarSection>
-          <SidebarHeading>Using p2party-js v{p2party.VERSION}</SidebarHeading>
-        </SidebarSection>
+        <DiagnosticsAlert
+          isOpen={showDiagnostics}
+          setIsOpen={setShowDiagnostics}
+        />
       </SidebarBody>
     </Sidebar>
   );

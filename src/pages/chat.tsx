@@ -235,6 +235,11 @@ const ChatPage = () => {
   // looking at older history.
   useLayoutEffect(() => {
     if (stickToBottomRef.current) scrollToMessageBottom();
+    else if (messageListRef.current)
+      restoreMessageReadingAnchor(
+        messageListRef.current,
+        readingAnchorRef.current,
+      );
   }, [messages.length, scrollToMessageBottom]);
 
   // A room or channel switch is explicit navigation, so enter the thread at
@@ -500,6 +505,15 @@ const ChatPage = () => {
           const room = p2party
             .roomSelector(p2party.store.getState())
             .find((r) => r.id === roomId);
+          const hasTurnServer = room?.rtcConfig.iceServers?.some(({ urls }) =>
+            (Array.isArray(urls) ? urls : [urls]).some((url) =>
+              /^turns?:/iu.test(url),
+            ),
+          );
+          if (!hasTurnServer)
+            throw new Error(
+              "This room has no TURN relay. Your message was not sent.",
+            );
           const ownKey = p2party.keyPairSelector(
             p2party.store.getState(),
           ).publicKey;
@@ -682,15 +696,17 @@ const ChatPage = () => {
       onDrop={handleDrop}
       className='relative flex min-h-0 flex-1 flex-col overflow-hidden lg:my-2'
     >
-      <div className='pointer-events-none absolute inset-0 z-0 flex items-center justify-center'>
-        <CatAvatar
-          className={`w-full max-w-3xl transition-opacity duration-500 md:w-4/5 lg:w-3/4 ${
-            messages.length > 0
-              ? "opacity-[0.09] dark:opacity-[0.14]"
-              : "opacity-[0.16] dark:opacity-[0.26]"
-          }`}
-        />
-      </div>
+      {!isAloneInEmptyRoom && (
+        <div className='pointer-events-none absolute inset-0 z-0 flex items-center justify-center'>
+          <CatAvatar
+            className={`w-full max-w-3xl transition-opacity duration-500 md:w-4/5 lg:w-3/4 ${
+              messages.length > 0
+                ? "opacity-[0.09] dark:opacity-[0.14]"
+                : "opacity-[0.16] dark:opacity-[0.26]"
+            }`}
+          />
+        </div>
+      )}
 
       {isDragging && (
         <div className='pointer-events-none absolute inset-0 z-[60] flex items-center justify-center bg-white/85 dark:bg-black/85'>
@@ -707,25 +723,29 @@ const ChatPage = () => {
 
       <div className='relative z-10 flex min-h-0 flex-1 flex-col'>
         {roomUrl && (
-          <div className='room-heading'>
+          <RoomStatusBar
+            status={status}
+            onLeave={leaveRoom}
+            connection={
+              <RoomConnectionChoice
+                reconnect={
+                  !relayStatus &&
+                  roomId &&
+                  signalingServerConnectionState.isConnected
+                    ? async () => {
+                        await disconnectFromRoom(roomId, false);
+                        await connectRoom(roomUrl);
+                      }
+                    : undefined
+                }
+              />
+            }
+          >
             <RoomName key={roomUrl} roomUrl={roomUrl} />
-            <RoomConnectionChoice
-              reconnect={
-                !relayStatus &&
-                roomId &&
-                signalingServerConnectionState.isConnected
-                  ? async () => {
-                      await disconnectFromRoom(roomId, false);
-                      await connectRoom(roomUrl);
-                    }
-                  : undefined
-              }
-            />
-          </div>
+          </RoomStatusBar>
         )}
         {/* Status, errors and queued transfers share one height budget, so
             several simultaneous problems cannot crowd history offscreen. */}
-        {status && <RoomStatusBar status={status} onLeave={leaveRoom} />}
 
         <div
           role='region'
@@ -806,7 +826,7 @@ const ChatPage = () => {
         )}
 
         {inviteUrl.length > 0 && (
-          <div className='max-h-[75%] min-h-0 shrink-0 overflow-y-auto overscroll-contain'>
+          <div className='max-h-[75%] min-h-0 overflow-y-auto overscroll-contain'>
             {roomUrl && sharedRoomName(roomUrl) ? (
               <NamedRoomInvitation key={roomUrl} room={roomUrl} />
             ) : (

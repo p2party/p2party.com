@@ -28,7 +28,6 @@ import type { PropsWithChildren } from "react";
 // room invite opening on an empty frame.
 import NavBar from "../Nav";
 import SideBar from "../Side";
-import { SiteHeader } from "../SiteHeader";
 // The join dialog and the invitation problem are small and decide what an
 // invitation opens on, so they come with the layout rather than a round trip
 // after it.
@@ -196,7 +195,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
 
   return (
     <SidebarLayout
-      header={<SiteHeader path={path} inRoom />}
+      sitePath={path}
       navbar={<NavBar roomUrl={roomUrl ?? ""} />}
       sidebar={<SideBar />}
     >

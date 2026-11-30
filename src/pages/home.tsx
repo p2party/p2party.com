@@ -11,9 +11,10 @@ import {
 import { documentHref } from "../lib/nativeShell";
 import { releases } from "../lib/releases";
 import { RoomEntry } from "../components/RoomEntry";
-import { Button } from "../components/button";
+import { ArrowUpRightIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
 import { Link } from "../components/link";
-import HeroDemo from "../components/custom/HeroDemo";
+import courtyard from "../assets/room-courtyard.webp";
+import courtyardSmall from "../assets/room-courtyard-small.webp";
 import { prefetchCryptoModule } from "../protocol/wasm";
 import { prefetchRoute } from "../lib/routePrefetch";
 import {
@@ -24,10 +25,12 @@ import {
 
 const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
 
+const HeroDemo = lazy(() => import("../components/custom/HeroDemo"));
+
 const roomSteps = [
   {
     title: "Name your room",
-    body: "Pick two words, such as Friday Poker, or let your browser choose a name. It also gives you a four-word PIN.",
+    body: "Use the suggested two-word name or type your own. Your browser generates a four-word PIN.",
   },
   {
     title: "Invite someone",
@@ -41,6 +44,8 @@ const roomSteps = [
 
 const HomePage = () => {
   const [roomSetupOpen, setRoomSetupOpen] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [showDemo, setShowDemo] = useState(false);
   // Pointing at or focusing the button that makes a room fetches what making
   // one needs: the room's code, with the SDK that loads the cryptography
   // module, and the module itself. Nothing of it runs until the room opens.
@@ -77,69 +82,61 @@ const HomePage = () => {
   }, []);
 
   return (
-    <main className='relative flex w-full flex-col items-center px-6'>
-      {/* Hero */}
-      <div className='relative grid w-full max-w-6xl grid-cols-1 items-center gap-6 pt-8 pb-10 sm:gap-8 sm:pt-14 sm:pb-14 md:grid-cols-2 md:gap-x-10 lg:gap-x-12'>
-        {/*
-          Headline, what p2party is and the button that starts a room, in one
-          column, so a phone shows all three before the demonstration.
-        */}
-        <div className='flex flex-col items-center text-center md:col-start-1 md:row-start-1 md:items-start md:text-left'>
-          {/*
-            No nowrap: at 375px -- an iPhone SE, not a hypothetical -- the
-            eyebrow ran past its own border and the last word was sliced in
-            half. Left to wrap it stays inside the box on small screens and is
-            still one line everywhere it fits, which is 414px up.
-          */}
-          <span className='animate-fade-in mb-4 inline-flex max-w-full items-center gap-2 border-2 border-zinc-950 px-2 py-1 font-mono text-[10px] font-bold tracking-[0.1em] text-zinc-950 uppercase sm:px-3 sm:text-xs sm:tracking-[0.18em] md:text-[10px] md:tracking-[0.08em] lg:text-xs lg:tracking-[0.18em] dark:border-zinc-200 dark:text-white'>
-            <span className='bg-darkOrange inline-block size-1.5 shrink-0' />
-            no accounts · peer-to-peer · no cloud storage
-          </span>
-          {/*
-            Two rows, always. Left to itself the headline rewraps by width --
-            four rows on a narrow phone, three on a tablet -- and the slogan
-            stops reading as one line answered by another. Each half is its own
-            nowrap block so the break is ours, and the smallest step is a clamp
-            rather than a fixed size so "Privacy That" scales with the viewport
-            instead of overflowing it.
-          */}
-          <h1 className='animate-fade-in text-[clamp(1.75rem,11vw,2.25rem)] leading-[1.05] font-black tracking-[-0.055em] text-zinc-950 sm:text-5xl lg:text-6xl dark:text-white'>
-            <span className='block whitespace-nowrap'>Privacy That</span>
-            <span className='block whitespace-nowrap text-orange-600 dark:text-orange-500'>
-              Fights Back
-            </span>
+    <main className='home-page'>
+      <section className='home-hero' aria-labelledby='home-title'>
+        <div className='home-hero-copy'>
+          <h1 id='home-title'>
+            Privacy that <span>fights back.</span>
           </h1>
-          <p className='animate-slide-up mt-4 max-w-lg text-lg leading-relaxed text-zinc-600 dark:text-zinc-300'>
+          <p className='home-hero-intro'>
             Chat and send files straight from your browser, for free and without
             an account.
           </p>
-
-          <div className='home-room-entry mt-6 w-full text-left'>
-            <RoomEntry />
-            <div className='home-room-links'>
-              <Button
-                onClick={() => setRoomSetupOpen(true)}
-                onPointerEnter={aboutToMakeRoom}
-                onFocus={aboutToMakeRoom}
-                onTouchStart={aboutToMakeRoom}
-                outline
-              >
-                Create a room
-              </Button>
-              <Link href='/rooms/'>
-                Your rooms
-                {roomCount
-                  ? ` (${roomCount > 99 ? "99+" : String(roomCount)})`
-                  : ""}
-              </Link>
-            </div>
+          <div className='home-actions'>
+            <button
+              type='button'
+              className='home-create'
+              onClick={() => setRoomSetupOpen(true)}
+              onPointerEnter={aboutToMakeRoom}
+              onFocus={aboutToMakeRoom}
+              onTouchStart={aboutToMakeRoom}
+            >
+              Create a room <ArrowUpRightIcon aria-hidden='true' />
+            </button>
+            <button
+              type='button'
+              className='home-join'
+              aria-expanded={joinOpen}
+              aria-controls='home-join-form'
+              onClick={() => setJoinOpen(!joinOpen)}
+            >
+              Join a room <ChevronDownIcon aria-hidden='true' />
+            </button>
           </div>
+          <div
+            id='home-join-form'
+            className='home-join-form'
+            hidden={!joinOpen}
+          >
+            {joinOpen && <RoomEntry />}
+          </div>
+          {roomCount !== null && roomCount > 0 && (
+            <Link href='/rooms/' className='home-return'>
+              Your rooms ({roomCount > 99 ? "99+" : String(roomCount)})
+            </Link>
+          )}
         </div>
-        {/* Visual: a looping demonstration of one message on the wire */}
-        <div className='flex justify-center md:col-start-2 md:row-start-1 md:justify-end md:self-center'>
-          <HeroDemo />
-        </div>
-      </div>
+        <img
+          className='home-art'
+          src={courtyard}
+          srcSet={courtyardSmall + " 540w, " + courtyard + " 960w"}
+          sizes='(max-width: 44rem) calc(100vw - 2.5rem), (max-width: 75rem) 46vw, 560px'
+          width={960}
+          height={640}
+          fetchPriority='high'
+          alt='Two party cats chatting across a courtyard on a tin-can telephone.'
+        />
+      </section>
       <Suspense>
         {/* Mounted on demand: the chunk (and the SDK it needs to make a room)
             is fetched when someone actually asks for a room, not on the chance
@@ -237,6 +234,17 @@ const HomePage = () => {
             </li>
           ))}
         </ol>
+        <details
+          className='home-wire-demo'
+          onToggle={(event) => setShowDemo(event.currentTarget.open)}
+        >
+          <summary>Watch an encrypted file transfer</summary>
+          {showDemo && (
+            <Suspense>
+              <HeroDemo />
+            </Suspense>
+          )}
+        </details>
         <details>
           <summary>What has been tested?</summary>
           <div>

@@ -15,7 +15,10 @@ export function RoomConnectionChoice({
   return (
     <details className='room-connection'>
       <summary>
-        Connection <strong>{relay ? "Relay only" : "Automatic"}</strong>
+        Connection{" "}
+        <strong className={relay ? undefined : "room-default-connection"}>
+          {relay ? "Relay only" : "Automatic"}
+        </strong>
       </summary>
       <fieldset>
         <legend>How this browser connects on its next room connection</legend>

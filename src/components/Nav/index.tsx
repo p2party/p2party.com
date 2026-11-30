@@ -30,7 +30,7 @@ export interface NavBarProps {
 }
 
 const NavBar = ({ roomUrl }: NavBarProps) => {
-  const { roomPolicy, identityBackupIsAvailable } = useRoom({
+  const { roomPolicy, peers, identityBackupIsAvailable } = useRoom({
     subscribeToMessages: false,
   });
   const inviteUrl =
@@ -38,6 +38,7 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
   // A vendored build from before the identity backup API would show a menu
   // whose every item throws, so ask the build first.
   const canBackUpIdentity = identityBackupIsAvailable();
+  const waitingForGuest = roomUrl.length > 0 && peers.length === 0;
 
   const [showSettings, setShowSettings] = useState(false);
   const [showAddressBook, setShowAddressBook] = useState(false);
@@ -96,63 +97,58 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
           </>
         )}
 
-        {roomUrl.length > 0 && (
+        <div className={waitingForGuest ? "hidden" : "contents"}>
+          {roomUrl.length > 0 && (
+            <NavbarItem
+              aria-label='Advanced diagnostics'
+              title='Advanced diagnostics'
+              onClick={() => setShowDiagnostics(true)}
+            >
+              <ChartBarSquareIcon />
+            </NavbarItem>
+          )}
+
           <NavbarItem
-            aria-label='Advanced diagnostics'
-            title='Advanced diagnostics'
-            onClick={() => setShowDiagnostics(true)}
+            aria-label='Settings'
+            title='Settings'
+            onClick={() => setShowSettings(true)}
           >
-            <ChartBarSquareIcon />
-            <DiagnosticsAlert
-              isOpen={showDiagnostics}
-              setIsOpen={setShowDiagnostics}
-            />
+            <Cog8ToothIcon />
           </NavbarItem>
-        )}
 
-        <NavbarItem
-          aria-label='Settings'
-          title='Settings'
-          onClick={() => setShowSettings(true)}
-        >
-          <Cog8ToothIcon />
-          <SettingsAlert isOpen={showSettings} setIsOpen={setShowSettings} />
-        </NavbarItem>
+          {/* The drawer also offers these actions while a room waits for a
+              guest. Dialogs outlive the menu panel that opens them. */}
+          {canBackUpIdentity && (
+            <>
+              <IdentityDropdown
+                setShowIdentityBackup={setShowIdentityBackup}
+                setShowIdentityRestore={setShowIdentityRestore}
+              />
+              <IdentityBackupAlert
+                // Remounting on every open and close is what drops the recovery
+                // phrase from memory even when something other than the
+                // dialog's own buttons closes it.
+                key={`backup-${String(showIdentityBackup)}`}
+                isOpen={showIdentityBackup}
+                setIsOpen={setShowIdentityBackup}
+              />
+              <RestoreIdentityAlert
+                // Same reason as above: the phrase typed in here must not
+                // outlive the panel, whoever closed it.
+                key={`restore-${String(showIdentityRestore)}`}
+                isOpen={showIdentityRestore}
+                setIsOpen={setShowIdentityRestore}
+              />
+            </>
+          )}
 
-        {/* The same menu the sidebar carries, worded the same. This bar is the
-            phone's chrome and losing a phone is the reason a recovery phrase
-            exists, so it is reachable here without opening the drawer first.
-            It sits beside the delete menu rather than inside it: that one is
-            destruction, and the item that hands a lost identity back does not
-            belong one tap away from the item that destroys it.
-
-            The dialogs are mounted out here: a Headless UI menu unmounts its
-            panel as it closes and would take an open dialog with it. */}
-        {canBackUpIdentity && (
-          <>
-            <IdentityDropdown
-              setShowIdentityBackup={setShowIdentityBackup}
-              setShowIdentityRestore={setShowIdentityRestore}
-            />
-            <IdentityBackupAlert
-              // Remounting on every open and close is what drops the recovery
-              // phrase from memory even when something other than the
-              // dialog's own buttons closes it.
-              key={`backup-${String(showIdentityBackup)}`}
-              isOpen={showIdentityBackup}
-              setIsOpen={setShowIdentityBackup}
-            />
-            <RestoreIdentityAlert
-              // Same reason as above: the phrase typed in here must not
-              // outlive the panel, whoever closed it.
-              key={`restore-${String(showIdentityRestore)}`}
-              isOpen={showIdentityRestore}
-              setIsOpen={setShowIdentityRestore}
-            />
-          </>
-        )}
-
-        <DeleteDropdown />
+          <DeleteDropdown />
+        </div>
+        <DiagnosticsAlert
+          isOpen={showDiagnostics}
+          setIsOpen={setShowDiagnostics}
+        />
+        <SettingsAlert isOpen={showSettings} setIsOpen={setShowSettings} />
         <RoomSetupAlert isOpen={showRoomSetup} setIsOpen={setShowRoomSetup} />
       </NavbarSection>
     </Navbar>

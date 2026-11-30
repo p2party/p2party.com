@@ -2,6 +2,14 @@
 
 ## November 30, 2026
 
+On phones, the room menu now sits beside the p2party logo and Account. The next row holds the room name, status, connection choice and Leave. Open the room menu for people, invitations or the site’s other pages.
+
+The composer gives each line of a draft the full field width. Send stays in the bottom-right corner with attachment, voice and relay controls on the left. A long draft scrolls inside the field, and Shift+Enter adds a line. Voice recording supports pointer and keyboard activation.
+
+Check the room’s effective ICE configuration before switching a message to TURN. When no TURN URL is configured, the sender keeps the draft and can continue on the established connection.
+
+The homepage puts **Create a room** and **Join a room** together on phones and desktops. Creating a room opens with an editable, randomly generated name. In an empty room, **Copy invite** copies the name and PIN together. **More sharing options** holds the QR code, name link and read-aloud check word. Selecting a topic in the protocol walkthrough brings its chart into view. [Rooms](https://p2party.com/rooms/) · [Walkthrough](https://p2party.com/protocol/#walkthrough)
+
 Every new room now uses a two-word name and a browser-generated four-word PIN. QR codes and links prefill the name and guests still enter the PIN. The website, SDK and browser examples use the same creation path. SDK integrations create invitations with `createNamedRoom()`. [Room guide](https://p2party.com/protocol/#joining-a-room)
 
 The local committee reached 185.23 verified payments/s in 256-payment bursts. Median retrieval and verification of an individual payout unit fell from 891.80 to 6.36 ms. The protocol page reports the bottlenecks, slower alternatives and two-browser room timings. [Results and limits](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)

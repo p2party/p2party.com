@@ -1,4 +1,5 @@
 import { useState, useId } from "react";
+import { PencilIcon } from "@heroicons/react/20/solid";
 import { roomDisplayName, saveRoomName } from "../../protocol/roomUiKeys";
 
 export function RoomName({ roomUrl }: { roomUrl: string }) {
@@ -10,15 +11,18 @@ export function RoomName({ roomUrl }: { roomUrl: string }) {
   if (!editing)
     return (
       <div className='room-name'>
-        <h1>{name}</h1>
+        <h1 title={name}>{name}</h1>
         <button
           type='button'
+          className='edit-room-name'
+          title='Rename on this device'
+          aria-label='Rename on this device'
           onClick={() => {
             setValue(name);
             setEditing(true);
           }}
         >
-          Name on this device
+          <PencilIcon aria-hidden='true' className='size-4' />
         </button>
       </div>
     );

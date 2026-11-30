@@ -35,9 +35,9 @@ const FileButton = ({ handleFiles, disabled = false }: MessageInputProps) => {
         plain
         onClick={handleFileClick}
         disabled={disabled}
-        className='mr-1 flex-shrink-0 cursor-pointer'
+        className='composer-tool'
         aria-label='Attach files'
-        title={"Select files to upload"}
+        title='Attach files'
       >
         <PaperClipIcon />
       </Button>

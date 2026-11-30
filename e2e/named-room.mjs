@@ -39,24 +39,127 @@ try {
     b = await profile(true);
   const navigate = performance.now();
   await a.goto(app + "/");
-  assert.equal(await a.locator(".room-entry form").count(), 1);
+  const createRoom = a.getByRole("button", {
+    name: "Create a room",
+    exact: true,
+  });
+  await createRoom.waitFor();
   finishStage("homeReady", navigate);
-  await a.getByRole("button", { name: "Create a room", exact: true }).click();
-  await a.getByLabel("Two-word room name").waitFor();
+  const joinRoom = a.getByRole("button", { name: "Join a room", exact: true });
+  assert.equal(await joinRoom.getAttribute("aria-expanded"), "false");
+  await joinRoom.click();
+  assert(await a.getByLabel("Four-word PIN", { exact: true }).isVisible());
+  await joinRoom.click();
+  await createRoom.click();
+  const nameField = a.getByLabel("Two-word room name");
+  await expect(nameField).toHaveValue(/^[a-z]+ [a-z]+$/u);
+  await nameField.fill("Friday Poker");
+  await a.getByRole("button", { name: "Cancel", exact: true }).click();
+  await createRoom.click();
+  await expect(nameField).toHaveValue(/^[a-z]+ [a-z]+$/u);
+  const suggestion = await nameField.inputValue();
   const create = performance.now();
   await a.getByRole("button", { name: "Create room", exact: true }).click();
   await a.locator("[data-room-invite-pin]").waitFor({ timeout: 30000 });
   finishStage("createToInvite", create);
   const name = await a.locator("[data-room-invite-name]").innerText();
   const pin = await a.locator("[data-room-invite-pin]").innerText();
+  assert.equal(name, suggestion);
   assert.equal(name.split(" ").length, 2);
   assert.equal(pin.split(" ").length, 4);
-  await a.getByText("Reading the words aloud?", { exact: true }).click();
-  const check = await a.locator("details.room-options strong").innerText();
-  await a
-    .getByText("Share the room name by link or QR code", { exact: true })
-    .click();
-  const nameUrl = new URL(await a.getByLabel("Room name link").inputValue());
+  await a.setViewportSize({ width: 320, height: 700 });
+  const copyInvite = a.getByRole("button", {
+    name: "Copy invite",
+    exact: true,
+  });
+  await expect
+    .poll(() =>
+      copyInvite.evaluate((button) => {
+        const { left, right, top, bottom } = button.getBoundingClientRect();
+        return [top + 2, bottom - 2].every((y) =>
+          button.contains(document.elementFromPoint((left + right) / 2, y)),
+        );
+      }),
+    )
+    .toBe(true);
+  await expect(a.getByRole("button", { name: "Open room menu" })).toBeVisible();
+  const heading = a.getByRole("main").locator(".room-heading");
+  for (const width of [320, 390]) {
+    await a.setViewportSize({ width, height: width === 320 ? 700 : 844 });
+    await expect
+      .poll(() =>
+        heading.evaluate((node) => node.getBoundingClientRect().bottom),
+      )
+      .toBeLessThanOrEqual(120);
+    await expect(
+      heading.getByRole("button", { name: "Leave room" }),
+    ).toBeVisible();
+    const connection = heading.locator(".room-connection > summary");
+    await connection.click();
+    await expect(heading.getByRole("radio").first()).toBeVisible();
+    await connection.click();
+  }
+  await a.getByRole("button", { name: "Open room menu" }).click();
+  const drawer = a.getByRole("dialog", { name: "Room menu", exact: true });
+  await expect(
+    drawer.getByRole("link", { name: "Protocol", exact: true }),
+  ).toBeVisible();
+  await expect(
+    drawer.getByRole("button", { name: "Invite to room", exact: true }),
+  ).toBeVisible();
+  await drawer.getByRole("button", { name: "Close room menu" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(
+    a.getByRole("button", { name: "Advanced diagnostics" }),
+  ).toBeHidden();
+  await a.setViewportSize({ width: 1024, height: 768 });
+  // Capture the browser's clipboard write inside this disposable page.
+  await a.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      value: async (text) => {
+        window.testInviteCopy = text;
+      },
+    });
+  });
+  await copyInvite.click();
+  await a.getByText("Name and PIN copied.", { exact: true }).waitFor();
+  assert(
+    await a.evaluate(
+      ({ name, pin }) =>
+        window.testInviteCopy ===
+        "Join me at https://p2party.com/rooms/\nRoom: " +
+          name +
+          "\nPIN: " +
+          pin,
+      { name, pin },
+    ),
+  );
+  const tools = a
+    .locator("details")
+    .filter({ has: a.getByText("Manage on this device", { exact: true }) })
+    .filter({ visible: true });
+  const addressBook = tools.getByRole("button", {
+    name: "Address Book",
+    exact: true,
+  });
+  await expect(addressBook).toBeHidden();
+  await tools.locator("summary").first().click();
+  await expect(addressBook).toBeVisible();
+  await tools.locator("summary").first().click();
+  await a.getByRole("button", { name: "Invite to room", exact: true }).click();
+  const dialog = a.getByRole("dialog", { name: "Invite someone", exact: true });
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  const invite = a
+    .getByRole("main")
+    .getByRole("region", { name: "Room invitation", exact: true });
+  assert(!(await invite.getByLabel("Room name link").isVisible()));
+  assert(!(await a.getByRole("button", { name: "Relay once" }).isVisible()));
+  await invite.getByText("More sharing options", { exact: true }).click();
+  const check = await invite.locator("[data-room-check-word]").innerText();
+  const nameUrl = new URL(
+    await invite.getByLabel("Room name link").inputValue(),
+  );
   assert.equal(nameUrl.origin, "https://p2party.com");
   assert.equal(
     nameUrl.hash,
@@ -120,11 +223,13 @@ try {
       { timeout: 60000 },
     );
   }
-  async function message(from, to, body, stage) {
+  async function message(from, to, body, stage, clickSend = false) {
     const input = from.locator("textarea");
     await input.fill(body);
     const sent = performance.now();
-    await input.press("Enter");
+    if (clickSend)
+      await from.getByRole("button", { name: "Send message" }).click();
+    else await input.press("Enter");
     await to
       .getByText(body, { exact: true })
       .first()
@@ -133,6 +238,57 @@ try {
   }
   await Promise.all([connected(a), connected(b)]);
   finishStage("connectToBothAuthenticated", connect);
+  async function checkSendCorner(page, draft) {
+    const input = page.getByRole("textbox", { name: "Message", exact: true });
+    await input.fill(draft);
+    const send = page.getByRole("button", { name: "Send message" });
+    await expect(send).toBeEnabled();
+    const gaps = await send.evaluate((button) => {
+      const bounds = button.getBoundingClientRect();
+      const frame = button.closest(".composer-frame").getBoundingClientRect();
+      return [frame.right - bounds.right, frame.bottom - bounds.bottom];
+    });
+    assert(
+      gaps.every((distance) => distance >= 0 && distance <= 8),
+      `Send must stay at the bottom-right of the composer (right, bottom gaps: ${gaps})`,
+    );
+  }
+  for (const page of [a, b]) {
+    await checkSendCorner(page, "One line");
+    await checkSendCorner(page, "First line\nSecond line\nThird line");
+  }
+  const editor = b.getByRole("textbox", { name: "Message", exact: true });
+  await editor.fill("First line");
+  await editor.press("Shift+Enter");
+  await editor.press("End");
+  assert.equal(await editor.inputValue(), "First line\n");
+  await editor.fill(
+    Array.from({ length: 20 }, (_, i) => "Draft line " + (i + 1)).join("\n"),
+  );
+  await expect
+    .poll(() =>
+      editor.evaluate((input) => {
+        const frame = input.closest(".composer-frame").getBoundingClientRect();
+        const text = input.getBoundingClientRect();
+        const tools = input.parentElement
+          .querySelector(".composer-tools")
+          .getBoundingClientRect();
+        const send = input.parentElement
+          .querySelector(".composer-send")
+          .getBoundingClientRect();
+        return (
+          text.width >= frame.width - 3 &&
+          input.scrollHeight > input.clientHeight &&
+          tools.top >= text.bottom - 1 &&
+          send.bottom <= window.innerHeight &&
+          send.width >= 44 &&
+          frame.right - send.right <= 8 &&
+          frame.bottom - send.bottom <= 8
+        );
+      }),
+    )
+    .toBe(true);
+  await editor.fill("");
   await message(a, b, "Named room delivery check.", "firstMessageVisible");
   for (const page of [a, b]) {
     assert.match(page.url(), /\/r\/#local\.[A-Za-z0-9_-]{22}$/u);
@@ -172,7 +328,7 @@ try {
   await b.getByRole("button", { name: "Connect", exact: true }).click();
   await Promise.all([connected(a), connected(b)]);
   finishStage("restoreToBothAuthenticated", rejoin);
-  await message(b, a, "Named room reconnected.", "replyVisible");
+  await message(b, a, "Named room reconnected.", "replyVisible", true);
   if (process.env.P2PARTY_ROOM_PROFILE === "1")
     console.log(JSON.stringify({ stagesMs: stages }));
   console.log(

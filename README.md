@@ -9,7 +9,11 @@ and iOS. Licensed under [AGPL-3.0-only](LICENSE.md).
 
 The [homepage](https://p2party.com/) introduces private rooms, the proposed relay economy and community voting infrastructure. The [protocol guide](https://p2party.com/protocol/) illustrates the commitment tree, reversible delegation and the difference between a pending offline signature and a payment prepared for a particular shop. Each visible illustration advances every 1.8 seconds and offers pause, manual stepping and a reduced-motion mode. The [field note](https://p2party.com/blog/paying-with-both-wallets-offline/) records the local four-validator experiment, timing results and primary research.
 
-**Room names and connection choices.** Every new room has a two-word name and four browser-generated PIN words. Guests enter both on any device. The link and QR code prefill only the name. Open **Connection** for a persistent relay preference. Select **Relay this message** beside the composer to send a text, file selection or voice note through TURN once. The SDK pins the recipients and the route. Both the setting and the usual connection return after delivery. [Room protocol](https://p2party.com/protocol/)
+**Opening and sharing a room.** Choose **Create a room** on the homepage, keep the suggested two-word name or edit it, then choose **Copy invite** in the room. Guests choose **Join a room** and enter the name and four generated PIN words. **More sharing options** includes a name-only link and QR code and an optional check word for spoken invitations. [Room protocol](https://p2party.com/protocol/#joining-a-room)
+
+**Writing and routing messages.** Type in the full-width message field. Press Enter or choose **Send** in the bottom-right corner. Shift+Enter adds a line. File, voice and **Relay once** sit on the left. The relay toggle applies to the next text, file selection or voice note. Open **Connection** for a persistent preference. [Connection guide](https://p2party.com/protocol/#joining-a-room)
+
+On phones, the menu beside the logo holds room invitations, people and site navigation. The room name and status share a row with **Connection** and **Leave**. The account menu remains available from the top bar.
 
 **Signed payments.** Four local validators reached 185.23 wallet-verified payments/s at 256 payments, with a 1.007 s p95 receipt. Retrieving and checking one recipient’s unit in a 1,024-recipient payout fell from a median 891.80 ms to 6.36 ms. Public Hazel runs one validator. [Protocol, per-component timings and literature](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
 
@@ -273,6 +277,17 @@ check in `e2e/native-csp-webkit.swift` exercises this path on macOS.
 Keep native archives, signing keys, provisioning profiles, and copied web build
 outputs out of Git. The application ID is `com.p2party.app`; public association
 files contain identifiers and certificate fingerprints, never private keys.
+
+## Homepage artwork
+
+The courtyard illustration was made with the built-in ImageGen tool. The browser selects a WebP sized for its display. [960-pixel illustration](src/assets/room-courtyard.webp) · [540-pixel illustration](src/assets/room-courtyard-small.webp)
+
+<details>
+<summary>Illustration prompt</summary>
+
+Landscape 3:2 original editorial illustration for p2party's homepage, a private browser-to-browser chat service with an orange party-cat mascot. One bold, playful two-ink risograph print for an independent European comic zine. Two expressive, clearly feline street cats in small folded paper party hats lean out of facing apartment windows and talk through a classic tin-can telephone, one holding a can to its ear and the other speaking into a can. An orange string visibly connects the two cans across a small courtyard in one sweeping curve. Wide, close, balanced composition, cats, faces, hands and string clearly readable at 320 pixels wide. Use confident hand-drawn black ink, a vivid vermilion-orange spot ink and light warm ivory paper. Rough printed edges, restrained halftone shadows, ample light areas and a few bold architectural shapes. Art fills an edge-to-edge landscape print, no drawn border. No lettering, numbers, interface, speech bubbles, watermarks, or logos.
+
+</details>
 
 ## Contribute
 

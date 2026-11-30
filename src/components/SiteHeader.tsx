@@ -1,6 +1,7 @@
 import { Link } from "./link";
 import { LOGO_TIGHT } from "../lib/logo";
 import { AccountMenu } from "./SharedWalletBalance";
+import type { ReactNode } from "react";
 
 // Links name the slashed URLs the host answers directly; the bare form costs a
 // redirect on every full page load.
@@ -11,6 +12,32 @@ const SITE_SECTIONS = [
   ["Explorer", "/explorer/"],
   ["Rooms", "/rooms/"],
 ] as const;
+
+export function SiteSections({
+  path,
+  onNavigate,
+}: {
+  path: string;
+  onNavigate?: () => void;
+}) {
+  const section = path === "/r" ? "/rooms" : path;
+  return SITE_SECTIONS.map(([label, href]) => (
+    <Link
+      key={href}
+      href={href}
+      onClick={onNavigate}
+      aria-current={
+        path + "/" === href
+          ? "page"
+          : (section + "/").startsWith(href)
+            ? "location"
+            : undefined
+      }
+    >
+      {label}
+    </Link>
+  ));
+}
 
 /**
  * The site's header: the logo that goes home, the sections and the account
@@ -24,12 +51,12 @@ const SITE_SECTIONS = [
 export function SiteHeader({
   path,
   inRoom = false,
+  roomMenu,
 }: {
   path: string;
   inRoom?: boolean;
+  roomMenu?: ReactNode;
 }) {
-  // A room is a place in the rooms section.
-  const section = path === "/r" ? "/rooms" : path;
   return (
     <header
       className={
@@ -37,6 +64,7 @@ export function SiteHeader({
       }
     >
       <nav className='site-bar' aria-label='Site navigation'>
+        {roomMenu}
         <Link
           href='/'
           className='site-brand'
@@ -47,21 +75,7 @@ export function SiteHeader({
           p2party
         </Link>
         <div className='site-sections'>
-          {SITE_SECTIONS.map(([label, href]) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={
-                path + "/" === href
-                  ? "page"
-                  : (section + "/").startsWith(href)
-                    ? "location"
-                    : undefined
-              }
-            >
-              {label}
-            </Link>
-          ))}
+          <SiteSections path={path} />
         </div>
         <AccountMenu current={path === "/wallet"} inRoom={inRoom} />
       </nav>

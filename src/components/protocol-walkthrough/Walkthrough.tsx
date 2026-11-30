@@ -32,6 +32,10 @@ const subscribeMotion = (fn: () => void) => {
   media.addEventListener("change", fn);
   return () => media.removeEventListener("change", fn);
 };
+function revealChart(chart: HTMLDivElement | null) {
+  chart?.focus({ preventScroll: true });
+  chart?.scrollIntoView({ block: "start" });
+}
 function Player({
   story,
   playing,
@@ -163,8 +167,12 @@ export function ProtocolWalkthrough() {
     () => window.location.hash,
     () => "",
   );
-  const story =
-    stories.find(({ id }) => hash === "#walkthrough-" + id) ?? stories[0];
+  const selected = stories.find(({ id }) => hash === "#walkthrough-" + id);
+  const story = selected ?? stories[0];
+  const chart = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selected) revealChart(chart.current);
+  }, [selected]);
   const [prepared, setPrepared] = useState(true);
   const [playing, setPlaying] = useState<boolean | null>(null);
   const atCounter = story.id === "handoff";
@@ -188,9 +196,21 @@ export function ProtocolWalkthrough() {
             return (
               <a
                 key={id}
-                id={"walkthrough-" + id}
                 href={"#walkthrough-" + id}
+                aria-controls='walk-chart'
                 aria-current={story.id === id ? "true" : undefined}
+                onClick={(event) => {
+                  if (
+                    hash === "#walkthrough-" + id &&
+                    !event.metaKey &&
+                    !event.ctrlKey &&
+                    !event.shiftKey &&
+                    !event.altKey
+                  ) {
+                    event.preventDefault();
+                    revealChart(chart.current);
+                  }
+                }}
               >
                 <Icon aria-hidden='true' />
                 {label}
@@ -221,19 +241,33 @@ export function ProtocolWalkthrough() {
               </button>
             </div>
           )}
-          <Player
-            key={atCounter ? String(prepared) : story.id}
-            story={atCounter && !prepared ? ordinaryOfflineSpend : story}
-            playing={playing}
-            setPlaying={setPlaying}
-          />
+          <div
+            id='walk-chart'
+            ref={chart}
+            className='walk-chart'
+            role='region'
+            aria-label={story.label + " walkthrough"}
+            tabIndex={-1}
+          >
+            <Player
+              key={atCounter ? String(prepared) : story.id}
+              story={atCounter && !prepared ? ordinaryOfflineSpend : story}
+              playing={playing}
+              setPlaying={setPlaying}
+            />
+          </div>
         </div>
       </div>
       <noscript>
         <h3>Walkthrough transcripts</h3>
         {[...stories, ordinaryOfflineSpend].map((s) => (
           <section key={s.context}>
-            <h4>
+            <h4
+              id={
+                "walkthrough-" +
+                (s === ordinaryOfflineSpend ? "ordinary-offline" : s.id)
+              }
+            >
               {s.label} · {s.context}
             </h4>
             <ol>

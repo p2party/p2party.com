@@ -2,10 +2,17 @@ import { useEffect, useState } from "react";
 import { namedRoomLink } from "../../lib/namedRoomLink";
 import { drawInviteQr, INVITE_QR_PIXELS } from "../../lib/inviteQr";
 import { Button } from "../button";
+import { AlertTitle } from "../alert";
 import { getSpokenInvite } from "../../protocol/roomAccess";
 import { sharedRoomName } from "../../protocol/roomUiKeys";
 
-export function NamedRoomInvitation({ room }: { room: string }) {
+export function NamedRoomInvitation({
+  room,
+  inDialog = false,
+}: {
+  room: string;
+  inDialog?: boolean;
+}) {
   const invite = getSpokenInvite(room);
   const canonical = invite?.name ?? sharedRoomName(room) ?? "";
   const name = canonical.replace("-", " ");
@@ -38,79 +45,70 @@ export function NamedRoomInvitation({ room }: { room: string }) {
       setCopied("Select the name and four words to copy them.");
     }
   };
+  const Heading = inDialog ? AlertTitle : "h2";
   return (
-    <section
-      aria-label='Room invitation'
-      className='shadow-brutal-sm mx-3 my-3 border-2 border-zinc-950 bg-white p-5 lg:mx-0 dark:border-zinc-200 dark:bg-zinc-950'
-    >
-      <h2 className='text-2xl font-extrabold tracking-tight'>
-        Invite someone to your room
-      </h2>
-      <p className='mt-2 max-w-prose text-sm'>
-        Ask them to open p2party.com, enter this room name and type the four PIN
-        words in order.
+    <section aria-label='Room invitation' className='named-invitation'>
+      <div className='invite-heading'>
+        <Heading>Invite someone</Heading>
+        {invite && (
+          <Button color='orange' onClick={copy}>
+            Copy invite
+          </Button>
+        )}
+      </div>
+      <p className='invite-instructions'>
+        Share these words privately. Your guest enters them at p2party.com.
       </p>
-      <dl className='my-4 space-y-3'>
+      <dl className='invite-credentials'>
         <div>
-          <dt className='font-mono text-xs font-bold uppercase'>Room name</dt>
-          <dd className='text-xl font-bold' data-room-invite-name>
-            {name}
-          </dd>
+          <dt>Room name</dt>
+          <dd data-room-invite-name>{name}</dd>
         </div>
         <div>
-          <dt className='font-mono text-xs font-bold uppercase'>
-            Four-word PIN
-          </dt>
-          <dd className='font-mono text-lg' data-room-invite-pin>
-            {invite?.words ??
-              "Reconnect with your PIN words to share them again."}
+          <dt>Four-word PIN</dt>
+          <dd data-room-invite-pin>
+            {invite?.words ?? "Reconnect with your PIN to share it."}
           </dd>
         </div>
       </dl>
-      {invite && (
-        <>
-          <Button color='orange' onClick={copy}>
-            Copy name and PIN
-          </Button>
-          <p role='status' className='mt-1 text-sm'>
-            {copied}
-          </p>
-          <details className='room-options'>
-            <summary>Reading the words aloud?</summary>
-            <p>
-              Your guest can add <strong>{invite.checkWord}</strong> as a fifth
-              word to catch a mistake in the name or PIN.
-            </p>
-          </details>
-        </>
-      )}
       <details
-        className='room-options'
+        className='invite-sharing'
         onToggle={(e) => setShowQr(e.currentTarget.open)}
       >
-        <summary>Share the room name by link or QR code</summary>
-        <p>
-          Opening this link fills in the room name. Give your guest the four PIN
-          words privately.
-        </p>
-        <input
-          aria-label='Room name link'
-          readOnly
-          value={url}
-          onFocus={(e) => e.currentTarget.select()}
-          className='my-2 block w-full border-2 px-2 py-1 font-mono text-sm'
-        />
-        {showQr && (
-          <canvas
-            ref={setCanvas}
-            role='img'
-            aria-label='QR code for the room name'
-            width={INVITE_QR_PIXELS}
-            height={INVITE_QR_PIXELS}
-            className='size-40'
+        <summary>More sharing options</summary>
+        <div className='invite-sharing-body'>
+          {invite && (
+            <p>
+              Reading the PIN aloud? Add{" "}
+              <strong data-room-check-word>{invite.checkWord}</strong> as an
+              optional fifth word to catch a mistake.
+            </p>
+          )}
+          <p>
+            The link and QR code share the room name. Send the PIN privately.
+          </p>
+          <input
+            aria-label='Room name link'
+            readOnly
+            value={url}
+            onFocus={(e) => e.currentTarget.select()}
+            className='my-2 block w-full border-2 px-2 py-1 font-mono text-sm'
           />
-        )}
+          {showQr && (
+            <canvas
+              ref={setCanvas}
+              role='img'
+              aria-label='QR code for the room name'
+              width={INVITE_QR_PIXELS}
+              height={INVITE_QR_PIXELS}
+              className='size-40'
+            />
+          )}
+        </div>
       </details>
+      <p role='status' className='invite-feedback'>
+        {copied}
+      </p>
     </section>
   );
 }

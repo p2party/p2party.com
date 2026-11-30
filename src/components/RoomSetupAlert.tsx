@@ -1,3 +1,4 @@
+import sdk from "../protocol/sdk";
 import { RoomConnectionChoice } from "./RoomConnectionChoice";
 import {
   useRef,
@@ -33,17 +34,21 @@ export default function RoomSetupAlert({
   isOpen,
   setIsOpen,
 }: RoomSetupAlertProps) {
+  return isOpen ? <OpenRoomSetup setIsOpen={setIsOpen} /> : null;
+}
+
+function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   const navigate = useNavigate();
   const [server] = useLocalStorage(SIGNALING_SERVER_KEY, DEFAULT_SIGNALING_URL);
   const { acknowledged, acknowledge } = useServerNotice(server);
-  const [name, setName] = useState(""),
+  const [name, setName] = useState(() =>
+      sdk.generateNamedRoomName().replace("-", " "),
+    ),
     [error, setError] = useState(""),
     [creating, setCreating] = useState(false);
   const pending = useRef(false);
   const close = () => {
     if (pending.current) return;
-    setName("");
-    setError("");
     setIsOpen(false);
   };
   const create = async (event: FormEvent) => {
@@ -57,7 +62,6 @@ export default function RoomSetupAlert({
       const path = await openNamedRoom({ create: true, name });
       acknowledge();
       await navigate(path);
-      setName("");
       setIsOpen(false);
     } catch (cause) {
       setError(
@@ -69,11 +73,10 @@ export default function RoomSetupAlert({
     }
   };
   return (
-    <Alert open={isOpen} onClose={close} size='md'>
+    <Alert open onClose={close} size='md'>
       <AlertTitle>Create a room</AlertTitle>
       <AlertDescription>
-        Give your room a two-word name. We’ll generate four PIN words for the
-        people you invite.
+        Your browser will generate four PIN words to share with your guests.
       </AlertDescription>
       <form onSubmit={create}>
         <AlertBody className='space-y-4'>
@@ -92,7 +95,7 @@ export default function RoomSetupAlert({
               spellCheck={false}
             />
             <Description>
-              Leave this blank to have your browser choose both words.
+              Use the suggested name or enter two words of your own.
             </Description>
           </Field>
           <RoomConnectionChoice />

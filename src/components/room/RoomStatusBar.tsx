@@ -1,6 +1,7 @@
 import { ArrowLeftStartOnRectangleIcon } from "@heroicons/react/20/solid";
 
 import { Button } from "../button";
+import type { ReactNode } from "react";
 
 import type { RoomStatus, RoomStatusTone } from "../../lib/roomStatus";
 
@@ -19,28 +20,56 @@ const DOT: Record<RoomStatusTone, string> = {
 const RoomStatusBar = ({
   status,
   onLeave,
+  children,
+  connection,
 }: {
-  status: RoomStatus;
+  status: RoomStatus | null;
   onLeave: () => void;
+  children?: ReactNode;
+  connection?: ReactNode;
 }) => (
-  <div className='room-status-bar flex items-center justify-between gap-3 border-b-2 border-zinc-950 px-3 py-1.5 lg:px-0 dark:border-zinc-200'>
-    <p
-      role='status'
-      aria-live='polite'
-      className='flex min-w-0 items-center gap-2 font-mono text-xs font-bold tracking-[0.1em] text-zinc-700 uppercase dark:text-zinc-300'
-    >
-      <span aria-hidden className={`size-2 shrink-0 ${DOT[status.tone]}`} />
-      <span className='min-w-0'>{status.text}</span>
-    </p>
-    <Button
-      outline
-      onClick={onLeave}
-      className='shrink-0 cursor-pointer rounded-none border-2 border-zinc-950 dark:border-zinc-200'
-    >
-      <ArrowLeftStartOnRectangleIcon />
-      Leave room
-    </Button>
-  </div>
+  <header className='room-heading'>
+    <div className='room-heading-identity'>
+      {children}
+      {status && (
+        <p
+          role='status'
+          aria-live='polite'
+          className='room-status-bar flex min-w-0 items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300'
+        >
+          <span
+            aria-hidden
+            className={`size-1.5 shrink-0 ${DOT[status.tone]}`}
+          />
+          {status.tone === "waiting" ? (
+            <>
+              <span className='room-waiting-label'>{status.text}</span>
+              <span className='room-short-label' aria-hidden='true'>
+                Only you
+              </span>
+            </>
+          ) : (
+            status.text
+          )}
+        </p>
+      )}
+    </div>
+    {connection}
+    {status && (
+      <Button
+        outline
+        onClick={onLeave}
+        aria-label='Leave room'
+        title='Leave room'
+        className='room-leave cursor-pointer'
+      >
+        <ArrowLeftStartOnRectangleIcon />
+        <span>
+          Leave<span className='room-leave-suffix'> room</span>
+        </span>
+      </Button>
+    )}
+  </header>
 );
 
 export default RoomStatusBar;

@@ -88,6 +88,17 @@ const bundle = await build({
     {
       name: "controlled-room-sdk",
       setup(plugin) {
+        // The fixture renders the room. Site links do not navigate to another route.
+        plugin.onResolve({ filter: /pages\/registry$/ }, () => ({
+          path: "site-routes",
+          namespace: "fixture",
+        }));
+        plugin.onLoad(
+          { filter: /^site-routes$/, namespace: "fixture" },
+          () => ({
+            contents: "export const pagesForPath=()=>[],routeOf=()=>undefined;",
+          }),
+        );
         if (options.trace ?? process.env.CHAT_SCROLL_TRACE)
           plugin.onLoad(
             { filter: /\/src\/pages\/chat.tsx$/ },
@@ -108,6 +119,18 @@ const bundle = await build({
           path: "room",
           namespace: "fixture",
         }));
+        plugin.onResolve({ filter: /(?:^|\/)useRoomInvite$/ }, () => ({
+          path: "room-invite",
+          namespace: "fixture",
+        }));
+        plugin.onLoad(
+          { filter: /^room-invite$/, namespace: "fixture" },
+          () => ({
+            contents:
+              'import {useRoom} from "./useRoom";export const useRoomInvite=()=>({kind:"valid",roomUrl:useRoom().roomUrl});',
+            resolveDir: fileURLToPath(root),
+          }),
+        );
         plugin.onResolve({ filter: /(?:^|\/)sdk$/ }, () => ({
           path: "sdk",
           namespace: "fixture",
@@ -188,7 +211,7 @@ const geometry = (page) =>
     const visibleTop = Math.max(r.top, vv.offsetTop);
     const visibleBottom = Math.min(r.bottom, vv.offsetTop + vv.height);
     const input = document.querySelector('textarea[aria-label="Message"]');
-    const composer = input.closest("div.border-t-2");
+    const composer = input.closest(".chat-composer");
     const inputBounds = input.getBoundingClientRect();
     const composerBounds = composer.getBoundingClientRect();
     const composerStyle = getComputedStyle(composer);

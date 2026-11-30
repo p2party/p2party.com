@@ -3,6 +3,7 @@
 import * as Headless from "@headlessui/react";
 import React, { useState } from "react";
 import { NavbarItem } from "./navbar";
+import { SiteHeader, SiteSections } from "./SiteHeader";
 
 function OpenMenuIcon() {
   return (
@@ -29,6 +30,7 @@ function MobileSidebar({
     <Headless.Dialog
       open={open}
       onClose={close}
+      aria-label='Room menu'
       className='relative z-[80] lg:hidden'
     >
       <Headless.DialogBackdrop
@@ -57,13 +59,12 @@ function MobileSidebar({
 }
 
 export function SidebarLayout({
-  header,
+  sitePath,
   navbar,
   sidebar,
   children,
 }: React.PropsWithChildren<{
-  /** The site's own header, the same one the content pages wear. */
-  header?: React.ReactNode;
+  sitePath?: string;
   navbar: React.ReactNode;
   sidebar: React.ReactNode;
 }>) {
@@ -71,7 +72,27 @@ export function SidebarLayout({
 
   return (
     <div className='room-shell fixed top-[var(--app-viewport-top,0px)] left-[var(--app-viewport-left,0px)] isolate flex h-[var(--app-viewport-height,100dvh)] w-[var(--app-viewport-width,100%)] flex-col overflow-hidden bg-white pt-(--safe-area-inset-top) pr-(--safe-area-inset-right) pb-[max(0px,calc(var(--safe-area-inset-bottom)-var(--app-viewport-bottom-occlusion,0px)))] pl-(--safe-area-inset-left) lg:bg-zinc-50 dark:bg-black dark:lg:bg-zinc-950'>
-      {header && <div className='room-site-header shrink-0'>{header}</div>}
+      {sitePath !== undefined && (
+        <div className='room-site-header shrink-0'>
+          <SiteHeader
+            path={sitePath}
+            inRoom
+            roomMenu={
+              <button
+                className='room-menu-trigger'
+                type='button'
+                aria-label='Open room menu'
+                title='Open room menu'
+                aria-haspopup='dialog'
+                aria-expanded={showSidebar}
+                onClick={() => setShowSidebar(true)}
+              >
+                <OpenMenuIcon />
+              </button>
+            }
+          />
+        </div>
+      )}
 
       <div className='relative flex min-h-0 flex-1 max-lg:flex-col'>
         {/* Sidebar on desktop */}
@@ -82,10 +103,23 @@ export function SidebarLayout({
         {/* Sidebar on mobile */}
         <MobileSidebar open={showSidebar} close={() => setShowSidebar(false)}>
           {sidebar}
+          {sitePath !== undefined && (
+            <nav aria-label='Site sections' className='room-drawer-links'>
+              <SiteSections
+                path={sitePath}
+                onNavigate={() => setShowSidebar(false)}
+              />
+            </nav>
+          )}
         </MobileSidebar>
 
         {/* Navbar on mobile */}
-        <header className='room-mobile-toolbar relative z-50 flex shrink-0 items-center border-b-2 px-1 sm:px-4 lg:hidden'>
+        <header
+          className={
+            "room-mobile-toolbar relative z-50 flex shrink-0 items-center border-b-2 px-1 sm:px-4 lg:hidden" +
+            (sitePath === undefined ? "" : " room-short-toolbar")
+          }
+        >
           <div className='py-2'>
             <NavbarItem
               onClick={() => setShowSidebar(true)}

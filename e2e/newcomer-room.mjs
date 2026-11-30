@@ -195,7 +195,7 @@ try {
   await A.page.getByRole("button", { name: "Connect", exact: true }).click();
   await until(A.page, bodyHas, "Your room is ready", "existing room is ready");
   await A.page
-    .getByRole("button", { name: "Name on this device", exact: true })
+    .getByRole("button", { name: "Rename on this device", exact: true })
     .click();
   await A.page
     .getByLabel("Name on this device", { exact: true })
@@ -322,7 +322,7 @@ try {
   check("a text and a file each way", true);
 
   if (relayCheck) {
-    const route = A.page.getByRole("button", { name: "Relay this message" });
+    const route = A.page.getByRole("button", { name: "Relay once" });
     await route.click();
     check(
       "one-time route is selected",
@@ -377,6 +377,17 @@ try {
         "no message channel transmitted when TURN was unavailable",
         !(await A.page.evaluate(() => window.messageRoutes.length)),
       );
+      if (
+        await A.page.evaluate(() =>
+          document.body.innerText.includes("This room has no TURN relay."),
+        )
+      ) {
+        check(
+          "requesting an unconfigured relay leaves the authenticated connection open",
+          (await A.page.evaluate(authenticated, capability)) === 1 &&
+            (await B.page.evaluate(authenticated, capability)) === 1,
+        );
+      }
       check(
         "relay failure keeps the exact draft",
         (await A.page.locator("textarea").inputValue()) === "once through TURN",
@@ -499,13 +510,17 @@ try {
     .getByRole("button", { name: "Create a room", exact: true })
     .click();
   await A.page
+    .getByRole("dialog", { name: "Create a room" })
+    .getByLabel("Two-word room name")
+    .fill("Garden Party");
+  await A.page
     .getByRole("button", { name: "Create room", exact: true })
     .click();
-  await until(
-    A.page,
-    bodyHas,
-    "Invite someone to your room",
-    "A's second room",
+  await until(A.page, bodyHas, "Invite someone", "A's second room");
+  check(
+    "an edited room name appears on its invitation",
+    (await A.page.locator("[data-room-invite-name]").innerText()) ===
+      "garden party",
   );
   check(
     "the second room gets its own local address",

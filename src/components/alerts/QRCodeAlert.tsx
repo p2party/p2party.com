@@ -163,10 +163,7 @@ const QRCodeAlert = ({
   if (room && sharedRoomName(room))
     return (
       <Alert open={isOpen} onClose={handleOpenChange} size='lg'>
-        <AlertTitle>Share this room</AlertTitle>
-        <AlertBody>
-          <NamedRoomInvitation key={room} room={room} />
-        </AlertBody>
+        <NamedRoomInvitation key={room} room={room} inDialog />
         <AlertActions>
           <Button plain onClick={close}>
             Close

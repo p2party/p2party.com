@@ -704,7 +704,7 @@ describe("the landing page says what p2party is before anything else", () => {
   )!;
   const inMain = elements(main);
 
-  test("one plain sentence, then the form that opens a room", () => {
+  test("one plain sentence, then distinct create and join actions", () => {
     const sentence = inMain.find(
       (element) =>
         element.tagName === "p" &&
@@ -721,7 +721,9 @@ describe("the landing page says what p2party is before anything else", () => {
         element.tagName === "button" ||
         (element.tagName === "a" && attribute(element, "href") !== undefined),
     );
-    expect(text(actions[0]).trim()).toBe("Enter room");
+    expect(text(actions[0]).trim()).toBe("Create a room");
+    expect(text(actions[1]).trim()).toBe("Join a room");
+    expect(attribute(actions[1], "aria-expanded")).toBe("false");
     expect(inMain.indexOf(sentence!)).toBeLessThan(inMain.indexOf(actions[0]));
     const wallet = actions.findIndex((element) =>
       /wallet/iu.test(text(element)),
