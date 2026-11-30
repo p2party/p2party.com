@@ -25,6 +25,7 @@ export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
     TOS,
     Privacy,
     SessionLab,
+    BlindChat,
     Guide,
     Explorer,
     Blog,
@@ -40,6 +41,8 @@ export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
         <Route index element={<Home />} />
         <Route path='/privacy-policy' element={<Privacy />} />
         <Route path='/terms-of-service' element={<TOS />} />
+        <Route path='/blind-chat' element={<BlindChat />} />
+        <Route path='/blind-chat/demo' element={<BlindChat demo />} />
         <Route path='/session-lab' element={<SessionLab />} />
         {GUIDE_PAGES.map((page) => (
           <Route key={page} path={`/${page}`} element={<Guide page={page} />} />

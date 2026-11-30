@@ -40,6 +40,7 @@ export interface RoutePages {
   TOS: ComponentType;
   Privacy: ComponentType;
   SessionLab: ComponentType;
+  BlindChat: ComponentType<{ demo?: boolean }>;
   Guide: ComponentType<{ page: GuidePage }>;
   Explorer: ComponentType<{ page: "overview" | "testnet" | "mainnet" }>;
   Blog: ComponentType;
@@ -59,6 +60,7 @@ export const loaders: {
   Chat: () => import("./chat"),
   TOS: () => import("./tos"),
   Privacy: () => import("./privacy"),
+  BlindChat: () => import("./blind-chat"),
   SessionLab: () => import("./session-lab"),
   Guide: () => import("./guide"),
   Explorer: () => import("./explorer"),
@@ -80,6 +82,7 @@ export const PAGE_MODULES: { [K in PageKey]: string } = {
   Chat: "src/pages/chat.tsx",
   TOS: "src/pages/tos.tsx",
   Privacy: "src/pages/privacy.tsx",
+  BlindChat: "src/pages/blind-chat.tsx",
   SessionLab: "src/pages/session-lab.tsx",
   Guide: "src/pages/guide.tsx",
   Explorer: "src/pages/explorer.tsx",
@@ -136,6 +139,8 @@ export const pagesForPath = (rawPathname: string): PageKey[] => {
   if (pathname === "/blog") return ["Blog"];
   if (pathname === "/privacy-policy") return ["Privacy"];
   if (pathname === "/terms-of-service") return ["TOS"];
+  if (pathname === "/blind-chat" || pathname === "/blind-chat/demo")
+    return ["BlindChat"];
   if (pathname === "/session-lab") return ["SessionLab"];
   if (pathname === "/rooms") return ["RoomProviders", "ChatLayout", "Rooms"];
   if (pathname === "/r") return ["RoomProviders", "ChatLayout", "Chat"];

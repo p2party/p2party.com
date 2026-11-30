@@ -9,8 +9,7 @@ import {
   type P2PartySession,
 } from "p2party/session";
 
-import BlindPeerChat from "../components/BlindPeerChat";
-import BlindRendezvousTrial from "../components/BlindRendezvousTrial";
+import { legacyBlindChatPath } from "../lib/blindChatRoute";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 
 const makeLink = () => {
@@ -50,7 +49,13 @@ const SessionLabPage = () => {
   useEffect(() => {
     const previous = document.title;
     document.title = "Crypto lab · p2party";
+    const followOldInvitation = () => {
+      const target = legacyBlindChatPath(location.pathname, location.hash);
+      if (target) location.replace(target);
+    };
+    window.addEventListener("hashchange", followOldInvitation);
     return () => {
+      window.removeEventListener("hashchange", followOldInvitation);
       document.title = previous;
     };
   }, []);
@@ -211,8 +216,6 @@ const SessionLabPage = () => {
         </p>
       </header>
       <div className='site-lab'>
-        <BlindRendezvousTrial />
-        <BlindPeerChat />
         <section className='site-paper'>
           <h2 className='site-section-title'>Run a handshake</h2>
           <p className='site-reference-note'>

@@ -1,10 +1,12 @@
 {
   "compact": {
     "name": "experimental-compact-v1",
-    "scanBytesPerStore": 141296
-  },
-  "full": {
-    "name": "experimental-early-read-v1",
-    "scanBytesPerStore": 1380336
+    "scanBytesPerStore": 141296,
+    "windows": [
+      1000,
+      500,
+      200,
+      145
+    ]
   }
 }

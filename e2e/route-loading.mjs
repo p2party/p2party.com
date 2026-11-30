@@ -53,7 +53,7 @@ const pages = {
   ChatLayout: () => <div><Outlet/></div>,
   RoomProviders: ({children}) => children,
 };
-for (const name of ["TOS","Privacy","SessionLab","Explorer","Blog","BlogPost","NotFound"])
+for (const name of ["TOS","Privacy","SessionLab","BlindChat","Explorer","Blog","BlogPost","NotFound"])
   pages[name] = page(name, () => <main><h1>{name}</h1></main>);
 createRoot(document.getElementById("root")).render(<BrowserRouter><AppRoutes pages={pages}/></BrowserRouter>);
 if (window.idleCase) scheduleLikelyRoutes(window.location.pathname);

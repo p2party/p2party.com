@@ -78,12 +78,6 @@ export function RoomConnectionChoice({
           <span role='status'>{feedback}</span>
         </div>
       )}
-      <a
-        className='mx-3 mb-2 inline-block py-1 text-sm underline underline-offset-2'
-        href='/session-lab/#blind-chat'
-      >
-        Blind chat with a peer using your own stores
-      </a>
     </details>
   );
 }

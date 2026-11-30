@@ -5,6 +5,7 @@ import {
   readBlindInvite,
   blindChatMBPerMinute,
 } from "../src/lib/blindChatInvite";
+import { legacyBlindChatPath } from "../src/lib/blindChatRoute";
 
 test("the two-store invitation round trips only in the fragment", () => {
   const invite = makeBlindInvite(
@@ -15,16 +16,22 @@ test("the two-store invitation round trips only in the fragment", () => {
   );
   const link = new URL(blindInviteLink(invite, "https://p2party.com"));
   expect(link.search).toBe("");
-  expect(link.pathname).toBe("/session-lab/");
+  expect(link.pathname).toBe("/blind-chat/");
+  expect(legacyBlindChatPath("/session-lab/", link.hash)).toBe(
+    link.pathname + link.hash,
+  );
+  expect(legacyBlindChatPath("/session-lab", "#blind-rendezvous")).toBe(
+    "/blind-chat/demo/",
+  );
+  expect(legacyBlindChatPath("/session-lab/", "#handshake")).toBeUndefined();
+  expect(() =>
+    readBlindInvite(link.hash.replace("#blind-v2", "#blind-v3")),
+  ).toThrow();
   expect(readBlindInvite(link.hash)).toEqual(invite);
   expect(link.hash.startsWith("#blind-v2&")).toBe(true);
   expect(blindChatMBPerMinute(invite)).toBe(34);
-  const old = readBlindInvite(link.hash.replace("#blind-v2", "#blind-v1"));
-  expect(old.profile).toBe("full");
-  expect(blindInviteLink(old, link.origin)).toContain("#blind-v1&");
-  expect(blindChatMBPerMinute(old)).toBe(331);
   expect(() =>
-    readBlindInvite(link.hash.replace("#blind-v2", "#blind-v3")),
+    readBlindInvite(link.hash.replace("#blind-v2", "#blind-v1")),
   ).toThrow();
   for (const address of [
     "https://a.example",

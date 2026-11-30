@@ -46,6 +46,18 @@ const STATIC_ROUTES = [
     description: "The terms covering use of p2party.com.",
   },
   {
+    path: "/blind-chat",
+    title: "Blind chat · p2party",
+    description:
+      "Invite someone to a private one-to-one chat. Two participant-provided stores introduce your browsers so you can message directly.",
+  },
+  {
+    path: "/blind-chat/demo",
+    title: "Blind chat demo · p2party",
+    description:
+      "Try blind discovery on one device. Two temporary peers find one another in encrypted batches inside your browser.",
+  },
+  {
     path: "/session-lab",
     // The page's heading and the footer link call it the crypto lab.
     title: "Crypto lab · p2party",

@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { BrowserPeer } from "../../vendor/blind-rendezvous/trial.mjs";
 import {
-  blindChatWindows,
+  blindStoreOrigins,
   blindChatMBPerMinute,
-  isBlindInvite,
   blindInviteLink,
   makeBlindInvite,
   readBlindInvite,
   type BlindChatInvite,
-  type BlindChatProfile,
 } from "../lib/blindChatInvite";
+import {
+  BLIND_DEMO_PATH,
+  RETIRED_INVITE_PREFIX,
+  isBlindInvite,
+} from "../lib/blindChatRoute";
 import { DEFAULT_STUN_URLS, relayOnly } from "../lib/roomConnection";
 import { roomCryptoEnabled } from "../lib/inviteProblems";
 import { loadSessionWasmBinary } from "../protocol/wasm";
@@ -18,9 +21,11 @@ const lifetimeMs = 60_000;
 
 export default function BlindPeerChat() {
   const [invite, setInvite] = useState<BlindChatInvite | null>(null);
-  const [storeProfile, setStoreProfile] = useState<BlindChatProfile>("compact");
+  const [guest, setGuest] = useState(false);
   const [status, setStatus] = useState("");
-  const [phase, setPhase] = useState<"idle" | "waiting" | "connected">("idle");
+  const [phase, setPhase] = useState<
+    "idle" | "checking" | "waiting" | "connected"
+  >("idle");
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<{ mine: boolean; text: string }[]>(
@@ -42,6 +47,7 @@ export default function BlindPeerChat() {
     inviteRef.current?.secret.fill(0);
     inviteRef.current = null;
     setInvite(null);
+    setGuest(false);
     setMessages([]);
     setDraft("");
     setCopied(false);
@@ -50,11 +56,7 @@ export default function BlindPeerChat() {
     const read = () => {
       if (!isBlindInvite(location.hash)) return;
       const hash = location.hash;
-      history.replaceState(
-        history.state,
-        "",
-        location.pathname + location.search + "#blind-chat",
-      );
+      history.replaceState(history.state, "", location.pathname);
       closeSession();
       forget();
       setPhase("idle");
@@ -62,12 +64,14 @@ export default function BlindPeerChat() {
       try {
         inviteRef.current = readBlindInvite(hash);
         setInvite(inviteRef.current);
+        setGuest(true);
       } catch {
         setStatus(
-          "The invitation is incomplete. Ask your peer to send it again.",
+          hash.startsWith(RETIRED_INVITE_PREFIX)
+            ? "This invitation uses a retired store format. Ask your peer to send a new invitation."
+            : "The invitation is incomplete. Ask your peer to send it again.",
         );
       }
-      document.getElementById("blind-chat")?.scrollIntoView();
     };
     const leave = () => {
       closeSession();
@@ -84,24 +88,62 @@ export default function BlindPeerChat() {
       closeSession();
     };
   }, []);
-  const create = (event: FormEvent<HTMLFormElement>) => {
+  const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (active.current) return;
     const form = new FormData(event.currentTarget);
+    let origins: [string, string];
     try {
+      origins = blindStoreOrigins(String(form.get("a")), String(form.get("b")));
+    } catch {
+      setStatus("Enter two different HTTPS store addresses.");
+      return;
+    }
+    const controller = new AbortController();
+    active.current = controller;
+    setPhase("checking");
+    setStatus("Checking the two stores…");
+    try {
+      const [sdk, wasm] = await Promise.all([
+        import("../../vendor/blind-rendezvous/trial.mjs"),
+        loadSessionWasmBinary(),
+      ]);
+      if (!roomCryptoEnabled(sdk.trialRoomPolicy))
+        throw Error("policy retired");
+      const windowMs = await sdk.inspectBrowserStores(
+        wasm,
+        origins,
+        controller.signal,
+      );
+      controller.signal.throwIfAborted();
       const next = makeBlindInvite(
-        String(form.get("a")),
-        String(form.get("b")),
-        Number(form.get("window")),
+        ...origins,
+        windowMs,
         crypto.getRandomValues(new Uint8Array(32)),
-        storeProfile,
       );
       inviteRef.current = next;
       setInvite(next);
       setStatus("");
-    } catch {
-      setStatus(
-        "Enter two different HTTPS store origins, such as https://store.example.",
-      );
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        const message = error instanceof Error ? error.message : "";
+        setStatus(
+          message.includes("same store")
+            ? "Both addresses belong to the same store. Enter a second operator’s address."
+            : message.includes("different schedules") ||
+                message.includes("supported delivery profile")
+              ? "These stores cannot work together. Ask your operators for a compatible pair."
+              : message === "policy retired"
+                ? "Blind chat is paused because a required algorithm has been retired."
+                : "Could not verify both stores. Check their HTTPS addresses or ask the operators if they are online.",
+        );
+      }
+    } finally {
+      controller.abort();
+      if (active.current === controller) {
+        active.current = null;
+        setPhase("idle");
+      }
     }
   };
   const append = (mine: boolean, text: string) =>
@@ -149,7 +191,6 @@ export default function BlindPeerChat() {
         capability: invite.secret.slice(),
         origins: invite.origins,
         windowMs: invite.windowMs,
-        profile: invite.profile,
         rtcConfig: {
           iceServers: [{ urls: DEFAULT_STUN_URLS }],
           iceCandidatePoolSize: 0,
@@ -193,7 +234,7 @@ export default function BlindPeerChat() {
           : message.includes("retired")
             ? message
             : !peer.current
-              ? "Could not connect. Check the profile and interval with both store operators and open the same invitation on both devices."
+              ? "Could not connect. Open the same invitation on both devices and check that the stores are online."
               : "The connection closed. Reconnect with the same invitation to try again.",
       );
     } finally {
@@ -234,23 +275,28 @@ export default function BlindPeerChat() {
       className='site-paper rendezvous-trial blind-chat'
     >
       <h2 id='blind-chat-heading' className='site-section-title'>
-        Blind chat with a peer
+        {phase === "connected"
+          ? "Conversation"
+          : !invite
+            ? "Invite someone"
+            : guest
+              ? "Join the conversation"
+              : "Your private invitation"}
       </h2>
       {!invite ? (
         <>
           <p>
-            Have access to two rendezvous stores? Invite one person to a private
-            conversation. Both browsers must be online.
-          </p>
-          <p>
-            <a href='#blind-rendezvous'>Try it on this device</a> if you don’t
-            have stores.
+            Enter the HTTPS addresses from two participating store operators.
+            Your guest only needs the private link.
           </p>
           <form onSubmit={create} className='blind-store-form'>
             <label>
               First store
               <input
                 type='url'
+                autoComplete='off'
+                spellCheck={false}
+                disabled={phase === "checking"}
                 name='a'
                 placeholder='https://…'
                 required
@@ -261,100 +307,104 @@ export default function BlindPeerChat() {
               Second store
               <input
                 type='url'
+                autoComplete='off'
+                spellCheck={false}
+                disabled={phase === "checking"}
                 name='b'
                 placeholder='https://…'
                 required
                 maxLength={400}
               />
             </label>
-            <button type='submit' className='ex-button'>
-              Create private invitation
+            <button
+              type='submit'
+              className='ex-button'
+              disabled={phase === "checking"}
+            >
+              {phase === "checking"
+                ? "Checking stores…"
+                : "Create private invitation"}
             </button>
-            <details className='blind-profile-settings'>
-              <summary>Store settings</summary>
-              <p>
-                This invitation starts with Compact at one second. Use the
-                profile and interval your store operators gave you.
-              </p>
-              <div>
-                <label>
-                  Store profile
-                  <select
-                    value={storeProfile}
-                    onChange={(event) =>
-                      setStoreProfile(
-                        event.target.value === "full" ? "full" : "compact",
-                      )
-                    }
-                  >
-                    <option value='compact'>Compact · lower data use</option>
-                    <option value='full'>Original · older stores</option>
-                  </select>
-                </label>
-                <label>
-                  Stores’ window interval
-                  <select key={storeProfile} name='window' defaultValue='1000'>
-                    {blindChatWindows
-                      .filter((ms) => storeProfile === "compact" || ms >= 200)
-                      .map((ms) => (
-                        <option key={ms} value={ms}>
-                          {ms} ms
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              </div>
-            </details>
           </form>
-          <details>
-            <summary>Running a store?</summary>
-            <p>
-              Give each participant its HTTPS address, profile and window
-              interval.
-            </p>
-            <a href='https://github.com/p2party/p2party-js/blob/aa5c50daf862cc5742d86b3725430a51e389bad6/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'>
-              Store setup and traffic estimates
+          <p className='blind-privacy-note'>
+            Creating the link checks both addresses. Each operator can see your
+            IP.
+          </p>
+          <div className='blind-alternatives'>
+            <a className='blind-secondary' href={BLIND_DEMO_PATH}>
+              Try the demo on this device <span aria-hidden='true'>→</span>
             </a>
-          </details>
+            <details>
+              <summary>Where do I get stores?</summary>
+              <p>
+                Ask two operators you trust for their store addresses. p2party
+                currently uses participant-provided stores. Both operators must
+                run a compatible version. You can also run a store yourself.
+              </p>
+              <a href='https://github.com/p2party/p2party-js/blob/aaa74c2138b2a477d894335577c251947f485051/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'>
+                Store setup for operators
+              </a>
+            </details>
+          </div>
         </>
       ) : (
         <>
           {phase !== "connected" && (
             <>
-              <p>
-                Send this invitation privately. Open it on both devices, then
-                choose <strong>Connect to peer</strong>.
-              </p>
-              <label>
-                Private invitation
-                <input
-                  readOnly
-                  value={link}
-                  onFocus={(event) => event.currentTarget.select()}
-                />
-              </label>
-              <button
-                type='button'
-                className='ex-text-button'
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(link);
-                    setCopied(true);
-                  } catch {
-                    setStatus("Select and copy the invitation above.");
-                  }
-                }}
-              >
-                {copied ? "Invitation copied" : "Copy invitation"}
-              </button>
-              <p className='blind-endpoints'>
-                Both browsers contact <b>{invite.origins[0]}</b> and{" "}
-                <b>{invite.origins[1]}</b>. Keep the tab open. At{" "}
-                {invite.windowMs} ms each browser downloads about{" "}
-                {blindChatMBPerMinute(invite)} MB per minute. Your session stops
-                after a minute unless you extend it. The stores, p2party’s STUN
-                service and your peer can see your IP address.
-              </p>
+              {guest ? (
+                <p>
+                  Your invitation includes both stores. Open it in Chrome or
+                  another Chromium browser and choose{" "}
+                  <strong>Connect to peer</strong> while your host is online.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    Send this link privately to one person. When you’re both
+                    online, each of you chooses <strong>Connect to peer</strong>{" "}
+                    in a Chromium browser.
+                  </p>
+                  <div className='blind-copy'>
+                    <label>
+                      Private invitation
+                      <input
+                        readOnly
+                        value={link}
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
+                    </label>
+                    <button
+                      type='button'
+                      className='ex-text-button'
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(link);
+                          setCopied(true);
+                        } catch {
+                          setStatus("Select and copy the invitation above.");
+                        }
+                      }}
+                    >
+                      {copied ? "Invitation copied" : "Copy invitation"}
+                    </button>
+                  </div>
+                </>
+              )}
+              <div className='blind-endpoints'>
+                <p>
+                  Connecting uses about{" "}
+                  <strong>{blindChatMBPerMinute(invite)} MB per minute</strong>.
+                  Keep this tab open. You can extend the first minute.
+                </p>
+                <p>
+                  Your peer, the two stores and the STUN service that finds a
+                  route can see your IP.
+                </p>
+                <p className='blind-hosts'>
+                  Stores <bdi>{invite.origins[0]}</bdi> ·{" "}
+                  <bdi>{invite.origins[1]}</bdi>
+                </p>
+              </div>
             </>
           )}
           {phase === "connected" && (

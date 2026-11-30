@@ -13,6 +13,7 @@ import {
 import { scrubLegacyRoomUiKeysAtStartup } from "./protocol/roomUiStorage";
 import { discardUnrelatedRoomReload } from "./protocol/roomReload";
 import { scheduleLikelyRoutes } from "./lib/routePrefetch";
+import { legacyBlindChatPath } from "./lib/blindChatRoute";
 import { NATIVE_BUILD } from "./lib/nativeShell";
 
 // Earlier builds named per-room UI flags in localStorage by the room
@@ -54,11 +55,12 @@ const container = document.getElementById("root")!;
 {
   const { pathname, search, hash } = window.location;
   const directory = directoryAddress(pathname);
-  if (directory !== pathname)
+  const blindChat = legacyBlindChatPath(directory, hash);
+  if (blindChat || directory !== pathname)
     window.history.replaceState(
       window.history.state,
       "",
-      directory + search + hash,
+      blindChat ?? directory + search + hash,
     );
 }
 

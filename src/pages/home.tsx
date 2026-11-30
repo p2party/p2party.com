@@ -1,5 +1,7 @@
 "use client";
 
+import { BLIND_CHAT_PATH } from "../lib/blindChatRoute";
+
 import {
   useEffect,
   useState,
@@ -138,12 +140,10 @@ const HomePage = () => {
             <p>Each pair combines X25519 and ML-KEM to establish its keys.</p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
-          <a href='/session-lab/#blind-chat'>
-            <span>Bring your own stores</span>
-            <strong>Try blind rendezvous</strong>
-            <p>
-              Invite a peer to chat through two encrypted rendezvous stores.
-            </p>
+          <a href={BLIND_CHAT_PATH}>
+            <span>Private introductions</span>
+            <strong>Start a blind chat</strong>
+            <p>Bring two store addresses. Your guest opens one private link.</p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
           <a href='/protocol/#the-public-testnet'>

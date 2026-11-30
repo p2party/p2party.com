@@ -1,3 +1,5 @@
+import { ArrowUpRightIcon } from "@heroicons/react/20/solid";
+import { BLIND_CHAT_PATH } from "../lib/blindChatRoute";
 import sdk from "../protocol/sdk";
 import { RoomConnectionChoice } from "./RoomConnectionChoice";
 import {
@@ -74,7 +76,18 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   };
   return (
     <Alert open onClose={close} size='md'>
-      <AlertTitle>Create a room</AlertTitle>
+      <div className='flex flex-wrap items-center justify-between gap-x-3'>
+        <AlertTitle className='text-left text-lg/6 font-bold sm:text-lg/6'>
+          Create a room
+        </AlertTitle>
+        <a
+          href={BLIND_CHAT_PATH}
+          className='inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-zinc-700 underline decoration-orange-600 underline-offset-4 dark:text-zinc-200'
+        >
+          Try blind chat{" "}
+          <ArrowUpRightIcon className='size-4' aria-hidden='true' />
+        </a>
+      </div>
       <AlertDescription>
         Your browser will generate four PIN words to share with your guests.
       </AlertDescription>

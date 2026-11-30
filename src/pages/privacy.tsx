@@ -269,8 +269,10 @@ const PrivacyPage = () => {
         </h3>
         <Para>
           In the one-device trial both stores run in your browser. For a chat
-          with another person, both of you review two HTTPS store addresses and
-          choose Connect. Each operator can see your IP address, request times,
+          with another person, the host approves a read of each store’s signed
+          public settings when creating the invitation. Opening the private link
+          contacts neither store. When the guest chooses Connect, their browser
+          contacts both. Each operator can see your IP address, request times,
           traffic volume and the encrypted objects you submit. Each operator
           controls its own retention and logging. The secret in the invitation
           fragment stays in the browsers. Anyone you share it with can try to

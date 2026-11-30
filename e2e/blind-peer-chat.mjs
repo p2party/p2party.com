@@ -18,8 +18,8 @@ const storeProfiles = JSON.parse(
     "utf8",
   ),
 );
-const storeProfile =
-  process.env.BLIND_STORE_PROFILE === "full" ? "full" : "compact";
+const fixture = process.env.BLIND_FIXTURE ?? "compatible";
+assert(["compatible", "retired", "mismatch"].includes(fixture));
 const windowMs = Number(process.env.BLIND_STORE_WINDOW_MS ?? 500);
 if (!sdk) throw Error("Set P2PARTY_SDK_CHECKOUT to the matching SDK checkout.");
 const temp = await mkdtemp(join(tmpdir(), "p2party-blind-chat-"));
@@ -69,8 +69,17 @@ async function startStore(index, tls) {
         P2PARTY_STORE_OPEN_ALLOCATION: "1",
         P2PARTY_STORE_PORT: String(port),
         P2PARTY_STORE_PUBLIC_ORIGIN: origin,
-        P2PARTY_STORE_WINDOW_MS: String(windowMs),
-        P2PARTY_STORE_DELIVERY_PROFILE: storeProfiles[storeProfile].name,
+        P2PARTY_STORE_WINDOW_MS: String(
+          index === "b" && fixture === "mismatch"
+            ? windowMs === 1000
+              ? 500
+              : 1000
+            : windowMs,
+        ),
+        P2PARTY_STORE_DELIVERY_PROFILE:
+          index === "b" && fixture === "retired"
+            ? "experimental-early-read-v1"
+            : storeProfiles.compact.name,
         P2PARTY_STORE_DB: join(temp, index + ".sqlite"),
         P2PARTY_STORE_KEY_FILE: join(temp, index + ".key"),
       },
@@ -130,112 +139,178 @@ try {
     await context.grantPermissions(["local-network-access"], { origin: app });
     const page = await context.newPage();
     const requests = [];
-    page.on("request", (r) => requests.push(new URL(r.url()).origin));
-    return { page, requests, view: page.locator("#blind-chat") };
+    const signaling = [];
+    const recordSignaling = (url) => {
+      if (
+        url.hostname === "signaling.p2party.com" ||
+        url.pathname.startsWith("/rpc/")
+      )
+        signaling.push(url.origin);
+    };
+    page.on("websocket", (socket) => recordSignaling(new URL(socket.url())));
+    page.on("request", (r) => {
+      const url = new URL(r.url());
+      recordSignaling(url);
+      if ([a, b].includes(url.origin))
+        requests.push({
+          origin: url.origin,
+          path: url.pathname,
+          method: r.method(),
+          search: url.search,
+        });
+    });
+    return { page, requests, signaling, view: page.locator("#blind-chat") };
   }
   const host = await visitor(1120),
     guest = await visitor(390);
-  await host.page.goto(app + "/session-lab/#blind-chat");
+  await host.page.goto(app);
+  await host.page
+    .getByRole("button", { name: "Create a room", exact: true })
+    .click();
+  const dialog = host.page.getByRole("dialog");
+  assert.match(
+    await dialog.getByLabel("Two-word room name").inputValue(),
+    /\S+ \S+/u,
+  );
+  await dialog.getByRole("link", { name: "Try blind chat" }).click();
+  await host.view.waitFor();
+  assert.equal(new URL(host.page.url()).pathname, "/blind-chat/");
+  assert.equal(await host.view.getByRole("combobox").count(), 0);
   await host.view.getByLabel("First store").fill(a);
   await host.view.getByLabel("Second store").fill(b);
-  await host.view.getByText("Store settings", { exact: true }).click();
-  if (storeProfile === "full")
-    await host.view.getByLabel("Store profile").selectOption("full");
-  await host.view
-    .getByLabel("Stores’ window interval")
-    .selectOption(String(windowMs));
+  assert.deepEqual(host.requests, []);
   await host.view
     .getByRole("button", { name: "Create private invitation" })
     .click();
-  const link = await host.view.getByLabel("Private invitation").inputValue();
-  assert(
-    new URL(link).hash.startsWith(
-      storeProfile === "compact" ? "#blind-v2&" : "#blind-v1&",
-    ),
-  );
-  await guest.page.goto(link);
-  await guest.view.getByRole("button", { name: "Connect to peer" }).waitFor();
-  assert.equal(new URL(guest.page.url()).hash, "#blind-chat");
-  for (const visitor of [host, guest]) {
-    const mb = Math.round(
-      (2 * storeProfiles[storeProfile].scanBytesPerStore * 60000) /
-        windowMs /
-        1e6,
-    );
-    assert.match(
-      await visitor.view.locator(".blind-endpoints").innerText(),
-      new RegExp(mb + " MB per minute"),
-    );
-    assert(
-      !visitor.requests.includes(a) && !visitor.requests.includes(b),
-      "Store contacted before Connect",
-    );
+  function checkDiscoveryRequests() {
+    assert.deepEqual(host.requests.map((r) => r.origin).sort(), [a, b].sort());
+    for (const r of host.requests) {
+      assert.equal(r.path, "/.well-known/p2party-store/prototype-v1");
+      assert.equal(r.method, "GET");
+      assert.equal(r.search, "");
+    }
   }
-  const start = performance.now();
-  await Promise.all(
-    [host, guest].map((v) =>
-      v.view.getByRole("button", { name: "Connect to peer" }).click(),
-    ),
-  );
-  try {
+  if (fixture !== "compatible") {
+    await host.view
+      .getByRole("status")
+      .filter({ hasText: "cannot work together" })
+      .waitFor();
+    assert.equal(await host.view.getByLabel("Private invitation").count(), 0);
+    checkDiscoveryRequests();
+    console.log(JSON.stringify({ fixture, incompatiblePairRejected: true }));
+  } else {
+    const link = await host.view.getByLabel("Private invitation").inputValue();
+    const invitation = new URL(link);
+    assert.equal(invitation.pathname, "/blind-chat/");
+    assert.equal(invitation.search, "");
+    assert(invitation.hash.startsWith("#blind-v2&"));
+    checkDiscoveryRequests();
+    await guest.page.goto(
+      app + "/session-lab/" + invitation.hash.replace("#blind-v2", "#blind-v1"),
+    );
+    await guest.view
+      .getByRole("status")
+      .filter({ hasText: "retired store format" })
+      .waitFor();
+    assert.equal(new URL(guest.page.url()).pathname, "/blind-chat/");
+    assert.equal(new URL(guest.page.url()).hash, "");
+    assert.deepEqual(guest.requests, []);
+    await guest.page.goto(link);
+    await guest.view.getByRole("button", { name: "Connect to peer" }).waitFor();
+    assert.equal(new URL(guest.page.url()).hash, "");
+    assert.equal(await guest.view.getByLabel("First store").count(), 0);
+    assert.equal(await guest.view.getByLabel("Private invitation").count(), 0);
+    for (const visitor of [host, guest]) {
+      const mb = Math.round(
+        (2 * storeProfiles.compact.scanBytesPerStore * 60000) / windowMs / 1e6,
+      );
+      assert.match(
+        await visitor.view.locator(".blind-endpoints").innerText(),
+        new RegExp(mb + " MB per minute"),
+      );
+    }
+    assert.deepEqual(
+      guest.requests,
+      [],
+      "Opening a private link contacted a store",
+    );
+    const start = performance.now();
     await Promise.all(
       [host, guest].map((v) =>
-        v.view
-          .getByLabel("Message", { exact: true })
-          .waitFor({ timeout: 55000 }),
+        v.view.getByRole("button", { name: "Connect to peer" }).click(),
       ),
     );
-  } catch {
-    throw Error(
-      "Peer status: " +
-        (await host.view.getByRole("status").innerText()) +
-        " / " +
-        (await guest.view.getByRole("status").innerText()),
+    try {
+      await Promise.all(
+        [host, guest].map((v) =>
+          v.view
+            .getByLabel("Message", { exact: true })
+            .waitFor({ timeout: 55000 }),
+        ),
+      );
+    } catch {
+      throw Error(
+        "Peer status: " +
+          (await host.view.getByRole("status").innerText()) +
+          " / " +
+          (await guest.view.getByRole("status").innerText()),
+      );
+    }
+    const authenticatedMs = Math.round(performance.now() - start);
+    for (const [sender, recipient, text] of [
+      [host, guest, "Meet at dusk"],
+      [guest, host, "See you there"],
+    ]) {
+      await sender.view.getByLabel("Message", { exact: true }).fill(text);
+      await sender.view
+        .getByRole("button", { name: "Send", exact: true })
+        .click();
+      await recipient.view
+        .getByRole("list", { name: "Conversation" })
+        .getByText(text, { exact: false })
+        .waitFor({ timeout: 10000 });
+    }
+    assert(
+      await guest.page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      "The chat overflows the mobile viewport",
+    );
+    await guest.view.getByRole("button", { name: "Add one minute" }).click();
+    const bothMessagesMs = Math.round(performance.now() - start);
+    for (const visitor of [host, guest]) {
+      assert.deepEqual(
+        visitor.signaling,
+        [],
+        "Blind chat contacted named signaling or the ledger",
+      );
+      assert(
+        [a, b].every((origin) =>
+          visitor.requests.some(
+            (r) => r.origin === origin && r.method === "POST",
+          ),
+        ),
+      );
+      await visitor.view
+        .getByRole("button", { name: /End chat|Discard invitation/ })
+        .click();
+      assert.equal(
+        await visitor.view.getByLabel("Private invitation").count(),
+        0,
+      );
+    }
+    console.log(
+      JSON.stringify({
+        authenticatedMs,
+        bothMessagesMs,
+        stores: 2,
+        peers: 2,
+        storeProfile: "compact",
+        windowMs,
+        applicationOrigin: app,
+      }),
     );
   }
-  const authenticatedMs = Math.round(performance.now() - start);
-  for (const [sender, recipient, text] of [
-    [host, guest, "Meet at dusk"],
-    [guest, host, "See you there"],
-  ]) {
-    await sender.view.getByLabel("Message", { exact: true }).fill(text);
-    await sender.view
-      .getByRole("button", { name: "Send", exact: true })
-      .click();
-    await recipient.view
-      .getByRole("list", { name: "Conversation" })
-      .getByText(text, { exact: false })
-      .waitFor({ timeout: 10000 });
-  }
-  assert(
-    await guest.page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-    "The chat overflows the mobile viewport",
-  );
-  await guest.view.getByRole("button", { name: "Add one minute" }).click();
-  const bothMessagesMs = Math.round(performance.now() - start);
-  for (const visitor of [host, guest]) {
-    assert(visitor.requests.includes(a) && visitor.requests.includes(b));
-    await visitor.view
-      .getByRole("button", { name: /End chat|Discard invitation/ })
-      .click();
-    assert.equal(
-      await visitor.view.getByLabel("Private invitation").count(),
-      0,
-    );
-  }
-  console.log(
-    JSON.stringify({
-      authenticatedMs,
-      bothMessagesMs,
-      stores: 2,
-      peers: 2,
-      storeProfile,
-      windowMs,
-      applicationOrigin: app,
-    }),
-  );
 } finally {
   await browser?.close();
   for (const proxy of proxies) {

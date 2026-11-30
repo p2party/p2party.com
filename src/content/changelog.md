@@ -6,23 +6,25 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## November 30 · Smaller blind-chat downloads and faster payment verification
 
-The compact blind-chat profile uses 89.8% fewer carrier bytes per public scan and carries large offers across fixed slots. The on-device demonstration and participant-store chat both support it. [Try with a peer](/session-lab/#blind-chat) · [Read the measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/)
+Open **Create a room → Try blind chat** to invite someone. The host supplies two store addresses. The guest opens the private invitation. The browser finds the matching signed settings automatically. The handshake code examples stay in the developer lab.
+
+The compact blind-chat profile uses 89.8% fewer carrier bytes per public scan and carries large offers across fixed slots. The on-device demonstration and participant-store chat both support it. [Try with a peer](/blind-chat/) · [Read the measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/)
 
 Four local validators reached 521.53 wallet-verified payments/s under a 1,000/s offered workload, compared with 468.19/s in matched reference runs. Public Hazel continues with one operator. [Benchmark and limitations](https://github.com/p2party/p2party-server/blob/9889a5b6db7a341d067243845f1c017e6f302f0d/tools/ordering/payment-capacity.md)
 
 ## November 30 · Faster blind introductions and wallet receipts
 
-Two visitors can now use participant-provided HTTPS stores to exchange encrypted messages. The regular Hazel wallet downloads two bounded receipt batches concurrently, and the one-tab discovery trial starts on the fast schedule. [Open blind chat](/session-lab/#blind-chat) · [Refresh a Hazel wallet](/wallet/).
+Two visitors can now use participant-provided HTTPS stores to exchange encrypted messages. The regular Hazel wallet downloads two bounded receipt batches concurrently, and the one-tab discovery trial starts on the fast schedule. [Open blind chat](/blind-chat/) · [Refresh a Hazel wallet](/wallet/).
 
 Six trials completed in 654–731 ms and each retained full cover reads. Four-validator payment bursts reached 496.51 wallet-verified payments/s. [Discovery results](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Payment timings](https://github.com/p2party/p2party-server/blob/3cb12ba06ba3f57ecccab78a9615ae6e192c99c8/tools/ordering/payment-capacity.md)
 
 ## November 30 · Room preview and faster discovery
 
-The homepage’s room preview uses the same file card and messages as a real room. It shows how a recipient keeps verified chunks through a dropped connection. Use the links beside it to explore hybrid key exchange, run blind discovery or inspect the Hazel testnet. The browser discovery experiment now reports elapsed time, requests and total bytes. [Run the experiment](/session-lab/#blind-rendezvous) · [Discovery measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Native validator measurements](https://github.com/p2party/p2party-server/blob/5c2aab68bf6243631afb12096d85c8ff9f092bf4/tools/ordering/component-timings.md#hashing-the-sparse-commitment-with-the-native-provider)
+The homepage’s room preview uses the same file card and messages as a real room. It shows how a recipient keeps verified chunks through a dropped connection. Use the links beside it to explore hybrid key exchange, run blind discovery or inspect the Hazel testnet. The browser discovery experiment now reports elapsed time, requests and total bytes. [Run the experiment](/blind-chat/demo/) · [Discovery measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Native validator measurements](https://github.com/p2party/p2party-server/blob/5c2aab68bf6243631afb12096d85c8ff9f092bf4/tools/ordering/component-timings.md#hashing-the-sparse-commitment-with-the-native-provider)
 
 ## November 30 · Discovery and algorithm changes
 
-The landing page leads with room creation and the courtyard illustration. The protocol links underneath it open file recovery, key exchange and a working two-store discovery trial. Visitors can start or stop the trial and see its actual result. The wallet and room pages explain which signing and key exchange suites they depend on and what happens when one is retired. [Discovery lab](/session-lab/#blind-rendezvous) · [Algorithm retirement](/protocol/#retiring-cryptographic-algorithms)
+The landing page leads with room creation and the courtyard illustration. The protocol links underneath it open file recovery, key exchange and a working two-store discovery trial. Visitors can start or stop the trial and see its actual result. The wallet and room pages explain which signing and key exchange suites they depend on and what happens when one is retired. [Discovery lab](/blind-chat/demo/) · [Algorithm retirement](/protocol/#retiring-cryptographic-algorithms)
 
 ## 30 November 2026
 

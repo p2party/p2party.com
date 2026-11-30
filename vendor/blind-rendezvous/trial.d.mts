@@ -30,8 +30,13 @@ export function connectBrowserPeer(options: {
   capability: Uint8Array;
   origins: readonly [string, string];
   windowMs: number;
-  profile?: "compact" | "full";
   rtcConfig: RTCConfiguration;
   signal: AbortSignal;
   onProgress: (stage: "identity" | "authenticated") => void;
 }): Promise<BrowserPeer>;
+
+export function inspectBrowserStores(
+  wasm: ArrayBuffer,
+  origins: readonly [string, string],
+  signal: AbortSignal,
+): Promise<number>;

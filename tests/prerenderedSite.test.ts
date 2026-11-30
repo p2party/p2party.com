@@ -739,7 +739,7 @@ describe("the landing page says what p2party is before anything else", () => {
     expect(links.map((link) => attribute(link, "href"))).toEqual([
       "/protocol/#how-file-transfers-resume",
       "/protocol/#how-browsers-agree-on-keys",
-      "/session-lab/#blind-chat",
+      "/blind-chat/",
       "/protocol/#the-public-testnet",
     ]);
     for (const link of links) {
@@ -747,6 +747,14 @@ describe("the landing page says what p2party is before anything else", () => {
       const targetDoc = parse(
         site.read(path.slice(1) + "index.html"),
       ) as unknown as Element;
+      if (!fragment) {
+        expect(
+          elements(targetDoc).some(
+            (item) => item.tagName === "h1" && text(item) === "Blind chat",
+          ),
+        ).toBe(true);
+        continue;
+      }
       expect(
         elements(targetDoc).some((item) => attribute(item, "id") === fragment),
       ).toBe(true);
