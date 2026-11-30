@@ -71,6 +71,11 @@ function startWalletPage() {
     generation = 0;
   const downloads = new Set();
 
+  el("summary-send").addEventListener("click", () => {
+    el("payment-panel").open = true;
+    el("payer-source").focus();
+  });
+
   // A fragment carries only a public task name. Wallet material stays in this tab.
   function route(focus = false) {
     el("account-menu").open = false;

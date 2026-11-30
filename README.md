@@ -10,7 +10,7 @@ security audit. The signaling service sees room membership and timing;
 server-blind rendezvous and Sybil resistance are not shipped guarantees.
 Read the [security policy](SECURITY.md) before relying on it for sensitive use.
 
-The web client uses SDK **0.15.2** and signaling server **0.3.0** (protocol **5**).
+The web client uses SDK **0.15.3** and signaling server **0.4.0** (protocol **5**). The public validator accepts an owner's signed proof to upgrade an existing Testnet 1 unit at height 4. After deployment, all three earlier signed receipts matched the pre-upgrade records byte for byte. [Upgrade and wallet instructions](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
 
 Testnet 1 has announced its in-place ownership upgrade at height 4. The wallet recognizes the old and new commitments backed by the same key and nonce, and asks the public validator for its rules before submitting a signed claim or payment. The explorer reads both formats. Bun handles binary-to-hex conversion on the server and the browser uses a compiled libdemos decoder for a complete payment. [Migration guide](https://p2party.com/wallet/help/#upgrading-an-existing-unit) · [Measured costs](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 
@@ -123,19 +123,19 @@ recovery bounds for mobile or wide-area networks.
 
 ## Cryptography dependencies
 
-The browser bundles p2party SDK 0.15.2. Its WebAssembly combines libsodium 1.0.22-stable and mlkem-native 2.1.0, compiled with Emscripten 7.0.1. The native ML-KEM implementation supports parameter sets 512, 768 and 1024. [SDK build provenance](https://github.com/p2party/p2party-js/blob/19e71f0565a92d126c3a4fa2c16e02d16ae74d2e/src/cryptography/libcrypto.provenance.json)
+The browser bundles p2party SDK 0.15.3. Its WebAssembly combines libsodium 1.0.22-stable and mlkem-native 2.1.0, compiled with Emscripten 7.0.1. The native ML-KEM implementation supports parameter sets 512, 768 and 1024. [SDK build provenance](https://github.com/p2party/p2party-js/blob/19e71f0565a92d126c3a4fa2c16e02d16ae74d2e/src/cryptography/libcrypto.provenance.json)
 
 The signaling server verifies Ed25519 login challenges through `@ondemos/core` 0.2.11. That JavaScript package embeds a WebAssembly build of libdemos with libsodium 1.0.22. SwiftPM 0.2.4 pins the same native source for Swift clients. Testnet 1 spending uses ML-DSA-65 or SLH-DSA-SHA2-192s with its native ledger verifier. [Signaling source](https://github.com/p2party/p2party-server/tree/4ce8f27146ddd7e1b4e0bc77c27be4d04a732eb7) · [Binding release](https://github.com/p2party/libdemos-ts/releases/tag/v0.2.11) · [Native C source](https://github.com/p2party/libdemos/tree/6f985d65e2f7bac33e919cc6c15e5248a181113d) · [Swift package](https://github.com/p2party/libdemos-swift/tree/v0.2.4)
 
 ## SDK artifacts
 
-This checkout uses the SDK release archive `file:vendor/p2party-0.15.2.tgz`
+This checkout uses the SDK release archive `file:vendor/p2party-0.15.3.tgz`
 from the [SDK Linux CI build for `19e71f0`](https://github.com/p2party/p2party-js/actions/runs/46046367358).
 The Linux `.tgz` SHA-256 is `abf31f8235d59f44920f999f3d33a3c8012686cd51c78f7811f89005d7add898`. Its decompressed tar stream matches the local release byte for byte (SHA-256 `d3cb202e2c2958dc74308f050adbe7fb3d02d8d41532c56a6c0f21dc3e3e9fce`).
 For local room tests, set **Settings → Signaling Server URL** to the WebSocket
 URL of your signaling v5 server.
 The app loads
-`public/vendor/p2party-0.15.2/libcrypto.wasm` through `src/protocol/wasm.ts`.
+`public/vendor/p2party-0.15.3/libcrypto.wasm` through `src/protocol/wasm.ts`.
 The normal SDK loader verifies the WASM against its built-in SRI pin.
 The experimental `/session-lab` entry receives fetched WASM bytes directly;
 its release provenance is checked at build time rather than by browser SRI.

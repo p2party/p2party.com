@@ -6,7 +6,9 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## 30 November 2026
 
-Testnet 1 will upgrade in place at **height 4**. The three earlier receipts remain part of its history. Owners will be able to move their existing units into v2 by signing an ownership proof in their wallet. No holder action is required during the announcement. [Upgrade announcement](/protocol/#testnet-1-upgrade-at-height-4)
+SDK 0.15.3 is the room client on this site. It decodes transfer identifiers with the runtime’s native hex codec, and packs file metadata directly into the existing wire format. The crypto module has the same verified bytes as 0.15.2. [SDK 0.15.3 release](https://github.com/p2party/p2party-js/releases/tag/v0.15.3) · [Measured costs](/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
+
+Signaling server **0.4.0** is live. The public validator now accepts owner-signed upgrades starting at the announced **height 4**. After deployment, the genesis and all three earlier signed receipts matched the copies saved before it. At that check the head was still 3. An owner can create the next receipt by upgrading a unit from their wallet for zero fee. [Protocol and activation height](/protocol/#testnet-1-upgrade-at-height-4) · [Testnet explorer](/explorer/testnet/)
 
 The wallet can now prepare an ownership upgrade from an existing backup, show the fee and destination, and verify what arrived while the recipient was offline. It checks the validator’s network and rules before submitting anything you sign. Developers can reproduce the binary codec measurements on their own hardware or download the native verifier with its OpenSSL provider included. [Wallet guide](/wallet/help/#upgrading-an-existing-unit) · [Measurements and method](/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy) · [Native worker release](https://github.com/p2party/libdemos/releases/tag/ledger-worker-v2-preview.2)
 
@@ -16,7 +18,7 @@ Developers on Linux x86-64 can download the native worker with its build record,
 
 ## 29 November 2026
 
-Signaling server 0.3.0 is live. After deployment, the public validator returned the same genesis and the three receipts already recorded in the wallet. Room pages now load the code for the next screen as you approach it. Field notes arrive as readable HTML with only their own diagrams. We also measured transfer recovery in the development SDK and checked the native v2 ledger rules against 259 reference vectors. The public wallet still uses Testnet 1. [Read the field note](/blog/recovering-transfers-and-verifying-ledger-moves/)
+Signaling server 0.3.0 went live on 29 November. After deployment, the public validator returned the same genesis and the three receipts already recorded in the wallet. Room pages now load the code for the next screen as you approach it. Field notes arrive as readable HTML with only their own diagrams. We also measured transfer recovery in the development SDK and checked the native v2 ledger rules against 259 reference vectors. [Read the field note](/blog/recovering-transfers-and-verifying-ledger-moves/)
 
 The contact addresses on the security, about and legal pages are readable with JavaScript switched off. [Security contact](/security/)
 

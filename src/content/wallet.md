@@ -10,7 +10,7 @@ If the validator is unavailable or the height is older than a payer’s receipt,
 
 ## Upgrading an existing unit
 
-Restore your encrypted backup and choose **Check for payments**. If the wallet shows **Check transfer availability**, use it to see whether the public validator accepts the announced height 4 rules. When it does, select a legacy unit under payments and choose **Upgrade this unit**. Review the destination, **This wallet**, and the zero fee. Sign on your device, then submit the record or save the signed file for later. The same backup controls the upgraded unit. You can look up its receipt in the explorer. [Protocol and activation height](/protocol/#testnet-1-upgrade-at-height-4) · [Testnet explorer](/explorer/testnet/)
+Restore your encrypted backup with its recovery code and choose **Check for payments**. Under **Send**, select a legacy unit and choose **Upgrade this unit**. Review the destination, **This wallet**, and the zero fee. Sign on your device, then submit the record or save the signed file for later. The same backup controls the upgraded unit. You can look up its receipt in the explorer. [Protocol and activation height](/protocol/#testnet-1-upgrade-at-height-4) · [Testnet explorer](/explorer/testnet/)
 
 ## Choosing a spending suite
 

@@ -144,6 +144,8 @@ try {
         kit.request,
       );
       await expect(tab.locator("#summary-amount")).toHaveText("0 P2PARTY");
+      await tab.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(tab.locator("#payer-source")).toBeFocused();
       await tab.locator("#summary-check").click();
       await expect(tab.locator("#summary-status")).toContainText(
         "Balance checked",

@@ -2,6 +2,10 @@
 
 ## November 30, 2026
 
+- Enable ownership upgrades in the hosted wallet after verifying the live 0.4.0 validator's chain, genesis, activation height and native rules. The three signed receipts at heights 1–3 matched the pre-deployment copies byte for byte. [Testnet 1 explorer](https://p2party.com/explorer/testnet/)
+
+- Ship SDK 0.15.3 in Rooms. Its runtime codecs preserve the peer protocol, and its bundled cryptography matches the preceding release byte for byte. [SDK release](https://github.com/p2party/p2party-js/releases/tag/v0.15.3)
+
 - Compute wallet snapshot fingerprints with native SHA-256 in Bun or Web Crypto. A replay compares the two complete, canonically ordered output sets directly. The saved fingerprint remains byte-for-byte compatible with earlier snapshots. [Wallet implementation](wallet/snapshot.mjs)
 
 - Add in-place ownership upgrades, new-format payment requests and receipt replay to the wallet and explorer. A restored wallet checks both formats and can verify an incoming payment after reconnecting. The signer checks the published rule set before transmitting a signed record. The field note reports native serialization timings for both signature suites. [Wallet guide](https://p2party.com/wallet/help/#upgrading-an-existing-unit) · [Codec measurements](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
