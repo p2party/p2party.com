@@ -137,9 +137,8 @@ export function HostedIntroduction({
       {!invoice && !recovery && (
         <>
           <p className='blind-setup-intro'>
-            When your guest is ready, create a link and send it privately. Keep
-            this tab open. Use a Chromium browser such as desktop Chrome or
-            Edge.
+            Send the link privately to one person. Keep this tab open while they
+            join.
           </p>
           <button
             className='ex-button'
@@ -153,8 +152,7 @@ export function HostedIntroduction({
           </p>
           <p className='blind-session-limit'>
             Both choose <strong>Connect to peer</strong> within three minutes.
-            The chat closes one minute after the first person starts, including
-            time spent waiting.
+            Your shared minute starts when both of you are ready.
           </p>
           <details className='blind-paid' name='blind-setup-option'>
             <summary>Try paying with test P2PARTY</summary>

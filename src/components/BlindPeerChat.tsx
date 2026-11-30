@@ -116,8 +116,7 @@ export default function BlindPeerChat() {
       closeSession();
     };
   }, []);
-  // The host can disconnect just before our own pass expires. Keep the expiry
-  // action available even after the WebRTC receive loop has finished.
+  // Keep the new-invitation action available if the direct channel closes early.
   useEffect(() => {
     if (!invite?.guestPass || phase !== "idle" || !expires) return;
     const timeout = window.setTimeout(
@@ -201,9 +200,15 @@ export default function BlindPeerChat() {
     active.current = controller;
     setPhase("waiting");
     setMessages([]);
-    setStatus("Waiting for the other person to choose Connect to peer…");
-    endTime.current = Date.now() + lifetimeMs;
-    if (!invite.guestPass) setExpires(endTime.current);
+    setStatus(
+      invite.guestPass
+        ? "Waiting for the other person to choose Connect to peer. Your minute starts when you’re both ready."
+        : "Looking for the other browser. Keep both tabs open.",
+    );
+    endTime.current = 0;
+    setExpires(0);
+    let timeout: number | undefined;
+    let timedOut = false;
     const expire = () => {
       if (active.current !== controller) return;
       const left = endTime.current - Date.now();
@@ -211,17 +216,22 @@ export default function BlindPeerChat() {
         timeout = window.setTimeout(expire, left);
         return;
       }
+      const connected = !!peer.current;
       closeSession();
       setPhase(invite.guestPass ? "expired" : "idle");
       setSending(false);
       setStatus(
-        invite.guestPass
-          ? "The minute is over. Create a fresh link to chat again."
-          : "The session time ended.",
+        connected
+          ? "Your minute is over. Create a fresh link to chat again."
+          : "The browsers could not connect before time ran out. Try again on another network or open a named room with a relay.",
       );
     };
-    let timedOut = false;
-    let timeout = window.setTimeout(expire, lifetimeMs);
+    const startTimer = (endsAt: number) => {
+      endTime.current = endsAt;
+      setExpires(endsAt);
+      timeout = window.setTimeout(expire, Math.max(0, endsAt - Date.now()));
+    };
+    if (!invite.guestPass) startTimer(Date.now() + lifetimeMs);
     try {
       const [sdk, wasm] = await Promise.all([
         import("../../vendor/blind-rendezvous/trial.mjs"),
@@ -232,6 +242,12 @@ export default function BlindPeerChat() {
         throw Error(
           "This release has retired an algorithm required by blind chat.",
         );
+      if (typeof RTCPeerConnection !== "function") {
+        setStatus(
+          "This browser cannot open a WebRTC data channel. Open the link in another browser.",
+        );
+        return;
+      }
       const admission = invite.guestPass
         ? await activateHosted(
             ownPass.current || invite.guestPass,
@@ -239,12 +255,10 @@ export default function BlindPeerChat() {
           )
         : undefined;
       if (admission) {
-        endTime.current = admission.endsAt;
-        setExpires(admission.endsAt);
-        clearTimeout(timeout);
-        timeout = window.setTimeout(
-          expire,
-          Math.max(0, admission.endsAt - Date.now()),
+        controller.signal.throwIfAborted();
+        startTimer(admission.endsAt);
+        setStatus(
+          "Both people are ready. Contacting the introduction servers…",
         );
       }
       const session = await sdk.connectBrowserPeer({
@@ -259,10 +273,17 @@ export default function BlindPeerChat() {
         },
         signal: controller.signal,
         onProgress: (stage) => {
-          if (!controller.signal.aborted && stage === "identity")
-            setStatus(
-              "Peer found. Checking their identity and live connection…",
-            );
+          if (controller.signal.aborted || stage === "authenticated") return;
+          setStatus(
+            {
+              discovery: "Looking for the other browser’s introduction…",
+              identity:
+                "Found the other browser’s introduction. Checking the invitation…",
+              route: "Invitation verified. Opening a direct connection…",
+              certificate: "Direct connection open. Checking its certificate…",
+              handshake: "Certificate verified. Setting up encryption…",
+            }[stage],
+          );
         },
       });
       if (controller.signal.aborted) {
@@ -292,13 +313,13 @@ export default function BlindPeerChat() {
       const message = error instanceof Error ? error.message : "";
       timedOut =
         !!invite.guestPass &&
-        (Date.now() >= endTime.current ||
+        ((endTime.current > 0 && Date.now() >= endTime.current) ||
           message.includes("invitation's time has ended"));
       setStatus(
         timedOut
           ? "This link has expired. Create a fresh link to chat again."
-          : message.includes("cannot verify the live connection certificate")
-            ? "This browser cannot check the live certificate. Open your invitation in Chromium."
+          : error instanceof Error && error.name === "BlindChatConnectionError"
+            ? message
             : message.includes("introduction pass") ||
                 message.includes("invitation's time") ||
                 message.includes("retired")
@@ -306,7 +327,7 @@ export default function BlindPeerChat() {
               : !peer.current
                 ? "Could not connect. Open the same invitation on both devices and check that the stores are online."
                 : invite.guestPass
-                  ? "The other browser disconnected. You can reconnect together while both minutes are active."
+                  ? "The other browser disconnected. You can reconnect together before the minute ends."
                   : "The connection closed. Reconnect with the same invitation to try again.",
       );
     } finally {
@@ -433,16 +454,16 @@ export default function BlindPeerChat() {
             <>
               {guest ? (
                 <p>
-                  Your host sent you a private chat link. Open it in desktop
-                  Chrome or Edge and choose <strong>Connect to peer</strong> at
-                  the same time as your host. You can join without a wallet.
+                  Choose <strong>Connect to peer</strong> and leave this tab
+                  open. Your host will meet you here. You can join without a
+                  wallet.
                 </p>
               ) : (
                 <>
                   <p>
                     Keep this tab open and send the link privately to your
-                    guest. When you’re both online, each of you chooses{" "}
-                    <strong>Connect to peer</strong> in a Chromium browser.
+                    guest. Choose <strong>Connect to peer</strong> when you’re
+                    ready. Your guest can join after you.
                   </p>
                   <div className='blind-copy'>
                     <label>
@@ -476,7 +497,7 @@ export default function BlindPeerChat() {
                   <strong>{blindChatMBPerMinute(invite)} MB per minute</strong>.
                   Keep this tab open.{" "}
                   {invite.guestPass
-                    ? "Both people must start within three minutes of link creation. The chat ends one minute after the first person starts, including time spent waiting."
+                    ? "Both people have three minutes to choose Connect. Your shared minute starts when both are ready."
                     : "You can extend the first minute."}
                 </p>
                 <p>
@@ -567,6 +588,13 @@ export default function BlindPeerChat() {
         </>
       )}
       <p role='status'>{status}</p>
+      {invite &&
+        (phase === "expired" ||
+          (phase === "idle" && expires > 0 && status)) && (
+          <a className='blind-secondary' href='/rooms/'>
+            Open a named room
+          </a>
+        )}
     </section>
   );
 }

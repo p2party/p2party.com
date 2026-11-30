@@ -8,7 +8,13 @@ import https from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
+const engineName = process.env.BROWSER ?? "chromium";
+const guestEngine = process.env.BLIND_GUEST_BROWSER ?? engineName;
+const engines = { chromium, firefox, webkit };
+assert(engines[engineName] && engines[guestEngine]);
+const joinDelay = Number(process.env.BLIND_JOIN_DELAY_MS ?? 3000);
+assert(Number.isInteger(joinDelay) && joinDelay >= 0 && joinDelay <= 20000);
 
 const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const sdk = process.env.P2PARTY_SDK_CHECKOUT;
@@ -25,7 +31,7 @@ if (!sdk) throw Error("Set P2PARTY_SDK_CHECKOUT to the matching SDK checkout.");
 const temp = await mkdtemp(join(tmpdir(), "p2party-blind-chat-"));
 const children = [],
   proxies = [];
-let browser;
+const browsers = new Map();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function startStore(index, tls) {
   const reserve = http.createServer().listen(0, "127.0.0.1");
@@ -130,13 +136,14 @@ try {
   // Sequential reservation keeps both private listen ports distinct.
   const a = await startStore("a", tls),
     b = await startStore("b", tls);
-  browser = await chromium.launch();
-  async function visitor(width) {
-    const context = await browser.newContext({
+  async function visitor(width, name) {
+    if (!browsers.has(name)) browsers.set(name, await engines[name].launch());
+    const context = await browsers.get(name).newContext({
       ignoreHTTPSErrors: true,
       viewport: { width, height: 844 },
     });
-    await context.grantPermissions(["local-network-access"], { origin: app });
+    if (name === "chromium")
+      await context.grantPermissions(["local-network-access"], { origin: app });
     const page = await context.newPage();
     const requests = [];
     const networkErrors = [];
@@ -181,8 +188,8 @@ try {
       view: page.locator("#blind-chat"),
     };
   }
-  const host = await visitor(1120),
-    guest = await visitor(390);
+  const host = await visitor(1120, engineName),
+    guest = await visitor(390, guestEngine);
   await host.page.goto(app);
   await host.page
     .getByRole("button", { name: "Create a room", exact: true })
@@ -270,11 +277,14 @@ try {
       "Opening a private link contacted a store",
     );
     const start = performance.now();
-    await Promise.all(
-      [host, guest].map((v) =>
-        v.view.getByRole("button", { name: "Connect to peer" }).click(),
-      ),
-    );
+    const [early, late] =
+      process.env.BLIND_GUEST_FIRST === "1" ? [guest, host] : [host, guest];
+    const connect = (v) =>
+      v.view.getByRole("button", { name: "Connect to peer" }).click();
+    await Promise.all([
+      connect(early),
+      sleep(joinDelay).then(() => connect(late)),
+    ]);
     try {
       await Promise.all(
         [host, guest].map((v) =>
@@ -336,6 +346,10 @@ try {
     }
     console.log(
       JSON.stringify({
+        hostEngine: engineName,
+        guestEngine,
+        joinDelay,
+        guestFirst: process.env.BLIND_GUEST_FIRST === "1",
         authenticatedMs,
         bothMessagesMs,
         stores: 2,
@@ -347,7 +361,7 @@ try {
     );
   }
 } finally {
-  await browser?.close();
+  await Promise.all([...browsers.values()].map((browser) => browser.close()));
   for (const proxy of proxies) {
     proxy.closeAllConnections();
     proxy.close();

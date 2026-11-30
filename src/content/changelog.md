@@ -10,7 +10,7 @@ The explorer now reads validator 2’s independently replayed copy by default. O
 
 ## November 30 · Create a blind chat with one link
 
-Choose **Create a room → Try blind chat → Create free invite link**. This creates a free one-minute chat for you and your guest. Start together because waiting uses the minute. To support the operator, you can instead approve one test P2PARTY in your wallet. Your guest needs only the link. Both store addresses belong to one operator, who can observe both ends of a booking.
+Choose **Create a room → Try blind chat → Create free invite link**. This creates a free one-minute chat for you and your guest. Choose Connect in either order. The shared minute begins when both people are ready. To support the operator, you can instead approve one test P2PARTY in your wallet. Your guest needs only the link. Both store addresses belong to one operator, who can observe both ends of a booking.
 
 Two browsers on one machine used the public stores. Creating the invitation took 0.84 seconds. From **Connect**, they authenticated in 3.83 seconds and exchanged verified messages in both directions in 3.98 seconds. The 500 ms schedule uses about 34 MB per connected browser-minute. [Open blind chat](/blind-chat/) · [Protocol, measurements and privacy](/protocol/#blind-rendezvous)
 

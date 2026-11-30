@@ -1,5 +1,6 @@
 "use client";
 
+import { useHydrated } from "../hooks/useHydrated";
 import { BLIND_CHAT_PATH } from "../lib/blindChatRoute";
 
 import {
@@ -42,6 +43,7 @@ const roomSteps = [
 ];
 
 const HomePage = () => {
+  const hydrated = useHydrated();
   const [roomSetupOpen, setRoomSetupOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   // Pointing at or focusing the button that makes a room fetches what making
@@ -99,6 +101,7 @@ const HomePage = () => {
             <button
               type='button'
               className='home-create'
+              disabled={!hydrated}
               onClick={() => setRoomSetupOpen(true)}
               onPointerEnter={aboutToMakeRoom}
               onFocus={aboutToMakeRoom}
@@ -109,6 +112,7 @@ const HomePage = () => {
             <button
               type='button'
               className='home-join'
+              disabled={!hydrated}
               aria-expanded={joinOpen}
               aria-controls='home-join-form'
               onClick={() => setJoinOpen(!joinOpen)}

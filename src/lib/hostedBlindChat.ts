@@ -91,7 +91,24 @@ export async function reserveHosted(
   throw Error("The operator returned an invalid introduction.");
 }
 export async function activateHosted(key: string, signal: AbortSignal) {
-  const result = await call("activate", key, signal);
+  let result = await call("meet", key, signal);
+  while (result.waiting === true) {
+    if (!Number.isSafeInteger(result.startBy))
+      throw Error("Invalid invitation window.");
+    await new Promise<void>((resolve, reject) => {
+      signal.throwIfAborted();
+      const cancel = () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", cancel);
+        resolve();
+      }, 1000);
+      signal.addEventListener("abort", cancel, { once: true });
+    });
+    result = await call("meet", key, signal);
+  }
   if (
     !Number.isSafeInteger(result.endsAt) ||
     !Array.isArray(result.tickets) ||

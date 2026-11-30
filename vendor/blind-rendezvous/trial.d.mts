@@ -33,7 +33,15 @@ export function connectBrowserPeer(options: {
   windowMs: number;
   rtcConfig: RTCConfiguration;
   signal: AbortSignal;
-  onProgress: (stage: "identity" | "authenticated") => void;
+  onProgress: (
+    stage:
+      | "discovery"
+      | "identity"
+      | "route"
+      | "certificate"
+      | "handshake"
+      | "authenticated",
+  ) => void;
 }): Promise<BrowserPeer>;
 
 export function inspectBrowserStores(

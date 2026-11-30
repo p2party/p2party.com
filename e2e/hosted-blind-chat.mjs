@@ -5,6 +5,8 @@ import { chromium } from "playwright";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const loopback = process.env.BLIND_HOSTED_LOOPBACK_PORT;
+const joinDelay = Number(process.env.BLIND_JOIN_DELAY_MS ?? 5000);
+assert(Number.isInteger(joinDelay) && joinDelay >= 0 && joinDelay <= 95000);
 if (
   loopback &&
   (!/^\d{4,5}$/.test(loopback) || new URL(app).hostname !== "127.0.0.1")
@@ -48,8 +50,8 @@ async function visitor(width) {
       ? "descriptor"
       : u.pathname === "/service/reserve"
         ? "reserve"
-        : u.pathname === "/service/activate"
-          ? "activate"
+        : u.pathname === "/service/meet"
+          ? "meet"
           : "store";
     const ms = r.timing().responseEnd;
     if (ms >= 0) timings.push({ stage, ms });
@@ -98,12 +100,23 @@ try {
   await guest.view.getByRole("button", { name: "Connect to peer" }).waitFor();
   assert.equal(new URL(guest.page.url()).hash, "");
   assert.equal(guest.requests.length, 0);
-  const start = performance.now();
-  await Promise.all(
-    [host, guest].map((v) =>
-      v.view.getByRole("button", { name: "Connect to peer" }).click(),
-    ),
+  const [early, late] =
+    process.env.BLIND_GUEST_FIRST === "1" ? [guest, host] : [host, guest];
+  const connect = (v) =>
+    v.view.getByRole("button", { name: "Connect to peer" }).click();
+  const waiting = early.page.waitForResponse(
+    (r) => r.url().endsWith("/service/meet") && r.status() === 200,
   );
+  await connect(early);
+  assert.equal((await (await waiting).json()).waiting, true);
+  await new Promise((resolve) => setTimeout(resolve, joinDelay));
+  assert.equal(
+    early.requests.some((r) => r.path.startsWith("/p2party/prototype-v1/")),
+    false,
+    "Waiting alone consumed store traffic",
+  );
+  const start = performance.now();
+  await connect(late);
   try {
     await Promise.all(
       [host, guest].map((v) =>
@@ -188,7 +201,7 @@ try {
   }
   const timings = [...host.timings, ...guest.timings],
     http = {};
-  for (const stage of ["descriptor", "reserve", "activate", "store"]) {
+  for (const stage of ["descriptor", "reserve", "meet", "store"]) {
     const samples = timings
       .filter((x) => x.stage === stage)
       .map((x) => x.ms)
@@ -204,6 +217,7 @@ try {
     JSON.stringify({
       stores: 2,
       peers: 2,
+      joinDelay,
       setupMs,
       authenticatedMs,
       bothMessagesMs,
