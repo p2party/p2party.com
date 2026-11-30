@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## November 30 · Discovery and algorithm changes
+
+The landing page leads with room creation and the courtyard illustration. The protocol links underneath it open file recovery, key exchange and a working two-store discovery trial. Visitors can start or stop the trial and see its actual result. The wallet and room pages explain which signing and key exchange suites they depend on and what happens when one is retired. [Discovery lab](/session-lab/#blind-rendezvous) · [Algorithm retirement](/protocol/#retiring-cryptographic-algorithms)
+
 ## 30 November 2026
 
 The homepage links directly to the hybrid post-quantum handshake, peer-to-peer file recovery and the two-store blind rendezvous experiment. The protocol guide explains how browsers find each other in the prototype and what public signaling sees today. [Room protocols](/protocol/#how-browsers-agree-on-keys) · [Blind rendezvous](/protocol/#blind-rendezvous)

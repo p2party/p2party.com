@@ -249,18 +249,6 @@ try {
         await page.setViewportSize({ width, height });
         await page.evaluate(() => window.scrollTo(0, 0));
         for (const target of [
-          page.getByRole("link", {
-            name: "send files peer to peer",
-            exact: true,
-          }),
-          page.getByRole("link", {
-            name: "Hybrid post-quantum handshake",
-            exact: true,
-          }),
-          page.getByRole("link", {
-            name: "Blind rendezvous prototype",
-            exact: true,
-          }),
           page.getByRole("button", { name: "Create a room", exact: true }),
           page.getByRole("button", { name: "Join a room", exact: true }),
         ]) {

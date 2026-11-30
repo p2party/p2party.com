@@ -58,12 +58,18 @@ let cachedWasmBinary: Promise<ArrayBuffer> | undefined;
 export const loadSessionWasmBinary = (): Promise<ArrayBuffer> => {
   cachedWasmBinary ??= fetch(
     new URL(SELF_HOSTED_WASM_PATH, window.location.href),
-  ).then((response) => {
-    if (!response.ok)
-      throw new Error(
-        `Could not load the local cryptography module (${String(response.status)})`,
-      );
-    return response.arrayBuffer();
-  });
+    SDK_WASM_REQUEST,
+  )
+    .then((response) => {
+      if (!response.ok)
+        throw new Error(
+          `Could not load the local cryptography module (${String(response.status)})`,
+        );
+      return response.arrayBuffer();
+    })
+    .catch((error: unknown) => {
+      cachedWasmBinary = undefined;
+      throw error;
+    });
   return cachedWasmBinary;
 };

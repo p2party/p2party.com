@@ -24,10 +24,11 @@
 }
 .home-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
   align-items: center;
-  gap: clamp(2.5rem, 5vw, 5rem);
-  padding-block: clamp(3rem, 6.5vw, 6rem);
+  column-gap: clamp(2rem, 5vw, 4.5rem);
+  row-gap: clamp(1.75rem, 3.5vw, 3rem);
+  padding-block: clamp(2.5rem, 5vw, 4.5rem) clamp(2rem, 4vw, 3.5rem);
 }
 .home-hero h1 {
   color: var(--site-ink);
@@ -47,32 +48,48 @@
   font-size: clamp(1.05rem, 1.4vw, 1.22rem);
   line-height: 1.48;
 }
-.home-hero-intro a,
-.home-protocols a {
-  color: var(--site-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--site-link);
-  text-underline-offset: 0.18em;
-}
-.home-hero-intro a:hover,
-.home-protocols a:hover {
-  color: var(--site-link);
-}
 .home-protocols {
+  grid-column: 1 / -1;
   display: grid;
-  gap: 0.75rem;
-  max-width: 47ch;
-  margin-top: 1.5rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--site-rule);
-  font-size: 0.94rem;
-  line-height: 1.4;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--site-paper);
+  border-block: 1px solid var(--site-ink);
 }
-.home-protocols dt {
-  font-weight: 750;
+.home-protocols a {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 0.2rem;
+  padding: 1rem 2.25rem 1rem 1.15rem;
+  color: var(--site-ink);
 }
-.home-protocols dd {
+.home-protocols a + a {
+  border-inline-start: 1px solid var(--site-rule);
+}
+.home-protocols a span {
+  font-size: 0.8rem;
   color: var(--site-muted);
+}
+.home-protocols a strong {
+  font-size: clamp(0.95rem, 1.45vw, 1.2rem);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.home-protocols a svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  position: absolute;
+  inset-inline-end: 0.9rem;
+  top: calc(50% - 0.55rem);
+}
+.home-protocols a:hover strong,
+.home-protocols a:focus-visible strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.home-protocols a:focus-visible {
+  outline: 2px solid var(--site-link);
+  outline-offset: -3px;
 }
 .home-actions {
   display: flex;
@@ -331,6 +348,24 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 1.65rem;
     padding-block: 1.9rem 2.2rem;
+  }
+  .home-protocols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-protocols a {
+    grid-template-columns: minmax(6.8rem, 0.85fr) minmax(0, 1.2fr);
+    align-items: center;
+    min-height: 3.1rem;
+    padding: 0.55rem 1.4rem 0.55rem 0;
+    gap: 0.5rem;
+  }
+  .home-protocols a + a {
+    border-inline-start: 0;
+    border-top: 1px solid var(--site-rule);
+  }
+  .home-protocols a svg {
+    inset-inline-end: 0;
+    width: 0.95rem;
   }
   .home-hero h1 {
     font-size: clamp(2.8rem, 11.8vw, 4.75rem);
@@ -1599,4 +1634,28 @@
 }
 .room-entry .room-options form {
   margin-top: 0.55rem;
+}
+
+.rendezvous-trial {
+  scroll-margin-top: 4.75rem;
+}
+.rendezvous-trial > p,
+.rendezvous-trial details p {
+  max-width: 62ch;
+  margin-block: 1rem;
+  line-height: 1.55;
+}
+.rendezvous-trial details {
+  margin-top: 1.25rem;
+}
+.rendezvous-trial summary,
+.rendezvous-trial details a {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.rendezvous-trial [role="status"]:not(:empty) {
+  margin-top: 1rem;
+  border-inline-start: 3px solid var(--site-link);
+  padding-inline-start: 0.75rem;
 }

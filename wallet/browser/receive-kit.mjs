@@ -5,7 +5,7 @@ import {
   GENESIS,
   MAX_RECORDS,
   WalletError,
-  checkSuite,
+  requireActiveSuite,
   packArchive,
   unpackArchive,
 } from "../format.mjs";
@@ -13,7 +13,7 @@ import { generateNativeReceive } from "./keys.mjs";
 
 const codeFor = (bytes) => "P2W1-" + base64url.encode(bytes);
 async function freshRecord(suite) {
-  checkSuite(suite);
+  requireActiveSuite(suite, "receive");
   const { der, publicKey } = await generateNativeReceive(suite);
   const nonce = crypto.getRandomValues(new Uint8Array(32));
   try {
@@ -32,7 +32,6 @@ async function freshRecord(suite) {
 // The caller gets only ciphertext until a reselected file and separately entered code
 // reopen all private records. Cancelling/retrying cannot mutate an already open wallet.
 export async function prepareKit(suite, base, restore, onClose) {
-  checkSuite(suite);
   const key = base
     ? base.key.slice()
     : crypto.getRandomValues(new Uint8Array(32));

@@ -1,3 +1,4 @@
+import { suiteName } from "../format.mjs";
 import { installReceiveUI } from "./receive-ui.mjs";
 import { installWalletBalance } from "./balance-navbar.mjs";
 import { installLegacyImport } from "./legacy-browser.mjs";
@@ -60,7 +61,6 @@ function startWalletPage() {
   const status = (message) => {
     el("status").textContent = message;
   };
-  const suiteName = (id) => ({ 1: "ML-DSA-65", 2: "SLH-DSA-SHA2-192s" })[id];
   const storedKey = "p2party.testnet1.encrypted-wallet.v1";
   const maxArchive = 2 * 1024 * 1024;
   let wallet,
@@ -691,6 +691,7 @@ function startWalletPage() {
     status("Signed payment download started.");
   });
   receive = installReceiveUI({
+    readSuitePolicy: () => askValidator({ type: "suite-policy" }),
     balance,
     review: showReview,
     resetPayment,

@@ -1,7 +1,12 @@
 import { base64url, CompactEncrypt, compactDecrypt } from "jose";
-import { readHandle } from "@p2party/ledger-client";
-export const CHAIN =
-  "0x09a0ffa8e6af6aeb11d26671c6c76648965d60509cc3b7a1a4b454b6ec73c760";
+import {
+  readHandle,
+  signatureSuites,
+  testnet1Upgrade,
+} from "@p2party/ledger-client";
+import policy from "../src/content/crypto-policy.json" with { type: "json" };
+export const CHAIN = testnet1Upgrade.chainId;
+// V1 wallet archives seal the original file fingerprint in their authenticated format.
 export const GENESIS =
   "0x38d42d50a5a6d5ceb43fd6f63235e542716b1df5ccff59161c5fd7810aed17c6";
 export const PROOF_CHAIN =
@@ -11,10 +16,83 @@ export const HEADER = { alg: "dir", enc: "A256GCM", typ: "p2party-wallet+jwe" };
 const PROTECTED = base64url.encode(
   new TextEncoder().encode(JSON.stringify(HEADER)),
 );
-export const ALGORITHMS = new Map([
-  [1, "ml-dsa-65"],
-  [2, "slh-dsa-sha2-192s"],
-]);
+// These are the two spending-key implementations the Hazel wallet can restore.
+export const ALGORITHMS = new Map(
+  signatureSuites
+    .filter(({ id }) => id === 1 || id === 2)
+    .map(({ id, algorithm }) => [id, algorithm]),
+);
+export const suiteName = (id) =>
+  ALGORITHMS.get(id)
+    ?.toUpperCase()
+    .replace(/(\d)S$/, "$1s") ?? "Unknown suite";
+// Only a user-requested, network-wide lookup can narrow new operations. It
+// contains no wallet data and never changes historical key/backup decoding.
+let lastObservedPolicy;
+export function observeSuitePolicy(result) {
+  const canonicalHeight = (h) =>
+    typeof h === "string" && /^0x[1-9a-f][0-9a-f]{0,15}$/.test(h);
+  const suiteSet = (ids) =>
+    Array.isArray(ids) &&
+    ids.length <= signatureSuites.length &&
+    ids.every((id) => signatureSuites.some((suite) => suite.id === id)) &&
+    new Set(ids).size === ids.length;
+  requireWallet(
+    result?.chainId === CHAIN &&
+      result.genesisHash === testnet1Upgrade.genesisHash &&
+      canonicalHeight(result.forHeight) &&
+      suiteSet(result.receiveSuites) &&
+      suiteSet(result.spendSuites),
+    "The validator returned an invalid policy.",
+  );
+  if (
+    lastObservedPolicy &&
+    (BigInt(result.forHeight) < BigInt(lastObservedPolicy.forHeight) ||
+      !result.receiveSuites.every((id) =>
+        lastObservedPolicy.receiveSuites.includes(id),
+      ) ||
+      !result.spendSuites.every((id) =>
+        lastObservedPolicy.spendSuites.includes(id),
+      ))
+  )
+    throw new WalletError(
+      "The validator returned an older or conflicting suite policy.",
+    );
+  lastObservedPolicy = {
+    forHeight: result.forHeight,
+    receiveSuites: [...result.receiveSuites],
+    spendSuites: [...result.spendSuites],
+  };
+}
+function validatorAllows(id, purpose) {
+  return (
+    !lastObservedPolicy ||
+    (purpose === "receive"
+      ? lastObservedPolicy.receiveSuites
+      : lastObservedPolicy.spendSuites
+    ).includes(id)
+  );
+}
+export function requireActiveSuite(id, purpose, rules = policy.wallet) {
+  checkSuite(id);
+  if (purpose !== "receive" && purpose !== "sign")
+    throw new WalletError("Unknown key use.");
+  const retired =
+    purpose === "receive" ? rules.retiredReceives : rules.retiredSignatures;
+  requireWallet(
+    !retired.includes(id) && validatorAllows(id, purpose),
+    purpose === "receive"
+      ? "This suite is retired for new receive requests. Choose another signing suite."
+      : "This suite is retired for new signatures.",
+  );
+}
+export function receivingSuites() {
+  return [...ALGORITHMS.keys()].filter(
+    (id) =>
+      !policy.wallet.retiredReceives.includes(id) &&
+      validatorAllows(id, "receive"),
+  );
+}
 export const MAX_RECORDS = 64;
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 export class WalletError extends Error {}

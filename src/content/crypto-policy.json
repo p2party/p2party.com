@@ -1,0 +1,12 @@
+{
+  "room": {
+    "identity": ["Ed25519"],
+    "keyAgreement": ["X25519"],
+    "pinAuthentication": ["CPace"],
+    "hybridSuites": ["hybrid-mlkem512", "hybrid-mlkem768", "hybrid-mlkem1024"]
+  },
+  "wallet": {
+    "retiredReceives": [],
+    "retiredSignatures": []
+  }
+}

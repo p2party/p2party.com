@@ -27,6 +27,7 @@ import {
 } from "../protocol/v4";
 import { useRoomInvite } from "./useRoomInvite";
 import {
+  roomCryptoEnabled,
   inviteProblemMessage,
   type InviteProblem,
   type PolicyConflict,
@@ -161,11 +162,6 @@ export const useRoom = ({
   }, [retainedPolicy, roomInvite]);
   // Why this address cannot be opened, as a kind: the words for it are a
   // fixed set (lib/inviteProblems), never anything taken from the address.
-  const roomInviteProblem = useMemo((): InviteProblem | undefined => {
-    if (roomInvite.kind === "invalid") return { kind: roomInvite.problem };
-    if (policyConflict) return { kind: "conflict", field: policyConflict };
-    return undefined;
-  }, [roomInvite, policyConflict]);
   const roomPolicy = useMemo<RoomPolicyV1>(() => {
     return (
       retainedPolicy ??
@@ -173,13 +169,18 @@ export const useRoom = ({
       immediateRoomPolicy("nopin")
     );
   }, [retainedPolicy, roomInvite]);
+  const roomInviteProblem = useMemo((): InviteProblem | undefined => {
+    if (roomInvite.kind === "invalid") return { kind: roomInvite.problem };
+    if (policyConflict) return { kind: "conflict", field: policyConflict };
+    if (!roomCryptoEnabled(roomPolicy)) return { kind: "retired-crypto" };
+    return undefined;
+  }, [roomInvite, policyConflict, roomPolicy]);
 
   const connectToRoom = useCallback(
     async (roomUrl: string, requireRelay = relayOnly()) => {
       if (roomInviteProblem)
         throw new Error(inviteProblemMessage(roomInviteProblem));
       const canonicalRoomUrl = p2party.normalizeRoomCapability(roomUrl);
-      await localNetwork.beginRoom();
       const rtcConfig: RTCConfiguration = {
         iceServers: stunServerUrls.length > 0 ? [{ urls: stunServerUrls }] : [],
         iceTransportPolicy: "all" as RTCIceTransportPolicy,
@@ -190,6 +191,9 @@ export const useRoom = ({
         (roomInvite.kind === "valid"
           ? roomInvite.policy
           : immediateRoomPolicy("nopin"));
+      if (!roomCryptoEnabled(policy))
+        throw new Error(inviteProblemMessage({ kind: "retired-crypto" }));
+      await localNetwork.beginRoom();
       const pin =
         policy.authMode === "pin"
           ? getTransientRoomPin(canonicalRoomUrl)

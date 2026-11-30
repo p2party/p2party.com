@@ -1,5 +1,11 @@
 # Web client changelog
 
+## Browser discovery and crypto agility
+
+- The homepage keeps the room actions beside the animated courtyard. Three links below the illustration lead to resumable files, the hybrid handshake and the two-store experiment.
+- Two ephemeral peers can run blind discovery in the Crypto lab using the SDK's protocol and WASM. The result checks matching cryptographic handoffs in one tab. Named rooms use signaling v5.
+- Room creation and reconnect check the shared release policy. The wallet obtains suite names from the ledger client and can close new uses of a suite while still reading an older backup. [Release policy](src/content/crypto-policy.json)
+
 ## November 30, 2026
 
 Refresh an active room in the same tab within 15 minutes of local activity to reconnect. Leaving ends this access immediately. The room watermark scales to the conversation area below the invitation. The homepage courtyard illustrates an actual SDK ciphertext sample with a third cat observing the wire. The hero links to peer-to-peer transfer recovery, hybrid key exchange and the two-store blind rendezvous prototype. [Room protocol](https://p2party.com/protocol/#joining-a-room) · [Blind rendezvous](https://p2party.com/protocol/#blind-rendezvous)

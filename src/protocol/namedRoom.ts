@@ -11,6 +11,7 @@ import {
   rememberLocalRoom,
 } from "./localRoomAddress";
 import { immediateRoomPolicy } from "./v4";
+import { roomCryptoEnabled, inviteProblemMessage } from "../lib/inviteProblems";
 
 export type NamedInviteRequest =
   | { create: true; name: string }
@@ -92,8 +93,12 @@ export function openNamedRoom(
   request: NamedInviteRequest,
   expectedRoom?: string,
 ) {
+  const policy = immediateRoomPolicy("pin");
+  if (!roomCryptoEnabled(policy))
+    return Promise.reject(
+      new Error(inviteProblemMessage({ kind: "retired-crypto" })),
+    );
   return withDerivedRoom(request, expectedRoom, (room, pin, invitation) => {
-    const policy = immediateRoomPolicy("pin");
     saveSharedRoomName(room, invitation.name);
     if (!hasRoomNickname(room))
       saveRoomName(room, invitation.name.replace("-", " "));

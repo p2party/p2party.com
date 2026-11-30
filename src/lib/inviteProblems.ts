@@ -1,4 +1,23 @@
 import type { InviteProblemKind } from "../protocol/roomAccess";
+import published from "../content/crypto-policy.json";
+import type { RoomPolicyV1 } from "p2party";
+
+/** The reviewed release can retire a parameter set or a shared dependency.
+ * A room's authenticated policy is immutable, including when a tab rejoins. */
+export function roomCryptoEnabled(
+  room: Pick<RoomPolicyV1, "wireVersion" | "authMode" | "pqMode">,
+  allowed: Readonly<typeof published.room> = published.room,
+) {
+  return (
+    room.wireVersion === 4 &&
+    allowed.identity.includes("Ed25519") &&
+    allowed.keyAgreement.includes("X25519") &&
+    (room.authMode === "nopin" ||
+      (room.authMode === "pin" &&
+        allowed.pinAuthentication.includes("CPace"))) &&
+    allowed.hybridSuites.includes(room.pqMode)
+  );
+}
 
 /**
  * What a visitor reads when a room address cannot be opened.
@@ -15,6 +34,7 @@ export type PolicyConflict = "auth" | "pq" | "version" | "cover";
 
 export type InviteProblem =
   | { readonly kind: InviteProblemKind }
+  | { readonly kind: "retired-crypto" }
   | { readonly kind: "conflict"; readonly field: PolicyConflict };
 
 export interface InviteProblemWords {
@@ -51,6 +71,13 @@ export const inviteProblemWords = (
   problem: InviteProblem,
 ): InviteProblemWords => {
   switch (problem.kind) {
+    case "retired-crypto":
+      return {
+        headline: "This room uses cryptography that this release has retired.",
+        nextStep: "Check the protocol guide for the current room settings.",
+        detail:
+          "Reconnecting would reuse the algorithm fixed in this room’s invitation.",
+      };
     case "conflict":
       return {
         headline:

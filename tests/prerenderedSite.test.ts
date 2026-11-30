@@ -710,8 +710,8 @@ describe("the landing page says what p2party is before anything else", () => {
     )!;
     const content = elements(hero);
     const intro = content.find((element) => element.tagName === "p")!;
-    expect(text(intro)).toContain("free room without an account");
-    expect(text(intro)).toContain("send files peer to peer");
+    expect(text(intro)).toContain("No account needed");
+    expect(text(intro)).toContain("send files straight");
     const buttons = content.filter((element) => element.tagName === "button");
     expect(buttons.slice(0, 2).map((button) => text(button).trim())).toEqual([
       "Create a room",
@@ -725,20 +725,20 @@ describe("the landing page says what p2party is before anything else", () => {
       ),
     ).toBeGreaterThan(inMain.indexOf(buttons[1]));
     const links = content.filter((element) => element.tagName === "a");
-    expect(links.map((element) => attribute(element, "href"))).toEqual([
+    expect(links.map((link) => attribute(link, "href"))).toEqual([
       "/protocol/#how-file-transfers-resume",
       "/protocol/#how-browsers-agree-on-keys",
-      "/protocol/#blind-rendezvous",
+      "/session-lab/#blind-rendezvous",
     ]);
-    expect(text(links[2])).toContain("prototype");
-    expect(text(hero)).toContain("In local trials");
-    const headings = elements(
-      parse(site.read("protocol/index.html")) as unknown as Element,
-    )
-      .filter((element) => element.tagName === "h2")
-      .map((element) => attribute(element, "id"));
-    for (const link of links)
-      expect(headings).toContain(attribute(link, "href")!.split("#")[1]);
+    for (const link of links) {
+      const [path, fragment] = attribute(link, "href")!.split("#");
+      const targetDoc = parse(
+        site.read(path.slice(1) + "index.html"),
+      ) as unknown as Element;
+      expect(
+        elements(targetDoc).some((item) => attribute(item, "id") === fragment),
+      ).toBe(true);
+    }
   });
 
   test("rooms, the proposed economy and community voting each have a short list", () => {

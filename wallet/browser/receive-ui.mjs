@@ -1,3 +1,4 @@
+import { observeSuitePolicy, receivingSuites, suiteName } from "../format.mjs";
 import { prepareNewWallet } from "./core.mjs";
 import { composeTransfer, requestQrDataUrl } from "./receive.mjs";
 import { publicBridgeAvailable, receiveStatus } from "./balance.mjs";
@@ -6,7 +7,6 @@ const el = (id) => document.getElementById(id);
 const show = (id, visible) => {
   el(id).hidden = !visible;
 };
-const suite = (id) => (id === 1 ? "ML-DSA-65" : "SLH-DSA-SHA2-192s");
 const option = (value, text) => new Option(text, value);
 
 export function installReceiveUI({
@@ -15,7 +15,44 @@ export function installReceiveUI({
   isRemembered,
   review,
   resetPayment,
+  readSuitePolicy,
 }) {
+  const selector = el("receive-suite");
+  function refreshChoices() {
+    const previous = selector.value;
+    selector.replaceChildren(
+      ...receivingSuites().map((id) => option(String(id), suiteName(id))),
+    );
+    if (!selector.length)
+      selector.replaceChildren(option("", "New receive requests are paused"));
+    else if ([...selector.options].some((o) => o.value === previous))
+      selector.value = previous;
+    el("create-receive").disabled = !receivingSuites().length;
+  }
+  refreshChoices();
+  const checkSuites = el("check-suites");
+  checkSuites.hidden = !publicBridgeAvailable();
+  checkSuites.addEventListener("click", async () => {
+    checkSuites.disabled = true;
+    try {
+      const result = await readSuitePolicy();
+      observeSuitePolicy(result);
+      refreshChoices();
+      observe();
+      const names = receivingSuites().map(suiteName).join(", ") || "none";
+      el("suite-observation").textContent =
+        "Receiving at Hazel height " +
+        BigInt(result.forHeight) +
+        ": " +
+        names +
+        ".";
+    } catch {
+      el("suite-observation").textContent =
+        "Could not verify a current suite policy. The previous choices still apply.";
+    } finally {
+      checkSuites.disabled = false;
+    }
+  });
   let wallet,
     stage,
     creating = false,
@@ -44,7 +81,7 @@ export function installReceiveUI({
     show("new-wallet-code", false);
     show("receive-kit", false);
     show("receive-start", true);
-    el("create-receive").disabled = false;
+    el("create-receive").disabled = !receivingSuites().length;
   }
   function clearPublic() {
     if (publicUrl) URL.revokeObjectURL(publicUrl);
@@ -121,7 +158,11 @@ export function installReceiveUI({
     const used =
       result.verified &&
       (result.state === "received" || result.state === "spent");
-    if (used) clearPublic();
+    const canReceive = receivingSuites().includes(account.suite);
+    if (!canReceive)
+      el("receive-observation").textContent +=
+        " New receive requests using this suite are retired.";
+    if (used || !canReceive) clearPublic();
     else {
       const text = wallet.paymentRequest(account.commitment, 2);
       if (text !== publicText) {
@@ -178,7 +219,7 @@ export function installReceiveUI({
           "Request " +
             (index + 1) +
             " · " +
-            suite(a.suite) +
+            suiteName(a.suite) +
             " · " +
             a.readHandle.slice(-8),
         ),
@@ -243,7 +284,7 @@ export function installReceiveUI({
     } finally {
       if (run === ticket) {
         creating = false;
-        el("create-receive").disabled = false;
+        el("create-receive").disabled = !receivingSuites().length;
       }
     }
   });

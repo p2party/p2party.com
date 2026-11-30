@@ -21,6 +21,15 @@ async function request(method, params, fetcher) {
 // The first request is public and identical for every wallet. Only a deliberate
 // submit can disclose a signed record, after the validator advertises its rules.
 export async function walletRpc(action, fetcher = fetch) {
+  if (action?.type === "suite-policy" && Object.keys(action).length === 1) {
+    const { result } = await request("demos_getSuitePolicy", [], fetcher);
+    if (
+      result?.chainId !== testnet1Protocol.chainId ||
+      result.genesisHash !== testnet1Protocol.genesisHash
+    )
+      throw Error("Wrong Hazel network");
+    return result;
+  }
   const probe = action?.type === "status" && Object.keys(action).length === 1;
   const wire = action?.wire;
   if (

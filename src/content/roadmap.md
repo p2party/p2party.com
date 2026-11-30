@@ -12,6 +12,10 @@ The web client uses SDK **{{sdk.version}}**, signaling server **{{signaling.serv
 
 ## Tested locally
 
+**Room identity rotation.** Design and test a versioned classical and post-quantum identity binding for a saved contact, independent verification of the replacement and recovery when an old signing key is already unsafe. The released room policy can retire Ed25519-dependent rooms. It currently has one identity algorithm. [What peers sign](/protocol/#retiring-cryptographic-algorithms)
+
+**Try blind discovery.** Two local peers now verify matching connection details in the public browser lab. The next milestone exercises the named room across separate devices and networks. [Run the experiment](/session-lab/#blind-rendezvous)
+
 **Bringing blind rendezvous into rooms.** The next milestone is to open a named room and join it from a second device using its four-word PIN through the two stores. Check that a wrong PIN is rejected, a refresh and a store outage recover, and the browser never sends the room locator to signaling on that path. Measure time to the first verified message and bytes per idle hour on separate networks. [Current transport, admission and measured costs](/protocol/#blind-rendezvous)
 
 **Payment throughput.** Four local validators reached 185.23 wallet-verified payments/s with 256 independent signatures and 1.007 s p95 receipt time. Next we need sustained arrivals on a growing ledger across independent networks. The largest waits in this run were for fresh executed state and peer synchronization. Partitioned execution must reproduce the serial state root. [Component timings, experiments and research](https://github.com/p2party/p2party-server/blob/30fca89e1d4c958252a7099fdedc5aee76908592/tools/ordering/component-timings.md)

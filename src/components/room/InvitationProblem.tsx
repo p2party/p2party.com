@@ -54,6 +54,14 @@ const InvitationProblem = ({ problem }: { problem: InviteProblem }) => {
         <details className='mt-6 text-sm text-zinc-500 dark:text-zinc-400'>
           <summary className='cursor-pointer'>Details</summary>
           <p className='mt-1'>{words.detail}</p>
+          {problem.kind === "retired-crypto" && (
+            <a
+              className='underline'
+              href='/protocol/#retiring-cryptographic-algorithms'
+            >
+              See the current algorithm policy
+            </a>
+          )}
         </details>
       </section>
       <RoomSetupAlert isOpen={roomSetupOpen} setIsOpen={setRoomSetupOpen} />

@@ -16,6 +16,7 @@ import {
   PROOF_CHAIN,
   unpackArchive,
   reviewPayment,
+  requireActiveSuite,
   WalletError,
 } from "../format.mjs";
 import { reportedBalance, snapshotFingerprint } from "../snapshot.mjs";
@@ -155,7 +156,8 @@ function openedWallet(records, walletId, revision, base) {
       throw new WalletError("Open your wallet to review a transfer.");
     if (
       request.version !== 2 &&
-      BigInt(request.input.createdHeight) >= 4n &&
+      BigInt(request.input.createdHeight) >=
+        BigInt(testnet1Upgrade.activationHeight) &&
       entry(request.input.commitment).upgraded.commitment ===
         request.input.commitment
     )
@@ -165,7 +167,10 @@ function openedWallet(records, walletId, revision, base) {
     const { version, ...proposal } = request;
     if (version !== undefined && version !== 2)
       throw new WalletError("Unknown payment format.");
-    return reviewPayment(proposal, allOwners);
+    const review = reviewPayment(proposal, allOwners);
+    requireActiveSuite(review.sourceSuite, "sign");
+    requireActiveSuite(review.recipient.suite, "receive");
+    return review;
   }
   return Object.freeze({
     accounts,
@@ -178,6 +183,7 @@ function openedWallet(records, walletId, revision, base) {
     reviewTransfer,
     prepareReceive,
     paymentRequest(commitment, version = 1) {
+      requireActiveSuite(entry(commitment).descriptor.suite, "receive");
       if (version === 2)
         return serializePaymentRequest(entry(commitment).upgraded, 2);
       const { suite } = entry(commitment).descriptor;
@@ -259,6 +265,8 @@ function openedWallet(records, walletId, revision, base) {
     },
     async claimUnit(input, height) {
       const { signer, nonce, upgraded } = entry(input.commitment);
+      requireActiveSuite(input.suite, "sign");
+      requireActiveSuite(upgraded.suite, "receive");
       const wire = await signOwnershipClaim(
         testnet1Upgrade,
         input,

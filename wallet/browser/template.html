@@ -421,10 +421,11 @@
           <details id="suite-options">
             <summary>Signing algorithm</summary>
             <label for="receive-suite">Signing suite for the new request</label>
-            <select id="receive-suite">
-              <option value="1">ML-DSA-65</option>
-              <option value="2">SLH-DSA-SHA2-192s</option>
-            </select>
+            <select id="receive-suite"></select>
+            <button type="button" id="check-suites" hidden>
+              Check accepted algorithms on Hazel
+            </button>
+            <p id="suite-observation" role="status"></p>
           </details>
           <div class="actions">
             <button type="button" id="create-receive">Create a wallet</button

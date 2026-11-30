@@ -37,3 +37,22 @@ test("a status check sends no wallet data and a signed record only reaches a com
     ["demos_sendRawTransfer", [wire]],
   ]);
 });
+
+test("the signing-suite lookup sends the same public request for every wallet", async () => {
+  const params = {
+    chainId: testnet1Upgrade.chainId,
+    genesisHash: testnet1Upgrade.genesisHash,
+    forHeight: "0x4",
+    receiveSuites: [1, 2],
+    spendSuites: [1, 2],
+    retirements: [],
+  };
+  const fetcher = async (_url, init) => {
+    const rpc = JSON.parse(init.body);
+    expect([rpc.method, rpc.params]).toEqual(["demos_getSuitePolicy", []]);
+    return Response.json({ jsonrpc: "2.0", id: rpc.id, result: params });
+  };
+  expect(await walletRpc({ type: "suite-policy" }, fetcher)).toEqual(params);
+  params.genesisHash = "0x00";
+  await expect(walletRpc({ type: "suite-policy" }, fetcher)).rejects.toThrow();
+});

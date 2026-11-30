@@ -43,3 +43,7 @@ A cell is one fixed-size encrypted chunk sent between peers.
 | A room member                                    | Not protected | A member reads what is sent to them and sees who else is in the room and when they join and leave. A guest needs the two-word name and four-word PIN. A name-only link still requires the PIN. Older capability-only invitations admit whoever holds them. [Joining a room](/protocol/#joining-a-room)                                                                                                                                                          |
 
 For the full boundary, including what is a guarantee and what is not yet, read the SDK’s [security boundary](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md).
+
+## If an algorithm weakens
+
+The assessed effect depends on what can be forged or recovered at the deployed parameters. A classical advance, an AI-assisted result, a quantum attack or an implementation flaw can each justify retiring a dependency. The release policy treats room identity, key agreement and ledger ownership separately. Ed25519 is the shared classical identity dependency for all room profiles. [Policy, migration and remaining identity work](/protocol/#retiring-cryptographic-algorithms) · [Research and cited papers](/blog/ai-math-and-p2party-keys/)

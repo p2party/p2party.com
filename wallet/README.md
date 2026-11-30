@@ -13,3 +13,5 @@ The signing document loads no general application scripts. Its content security 
 An existing wallet backup works through Hazel’s height-4 activation. When a holder next chooses to pay, the normal payment authenticates the stored commitment and the recipient in one record. Previously issued receive requests work across the boundary, and a recipient can verify an offline payment after restoring. [Protocol and references](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
 
 The backup uses Web Crypto AES-GCM. ML-DSA uses Web Crypto when supported. Other supported signing operations use libdemos and OpenSSL compiled to WebAssembly in the offline download. [Corresponding source and build instructions](https://github.com/p2party/p2party-server/tree/master/clients/evm/native)
+
+The signing algorithm menu can read Hazel’s current receive and spend suites using an empty-parameter public RPC call. It shows the height it checked. Hosted and offline signing both enforce the wallet release policy. Restoring a backup still recognizes historical keys. [Suite retirement and migration](https://p2party.com/protocol/#retiring-cryptographic-algorithms)

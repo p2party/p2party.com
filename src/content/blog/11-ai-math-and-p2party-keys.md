@@ -33,6 +33,12 @@ The 21 November structured-LWE manuscript credits ChatGPT and prompting by Nigel
 
 The higher-parameter ML-DSA and SHAKE-based SLH-DSA options are available in a local research policy. Increasing the size of a lattice key keeps the same broad family of assumptions. Hash-based SLH-DSA provides signature diversity and cannot replace a room’s key-exchange mechanism. [\[9, Table 2\]][m9] · [Room protocol](/protocol/) · [Wallet guide](/wallet/)
 
+## November 30 update on algorithm retirement
+
+For a proposed attack we ask which primitive it affects, what inputs and resources it needs, and whether it recovers a deployed key or produces a valid forgery. AI assistance is relevant to how a result was found. Its practical cost and independent reproduction determine what it changes for users. A classical forgery of Ed25519 would affect room identity today. A classical weakness in a particular lattice signature could instead affect Hazel spending. Neither case requires waiting for a quantum computer.
+
+The room release can now retire a shared primitive. Hazel can stop paying into a suite before it closes spending, giving holders a window to move their units. The validator applies the published rule at an explicit ledger height. A working forgery would undermine claims signed with the affected key, including migration claims. [P2Party’s release and migration rules](/protocol/#retiring-cryptographic-algorithms) · [E. Barker et al., _Considerations for Achieving Crypto Agility_, NIST CSWP 39, updated June 2026](https://csrc.nist.gov/pubs/cswp/39/upd1/considerations-for-achieving-crypto-agility/final)
+
 ## Checks on the released software and network
 
 The SDK 0.15.1 build record pins mlkem-native v2.1.0 and a libsodium 1.0.22-stable snapshot. The native verifier has its own build record and distribution patches. We checked these records and NIST’s posted corrections to FIPS 203 and 204. Test vectors, dependency checks and the wallet restore exercise establish implementation behavior under specific conditions. They cannot prove a mathematical assumption or rule out an undisclosed vulnerability. [SDK build provenance](https://github.com/p2party/p2party-js/blob/v0.15.1/src/cryptography/libcrypto.provenance.json) · [Native release build](https://github.com/p2party/libdemos/actions/runs/45985760486) · [NIST updates for FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) · [NIST updates for FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)

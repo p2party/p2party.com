@@ -308,3 +308,9 @@ Report suspected vulnerabilities privately to **security@p2party.com** according
 to [SECURITY.md](SECURITY.md), rather than opening a public issue.
 
 To inspect the upload locally, run `node scripts/uploadAllToS3.mjs --dry-run` after building. Each output row gives the object key, encoding and sizes. `AWS_S3_BROTLI=true` prepares quality-11 Brotli for text assets when it saves bytes. This option defaults to off. The existing Wasm upload uses gzip. Dry runs require no storage credentials and make no bucket requests.
+
+## Discovery and crypto agility
+
+[Run the two-store discovery trial](https://p2party.com/session-lab/#blind-rendezvous). The [experimental module and reproducible build](https://github.com/p2party/p2party-js/tree/2ff503b48fa26c846ad0c3808aaeb240ae020fd0/examples/browser-rendezvous) load on demand. The browser loads the two-store trial and reuses the integrity-checked room WASM. The two ephemeral stores stay inside the tab. The ordinary room connection panel links to the trial.
+
+Room admission and new wallet operations read [the release policy](src/content/crypto-policy.json). Wallet backup decoding remains independent of retirement, and the Hazel validator determines which payments it accepts at each height. [Protocol, limitations and references](https://p2party.com/protocol/#retiring-cryptographic-algorithms)

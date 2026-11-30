@@ -88,12 +88,8 @@ const HomePage = () => {
             Privacy that <span>fights back.</span>
           </h1>
           <p className='home-hero-intro'>
-            Open a free room without an account. Chat and{" "}
-            <a href='/protocol/#how-file-transfers-resume'>
-              send files peer to peer
-            </a>
-            . If you lose the connection mid-transfer, you can pick up where you
-            left off.
+            Share a room name and four PIN words. Chat and send files straight
+            from your browser to theirs. No account needed.
           </p>
           <div className='home-actions'>
             <button
@@ -128,32 +124,25 @@ const HomePage = () => {
               Your rooms ({roomCount > 99 ? "99+" : String(roomCount)})
             </Link>
           )}
-          <dl className='home-protocols'>
-            <div>
-              <dt>
-                <a href='/protocol/#how-browsers-agree-on-keys'>
-                  Hybrid post-quantum handshake
-                </a>
-              </dt>
-              <dd>
-                Each pair of browsers combines X25519 and ML-KEM to agree on its
-                keys.
-              </dd>
-            </div>
-            <div>
-              <dt>
-                <a href='/protocol/#blind-rendezvous'>
-                  Blind rendezvous prototype
-                </a>
-              </dt>
-              <dd>
-                In local trials, two browsers found each other in encrypted
-                batches from two stores.
-              </dd>
-            </div>
-          </dl>
         </div>
         <CourtyardMessage />
+        <nav className='home-protocols' aria-label='Explore the room protocols'>
+          <a href='/protocol/#how-file-transfers-resume'>
+            <span>Peer-to-peer transfers</span>
+            <strong>Resume a file transfer</strong>
+            <ArrowUpRightIcon aria-hidden='true' />
+          </a>
+          <a href='/protocol/#how-browsers-agree-on-keys'>
+            <span>Post-quantum key exchange</span>
+            <strong>How peers agree on keys</strong>
+            <ArrowUpRightIcon aria-hidden='true' />
+          </a>
+          <a href='/session-lab/#blind-rendezvous'>
+            <span>Browser experiment</span>
+            <strong>Try blind rendezvous</strong>
+            <ArrowUpRightIcon aria-hidden='true' />
+          </a>
+        </nav>
       </section>
       <Suspense>
         {/* Mounted on demand: the chunk (and the SDK it needs to make a room)

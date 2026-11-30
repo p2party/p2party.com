@@ -137,3 +137,18 @@ if (
 if (!publicWasm.equals(packagedWasm))
   throw new Error("self-hosted frontend WASM differs from the p2party tarball");
 console.log(`p2party WASM SHA-256: ${wasmSha256}`);
+
+// The blind-discovery experiment is a separate optional SDK browser entry.
+const trial = path.join(projectRoot, "vendor/blind-rendezvous");
+const discovery = JSON.parse(
+  readFileSync(path.join(trial, "provenance.json"), "utf8"),
+);
+if (
+  !/^https:\/\/github\.com\/p2party\/p2party-js\/tree\/[0-9a-f]{40}\/examples\/browser-rendezvous$/.test(
+    discovery.source,
+  ) ||
+  createHash("sha256")
+    .update(readFileSync(path.join(trial, "trial.mjs")))
+    .digest("hex") !== discovery.sha256
+)
+  throw new Error("Blind discovery module differs from its pinned SDK build.");

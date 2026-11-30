@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from "react";
+import type {
+  DiscoveryResult,
+  DiscoveryStep,
+} from "../../vendor/blind-rendezvous/trial.mjs";
+import { roomCryptoEnabled } from "../lib/inviteProblems";
+import { loadSessionWasmBinary } from "../protocol/wasm";
+
+const labels: Record<DiscoveryStep, string> = {
+  discovery: "Searching the encrypted batches…",
+  identity: "Peer identity verified. Comparing the connection details…",
+  handoff: "Both peers verified the same connection.",
+};
+
+export default function BlindRendezvousTrial() {
+  const active = useRef<AbortController | null>(null);
+  const [running, setRunning] = useState(false);
+  const [status, setStatus] = useState("");
+  const [result, setResult] = useState<DiscoveryResult | null>(null);
+  const stop = () => {
+    active.current?.abort();
+    active.current = null;
+  };
+  useEffect(() => {
+    window.addEventListener("pagehide", stop);
+    return () => {
+      window.removeEventListener("pagehide", stop);
+      stop();
+    };
+  }, []);
+  const start = async () => {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setResult(null);
+    setRunning(true);
+    setStatus("Loading the cryptography on this device…");
+    try {
+      const [{ runBrowserTrial, trialRoomPolicy }, wasm] = await Promise.all([
+        import("../../vendor/blind-rendezvous/trial.mjs"),
+        loadSessionWasmBinary(),
+      ]);
+      controller.signal.throwIfAborted();
+      if (!roomCryptoEnabled(trialRoomPolicy)) {
+        setStatus(
+          "Discovery is paused because this release retired a required algorithm.",
+        );
+        return;
+      }
+      const outcome = await runBrowserTrial(wasm, controller.signal, (step) => {
+        if (active.current === controller) setStatus(labels[step]);
+      });
+      if (active.current === controller) setResult(outcome);
+    } catch {
+      if (active.current === controller)
+        setStatus(
+          "The peers could not finish discovery. Keep this tab open and try again.",
+        );
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        setRunning(false);
+      }
+    }
+  };
+  return (
+    <section
+      id='blind-rendezvous'
+      aria-labelledby='discovery-title'
+      className='site-paper rendezvous-trial'
+    >
+      <h2 id='discovery-title' className='site-section-title'>
+        Try blind rendezvous
+      </h2>
+      <p>
+        Can two peers find each other without giving a signaling server their
+        room name? Run both peers and two temporary stores on this device. Allow
+        about half a minute.
+      </p>
+      <button
+        type='button'
+        className='ex-button'
+        onClick={
+          running
+            ? () => {
+                stop();
+                setRunning(false);
+                setStatus("Experiment stopped.");
+              }
+            : start
+        }
+      >
+        {running
+          ? "Stop experiment"
+          : result
+            ? "Run discovery again"
+            : "Run blind discovery"}
+      </button>
+      <div role='status' aria-live='polite'>
+        {status && <p>{status}</p>}
+        {result && (
+          <p>
+            Verified in {(result.milliseconds / 1000).toFixed(1)} seconds across{" "}
+            {result.stores} local stores. The peers made{" "}
+            {result.requests.toLocaleString()} local store requests.
+          </p>
+        )}
+      </div>
+      <details>
+        <summary>What does this test?</summary>
+        <p>
+          Each peer starts with its own identity and the same random invitation.
+          Each checks signed introductions from the encrypted batches. The trial
+          ends when both have verified the same channel and matched the other
+          peer’s connection fingerprint. The stores disappear when the trial
+          ends. Meeting someone on another device in a named room still uses
+          signaling v5.
+        </p>
+        <a href='/protocol/#blind-rendezvous'>
+          Read the design and timing studies
+        </a>
+      </details>
+    </section>
+  );
+}
