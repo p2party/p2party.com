@@ -196,6 +196,17 @@
       "date": "2026-11-30",
       "author": "P2Party",
       "commitAnchors": []
+    },
+    {
+      "order": 15,
+      "slug": "what-twelve-seconds-of-blind-discovery-costs",
+      "href": "/blog/what-twelve-seconds-of-blind-discovery-costs",
+      "file": "15-what-twelve-seconds-of-blind-discovery-costs.md",
+      "title": "What twelve seconds of blind discovery costs",
+      "description": "A browser trial halves the time to a signed introduction. Its 37 MB of local traffic explains why blind discovery is still an experiment.",
+      "date": "2026-11-30",
+      "author": "P2Party",
+      "commitAnchors": []
     }
   ]
 }

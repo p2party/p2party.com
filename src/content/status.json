@@ -130,7 +130,7 @@
     "state": "tested-locally",
     "topic": "ledger",
     "title": "Several validators agreeing",
-    "description": "Four local validators processed 185.23 wallet-verified payments/s in bursts of 256. The p95 receipt took 1.007 s. Wide-area throughput is unmeasured.",
+    "description": "Four validators on one M2 Max reached 204.44 wallet-verified payments/s in bursts of 256. The p95 receipt took 0.934 s. Wide-area throughput is unmeasured.",
     "evidence": "/protocol/#how-many-payments-can-the-network-settle",
     "evidenceLabel": "Throughput and receipt latency"
   },

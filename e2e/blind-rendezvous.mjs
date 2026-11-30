@@ -26,6 +26,7 @@ try {
   const outcome = await trial.getByRole("status").innerText();
   assert.match(outcome, /Both peers verified the same connection/);
   assert.match(outcome, /2 local stores/);
+  assert.match(outcome, /[1-9][\d.]* MB\s+inside this tab/);
   assert.deepEqual(external, []);
   console.log(outcome);
 } finally {

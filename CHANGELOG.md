@@ -1,5 +1,9 @@
 # Web client changelog
 
+## Room preview and measured discovery
+
+The original headline now accompanies the room’s actual message bubbles and file card. The demo shows a transfer resume after a dropped connection. The homepage introduces hybrid key exchange, the two-store browser experiment and the Hazel payment network. The experiment uses the measured slot schedule and shows elapsed time and the aggregate bytes handled by its local stores. [Study and earlier research](https://p2party.com/blog/what-twelve-seconds-of-blind-discovery-costs/)
+
 ## Browser discovery and crypto agility
 
 - The homepage keeps the room actions beside the animated courtyard. Three links below the illustration lead to resumable files, the hybrid handshake and the two-store experiment.

@@ -4,6 +4,11 @@ export interface DiscoveryResult {
   milliseconds: number;
   requests: number;
   stores: number;
+  sentBytes: number;
+  receivedBytes: number;
+  presenceMs: number;
+  identityMs: number;
+  windowMs: number;
 }
 export function runBrowserTrial(
   wasm: ArrayBuffer,

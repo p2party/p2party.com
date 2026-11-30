@@ -15,7 +15,9 @@ The [homepage](https://p2party.com/) introduces private rooms, the proposed rela
 
 On phones, the menu beside the logo holds room invitations, people and site navigation. The room name and status share a row with **Connection** and **Leave**. The account menu remains available from the top bar.
 
-**Signed payments.** Four local validators reached 185.23 wallet-verified payments/s at 256 payments, with a 1.007 s p95 receipt. Retrieving and checking one recipient’s unit in a 1,024-recipient payout fell from a median 891.80 ms to 6.36 ms. Public Hazel runs one validator. [Protocol, per-component timings and literature](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
+**Blind discovery.** The room preview uses the real chat components. In the separate two-store experiment, two peers in one tab verify the same handoff in a median 11.565 s and exchange about 37.05 MB. [Trial on p2party.com](https://p2party.com/session-lab/#blind-rendezvous) · [Claude-assisted research, reviewed corrections and matched profiles](https://p2party.com/blog/what-twelve-seconds-of-blind-discovery-costs/)
+
+**Signed payments.** Four local validators reached 204.44 wallet-verified payments/s in six 256-payment bursts. The paired reference measured 166.37/s. The public Hazel service has one operator. [Protocol, raw timings and native implementation](https://github.com/p2party/p2party-server/blob/5c2aab68bf6243631afb12096d85c8ff9f092bf4/tools/ordering/component-timings.md#hashing-the-sparse-commitment-with-the-native-provider)
 
 **Research-stage software.** The project has not completed an independent
 security audit. The signaling service sees room membership and timing;
@@ -279,23 +281,9 @@ Keep native archives, signing keys, provisioning profiles, and copied web build
 outputs out of Git. The application ID is `com.p2party.app`; public association
 files contain identifiers and certificate fingerprints, never private keys.
 
-## Homepage artwork
+## Homepage room preview
 
-The courtyard illustration and its separate rooftop cat were made with the built-in ImageGen tool. The browser selects a print sized for its display and animates the message over the existing composition. For “Meet at dusk.” the first six encrypted bytes after the 69-byte header in one synthetic SDK v4 frame were `a1 38 7e e8 93 7c`. The paired session recovered the words. A separately established session rejected the same envelope. Each new encryption produces its own bytes. The homepage replays this sample without opening a room. [960-pixel print](src/assets/room-courtyard.webp) · [540-pixel print](src/assets/room-courtyard-small.webp) · [Rooftop cat](src/assets/courtyard-listener.webp) · [Run a session](https://p2party.com/session-lab/)
-
-<details>
-<summary>Illustration prompt</summary>
-
-Landscape 3:2 original editorial illustration for p2party's homepage, a private browser-to-browser chat service with an orange party-cat mascot. One bold, playful two-ink risograph print for an independent European comic zine. Two expressive, clearly feline street cats in small folded paper party hats lean out of facing apartment windows and talk through a classic tin-can telephone, one holding a can to its ear and the other speaking into a can. An orange string visibly connects the two cans across a small courtyard in one sweeping curve. Wide, close, balanced composition, cats, faces, hands and string clearly readable at 320 pixels wide. Use confident hand-drawn black ink, a vivid vermilion-orange spot ink and light warm ivory paper. Rough printed edges, restrained halftone shadows, ample light areas and a few bold architectural shapes. Art fills an edge-to-edge landscape print, no drawn border. No lettering, numbers, interface, speech bubbles, watermarks, or logos.
-
-</details>
-
-<details>
-<summary>Rooftop cat prompt</summary>
-
-Precise character cutout for the existing two-ink printed courtyard illustration supplied as a style reference. Draw only one new, third street cat: an inquisitive small charcoal-black tuxedo cat with an ivory muzzle, two tall ears, round eyes glancing up toward its right, and two front paws hooked over an invisible roof edge. One ear tilts as if listening to the tin-can line. Head and paws, front three-quarter view, a readable expressive silhouette when displayed only 42 pixels wide. Match the supplied comic's confident rough black contours, ivory and vermilion spot ink, tiny halftone shadows and ink-on-paper texture. No hat, cans, wires, frame, background, roof, lettering, speech bubbles or shadows outside the cat. Genuine transparent surroundings with close framing, an isolated spot illustration suitable for overlaying on the unchanged courtyard artwork.
-
-</details>
+The landing page shows a scripted transfer using the room’s shared message and file components. The receiver keeps three verified chunks through a disconnect and requests the final two on reconnect. The animation pauses offscreen and offers playback controls. With reduced motion it opens on the completed transfer. [Preview source](src/components/custom/HeroDemo.tsx) · [Room protocol](https://p2party.com/protocol/#how-file-transfers-resume)
 
 ## Contribute
 

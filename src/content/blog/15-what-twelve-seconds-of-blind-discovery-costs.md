@@ -1,0 +1,30 @@
+---
+title: "What twelve seconds of blind discovery costs"
+slug: "what-twelve-seconds-of-blind-discovery-costs"
+description: "A browser trial halves the time to a signed introduction. Its 37 MB of local traffic explains why blind discovery is still an experiment."
+author: "P2Party"
+date: "2026-11-30"
+series: "Field notes"
+seriesOrder: 15
+status: "published"
+---
+
+Press **Run blind discovery** and two temporary peers try to find each other. They share an invitation. Each posts encrypted introductions to two stores, reads a scheduled batch and recognizes the other peer’s introduction locally. The timer ends when both have verified the same channel and reciprocal certificate fingerprints. All four participants run in your tab. [Run the browser experiment](/session-lab/#blind-rendezvous)
+
+## Where the time goes
+
+In six matched pairs on an M2 Max, the first peer published its presence in about 31 ms. With four-second windows, the first identity check completed at a median 11.052 s and both peers agreed on the connection at 23.069 s. With two-second windows those milestones arrived at 5.548 s and 11.565 s. The two profiles each made a median 348 requests and exchanged 37.05 MB of request and response bodies between the two peers and their stores. A shorter window fit that traffic into half the time. [Method and individual timings](https://github.com/p2party/p2party-js/blob/5adc40d674c73d8e98bd1ce6d0b4f970a083ebe7/examples/browser-rendezvous/README.md)
+
+We started the trials at three different points in the window. Claude’s September timing review found that consecutive runs could start at almost the same point and give an artificially narrow range. Earlier profiling had also traced a long delay to repeated decoding at the store. Precomputing finalized responses removed most of that work. A later two-browser experiment gave the client more time for a slow read by moving the identity slot. In 24 exchanges with real messages, that saved about eight seconds under an 800 ms added read delay and no whole window on ordinary local reads. [Phase sweep and corrections](https://github.com/p2party/p2party-js/blob/5adc40d674c73d8e98bd1ce6d0b4f970a083ebe7/docs/rendezvous-latency-2026-09/stage-1-fixround-report.md) · [Store profiling](https://github.com/p2party/p2party-js/blob/5adc40d674c73d8e98bd1ce6d0b4f970a083ebe7/docs/rendezvous-latency-2026-09/angle-scan-cost.md) · [Two-browser slot-order trials](https://github.com/p2party/p2party-js/blob/5adc40d674c73d8e98bd1ce6d0b4f970a083ebe7/docs/rendezvous-latency-2026-09/slot-order-study.md)
+
+We also ran the two-second schedule through two separate Chromium contexts, two HTTP stores and a real WebRTC data channel. The browsers checked a 140,005-byte message in one direction and a 9,005-byte reply. They finished in about 11.6 seconds in each of four scenarios, including a store closing, a store withholding publications and a store that only one peer could reach. These tests used loopback host candidates on one machine. [Per-peer timings for all four scenarios](https://github.com/p2party/p2party-js/blob/5adc40d674c73d8e98bd1ce6d0b4f970a083ebe7/examples/browser-rendezvous/browser-exchanges-2026-11-30.jsonl) · [Two-store harness and test conditions](https://github.com/p2party/p2party-js/tree/5adc40d674c73d8e98bd1ce6d0b4f970a083ebe7/docs/e2e/blind-two-store)
+
+## What it would take to use it for ordinary rooms
+
+A public store can observe IP addresses, timings and traffic volumes. Two separately keyed stores in a foreground tab measure the client’s work. Independently operated stores and real devices are needed to measure those observations over different network paths. In particular, we want to know how often a cellular reader misses its next slot and whether a phone can recover when its browser suspends it. The larger transport bucket accounts for most of a scan. Shrinking it requires accounting for long ICE descriptions, including a clear outcome when an offer does not fit. Named rooms also need an admission rule appropriate to a human-readable invitation. [Class-size analysis](https://github.com/p2party/p2party-js/blob/5adc40d674c73d8e98bd1ce6d0b4f970a083ebe7/docs/rendezvous-latency-2026-09/angle-shrink-class-1.md) · [Research plan, open questions and disclosure](https://github.com/p2party/p2party-js/blob/5adc40d674c73d8e98bd1ce6d0b4f970a083ebe7/docs/rendezvous-latency-2026-09/optimization-plan.md)
+
+The July and September literature reviews considered how much work a store can do on behalf of a reader without learning which messages it wants. Liu and Tromer describe a construction in which servers compute an encrypted digest for the recipient. The p2party trial downloads the batches and recognizes its peer locally. The measured 37 MB belongs to that design. [Z. Liu and E. Tromer, _Oblivious Message Retrieval_, IACR ePrint 2021/1256 (2021)](https://eprint.iacr.org/2021/1256) · [Claude-assisted prior-art survey and independent review](https://github.com/p2party/p2party-js/blob/5adc40d674c73d8e98bd1ce6d0b4f970a083ebe7/docs/paper-prior-art-and-related-work.md) · [Two-store literature review](https://github.com/p2party/p2party-js/blob/5adc40d674c73d8e98bd1ce6d0b4f970a083ebe7/docs/rendezvous-prior-art-delta-2026-09.md)
+
+## Following the rest of the protocol
+
+Rooms already use X25519 and ML-KEM for peer key agreement. Hazel wallets can use lattice-based or hash-based signatures for payments. The ledger’s commitment tree and voting design have a separate research history, and its four-validator timing measurements count independently signed payments with verified receipts. [Room handshake](/protocol/#how-browsers-agree-on-keys) · [NIST, _Module-Lattice-Based Key-Encapsulation Mechanism Standard_, FIPS 203 (2024)](https://csrc.nist.gov/pubs/fips/203/final) · [Commitment paper and voting](/protocol/#the-commitment-tree) · [Validator timing study](https://github.com/p2party/p2party-server/blob/5c2aab68bf6243631afb12096d85c8ff9f092bf4/tools/ordering/component-timings.md#hashing-the-sparse-commitment-with-the-native-provider)

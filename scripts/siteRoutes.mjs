@@ -32,7 +32,7 @@ const STATIC_ROUTES = [
   {
     path: "/",
     description:
-      "Chat and send resumable files peer to peer with a hybrid post-quantum handshake. Open a free browser room or explore the blind rendezvous prototype.",
+      "Send verifiable files between browsers with hybrid post-quantum keys. Try two-store blind discovery or explore the Hazel payment testnet.",
   },
   {
     path: "/privacy-policy",

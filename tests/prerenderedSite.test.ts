@@ -709,9 +709,20 @@ describe("the landing page says what p2party is before anything else", () => {
       (element) => attribute(element, "aria-labelledby") === "home-title",
     )!;
     const content = elements(hero);
+    expect(text(content.find((element) => element.tagName === "h1")!)).toBe(
+      "Privacy that fights back.",
+    );
     const intro = content.find((element) => element.tagName === "p")!;
     expect(text(intro)).toContain("No account needed");
-    expect(text(intro)).toContain("send files straight");
+    expect(text(intro)).toContain("missing chunks");
+    expect(text(intro)).toContain("Hybrid post-quantum");
+    expect(
+      content.some(
+        (item) =>
+          item.tagName === "figure" &&
+          /interrupted file transfer/.test(attribute(item, "aria-label") ?? ""),
+      ),
+    ).toBe(true);
     const buttons = content.filter((element) => element.tagName === "button");
     expect(buttons.slice(0, 2).map((button) => text(button).trim())).toEqual([
       "Create a room",
@@ -729,6 +740,7 @@ describe("the landing page says what p2party is before anything else", () => {
       "/protocol/#how-file-transfers-resume",
       "/protocol/#how-browsers-agree-on-keys",
       "/session-lab/#blind-rendezvous",
+      "/protocol/#the-public-testnet",
     ]);
     for (const link of links) {
       const [path, fragment] = attribute(link, "href")!.split("#");

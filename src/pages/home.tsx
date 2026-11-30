@@ -13,7 +13,7 @@ import { releases } from "../lib/releases";
 import { RoomEntry } from "../components/RoomEntry";
 import { ArrowUpRightIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
 import { Link } from "../components/link";
-import CourtyardMessage from "../components/CourtyardMessage";
+import HeroDemo from "../components/custom/HeroDemo";
 import { prefetchCryptoModule } from "../protocol/wasm";
 import { prefetchRoute } from "../lib/routePrefetch";
 import {
@@ -23,8 +23,6 @@ import {
 } from "../lib/savedRoomCount";
 
 const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
-
-const HeroDemo = lazy(() => import("../components/custom/HeroDemo"));
 
 const roomSteps = [
   {
@@ -44,7 +42,6 @@ const roomSteps = [
 const HomePage = () => {
   const [roomSetupOpen, setRoomSetupOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
-  const [showDemo, setShowDemo] = useState(false);
   // Pointing at or focusing the button that makes a room fetches what making
   // one needs: the room's code, with the SDK that loads the cryptography
   // module, and the module itself. Nothing of it runs until the room opens.
@@ -88,8 +85,13 @@ const HomePage = () => {
             Privacy that <span>fights back.</span>
           </h1>
           <p className='home-hero-intro'>
-            Share a room name and four PIN words. Chat and send files straight
-            from your browser to theirs. No account needed.
+            Open a private room between two browsers. Hybrid post-quantum key
+            exchange protects your transfer. If the connection drops, your peer
+            can{" "}
+            <a href='/protocol/#how-file-transfers-resume'>
+              recover just the missing chunks
+            </a>
+            . No account needed.
           </p>
           <div className='home-actions'>
             <button
@@ -125,21 +127,31 @@ const HomePage = () => {
             </Link>
           )}
         </div>
-        <CourtyardMessage />
-        <nav className='home-protocols' aria-label='Explore the room protocols'>
-          <a href='/protocol/#how-file-transfers-resume'>
-            <span>Peer-to-peer transfers</span>
-            <strong>Resume a file transfer</strong>
-            <ArrowUpRightIcon aria-hidden='true' />
-          </a>
+        <HeroDemo />
+        <nav
+          className='home-protocols'
+          aria-label='Explore the p2party protocols'
+        >
           <a href='/protocol/#how-browsers-agree-on-keys'>
-            <span>Post-quantum key exchange</span>
-            <strong>How peers agree on keys</strong>
+            <span>In every room</span>
+            <strong>Hybrid key exchange</strong>
+            <p>Each pair combines X25519 and ML-KEM to establish its keys.</p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
           <a href='/session-lab/#blind-rendezvous'>
             <span>Browser experiment</span>
             <strong>Try blind rendezvous</strong>
+            <p>
+              Two peers find each other in encrypted batches across two stores.
+            </p>
+            <ArrowUpRightIcon aria-hidden='true' />
+          </a>
+          <a href='/protocol/#the-public-testnet'>
+            <span>Hazel public testnet</span>
+            <strong>Verify a P2PARTY payment</strong>
+            <p>
+              Wallets can spend with lattice-based or hash-based signatures.
+            </p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
         </nav>
@@ -242,17 +254,6 @@ const HomePage = () => {
             </li>
           ))}
         </ol>
-        <details
-          className='home-wire-demo'
-          onToggle={(event) => setShowDemo(event.currentTarget.open)}
-        >
-          <summary>Watch an encrypted file transfer</summary>
-          {showDemo && (
-            <Suspense>
-              <HeroDemo />
-            </Suspense>
-          )}
-        </details>
         <details>
           <summary>What has been tested?</summary>
           <div>

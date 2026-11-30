@@ -83,8 +83,8 @@ export default function BlindRendezvousTrial() {
       </h2>
       <p>
         Can two peers find each other without giving a signaling server their
-        room name? Run both peers and two temporary stores on this device. Allow
-        about half a minute.
+        room name? Run two peers and two temporary stores in this tab. In local
+        trials they found each other in about 12 seconds.
       </p>
       <button
         type='button'
@@ -112,7 +112,10 @@ export default function BlindRendezvousTrial() {
           <p>
             Verified in {(result.milliseconds / 1000).toFixed(1)} seconds across{" "}
             {result.stores} local stores. The peers made{" "}
-            {result.requests.toLocaleString()} local store requests.
+            {result.requests.toLocaleString()} local store requests and
+            exchanged{" "}
+            {((result.sentBytes + result.receivedBytes) / 1_000_000).toFixed(1)}{" "}
+            MB inside this tab.
           </p>
         )}
       </div>
@@ -123,8 +126,9 @@ export default function BlindRendezvousTrial() {
           Each checks signed introductions from the encrypted batches. The trial
           ends when both have verified the same channel and matched the other
           peer’s connection fingerprint. The stores disappear when the trial
-          ends. Meeting someone on another device in a named room still uses
-          signaling v5.
+          ends. Shortening the interval between batches speeds up discovery and
+          increases the traffic per second while peers are looking. Meeting
+          someone on another device in a named room still uses signaling v5.
         </p>
         <a href='/protocol/#blind-rendezvous'>
           Read the design and timing studies
