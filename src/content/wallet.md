@@ -8,7 +8,7 @@ The wallet checks public ledger history and matches your receive requests on you
 
 If the validator is unavailable or the height is older than a payer’s receipt, try again later. Keep the result unconfirmed until you can verify the payment. For an offline check, download a public history file and import it in the wallet. You can see the file’s height there. [Download public history](/wallet/snapshot/)
 
-## Upgrading an existing unit
+## Using your wallet after a network upgrade
 
 You can leave your wallet closed through a network upgrade. Your existing backup and recovery code still open it. Choose **Check for payments** when you come back. If you use the downloadable offline wallet, open the current copy with the same backup. [Download the offline wallet](/wallet/restore-wallet.html)
 

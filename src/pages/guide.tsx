@@ -1,5 +1,6 @@
 import { longDate } from "../lib/longDate";
 import { Fragment, useEffect, type ReactNode } from "react";
+import { guideHeadingId } from "../lib/guideHeadingId";
 import { ArticleContents } from "../components/ArticleContents";
 import { WalletGuide } from "./wallet";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
@@ -85,18 +86,10 @@ const Guide = ({ page }: { page: GuidePage }) => {
   const headings = [...articles[page].matchAll(/^## (.+)$/gm)].map(
     (match) => match[1],
   );
-  // Published fragments also appear in older wallets and operator guides.
-  const stableIds: Record<string, string> = {
-    "Hazel upgrade at height 4": "testnet-1-upgrade-at-height-4",
-    "Sign a Hazel payment": "sign-an-upgraded-testnet-1-payment",
-  };
-  const anchor = (text: string) =>
-    stableIds[text] ??
-    text
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/-$/, "");
-  const sections = headings.map((title) => ({ id: anchor(title), title }));
+  const sections = headings.map((title) => ({
+    id: guideHeadingId(title),
+    title,
+  }));
   if (page === "protocol")
     sections.unshift({ id: "walkthrough", title: "Walk through the protocol" });
   return (
@@ -128,7 +121,7 @@ const Guide = ({ page }: { page: GuidePage }) => {
                       ),
                     }),
                     h2: ({ children }) => (
-                      <h2 id={anchor(String(children))}>{children}</h2>
+                      <h2 id={guideHeadingId(String(children))}>{children}</h2>
                     ),
                   }}
                 >

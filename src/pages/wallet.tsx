@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
+import { guideHeadingId } from "../lib/guideHeadingId";
 import { documentHref } from "../lib/nativeShell";
 import { WalletBalance } from "../components/WalletBalance";
 import { Link } from "../components/link";
@@ -56,6 +57,11 @@ export function WalletGuide() {
           <a href={documentHref("/wallet/#balance")}>Check your balance</a>
         </p>
         <ReactMarkdown
+          components={{
+            h2: ({ children }) => (
+              <h2 id={guideHeadingId(String(children))}>{children}</h2>
+            ),
+          }}
           urlTransform={(url) => documentHref(defaultUrlTransform(url))}
         >
           {help}

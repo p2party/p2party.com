@@ -1365,6 +1365,15 @@ describe("/changelog/ lists releases with a live status line on top", () => {
   });
 });
 
+test("published upgrade links land on the matching guide headings", () => {
+  for (const [route, id] of [
+    ["/wallet/help", "upgrading-an-existing-unit"],
+    ["/protocol", "testnet-1-upgrade-at-height-4"],
+    ["/developers", "sign-an-upgraded-testnet-1-payment"],
+  ] as const)
+    expect(site.read(routeFile(route))).toContain(`id="${id}"`);
+});
+
 describe("/token/ says what P2PARTY is and is not", () => {
   const body = text(
     elements(parse(site.read(routeFile("/token"))) as unknown as Element).find(
