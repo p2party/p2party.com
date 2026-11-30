@@ -1595,6 +1595,19 @@
 .rendezvous-trial details {
   margin-top: 1.25rem;
 }
+.discovery-speed {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: fit-content;
+  margin-block: 0.8rem;
+  cursor: pointer;
+}
+.discovery-speed input {
+  accent-color: var(--site-link);
+  inline-size: 1rem;
+  block-size: 1rem;
+}
 .rendezvous-trial summary,
 .rendezvous-trial details a {
   cursor: pointer;

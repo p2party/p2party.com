@@ -17,8 +17,11 @@ export default function BlindRendezvousTrial() {
   const hydrated = useHydrated();
   const active = useRef<AbortController | null>(null);
   const [running, setRunning] = useState(false);
+  const [fast, setFast] = useState(false);
   const [status, setStatus] = useState("");
-  const [result, setResult] = useState<DiscoveryResult | null>(null);
+  const [result, setResult] = useState<
+    (DiscoveryResult & { totalMs?: number }) | null
+  >(null);
   const stop = () => {
     active.current?.abort();
     active.current = null;
@@ -44,6 +47,7 @@ export default function BlindRendezvousTrial() {
     setResult(null);
     setRunning(true);
     setStatus("Loading the cryptography on this device…");
+    let deadline: AbortSignal | undefined;
     try {
       const [{ runBrowserTrial, trialRoomPolicy }, wasm] = await Promise.all([
         import("../../vendor/blind-rendezvous/trial.mjs"),
@@ -56,14 +60,42 @@ export default function BlindRendezvousTrial() {
         );
         return;
       }
-      const outcome = await runBrowserTrial(wasm, controller.signal, (step) => {
+      const started = performance.now();
+      const progress = (step: DiscoveryStep) => {
         if (active.current === controller) setStatus(labels[step]);
-      });
+      };
+      const attempt = (windowMs: bigint, timeoutMs: number) => {
+        deadline = AbortSignal.timeout(timeoutMs);
+        return runBrowserTrial(
+          wasm,
+          AbortSignal.any([controller.signal, deadline]),
+          progress,
+          {
+            deliveryProfile: "experimental-early-read-v1",
+            deliveryWindowMs: windowMs,
+          },
+        );
+      };
+      let outcome: DiscoveryResult & { totalMs?: number };
+      if (fast) {
+        try {
+          outcome = await attempt(115n, 3000);
+        } catch (error) {
+          if (controller.signal.aborted || !deadline?.aborted) throw error;
+          setStatus("Trying a longer interval on this device…");
+          const retry = await attempt(250n, 6000);
+          outcome = { ...retry, totalMs: performance.now() - started };
+        }
+      } else {
+        outcome = await runBrowserTrial(wasm, controller.signal, progress);
+      }
       if (active.current === controller) setResult(outcome);
     } catch {
       if (active.current === controller)
         setStatus(
-          "The peers could not finish discovery. Keep this tab open and try again.",
+          deadline?.aborted
+            ? "The fast trial timed out on this device. Turn off faster discovery to run the standard schedule."
+            : "The peers could not finish discovery. Keep this tab open and try again.",
         );
     } finally {
       if (active.current === controller) {
@@ -83,9 +115,21 @@ export default function BlindRendezvousTrial() {
       </h2>
       <p>
         Can two peers find each other without giving a signaling server their
-        room name? Run two peers and two temporary stores in this tab. In local
-        trials they found each other in about 12 seconds.
+        room name? Try it with two peers and two temporary stores in this tab.
       </p>
+      <label className='discovery-speed'>
+        <input
+          type='checkbox'
+          checked={fast}
+          disabled={running || !hydrated}
+          onChange={(event) => {
+            setFast(event.currentTarget.checked);
+            setResult(null);
+            setStatus("");
+          }}
+        />
+        Try faster discovery on this device
+      </label>
       <button
         type='button'
         className='ex-button'
@@ -110,8 +154,12 @@ export default function BlindRendezvousTrial() {
         {status && <p>{status}</p>}
         {result && (
           <p>
-            Verified in {(result.milliseconds / 1000).toFixed(1)} seconds across{" "}
-            {result.stores} local stores. The peers made{" "}
+            Verified in{" "}
+            {((result.totalMs ?? result.milliseconds) / 1000).toFixed(2)}{" "}
+            seconds across {result.stores} local stores.{" "}
+            {result.totalMs
+              ? "The first attempt timed out. At a 250 ms interval, the successful attempt made "
+              : "The peers made "}
             {result.requests.toLocaleString()} local store requests and
             exchanged{" "}
             {((result.sentBytes + result.receivedBytes) / 1_000_000).toFixed(1)}{" "}
@@ -126,12 +174,14 @@ export default function BlindRendezvousTrial() {
           Each checks signed introductions from the encrypted batches. The trial
           ends when both have verified the same channel and matched the other
           peer’s connection fingerprint. The stores disappear when the trial
-          ends. Shortening the interval between batches speeds up discovery and
-          increases the traffic per second while peers are looking. Meeting
-          someone on another device in a named room still uses signaling v5.
+          ends. The standard trial reads every two seconds. The fast trial reads
+          every 115 ms and took about 0.69 seconds on a test laptop. If that
+          schedule misses its deadline, it retries once at 250 ms. A successful
+          trial handles roughly 37 MB inside the tab. Meeting someone on another
+          device in a named room still uses signaling v5.
         </p>
-        <a href='/protocol/#blind-rendezvous'>
-          Read the design and timing studies
+        <a href='/blog/what-twelve-seconds-of-blind-discovery-costs/'>
+          Read the timing study and two-browser results
         </a>
       </details>
     </section>

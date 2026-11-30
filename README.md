@@ -15,9 +15,9 @@ The [homepage](https://p2party.com/) introduces private rooms, the proposed rela
 
 On phones, the menu beside the logo holds room invitations, people and site navigation. The room name and status share a row with **Connection** and **Leave**. The account menu remains available from the top bar.
 
-**Blind discovery.** The room preview uses the real chat components. In the separate two-store experiment, two peers in one tab verify the same handoff in a median 11.565 s and exchange about 37.05 MB. [Trial on p2party.com](https://p2party.com/session-lab/#blind-rendezvous) · [Claude-assisted research, reviewed corrections and matched profiles](https://p2party.com/blog/what-twelve-seconds-of-blind-discovery-costs/)
+**Blind discovery.** Two fresh peers in one tab verified the same channel in 654–731 ms with the optional 115 ms schedule. The two-browser test with durable stores passed at a one-second window and exchanged encrypted messages by 6.042 seconds. [Try it on your device](https://p2party.com/session-lab/#blind-rendezvous) · [Claude-assisted research and current timings](https://github.com/p2party/p2party-js/blob/b58694bdbe6eb1727870a8aeb021d1f5859d0c6c/examples/browser-rendezvous/fast-handoff.md)
 
-**Signed payments.** Four local validators reached 204.44 wallet-verified payments/s in six 256-payment bursts. The paired reference measured 166.37/s. The public Hazel service has one operator. [Protocol, raw timings and native implementation](https://github.com/p2party/p2party-server/blob/5c2aab68bf6243631afb12096d85c8ff9f092bf4/tools/ordering/component-timings.md#hashing-the-sparse-commitment-with-the-native-provider)
+**Signed payments.** Four local validators verified 496.51 payments/s in 1,024-payment bursts. When 2,048 payments arrived at a scheduled 1,000/s, wallets verified a median 463.38/s. Public Hazel has one operator. [Methods and raw records](https://github.com/p2party/p2party-server/blob/3cb12ba06ba3f57ecccab78a9615ae6e192c99c8/tools/ordering/payment-capacity.md)
 
 **Research-stage software.** The project has not completed an independent
 security audit. The signaling service sees room membership and timing;

@@ -8,10 +8,15 @@ export interface DiscoveryResult {
   receivedBytes: number;
   presenceMs: number;
   identityMs: number;
+  firstPhaseMs: Record<string, number>;
   windowMs: number;
 }
 export function runBrowserTrial(
   wasm: ArrayBuffer,
   signal: AbortSignal,
   progress: (step: DiscoveryStep) => void,
+  options?: {
+    deliveryProfile: "experimental-early-read-v1";
+    deliveryWindowMs: bigint;
+  },
 ): Promise<DiscoveryResult>;

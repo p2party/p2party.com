@@ -1,5 +1,9 @@
 # Web client changelog
 
+## Faster blind introductions and wallet receipts
+
+The Session Lab offers a fast, local two-store introduction. Six trials completed in 654–731 ms and each retained full cover reads. Four-validator payment bursts reached 496.51 wallet-verified payments/s. [Discovery results](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Payment timings](https://github.com/p2party/p2party-server/blob/3cb12ba06ba3f57ecccab78a9615ae6e192c99c8/tools/ordering/payment-capacity.md)
+
 ## Room preview and measured discovery
 
 The original headline now accompanies the room’s actual message bubbles and file card. The demo shows a transfer resume after a dropped connection. The homepage introduces hybrid key exchange, the two-store browser experiment and the Hazel payment network. The experiment uses the measured slot schedule and shows elapsed time and the aggregate bytes handled by its local stores. [Study and earlier research](https://p2party.com/blog/what-twelve-seconds-of-blind-discovery-costs/)

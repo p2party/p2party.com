@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## November 30 · Faster blind introductions and wallet receipts
+
+The Session Lab offers a fast, local two-store introduction. Six trials completed in 654–731 ms and each retained full cover reads. Four-validator payment bursts reached 496.51 wallet-verified payments/s. [Discovery results](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Payment timings](https://github.com/p2party/p2party-server/blob/3cb12ba06ba3f57ecccab78a9615ae6e192c99c8/tools/ordering/payment-capacity.md)
+
 ## November 30 · Room preview and faster discovery
 
 The homepage’s room preview uses the same file card and messages as a real room. It shows how a recipient keeps verified chunks through a dropped connection. Use the links beside it to explore hybrid key exchange, run blind discovery or inspect the Hazel testnet. The browser discovery experiment now reports elapsed time, requests and total bytes. [Run the experiment](/session-lab/#blind-rendezvous) · [Discovery measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Native validator measurements](https://github.com/p2party/p2party-server/blob/5c2aab68bf6243631afb12096d85c8ff9f092bf4/tools/ordering/component-timings.md#hashing-the-sparse-commitment-with-the-native-provider)

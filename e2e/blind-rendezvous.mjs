@@ -27,8 +27,32 @@ try {
   assert.match(outcome, /Both peers verified the same connection/);
   assert.match(outcome, /2 local stores/);
   assert.match(outcome, /[1-9][\d.]* MB\s+inside this tab/);
+  const fast = trial.getByRole("checkbox", {
+    name: "Try faster discovery on this device",
+  });
+  assert.equal(await fast.isChecked(), false);
+  await fast.check();
+  await trial.getByRole("button", { name: "Run blind discovery" }).click();
+  await trial
+    .getByRole("status")
+    .filter({ hasText: /inside this tab|fast trial timed out/ })
+    .waitFor({ timeout: 15000 });
+  const fastOutcome = await trial.getByRole("status").innerText();
+  if (fastOutcome.includes("The fast trial timed out on this device")) {
+    assert.match(fastOutcome, /Turn off faster discovery/);
+    await fast.uncheck();
+    assert.equal(
+      await trial
+        .getByRole("button", { name: "Run blind discovery" })
+        .isEnabled(),
+      true,
+    );
+  } else {
+    assert.match(fastOutcome, /Both peers verified the same connection/);
+    assert.match(fastOutcome, /2 local stores/);
+  }
   assert.deepEqual(external, []);
-  console.log(outcome);
+  console.log(outcome, fastOutcome);
 } finally {
   await browser.close();
 }
