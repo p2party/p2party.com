@@ -2,6 +2,8 @@
 
 ## November 30, 2026
 
+- Update the native ledger client download to 0.2.0-testnet.2. It contains the same executable code as testnet.1 and new examples for a format-2 request, owner-signed upgrade and payment through ethers or viem. [Developer guide](https://p2party.com/developers/#sign-an-upgraded-testnet-1-payment)
+
 - Enable ownership upgrades in the hosted wallet after verifying the live 0.4.0 validator's chain, genesis, activation height and native rules. The three signed receipts at heights 1–3 matched the pre-deployment copies byte for byte. [Testnet 1 explorer](https://p2party.com/explorer/testnet/)
 
 - Ship SDK 0.15.3 in Rooms. Its runtime codecs preserve the peer protocol, and its bundled cryptography matches the preceding release byte for byte. [SDK release](https://github.com/p2party/p2party-js/releases/tag/v0.15.3)
