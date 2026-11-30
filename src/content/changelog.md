@@ -6,7 +6,9 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## November 30 · Faster blind introductions and wallet receipts
 
-The Session Lab offers a fast, local two-store introduction. Six trials completed in 654–731 ms and each retained full cover reads. Four-validator payment bursts reached 496.51 wallet-verified payments/s. [Discovery results](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Payment timings](https://github.com/p2party/p2party-server/blob/3cb12ba06ba3f57ecccab78a9615ae6e192c99c8/tools/ordering/payment-capacity.md)
+Two visitors can now use participant-provided HTTPS stores to exchange encrypted messages. The regular Hazel wallet downloads two bounded receipt batches concurrently, and the one-tab discovery trial starts on the fast schedule. [Open blind chat](/session-lab/#blind-chat) · [Refresh a Hazel wallet](/wallet/).
+
+Six trials completed in 654–731 ms and each retained full cover reads. Four-validator payment bursts reached 496.51 wallet-verified payments/s. [Discovery results](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Payment timings](https://github.com/p2party/p2party-server/blob/3cb12ba06ba3f57ecccab78a9615ae6e192c99c8/tools/ordering/payment-capacity.md)
 
 ## November 30 · Room preview and faster discovery
 

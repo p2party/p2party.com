@@ -1,5 +1,7 @@
 # P2PARTY browser wallet
 
+**Refresh a balance.** The network worker downloads the pinned starting file and checks the public chain identity concurrently. For each page it fetches two groups of up to four receipts in parallel, checks their hashes and applies ownership changes in height order. The signer independently verifies every authorization and acknowledges the page before more history is fetched. In three pairs of a 32-receipt broker fixture with 25 ms added per RPC round trip, median completion went from 263 ms to 159 ms. This measures the public history reader. Signing and finality have separate timings. [Open the Hazel wallet](https://p2party.com/wallet/) · [Catch-up tests](../tests/walletCatchup.test.mjs)
+
 This first-party wallet is served at `/wallet/`. Its archive format, native signature verification, checkpoint replay and browser forms come from the [portable wallet at 073aa16](https://github.com/p2party/p2party-server/tree/073aa16f0051bbb3e542833657e097a4640b17c6/clients/evm/portable-wallet). The original Apache 2.0 license is included here. The site adapts navigation, public-history synchronization and optional balance display. Changes to the upstream cryptographic protocol and fixtures should be reviewed alongside this copy.
 
 `npm run build:wallet` creates the standalone page and integrity-pinned local assets. It also builds `/wallet/restore-wallet.html`, a self-contained downloadable wallet, and its SHA-256 manifest. The web and native builds run this step automatically.

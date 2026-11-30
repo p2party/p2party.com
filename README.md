@@ -15,7 +15,7 @@ The [homepage](https://p2party.com/) introduces private rooms, the proposed rela
 
 On phones, the menu beside the logo holds room invitations, people and site navigation. The room name and status share a row with **Connection** and **Leave**. The account menu remains available from the top bar.
 
-**Blind discovery.** Two fresh peers in one tab verified the same channel in 654–731 ms with the optional 115 ms schedule. The two-browser test with durable stores passed at a one-second window and exchanged encrypted messages by 6.042 seconds. [Try it on your device](https://p2party.com/session-lab/#blind-rendezvous) · [Claude-assisted research and current timings](https://github.com/p2party/p2party-js/blob/b58694bdbe6eb1727870a8aeb021d1f5859d0c6c/examples/browser-rendezvous/fast-handoff.md)
+**Blind discovery.** Two people can chat using their own HTTPS stores. The fast one-tab introduction took 654–731 ms. Two browsers using durable HTTP stores verified messages in 1.115–1.287 s across four clean 200 ms trials. [Chat with a peer](https://p2party.com/session-lab/#blind-chat) · [Try it on your device](https://p2party.com/session-lab/#blind-rendezvous) · [Claude-assisted research and current timings](https://github.com/p2party/p2party-js/blob/fd7b2c08d6d39f45a4656ae2b842d5dae9ab96f3/examples/browser-rendezvous/fast-handoff.md)
 
 **Signed payments.** Four local validators verified 496.51 payments/s in 1,024-payment bursts. When 2,048 payments arrived at a scheduled 1,000/s, wallets verified a median 463.38/s. Public Hazel has one operator. [Methods and raw records](https://github.com/p2party/p2party-server/blob/3cb12ba06ba3f57ecccab78a9615ae6e192c99c8/tools/ordering/payment-capacity.md)
 

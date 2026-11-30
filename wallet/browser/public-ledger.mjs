@@ -275,10 +275,16 @@ export function createReplay(
         invalid();
       busy = true;
       try {
+        let lastYield = performance.now();
         for (const wire of wires) {
           signal?.throwIfAborted();
           last = await applyWire(state, wire, ++height, activationHeight);
-          await new Promise((resolve) => setTimeout(resolve, 0));
+          // Keep the signing screen responsive without paying a clamped
+          // browser timer for every receipt in a short verification burst.
+          if (performance.now() - lastYield >= 8) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            lastYield = performance.now();
+          }
         }
         signal?.throwIfAborted();
       } catch (error) {

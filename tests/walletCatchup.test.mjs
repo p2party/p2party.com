@@ -173,6 +173,29 @@ describe("windowed public wallet history", () => {
       new Set(["demos_getHead", "eth_chainId", "demos_getTransferByHeight"]),
     );
   });
+  test("downloads two bounded batches concurrently and replays them in height order", async () => {
+    const f = fixture(8);
+    const plainFetch = f.fetcher;
+    const slow = Promise.withResolvers();
+    let pending = 0,
+      peak = 0;
+    f.fetcher = async (url, init) => {
+      const calls = JSON.parse(init.body);
+      if (calls.length !== 4 || calls[0].method !== "demos_getTransferByHeight")
+        return plainFetch(url, init);
+      peak = Math.max(peak, ++pending);
+      try {
+        if (calls[0].params[0] === "0x4") await slow.promise;
+        else slow.resolve();
+        return await plainFetch(url, init);
+      } finally {
+        pending--;
+      }
+    };
+    const result = await run(f);
+    expect(peak).toBe(2);
+    expect(result.snapshot.units[0].id).toBe(f.records.get(11).outputId);
+  });
   test("zero-length range acknowledges the checkpoint and confirms the same public tip", async () => {
     const f = fixture(0),
       types = [];

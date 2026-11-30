@@ -20,3 +20,17 @@ export function runBrowserTrial(
     deliveryWindowMs: bigint;
   },
 ): Promise<DiscoveryResult>;
+export interface BrowserPeer {
+  send(bytes: Uint8Array): Promise<void>;
+  receive(timeoutMs: number): Promise<Uint8Array>;
+  stop(): Promise<unknown> | undefined;
+}
+export function connectBrowserPeer(options: {
+  wasm: ArrayBuffer;
+  capability: Uint8Array;
+  origins: readonly [string, string];
+  windowMs: number;
+  rtcConfig: RTCConfiguration;
+  signal: AbortSignal;
+  onProgress: (stage: "identity" | "authenticated") => void;
+}): Promise<BrowserPeer>;

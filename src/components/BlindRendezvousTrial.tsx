@@ -17,7 +17,7 @@ export default function BlindRendezvousTrial() {
   const hydrated = useHydrated();
   const active = useRef<AbortController | null>(null);
   const [running, setRunning] = useState(false);
-  const [fast, setFast] = useState(false);
+  const [fast, setFast] = useState(true);
   const [status, setStatus] = useState("");
   const [result, setResult] = useState<
     (DiscoveryResult & { totalMs?: number }) | null
@@ -94,7 +94,7 @@ export default function BlindRendezvousTrial() {
       if (active.current === controller)
         setStatus(
           deadline?.aborted
-            ? "The fast trial timed out on this device. Turn off faster discovery to run the standard schedule."
+            ? "The fast trial timed out on this device. Choose the two-second reference schedule to try again."
             : "The peers could not finish discovery. Keep this tab open and try again.",
         );
     } finally {
@@ -120,15 +120,15 @@ export default function BlindRendezvousTrial() {
       <label className='discovery-speed'>
         <input
           type='checkbox'
-          checked={fast}
+          checked={!fast}
           disabled={running || !hydrated}
           onChange={(event) => {
-            setFast(event.currentTarget.checked);
+            setFast(!event.currentTarget.checked);
             setResult(null);
             setStatus("");
           }}
         />
-        Try faster discovery on this device
+        Compare with the two-second reference schedule
       </label>
       <button
         type='button'

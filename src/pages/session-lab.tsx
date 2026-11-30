@@ -9,6 +9,7 @@ import {
   type P2PartySession,
 } from "p2party/session";
 
+import BlindPeerChat from "../components/BlindPeerChat";
 import BlindRendezvousTrial from "../components/BlindRendezvousTrial";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 
@@ -211,6 +212,7 @@ const SessionLabPage = () => {
       </header>
       <div className='site-lab'>
         <BlindRendezvousTrial />
+        <BlindPeerChat />
         <section className='site-paper'>
           <h2 className='site-section-title'>Run a handshake</h2>
           <p className='site-reference-note'>

@@ -15,7 +15,7 @@ const Ul = ({ children }: { children: React.ReactNode }) => (
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-11-29'>
+    <LegalDocument title='Privacy Policy' updated='2026-11-30'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -262,6 +262,21 @@ const PrivacyPage = () => {
         <Para>
           The developers page asks registry.npmjs.org for the latest SDK version
           only when you press its check button.
+        </Para>
+
+        <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
+          3.8 Blind chat with participant-provided stores
+        </h3>
+        <Para>
+          In the one-device trial both stores run in your browser. For a chat
+          with another person, both of you review two HTTPS store addresses and
+          choose Connect. Each operator can see your IP address, request times,
+          traffic volume and the encrypted objects you submit. Each operator
+          controls its own retention and logging. The secret in the invitation
+          fragment stays in the browsers. Anyone you share it with can try to
+          join. WebRTC contacts the p2party STUN service to find a direct route
+          and can reveal your IP address to your peer. Chat text stays in the
+          two browsers.
         </Para>
 
         {/* 4 */}

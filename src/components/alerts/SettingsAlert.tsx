@@ -18,7 +18,8 @@ import { Input } from "../input";
 import { Divider } from "../divider";
 import { Fieldset } from "../fieldset";
 
-import { useRoom, DEFAULT_STUN_URLS } from "../../hooks/useRoom";
+import { useRoom } from "../../hooks/useRoom";
+import { DEFAULT_STUN_URLS } from "../../lib/roomConnection";
 import { DEFAULT_SIGNALING_URL } from "../../lib/serverNotice";
 import { coverModeSummary, roomPqModeParameterSet } from "../../protocol/v4";
 import { connectDialogDismissedKey } from "../../protocol/roomUiKeys";

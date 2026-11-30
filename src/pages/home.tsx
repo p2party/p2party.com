@@ -138,11 +138,11 @@ const HomePage = () => {
             <p>Each pair combines X25519 and ML-KEM to establish its keys.</p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
-          <a href='/session-lab/#blind-rendezvous'>
-            <span>Browser experiment</span>
+          <a href='/session-lab/#blind-chat'>
+            <span>Bring your own stores</span>
             <strong>Try blind rendezvous</strong>
             <p>
-              Two peers find each other in encrypted batches across two stores.
+              Invite a peer to chat through two encrypted rendezvous stores.
             </p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>

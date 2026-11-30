@@ -100,12 +100,12 @@
   },
   {
     "id": "blind-rendezvous",
-    "state": "tested-locally",
+    "state": "live",
     "topic": "rooms",
     "title": "Finding each other without the signaling service",
-    "description": "In a local prototype, two browsers met through two separate stores instead of the signaling service. Public rooms do not use it.",
-    "evidence": "/roadmap/#tested-locally",
-    "evidenceLabel": "Rendezvous timing"
+    "description": "Two people can exchange encrypted messages using two participant-provided HTTPS stores. Named rooms use signaling v5.",
+    "evidence": "/session-lab/#blind-chat",
+    "evidenceLabel": "Start a blind chat"
   },
   {
     "id": "ledger-replica",

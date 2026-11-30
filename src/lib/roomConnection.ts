@@ -1,3 +1,4 @@
+export const DEFAULT_STUN_URLS = ["stun:stun.p2party.com:3478"];
 const key = "p2party.room-connection.v1";
 let tabPreference: boolean | undefined;
 export function relayOnly(): boolean {

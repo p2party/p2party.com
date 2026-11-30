@@ -1,3 +1,4 @@
+import { walletHistoryAnchor } from "./registry.mjs";
 import {
   hexBytes,
   publicReceipt as checkReceipt,
@@ -9,8 +10,6 @@ export const endpoint = "https://signaling.p2party.com/rpc";
 const { chainId: chain, genesisHash: genesis } = testnet1Protocol;
 const baseHash =
   "22044ffc5c6d133249b0e2e7c2ae626cbc9f586e8b5d61fb96c9df861b8c1397";
-const lastReceipt =
-  "0x5f50f7ceb77dc372a5a5ea15c934b3a89dd4d56f9f0fe8753a7e7df4a1a3974811712b948d6487fa37c9959246a46120ab4d095d34089929108fa855bef3a59b";
 const hex = (bytes) => hexBytes(bytes).slice(2);
 const quantity = (n) => "0x" + n.toString(16);
 async function readBytes(response, max) {
@@ -79,7 +78,7 @@ async function rpc(calls, signal, fetcher) {
   }
   return requested.map((_, id) => map.get(id));
 }
-async function trustedStart(fetcher, signal) {
+async function pinnedCheckpoint(fetcher, signal) {
   const response = await fetcher(
     new URL("./checkpoint.json", import.meta.url),
     {
@@ -95,20 +94,27 @@ async function trustedStart(fetcher, signal) {
     baseHash
   )
     throw Error("Starting checkpoint checksum mismatch.");
-  const { snapshot, spent } = JSON.parse(new TextDecoder().decode(data));
+  return JSON.parse(new TextDecoder().decode(data));
+}
+async function trustedStart(fetcher, signal) {
+  const [{ snapshot, spent }, [head, network, anchor]] = await Promise.all([
+    pinnedCheckpoint(fetcher, signal),
+    rpc(
+      [
+        ["demos_getHead", []],
+        ["eth_chainId", []],
+        ["demos_getTransferByHeight", [walletHistoryAnchor.height]],
+      ],
+      signal,
+      fetcher,
+    ),
+  ]);
+  if (snapshot.height !== walletHistoryAnchor.height)
+    throw Error("Unexpected checkpoint height.");
   const from = BigInt(snapshot.height);
-  const [head, network, anchor] = await rpc(
-    [
-      ["demos_getHead", []],
-      ["eth_chainId", []],
-      ["demos_getTransferByHeight", [snapshot.height]],
-    ],
-    signal,
-    fetcher,
-  );
   await checkReceipt(anchor, from);
   if (
-    anchor.id !== lastReceipt ||
+    anchor.id !== walletHistoryAnchor.id ||
     network !== "0x50325054" ||
     head?.chainId !== chain ||
     typeof head.height !== "string" ||
@@ -139,15 +145,28 @@ async function completeSnapshot(start, { fetcher, signal, deliverPage }) {
     // than 32 wires while waiting for the signer to verify this page.
     while (receipts.length < 32 && current < target) {
       checkSignal(signal);
+      // Fetch two bounded four-record responses in parallel. Hash each wire
+      // independently and apply its ownership change in canonical height order.
       const heights = [];
-      while (heights.length < 4 && current < target) heights.push(++current);
-      const batch = await rpc(
-        heights.map((h) => ["demos_getTransferByHeight", [quantity(h)]]),
-        signal,
-        fetcher,
+      while (heights.length < 8 && current < target) heights.push(++current);
+      const groups = [heights.slice(0, 4), heights.slice(4)].filter(
+        (group) => group.length,
+      );
+      const batches = await Promise.all(
+        groups.map((group) =>
+          rpc(
+            group.map((h) => ["demos_getTransferByHeight", [quantity(h)]]),
+            signal,
+            fetcher,
+          ),
+        ),
+      );
+      const batch = batches.flat();
+      const checked = await Promise.all(
+        batch.map((receipt, i) => checkReceipt(receipt, heights[i])),
       );
       for (const [i, receipt] of batch.entries()) {
-        const receiptData = await checkReceipt(receipt, heights[i]),
+        const receiptData = checked[i],
           source = utxos.get(receipt.inputId);
         const dest = receiptData.destination;
         if (

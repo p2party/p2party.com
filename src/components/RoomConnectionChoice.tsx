@@ -80,9 +80,9 @@ export function RoomConnectionChoice({
       )}
       <a
         className='mx-3 mb-2 inline-block py-1 text-sm underline underline-offset-2'
-        href='/session-lab/#blind-rendezvous'
+        href='/session-lab/#blind-chat'
       >
-        Try blind discovery on this device
+        Blind chat with a peer using your own stores
       </a>
     </details>
   );

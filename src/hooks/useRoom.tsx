@@ -2,7 +2,7 @@ import { useHydrated } from "./useHydrated";
 import { useMemo, useState, useCallback } from "react";
 import { shallowEqual, useSelector } from "react-redux";
 import { useLocalStorage } from "usehooks-ts";
-import { relayOnly } from "../lib/roomConnection";
+import { relayOnly, DEFAULT_STUN_URLS } from "../lib/roomConnection";
 
 import p2party from "../protocol/sdk";
 import { localNetwork } from "../protocol/localNetwork";
@@ -57,8 +57,6 @@ interface UseRoomOptions {
    */
   subscribeToMessages?: boolean;
 }
-
-export const DEFAULT_STUN_URLS = ["stun:stun.p2party.com:3478"];
 
 export const useRoom = ({
   subscribeToMessages = true,

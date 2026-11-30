@@ -739,7 +739,7 @@ describe("the landing page says what p2party is before anything else", () => {
     expect(links.map((link) => attribute(link, "href"))).toEqual([
       "/protocol/#how-file-transfers-resume",
       "/protocol/#how-browsers-agree-on-keys",
-      "/session-lab/#blind-rendezvous",
+      "/session-lab/#blind-chat",
       "/protocol/#the-public-testnet",
     ]);
     for (const link of links) {
