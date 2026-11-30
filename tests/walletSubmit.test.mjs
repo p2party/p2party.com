@@ -1,5 +1,9 @@
+import {
+  testnet1Protocol,
+  publicSignatureSuites,
+} from "../public/wallet/snapshot/registry.mjs";
 import { expect, test } from "bun:test";
-import { testnet1Upgrade } from "@p2party/ledger-client";
+import { signatureSuites, testnet1Upgrade } from "@p2party/ledger-client";
 import { walletRpc } from "../public/wallet/snapshot/submit.mjs";
 
 test("a status check sends no wallet data and a signed record only reaches a compatible validator", async () => {
@@ -55,4 +59,13 @@ test("the signing-suite lookup sends the same public request for every wallet", 
   expect(await walletRpc({ type: "suite-policy" }, fetcher)).toEqual(params);
   params.genesisHash = "0x00";
   await expect(walletRpc({ type: "suite-policy" }, fetcher)).rejects.toThrow();
+});
+
+test("standalone wallet workers use the installed network identity and suite widths", () => {
+  expect(testnet1Protocol).toEqual(testnet1Upgrade);
+  for (const [id, key, signature] of publicSignatureSuites)
+    expect(signatureSuites.find((suite) => suite.id === id)).toMatchObject({
+      key,
+      signature,
+    });
 });

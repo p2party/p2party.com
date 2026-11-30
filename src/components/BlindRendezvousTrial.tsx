@@ -1,3 +1,4 @@
+import { useHydrated } from "../hooks/useHydrated";
 import { useEffect, useRef, useState } from "react";
 import type {
   DiscoveryResult,
@@ -13,6 +14,7 @@ const labels: Record<DiscoveryStep, string> = {
 };
 
 export default function BlindRendezvousTrial() {
+  const hydrated = useHydrated();
   const active = useRef<AbortController | null>(null);
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState("");
@@ -22,9 +24,16 @@ export default function BlindRendezvousTrial() {
     active.current = null;
   };
   useEffect(() => {
-    window.addEventListener("pagehide", stop);
+    const leave = () => {
+      if (active.current) {
+        stop();
+        setRunning(false);
+        setStatus("Experiment stopped.");
+      }
+    };
+    window.addEventListener("pagehide", leave);
     return () => {
-      window.removeEventListener("pagehide", stop);
+      window.removeEventListener("pagehide", leave);
       stop();
     };
   }, []);
@@ -80,6 +89,7 @@ export default function BlindRendezvousTrial() {
       <button
         type='button'
         className='ex-button'
+        disabled={!hydrated}
         onClick={
           running
             ? () => {

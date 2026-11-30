@@ -1,11 +1,5 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useHydrated } from "./useHydrated";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router";
 
 import p2party from "../protocol/sdk";
@@ -21,12 +15,6 @@ const RoomInviteContext = createContext<RoomInviteResolution | undefined>(
   undefined,
 );
 
-// "Has this tree been hydrated yet?" as an external store. It never changes
-// after the first client render, so there is nothing to subscribe to.
-const subscribeNever = () => () => undefined;
-const getHydrated = () => true;
-const getHydratedOnServer = () => false;
-
 const PENDING: RoomInviteResolution = { kind: "pending" };
 
 export const RoomInviteProvider = ({ children }: PropsWithChildren) => {
@@ -38,11 +26,7 @@ export const RoomInviteProvider = ({ children }: PropsWithChildren) => {
   // made the server's markup disagree with the first render of every real
   // invite link. Server and first client render both say "pending", then the
   // store flips and the real answer arrives on the very next render.
-  const hydrated = useSyncExternalStore(
-    subscribeNever,
-    getHydrated,
-    getHydratedOnServer,
-  );
+  const hydrated = useHydrated();
   const immediate = useMemo(
     () =>
       hydrated

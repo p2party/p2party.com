@@ -15,3 +15,5 @@ An existing wallet backup works through Hazel’s height-4 activation. When a ho
 The backup uses Web Crypto AES-GCM. ML-DSA uses Web Crypto when supported. Other supported signing operations use libdemos and OpenSSL compiled to WebAssembly in the offline download. [Corresponding source and build instructions](https://github.com/p2party/p2party-server/tree/master/clients/evm/native)
 
 The signing algorithm menu can read Hazel’s current receive and spend suites using an empty-parameter public RPC call. It shows the height it checked. Hosted and offline signing both enforce the wallet release policy. Restoring a backup still recognizes historical keys. [Suite retirement and migration](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
+
+The wallet build generates the public worker’s network pins and key and signature widths from the installed ledger client. The worker independently parses and verifies public receipts. Both code paths consume the same suite IDs and field sizes.

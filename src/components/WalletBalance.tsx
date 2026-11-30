@@ -1,20 +1,15 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useHydrated } from "../hooks/useHydrated";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { lookupTestnetBalance, publicReadHandle } from "../lib/ledgerExplorer";
 
 // Derived from the first public Hazel genesis receive descriptor.
 const genesisExample = "0x5ea5736cc5cd0e175c415c4dd31f67f71b34e872";
 
-const noEvents = () => () => {};
-
 export function WalletBalance() {
   const { hash } = useLocation();
   // The static host cannot see a URL fragment. Apply it after hydration.
-  const hydrated = useSyncExternalStore(
-    noEvents,
-    () => true,
-    () => false,
-  );
+  const hydrated = useHydrated();
   const initial =
     hydrated && hash.startsWith("#watch=")
       ? (publicReadHandle(hash.slice(7)) ?? "")

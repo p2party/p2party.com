@@ -1,4 +1,5 @@
-import { useMemo, useState, useCallback, useSyncExternalStore } from "react";
+import { useHydrated } from "./useHydrated";
+import { useMemo, useState, useCallback } from "react";
 import { shallowEqual, useSelector } from "react-redux";
 import { useLocalStorage } from "usehooks-ts";
 import { relayOnly } from "../lib/roomConnection";
@@ -58,9 +59,6 @@ interface UseRoomOptions {
 }
 
 export const DEFAULT_STUN_URLS = ["stun:stun.p2party.com:3478"];
-const subscribeNever = () => () => undefined;
-const clientSnapshot = () => true;
-const serverSnapshot = () => false;
 
 export const useRoom = ({
   subscribeToMessages = true,
@@ -82,11 +80,7 @@ export const useRoom = ({
   // default labels on the first hydration render, then reveal the already-read
   // saved values. The room invitation uses the same hydration boundary, so an
   // initial automatic join cannot race ahead with the default server URL.
-  const hydrated = useSyncExternalStore(
-    subscribeNever,
-    clientSnapshot,
-    serverSnapshot,
-  );
+  const hydrated = useHydrated();
   const signalingServerUrl = hydrated
     ? storedSignalingServerUrl
     : DEFAULT_SIGNALING_URL;

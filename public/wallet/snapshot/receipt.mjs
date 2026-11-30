@@ -1,24 +1,15 @@
 // Public receipt metadata for the explorer and the download worker. The wallet
 // separately verifies ownership, signatures, and the complete unspent set.
-const chain =
-  "0x09a0ffa8e6af6aeb11d26671c6c76648965d60509cc3b7a1a4b454b6ec73c760";
-const genesis =
-  "0x6bd2366c1034c93827cb1a79118f3cd18d403a35865e4baed5f2d3b3f6adab21";
-export const testnet1Protocol = Object.freeze({
-  chainId: chain,
-  genesisHash: genesis,
-  activationHeight: "0x4",
-  directSpendHeight: "0x4",
-  rulesDigest:
-    "0x8da203c0ec75da7f6279683f2449abe69affd8b4634855ec217d0a12989fef66fe8e38fac7930fd1942a49c3e95479ba41661da2962fb9a49b6802e80a322b1d",
-});
-const widths = [null, [1952, 3309], [48, 16224]];
+import { testnet1Protocol, publicSignatureSuites } from "./registry.mjs";
+export { testnet1Protocol };
+const { chainId: chain, genesisHash: genesis } = testnet1Protocol;
+const widths = new Map(
+  publicSignatureSuites.map(([id, key, signature]) => [id, [key, signature]]),
+);
 const lengths = new Set(
-  widths
-    .slice(1)
-    .flatMap(([key, sig]) =>
-      [244, 212, 259].map((fixed) => 2 + 2 * (fixed + key + sig)),
-    ),
+  publicSignatureSuites.flatMap(([, key, signature]) =>
+    [244, 212, 259].map((fixed) => 2 + 2 * (fixed + key + signature)),
+  ),
 );
 const byteHex = Array.from({ length: 256 }, (_, i) =>
   i.toString(16).padStart(2, "0"),
@@ -72,7 +63,7 @@ export async function publicReceipt(r, height) {
     claim = !legacy && w[1] === 67;
   const inputAt = legacy ? 34 : claim ? 75 : 56,
     suite = w[legacy ? 114 : inputAt + 64],
-    widthsForSuite = widths[suite];
+    widthsForSuite = widths.get(suite);
   if (!widthsForSuite) fail();
   const [key, sig] = widthsForSuite,
     chainAt = legacy ? 2 : claim ? 3 : 4;
@@ -134,7 +125,7 @@ export async function publicReceipt(r, height) {
     }
     if (weight !== 1n) fail();
   }
-  if (!widths[suiteOut] || (expiry !== 0n && height > expiry)) fail();
+  if (!widths.has(suiteOut) || (expiry !== 0n && height > expiry)) fail();
   const id = await hash(
     legacy
       ? "move/id"

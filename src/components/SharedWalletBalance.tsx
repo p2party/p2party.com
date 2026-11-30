@@ -1,3 +1,4 @@
+import { useHydrated } from "../hooks/useHydrated";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "./link";
@@ -49,6 +50,7 @@ export function AccountMenu({
   inRoom?: boolean;
   current?: boolean;
 }) {
+  const hydrated = useHydrated();
   const balance = useSharedWalletBalance();
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
@@ -111,6 +113,7 @@ export function AccountMenu({
   return (
     <div className='account-nav'>
       <button
+        disabled={!hydrated}
         ref={buttonRef}
         type='button'
         className='account-button'

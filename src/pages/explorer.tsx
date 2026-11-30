@@ -1,5 +1,6 @@
+import { useHydrated } from "../hooks/useHydrated";
 import { LOGO } from "../lib/logo";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Link } from "../components/link";
 import networks from "../content/explorer.json";
@@ -18,7 +19,6 @@ type Pending<T> =
   | { state: "loading" }
   | { state: "loaded"; data: T }
   | { state: "error"; message: string };
-const noopSubscribe = () => () => {};
 const format = (n: bigint | number) => n.toLocaleString("en-US");
 const short = (id: string) => `${id.slice(0, 10)}…${id.slice(-8)}`;
 const receiptPath = (query: string) =>
@@ -380,11 +380,7 @@ function Overview({ from, retry }: { from: string; retry: () => void }) {
 
 function Testnet() {
   const [search] = useSearchParams();
-  const hydrated = useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false,
-  );
+  const hydrated = useHydrated();
   const query = hydrated ? (search.get("receipt") ?? "").trim() : "";
   const from = hydrated ? (search.get("from") ?? "") : "";
   const [revision, setRevision] = useState(0);
