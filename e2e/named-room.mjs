@@ -11,6 +11,10 @@ const browser = await chromium.launch({
   args: ["--disable-features=WebRtcHideLocalIpsWithMdns"],
 });
 try {
+  const stages = {};
+  function finishStage(name, start) {
+    stages[name] = Math.round((performance.now() - start) * 10) / 10;
+  }
   async function profile(mobile) {
     const context = await browser.newContext({
       viewport: mobile
@@ -33,11 +37,16 @@ try {
   }
   const a = await profile(false),
     b = await profile(true);
+  const navigate = performance.now();
   await a.goto(app + "/");
+  assert.equal(await a.locator(".room-entry form").count(), 1);
+  finishStage("homeReady", navigate);
   await a.getByRole("button", { name: "Create a room", exact: true }).click();
   await a.getByLabel("Two-word room name").waitFor();
+  const create = performance.now();
   await a.getByRole("button", { name: "Create room", exact: true }).click();
   await a.locator("[data-room-invite-pin]").waitFor({ timeout: 30000 });
+  finishStage("createToInvite", create);
   const name = await a.locator("[data-room-invite-name]").innerText();
   const pin = await a.locator("[data-room-invite-pin]").innerText();
   assert.equal(name.split(" ").length, 2);
@@ -53,10 +62,12 @@ try {
     nameUrl.hash,
     "#name=" + encodeURIComponent(name.replace(" ", "-")),
   );
+  const openInvite = performance.now();
   await b.goto(app + nameUrl.pathname + nameUrl.hash);
   await expect(b.getByLabel("Two-word room name")).toHaveValue(name, {
     timeout: 30000,
   });
+  finishStage("openNameLink", openInvite);
   assert.equal(
     await b.getByLabel("Four-word PIN", { exact: true }).inputValue(),
     "",
@@ -78,10 +89,12 @@ try {
     window.roomTicks = 0;
     window.roomTimer = setInterval(() => window.roomTicks++, 15);
   });
+  const derive = performance.now();
   await enter.click();
   await b
     .getByRole("button", { name: "Connect", exact: true })
     .waitFor({ timeout: 30000 });
+  finishStage("submitPinToConnectButton", derive);
   assert(
     await b.evaluate(() => {
       clearInterval(window.roomTimer);
@@ -89,6 +102,7 @@ try {
     }),
   );
   assert.equal(await b.locator("#join-room-pin").count(), 0);
+  const connect = performance.now();
   await b.getByRole("button", { name: "Connect", exact: true }).click();
   async function connected(page) {
     await page.waitForFunction(
@@ -106,17 +120,20 @@ try {
       { timeout: 60000 },
     );
   }
-  async function message(from, to, body) {
+  async function message(from, to, body, stage) {
     const input = from.locator("textarea");
     await input.fill(body);
+    const sent = performance.now();
     await input.press("Enter");
     await to
       .getByText(body, { exact: true })
       .first()
       .waitFor({ timeout: 30000 });
+    finishStage(stage, sent);
   }
   await Promise.all([connected(a), connected(b)]);
-  await message(a, b, "Named room delivery check.");
+  finishStage("connectToBothAuthenticated", connect);
+  await message(a, b, "Named room delivery check.", "firstMessageVisible");
   for (const page of [a, b]) {
     assert.match(page.url(), /\/r\/#local\.[A-Za-z0-9_-]{22}$/u);
     assert(
@@ -127,6 +144,7 @@ try {
           location.href,
           history.state,
           performance.getEntriesByType("resource").map((e) => e.name),
+          performance.getEntriesByType("navigation").map((e) => e.name),
         ]);
         return (
           !saved.includes(secret) &&
@@ -136,9 +154,11 @@ try {
       "PIN words entered persistent page storage or a URL",
     );
   }
+  const reload = performance.now();
   await b.reload();
   const restore = b.getByLabel(/Four-word PIN for/);
   await restore.waitFor({ timeout: 30000 });
+  finishStage("reloadToPinPrompt", reload);
   let wrong = pin.split(" ");
   wrong[0] = wrong[0] === "able" ? "about" : "able";
   await restore.fill(wrong.join(" "));
@@ -148,9 +168,13 @@ try {
     .filter({ hasText: "do not match this saved room" })
     .waitFor();
   await restore.fill(pin + " " + check);
+  const rejoin = performance.now();
   await b.getByRole("button", { name: "Connect", exact: true }).click();
   await Promise.all([connected(a), connected(b)]);
-  await message(b, a, "Named room reconnected.");
+  finishStage("restoreToBothAuthenticated", rejoin);
+  await message(b, a, "Named room reconnected.", "replyVisible");
+  if (process.env.P2PARTY_ROOM_PROFILE === "1")
+    console.log(JSON.stringify({ stagesMs: stages }));
   console.log(
     "Two fresh browsers joined by name and four words, exchanged encrypted messages, rejected transcription errors and rejoined after reload.",
   );

@@ -1,6 +1,6 @@
 # p2party.com
 
-The homepage and Rooms accept saved names, private invitation links and standard 24-word room invitations. Visitors can choose automatic WebRTC routing or a TURN-only connection on their device. The protocol page publishes measured stake-backed payout and receipt performance. [Rooms](https://p2party.com/rooms/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
+Create and join a room on the homepage or Rooms page with a two-word name and four generated PIN words. Visitors can choose automatic WebRTC routing or a TURN-only connection on their device. The protocol page publishes measured stake-backed payout and receipt performance. [Rooms](https://p2party.com/rooms/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
 
 A browser client for encrypted peer-to-peer messaging and file sharing.
 Open a room, share its invitation, and communicate over a WebRTC mesh.
@@ -9,9 +9,9 @@ and iOS. Licensed under [AGPL-3.0-only](LICENSE.md).
 
 The [homepage](https://p2party.com/) introduces private rooms, the proposed relay economy and community voting infrastructure. The [protocol guide](https://p2party.com/protocol/) illustrates the commitment tree, reversible delegation and the difference between a pending offline signature and a payment prepared for a particular shop. Each visible illustration advances every 1.8 seconds and offers pause, manual stepping and a reduced-motion mode. The [field note](https://p2party.com/blog/paying-with-both-wallets-offline/) records the local four-validator experiment, timing results and primary research.
 
-**Room names and connection choices.** Every new room has a two-word name and four browser-generated PIN words. Guests enter both on any device. The link and QR code prefill only the name. Previously issued capability links and their 24-word encodings still open older rooms. Open **Connection** for a persistent relay preference. Select **Relay this message** beside the composer to send a text, file selection or voice note through TURN once. The SDK pins the recipients and the route. Both the setting and the usual connection return after delivery. [Room protocol](https://p2party.com/protocol/)
+**Room names and connection choices.** Every new room has a two-word name and four browser-generated PIN words. Guests enter both on any device. The link and QR code prefill only the name. Open **Connection** for a persistent relay preference. Select **Relay this message** beside the composer to send a text, file selection or voice note through TURN once. The SDK pins the recipients and the route. Both the setting and the usual connection return after delivery. [Room protocol](https://p2party.com/protocol/)
 
-**Signed payments.** In six alternating pairs of bursts, four validators on one machine improved from 30.83 to 65.25 wallet-verified payments/s. At 256 payments the rate dropped to 49.96/s. The public Hazel testnet has one validator. [Results and literature](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
+**Signed payments.** Four local validators reached 185.23 wallet-verified payments/s at 256 payments, with a 1.007 s p95 receipt. Retrieving and checking one recipient’s unit in a 1,024-recipient payout fell from a median 891.80 ms to 6.36 ms. Public Hazel runs one validator. [Protocol, per-component timings and literature](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
 
 **Research-stage software.** The project has not completed an independent
 security audit. The signaling service sees room membership and timing;
@@ -20,7 +20,7 @@ Read the [security policy](SECURITY.md) before relying on it for sensitive use.
 
 The protocol guide records a funded development ledger paying 1,024 recipient keys in one signed transaction. It includes local validator and replay timings and explains the public Hazel supply limit. [Payouts and measurements](https://p2party.com/protocol/#paying-a-thousand-recipients)
 
-The web client uses SDK **0.16.0** and signaling server **0.7.1** on protocol **5**. Hazel switches its payment rules at height 4 while preserving the old genesis, balances and signed receipts. A wallet can spend an existing unit and pay an older request in one transaction. [Wallet and network rules](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
+The web client uses SDK **0.17.0** and signaling server **0.7.1** on protocol **5**. Hazel switches its payment rules at height 4 while preserving the old genesis, balances and signed receipts. A wallet can spend an existing unit and pay an older request in one transaction. [Wallet and network rules](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
 
 The wallet derives both generations of commitments from the existing backup, verifies public receipts locally and checks the node’s pinned rules before submitting a payment. The explorer reads all supported formats. [Protocol references and wallet walkthrough](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#how-an-offline-wallet-crosses-an-upgrade) · [Measured costs](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 

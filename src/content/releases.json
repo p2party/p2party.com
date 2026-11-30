@@ -1,12 +1,12 @@
 {
   "sdk": {
-    "version": "0.16.0",
+    "version": "0.17.0",
     "date": "2026-11-30",
     "messageProtocol": 4,
-    "release": "https://github.com/p2party/p2party-js/releases/tag/v0.16.0",
-    "tarball": "https://github.com/p2party/p2party-js/releases/download/v0.16.0/p2party-0.16.0.tgz",
-    "cdn": "https://cdn.p2party.com/@0.16.0/p2party.min.js",
-    "integrity": "sha384-JTXfNN1k51aM7dViyXSrNqeHvCldle2Y7N4IpnRoSzBZr1kXXoeU4nNfFpI/YRwa"
+    "release": "https://github.com/p2party/p2party-js/releases/tag/v0.17.0",
+    "tarball": "https://github.com/p2party/p2party-js/releases/download/v0.17.0/p2party-0.17.0.tgz",
+    "cdn": "https://cdn.p2party.com/@0.17.0/p2party.min.js",
+    "integrity": "sha384-difIQuoY5//Ta3XuC0Mwdt14XTkllqUX/mgOXkKUg8Evu2qmT8p9StqspzqN+lEL"
   },
   "signaling": {
     "protocol": 5,
@@ -14,7 +14,7 @@
   },
   "compatibility": [
     {
-      "sdk": ["0.15.0", "0.16.0"],
+      "sdk": ["0.15.0", "0.17.0"],
       "messageProtocol": 4,
       "signalingProtocol": 5,
       "server": ["0.2.0", "0.7.1"]

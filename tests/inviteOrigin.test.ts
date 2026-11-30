@@ -23,7 +23,9 @@ const { PUBLIC_ORIGIN, resolveInviteOrigin } =
 const { immediateRoomPolicy } = await import("../src/protocol/v4");
 
 const roomUrl = p2party.normalizeRoomCapability(
-  p2party.encodeRoomCapabilityBase64Url(p2party.generateRoomCapability()),
+  p2party.encodeRoomCapabilityBase64Url(
+    crypto.getRandomValues(new Uint8Array(32)),
+  ),
 );
 
 /** Run `body` as if the page were served from `origin`. */

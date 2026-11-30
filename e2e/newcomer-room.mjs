@@ -4,19 +4,11 @@
 //   APP_URL=http://127.0.0.1:5840 SIGNALING_URL=ws://127.0.0.1:5841/ws \
 //     node e2e/newcomer-room.mjs
 //
-// A makes a room (one dialog, no second "join?"), copies the invitation from
-// the room's panel, B joins from it; a text and a file go each way; A reloads
-// and carries on; A leaves for the rooms list through the site's navigation,
-// comes back with Back, goes Forward and Back again; a bookmark of A's address
-// reopens the room; A's address in B's browser names nothing there.
-//
-// Where the invitation may be after joining is asserted exactly. Neither page
-// keeps it in the address, the history state or the title, and the creator's
-// navigation entry never saw it. The joiner's navigation entry still holds it:
-// a document's navigation entry keeps the URL it was loaded from, whatever
-// history.replaceState does later. That is asserted too, so a change in either
-// direction is noticed; tests/prerenderedSite.test.ts makes sure no shipped
-// code reads timing entry names or sends beacons.
+// A and B open a direct invitation. After exchanging a message and file they
+// reload, follow the rooms list and return to the room from a local bookmark.
+// A document's original navigation timing entry retains a directly opened
+// invitation URL. Both browsers remove its capability from the address,
+// history state and title. Named-room creation is covered in named-room.mjs.
 //
 // Every host but loopback resolves to nothing and every other request is
 // aborted, so no profile can reach a production service. INVITE_ORIGIN is
@@ -195,18 +187,11 @@ const browser = await chromium.launch({
 const A = await profile(browser, "A", { width: 1280, height: 800 });
 const B = await profile(browser, "B", { width: 390, height: 844 });
 try {
-  // Open a previously issued link via the compatibility reader. The named
-  // creation flow has separate two-browser coverage in named-room.mjs.
-  await A.page.goto(app, { waitUntil: "networkidle" });
-  await A.page
-    .getByText("Open a saved room or older invitation", { exact: true })
-    .click();
-  const oldLink =
-    inviteOrigin + "/r/#v1." + randomBytes(32).toString("base64url");
-  await A.page.getByLabel("Saved name or older invitation").fill(oldLink);
-  await A.page
-    .getByRole("button", { name: "Open invitation", exact: true })
-    .click();
+  // Start from a direct invitation for the routing, storage and history checks.
+  // named-room.mjs covers the creator and guest entry forms.
+  await A.page.goto(app + "/r/#v1." + randomBytes(32).toString("base64url"), {
+    waitUntil: "networkidle",
+  });
   await A.page.getByRole("button", { name: "Connect", exact: true }).click();
   await until(A.page, bodyHas, "Your room is ready", "existing room is ready");
   await A.page
@@ -241,24 +226,9 @@ try {
   check("the copied link carries the invitation", fragment.startsWith("v1."));
 
   // 3. B joins from it.
-  if (relayCheck) {
-    await A.page.getByRole("button", { name: "Show 24 invite words" }).click();
-    const words = await A.page.locator(".invite-phrase").innerText();
-    assert.equal(words.trim().split(/\s+/u).length, 24);
-    await B.page.goto(app, { waitUntil: "networkidle" });
-    await B.page
-      .getByText("Open a saved room or older invitation", { exact: true })
-      .click();
-    const form = B.page.locator(".room-entry details form");
-    await form.getByRole("textbox").fill(words);
-    await form
-      .getByRole("button", { name: "Open invitation", exact: true })
-      .click();
-  } else {
-    await B.page.goto(app + copied.slice(new URL(copied).origin.length), {
-      waitUntil: "networkidle",
-    });
-  }
+  await B.page.goto(app + copied.slice(new URL(copied).origin.length), {
+    waitUntil: "networkidle",
+  });
   if (process.env.ROOM_START_RELAY_PEER === "1") {
     const preferred = B.page.getByRole("dialog").locator(".room-connection");
     await preferred.locator("summary").click();
@@ -331,19 +301,14 @@ try {
         seen,
       );
   }
-  check(
-    "A's navigation entry never held the invitation",
-    !report.exposureA.hex.navigationEntry &&
-      !report.exposureA.link.navigationEntry,
-    report.exposureA,
-  );
-  check(
-    relayCheck
-      ? "pasted words leave no invite in navigation history"
-      : "an opened invite remains only in the original navigation entry",
-    report.exposureB.link.navigationEntry === !relayCheck,
-    report.exposureB,
-  );
+  for (const profile of [A, B]) {
+    const seen = report[`exposure${profile.tag}`];
+    check(
+      `${profile.tag}'s directly opened invitation remains in its original navigation entry`,
+      seen.link.navigationEntry && !seen.hex.navigationEntry,
+      seen,
+    );
+  }
 
   // 5. A text and a file each way.
   await sendText(A, "hello from A");
@@ -489,18 +454,6 @@ try {
     "the rooms list shows the last message, not a placeholder",
     !(await A.page.locator("main li").innerText()).includes("No message "),
   );
-  if (relayCheck) {
-    await A.page
-      .getByText("Open a saved room or older invitation", { exact: true })
-      .click();
-    const form = A.page.locator(".room-entry details form");
-    await form.getByRole("textbox").fill("friday book club");
-    await form
-      .getByRole("button", { name: "Open invitation", exact: true })
-      .click();
-    await A.page.waitForURL(address);
-    await A.page.goBack();
-  }
   await A.page.goBack();
   await A.page.waitForURL(address);
   await until(A.page, authenticated, capability, "the room after Back");

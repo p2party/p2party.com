@@ -57,7 +57,7 @@ const { inviteProblemWords } = await import("../src/lib/inviteProblems");
 const { immediateRoomPolicy } = await import("../src/protocol/v4");
 
 const newRoom = () => {
-  const capability = p2party.generateRoomCapability();
+  const capability = crypto.getRandomValues(new Uint8Array(32));
   const compact = p2party.encodeRoomCapabilityBase64Url(capability);
   const roomUrl = p2party.normalizeRoomCapability(compact);
   return { roomUrl, compact };
