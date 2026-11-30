@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { HostedIntroduction } from "./HostedIntroduction";
+import { activateHosted, hostedStores, pilot } from "../lib/hostedBlindChat";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { useHydrated } from "../hooks/useHydrated";
 import type { BrowserPeer } from "../../vendor/blind-rendezvous/trial.mjs";
 import {
   blindStoreOrigins,
@@ -20,6 +29,7 @@ import { loadSessionWasmBinary } from "../protocol/wasm";
 const lifetimeMs = 60_000;
 
 export default function BlindPeerChat() {
+  const hydrated = useHydrated();
   const [invite, setInvite] = useState<BlindChatInvite | null>(null);
   const [guest, setGuest] = useState(false);
   const [status, setStatus] = useState("");
@@ -37,6 +47,22 @@ export default function BlindPeerChat() {
   const [expires, setExpires] = useState(0);
   const peer = useRef<BrowserPeer | null>(null);
   const inviteRef = useRef<BlindChatInvite | null>(null);
+  const ownPass = useRef("");
+  const hostedReady = useCallback((host: string, guestPass: string) => {
+    const next = {
+      ...makeBlindInvite(
+        ...hostedStores,
+        pilot.windowMs,
+        crypto.getRandomValues(new Uint8Array(32)),
+      ),
+      guestPass,
+    };
+    ownPass.current = host;
+    inviteRef.current = next;
+    setGuest(false);
+    setInvite(next);
+    setStatus("");
+  }, []);
   function closeSession() {
     active.current?.abort();
     active.current = null;
@@ -46,6 +72,7 @@ export default function BlindPeerChat() {
   function forget() {
     inviteRef.current?.secret.fill(0);
     inviteRef.current = null;
+    ownPass.current = "";
     setInvite(null);
     setGuest(false);
     setMessages([]);
@@ -186,7 +213,23 @@ export default function BlindPeerChat() {
         throw Error(
           "This release has retired an algorithm required by blind chat.",
         );
+      const admission = invite.guestPass
+        ? await activateHosted(
+            ownPass.current || invite.guestPass,
+            controller.signal,
+          )
+        : undefined;
+      if (admission) {
+        endTime.current = admission.endsAt;
+        setExpires(admission.endsAt);
+        clearTimeout(timeout);
+        timeout = window.setTimeout(
+          expire,
+          Math.max(0, admission.endsAt - Date.now()),
+        );
+      }
       const session = await sdk.connectBrowserPeer({
+        storeTickets: admission?.tickets,
         wasm,
         capability: invite.secret.slice(),
         origins: invite.origins,
@@ -231,7 +274,9 @@ export default function BlindPeerChat() {
       setStatus(
         message.includes("cannot verify the live connection certificate")
           ? "This browser cannot check the live certificate. Open your invitation in Chromium."
-          : message.includes("retired")
+          : message.includes("introduction pass") ||
+              message.includes("invitation's time") ||
+              message.includes("retired")
             ? message
             : !peer.current
               ? "Could not connect. Open the same invitation on both devices and check that the stores are online."
@@ -278,71 +323,78 @@ export default function BlindPeerChat() {
         {phase === "connected"
           ? "Conversation"
           : !invite
-            ? "Invite someone"
+            ? "Invite one person"
             : guest
               ? "Join the conversation"
               : "Your private invitation"}
       </h2>
       {!invite ? (
         <>
-          <p>
-            Enter the HTTPS addresses from two participating store operators.
-            Your guest only needs the private link.
-          </p>
-          <form onSubmit={create} className='blind-store-form'>
-            <label>
-              First store
-              <input
-                type='url'
-                autoComplete='off'
-                spellCheck={false}
-                disabled={phase === "checking"}
-                name='a'
-                placeholder='https://…'
-                required
-                maxLength={400}
-              />
-            </label>
-            <label>
-              Second store
-              <input
-                type='url'
-                autoComplete='off'
-                spellCheck={false}
-                disabled={phase === "checking"}
-                name='b'
-                placeholder='https://…'
-                required
-                maxLength={400}
-              />
-            </label>
-            <button
-              type='submit'
-              className='ex-button'
-              disabled={phase === "checking"}
-            >
-              {phase === "checking"
-                ? "Checking stores…"
-                : "Create private invitation"}
-            </button>
-          </form>
+          <HostedIntroduction onReady={hostedReady} />
+          <details className='blind-custom'>
+            <summary>Use your own stores</summary>
+            <p>
+              Enter two participating operators’ HTTPS addresses. Your guest
+              only needs the link.
+            </p>
+            <form onSubmit={create} className='blind-store-form'>
+              <label>
+                First store
+                <input
+                  type='url'
+                  autoComplete='off'
+                  spellCheck={false}
+                  disabled={!hydrated || phase === "checking"}
+                  name='a'
+                  placeholder='https://…'
+                  required
+                  maxLength={400}
+                />
+              </label>
+              <label>
+                Second store
+                <input
+                  type='url'
+                  autoComplete='off'
+                  spellCheck={false}
+                  disabled={!hydrated || phase === "checking"}
+                  name='b'
+                  placeholder='https://…'
+                  required
+                  maxLength={400}
+                />
+              </label>
+              <button
+                type='submit'
+                className='ex-button'
+                disabled={!hydrated || phase === "checking"}
+              >
+                {phase === "checking"
+                  ? "Checking stores…"
+                  : "Create with these stores"}
+              </button>
+            </form>
+          </details>
+          <noscript>
+            Enable JavaScript to create or open a blind-chat invitation.
+          </noscript>
           <p className='blind-privacy-note'>
-            Creating the link checks both addresses. Each operator can see your
-            IP.
+            Share the invitation privately. Anyone who has it can try to join.
           </p>
           <div className='blind-alternatives'>
             <a className='blind-secondary' href={BLIND_DEMO_PATH}>
               Try the demo on this device <span aria-hidden='true'>→</span>
             </a>
             <details>
-              <summary>Where do I get stores?</summary>
+              <summary>Which devices run the stores?</summary>
               <p>
-                Ask two operators you trust for their store addresses. p2party
-                currently uses participant-provided stores. Both operators must
-                run a compatible version. You can also run a store yourself.
+                The default pair runs on p2party’s Hazel validator host. Each
+                store has its own identity and database. Your phone or laptop
+                joins as a chat client. For group chat,{" "}
+                <a href='/rooms/'>use a named room</a>.
               </p>
               <a href='https://github.com/p2party/p2party-js/blob/aaa74c2138b2a477d894335577c251947f485051/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'>
-                Store setup for operators
+                Set up a store on your server
               </a>
             </details>
           </div>
@@ -394,7 +446,10 @@ export default function BlindPeerChat() {
                 <p>
                   Connecting uses about{" "}
                   <strong>{blindChatMBPerMinute(invite)} MB per minute</strong>.
-                  Keep this tab open. You can extend the first minute.
+                  Keep this tab open.{" "}
+                  {invite.guestPass
+                    ? "Connect within three minutes of creating the invitation. Each person has one minute from connecting."
+                    : "You can extend the first minute."}
                 </p>
                 <p>
                   Your peer, the two stores and the STUN service that finds a
@@ -443,16 +498,18 @@ export default function BlindPeerChat() {
           {phase === "connected" && (
             <p>
               Ends at {new Date(expires).toLocaleTimeString()}.{" "}
-              <button
-                type='button'
-                className='ex-text-button'
-                onClick={() => {
-                  endTime.current += lifetimeMs;
-                  setExpires(endTime.current);
-                }}
-              >
-                Add one minute
-              </button>
+              {!invite.guestPass && (
+                <button
+                  type='button'
+                  className='ex-text-button'
+                  onClick={() => {
+                    endTime.current += lifetimeMs;
+                    setExpires(endTime.current);
+                  }}
+                >
+                  Add one minute
+                </button>
+              )}
             </p>
           )}
           <div className='blind-controls'>

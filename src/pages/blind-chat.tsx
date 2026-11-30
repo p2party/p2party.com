@@ -21,11 +21,10 @@ export default function BlindChatPage({ demo = false }: { demo?: boolean }) {
             "Watch two peers find each other on this device. You can try it on your own."
           ) : (
             <>
-              Chat one-to-one without giving a signaling server your room name.{" "}
-              <a href='/protocol/#blind-rendezvous'>
-                Two stores introduce your browsers
-              </a>
-              , then you message each other directly.
+              Chat with one other person. Two servers called{" "}
+              <a href='/protocol/#blind-rendezvous'>rendezvous stores</a> help
+              your browsers find each other without sharing a room name. Your
+              messages travel directly between you.
             </>
           )}
         </p>

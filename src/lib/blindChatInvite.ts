@@ -1,7 +1,9 @@
+import { hostedStores, passPattern, pilot } from "./hostedBlindChat";
 import profiles from "../../vendor/blind-rendezvous/profiles.json";
 
 import {
   BLIND_CHAT_PATH,
+  HOSTED_INVITE_PREFIX,
   COMPACT_INVITE_PREFIX as prefix,
 } from "./blindChatRoute";
 
@@ -9,6 +11,7 @@ export type BlindChatInvite = {
   origins: [string, string];
   windowMs: number;
   secret: Uint8Array;
+  guestPass?: string;
 };
 export function blindChatMBPerMinute(invite: BlindChatInvite): number {
   return Math.round(
@@ -58,19 +61,44 @@ export function blindInviteLink(invite: BlindChatInvite, site: string) {
       .replaceAll("/", "_")
       .replace(/=+$/u, ""),
   });
+  if (invite.guestPass) {
+    if (
+      !passPattern.test(invite.guestPass) ||
+      invite.origins.some((o, i) => o !== hostedStores[i]) ||
+      invite.windowMs !== pilot.windowMs
+    )
+      throw Error("Invalid hosted invitation.");
+    return new URL(
+      BLIND_CHAT_PATH +
+        HOSTED_INVITE_PREFIX +
+        new URLSearchParams({ k: fields.get("k")!, p: invite.guestPass }),
+      site,
+    ).href;
+  }
   return new URL(BLIND_CHAT_PATH + prefix + fields, site).href;
 }
 export function readBlindInvite(hash: string): BlindChatInvite {
-  if (!hash.startsWith(prefix) || hash.length > 1800)
+  const hosted = hash.startsWith(HOSTED_INVITE_PREFIX);
+  if ((!hosted && !hash.startsWith(prefix)) || hash.length > 1800)
     throw Error("Incomplete blind chat invitation.");
-  const values = new URLSearchParams(hash.slice(prefix.length));
+  const values = new URLSearchParams(
+    hash.slice((hosted ? HOSTED_INVITE_PREFIX : prefix).length),
+  );
   const key = values.get("k") ?? "";
-  if (values.size !== 4 || !/^[A-Za-z0-9_-]{43}$/u.test(key))
+  if (values.size !== (hosted ? 2 : 4) || !/^[A-Za-z0-9_-]{43}$/u.test(key))
     throw Error("Incomplete blind chat invitation.");
   const bytes = Uint8Array.from(
     atob(key.replaceAll("-", "+").replaceAll("_", "/") + "="),
     (value) => value.charCodeAt(0),
   );
+  if (hosted) {
+    const guestPass = values.get("p") ?? "";
+    if (!passPattern.test(guestPass)) throw Error("Invalid invitation pass.");
+    return {
+      ...makeBlindInvite(...hostedStores, pilot.windowMs, bytes),
+      guestPass,
+    };
+  }
   return makeBlindInvite(
     values.get("a") ?? "",
     values.get("b") ?? "",

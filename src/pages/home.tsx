@@ -143,7 +143,10 @@ const HomePage = () => {
           <a href={BLIND_CHAT_PATH}>
             <span>Private introductions</span>
             <strong>Start a blind chat</strong>
-            <p>Bring two store addresses. Your guest opens one private link.</p>
+            <p>
+              Share one invitation. Two stores introduce your browsers without a
+              room directory.
+            </p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
           <a href='/protocol/#the-public-testnet'>

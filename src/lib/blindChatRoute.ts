@@ -1,9 +1,11 @@
 export const BLIND_CHAT_PATH = "/blind-chat/";
 export const BLIND_DEMO_PATH = "/blind-chat/demo/";
+export const HOSTED_INVITE_PREFIX = "#blind-v3&";
 export const COMPACT_INVITE_PREFIX = "#blind-v2&";
 export const RETIRED_INVITE_PREFIX = "#blind-v1&";
 
 export const isBlindInvite = (hash: string) =>
+  hash.startsWith(HOSTED_INVITE_PREFIX) ||
   hash.startsWith(COMPACT_INVITE_PREFIX) ||
   hash.startsWith(RETIRED_INVITE_PREFIX);
 

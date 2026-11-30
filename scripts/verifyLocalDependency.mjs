@@ -4,11 +4,25 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { CHAIN, GENESIS } from "../wallet/format.mjs";
+import { CANONICAL_GENESIS } from "../wallet/snapshot.mjs";
+import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
 );
+const genesisFile = readFileSync(
+  path.join(projectRoot, "public/downloads/testnet-1/genesis.json"),
+);
+if (
+  pilot.chainId !== CHAIN ||
+  pilot.ledgerGenesis !== CANONICAL_GENESIS ||
+  pilot.genesisFileSha256 !== GENESIS ||
+  pilot.genesisFileSha256 !==
+    "0x" + createHash("sha256").update(genesisFile).digest("hex")
+)
+  throw Error("The hosted checkout, wallet or published Hazel genesis differ.");
 const packageJson = JSON.parse(
   readFileSync(path.join(projectRoot, "package.json"), "utf8"),
 );

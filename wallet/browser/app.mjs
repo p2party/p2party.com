@@ -1,4 +1,5 @@
 import { suiteName } from "../format.mjs";
+import { parsePaymentRequest } from "./receive.mjs";
 import { installReceiveUI } from "./receive-ui.mjs";
 import { installWalletBalance } from "./balance-navbar.mjs";
 import { installLegacyImport } from "./legacy-browser.mjs";
@@ -70,15 +71,28 @@ function startWalletPage() {
     busy = false,
     generation = 0;
   const downloads = new Set();
+  let pendingInvoice;
 
   el("summary-send").addEventListener("click", () => {
     el("payment-panel").open = true;
     el("payer-source").focus();
   });
 
-  // A fragment carries only a public task name. Wallet material stays in this tab.
+  // An invoice contains only the public one-unit receive request. Opening it never signs a transfer.
   function route(focus = false) {
     el("account-menu").open = false;
+    if (location.hash.startsWith("#invoice=")) {
+      try {
+        if (location.hash.length > 3000) throw Error();
+        pendingInvoice = JSON.stringify(
+          parsePaymentRequest(decodeURIComponent(location.hash.slice(9))),
+        );
+      } catch {
+        pendingInvoice = undefined;
+        status("This payment request could not be read.");
+      }
+      history.replaceState(null, "", wallet ? "#send" : "#restore");
+    }
     const intent = location.hash.slice(1);
     const restore = !wallet && (intent === "restore" || intent === "balance");
     const receiveTask = intent === "create" || intent === "receive";
@@ -127,6 +141,14 @@ function startWalletPage() {
       : intent === "create"
         ? "Your first payment request"
         : "Get a receive request";
+    if (wallet && pendingInvoice) {
+      resetPayment();
+      el("payer-request").value = pendingInvoice;
+      pendingInvoice = undefined;
+      el("payment-panel").open = true;
+      el("payer-source").focus();
+      return;
+    }
     if (focus && intent !== "main") {
       const target =
         wallet && intent === "receive"

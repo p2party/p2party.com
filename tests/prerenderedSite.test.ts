@@ -514,6 +514,24 @@ describe("link previews have an image they can show", () => {
 });
 
 describe("pages call themselves one thing", () => {
+  test("a blind-chat form can only be submitted after its browser checks are ready", () => {
+    const all = elements(
+      parse(site.read(routeFile("/blind-chat"))) as unknown as Element,
+    );
+    const form = all.find(
+      (el) =>
+        el.tagName === "form" &&
+        attribute(el, "class")?.includes("blind-store-form"),
+    );
+    expect(form).toBeDefined();
+    const controls = elements(form!).filter(
+      (el) => el.tagName === "input" || el.tagName === "button",
+    );
+    expect(controls.length).toBe(3);
+    for (const control of controls)
+      expect(attribute(control, "disabled")).toBeDefined();
+  });
+
   test("the crypto lab has one name in its title, heading and footer link", () => {
     const html = site.read(routeFile("/session-lab"));
     const document = parse(html) as unknown as Element;

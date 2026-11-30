@@ -107,8 +107,8 @@ export default function BlindRendezvousTrial() {
         Run blind discovery
       </h2>
       <p>
-        This tab creates two peers and two temporary stores. Each peer looks for
-        its invitation in the same encrypted batches as everyone else.
+        This tab simulates two people and the two stores that introduce them.
+        Each peer searches the encrypted batches for its invitation.
       </p>
       <button
         type='button'

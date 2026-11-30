@@ -1,0 +1,244 @@
+// With a public APP_URL this consumes one sponsored two-seat reservation.
+// The optional loopback TLS fixture also exercises checkout without spending a public unit.
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
+const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
+const loopback = process.env.BLIND_HOSTED_LOOPBACK_PORT;
+if (
+  loopback &&
+  (!/^\d{4,5}$/.test(loopback) || new URL(app).hostname !== "127.0.0.1")
+)
+  throw Error("The TLS fixture requires the local site.");
+const rules = pilot.stores
+  .map((s) => "MAP " + new URL(s).hostname + ":443 127.0.0.1:" + loopback)
+  .join(",");
+const browser = await chromium.launch({
+  args: loopback ? ["--host-resolver-rules=" + rules, "--no-proxy-server"] : [],
+});
+async function visitor(width) {
+  const context = await browser.newContext({
+    viewport: { width, height: 844 },
+    ignoreHTTPSErrors: Boolean(loopback),
+  });
+  if (loopback)
+    await context.grantPermissions(["local-network-access"], { origin: app });
+  const page = await context.newPage(),
+    requests = [],
+    statuses = [],
+    timings = [];
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (pilot.stores.includes(u.origin))
+      requests.push({ origin: u.origin, path: u.pathname });
+  });
+  page.on("response", (r) => {
+    const u = new URL(r.url());
+    if (pilot.stores.includes(u.origin) && r.status() >= 400)
+      statuses.push([
+        u.hostname,
+        u.pathname.split("/").slice(0, 3).join("/"),
+        r.status(),
+      ]);
+  });
+  page.on("requestfinished", (r) => {
+    const u = new URL(r.url());
+    if (!pilot.stores.includes(u.origin)) return;
+    const stage = u.pathname.includes("/.well-known/")
+      ? "descriptor"
+      : u.pathname === "/service/reserve"
+        ? "reserve"
+        : u.pathname === "/service/activate"
+          ? "activate"
+          : "store";
+    const ms = r.timing().responseEnd;
+    if (ms >= 0) timings.push({ stage, ms });
+  });
+  return {
+    context,
+    page,
+    view: page.locator("#blind-chat"),
+    requests,
+    statuses,
+    timings,
+  };
+}
+try {
+  const host = await visitor(1024),
+    guest = await visitor(390);
+  await host.page.goto(app);
+  await host.page
+    .getByRole("button", { name: "Create a room", exact: true })
+    .click();
+  await host.page
+    .getByRole("dialog")
+    .getByRole("link", { name: "Try blind chat" })
+    .click();
+  assert.equal(await host.view.getByLabel("First store").isVisible(), false);
+  assert.equal(host.requests.length, 0);
+  const before = performance.now();
+  await host.view
+    .getByRole("button", { name: "Create private invitation", exact: true })
+    .click();
+  const invitation = host.view.getByLabel("Private invitation");
+  try {
+    await invitation.waitFor({ timeout: 18000 });
+  } catch {
+    throw Error(
+      "Setup: " +
+        (await host.view.getByRole("status").allTextContents()).join(" ") +
+        " " +
+        JSON.stringify(host.statuses),
+    );
+  }
+  const setupMs = Math.round(performance.now() - before);
+  const link = await invitation.inputValue();
+  assert(new URL(link).hash.startsWith("#blind-v3&"));
+  await guest.page.goto(link);
+  await guest.view.getByRole("button", { name: "Connect to peer" }).waitFor();
+  assert.equal(new URL(guest.page.url()).hash, "");
+  assert.equal(guest.requests.length, 0);
+  const start = performance.now();
+  await Promise.all(
+    [host, guest].map((v) =>
+      v.view.getByRole("button", { name: "Connect to peer" }).click(),
+    ),
+  );
+  try {
+    await Promise.all(
+      [host, guest].map((v) =>
+        v.view
+          .getByLabel("Message", { exact: true })
+          .waitFor({ timeout: 55000 }),
+      ),
+    );
+  } catch {
+    throw Error(
+      "Connect: " +
+        (
+          await Promise.all(
+            [host, guest].map((v) =>
+              v.view.getByRole("status").allTextContents(),
+            ),
+          )
+        )
+          .flat()
+          .join(" / ") +
+        " HTTP " +
+        JSON.stringify([...host.statuses, ...guest.statuses].slice(0, 8)),
+    );
+  }
+  const authenticatedMs = Math.round(performance.now() - start);
+  for (const [sender, recipient, message] of [
+    [host, guest, "Meet at dusk"],
+    [guest, host, "See you there"],
+  ]) {
+    await sender.view.getByLabel("Message", { exact: true }).fill(message);
+    await sender.view
+      .getByRole("button", { name: "Send", exact: true })
+      .click();
+    await recipient.view
+      .getByRole("list", { name: "Conversation" })
+      .getByText(message)
+      .waitFor({ timeout: 10000 });
+  }
+  const bothMessagesMs = Math.round(performance.now() - start);
+  for (const v of [host, guest]) {
+    assert.equal(
+      new Set(
+        v.requests
+          .filter((r) => r.path.startsWith("/p2party/prototype-v1/"))
+          .map((r) => r.origin),
+      ).size,
+      2,
+    );
+    assert.equal(
+      await v.view.getByRole("button", { name: "Add one minute" }).count(),
+      0,
+    );
+    assert(
+      await v.page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await v.view
+      .getByRole("button", { name: /End chat|Discard invitation/ })
+      .click();
+  }
+  const timings = [...host.timings, ...guest.timings],
+    http = {};
+  for (const stage of ["descriptor", "reserve", "activate", "store"]) {
+    const samples = timings
+      .filter((x) => x.stage === stage)
+      .map((x) => x.ms)
+      .sort((a, b) => a - b);
+    if (samples.length)
+      http[stage] = {
+        requests: samples.length,
+        medianMs: Math.round(samples[Math.floor((samples.length - 1) / 2)]),
+        p95Ms: Math.round(samples[Math.ceil(samples.length * 0.95) - 1]),
+      };
+  }
+  console.log(
+    JSON.stringify({
+      stores: 2,
+      peers: 2,
+      setupMs,
+      authenticatedMs,
+      bothMessagesMs,
+      windowMs: pilot.windowMs,
+      storeEnvironment: loopback ? "loopback" : "public",
+      http,
+    }),
+  );
+  if (loopback) {
+    await host.view
+      .getByText("Pay for a minute on Hazel", { exact: true })
+      .click();
+    const max = host.view.getByLabel("Maximum total charge");
+    const initial = host.requests.length;
+    await max.fill("0");
+    await host.view
+      .getByRole("button", { name: "Review one-unit payment" })
+      .click();
+    await host.view
+      .getByText("Your maximum is below the quoted price.")
+      .waitFor();
+    assert.equal(host.requests.length, initial);
+    await max.fill("1");
+    await host.view
+      .getByRole("button", { name: "Review one-unit payment" })
+      .click();
+    const pay = host.view.getByRole("link", { name: "Open Hazel wallet" });
+    await pay.waitFor();
+    const walletPromise = host.context.waitForEvent("page");
+    await pay.click();
+    const wallet = await walletPromise;
+    await wallet
+      .getByRole("heading", { name: "Restore your wallet", exact: true })
+      .waitFor();
+    assert.equal(new URL(wallet.url()).hash, "#restore");
+    const { prepareNewWallet } = await import("../wallet/browser/core.mjs");
+    const kit = await prepareNewWallet(1);
+    await wallet.locator("#archive").setInputFiles({
+      name: "local-fixture.jwe",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(kit.archive),
+    });
+    await wallet.locator("#code").fill(kit.getRecoveryCode());
+    await wallet.locator("#open").click();
+    const field = wallet.locator("#payer-request");
+    await field.waitFor();
+    assert.equal(JSON.parse(await field.inputValue()).weight, "0x1");
+    assert.equal(
+      await wallet.locator("#payment-panel").evaluate((e) => e.open),
+      true,
+    );
+    kit.cancel();
+    console.log(
+      "The maximum rejected the quote at zero. Restoring a disposable wallet opened the one-unit request for review.",
+    );
+  }
+} finally {
+  await browser.close();
+}

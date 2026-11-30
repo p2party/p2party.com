@@ -265,7 +265,7 @@ const PrivacyPage = () => {
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
-          3.8 Blind chat with participant-provided stores
+          3.8 Blind-chat invitations and store access
         </h3>
         <Para>
           In the one-device trial both stores run in your browser. For a chat
@@ -279,6 +279,17 @@ const PrivacyPage = () => {
           join. WebRTC contacts the p2party STUN service to find a direct route
           and can reveal your IP address to your peer. Chat text stays in the
           two browsers.
+        </Para>
+
+        <Para>
+          p2party operates both default stores on Hazel’s validator host and can
+          associate the two access passes in a booking. The gateway counts
+          requests and bytes. A sponsored booking needs no wallet. For a paid
+          booking, the operator ties a fresh receiving commitment to the
+          checkout and checks its receipt on the public ledger. The receiving
+          commitment, purchase and access times can be correlated. The
+          invitation’s room secret and the contents of the chat stay with the
+          two browsers. You can also choose separately operated stores.
         </Para>
 
         {/* 4 */}

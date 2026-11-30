@@ -1,5 +1,9 @@
 # Web client changelog
 
+## Hosted blind-chat introductions on Hazel
+
+A host can create a sponsored invitation, share a link and connect directly to a guest. An optional one-unit checkout opens the existing Hazel wallet for explicit approval. The hosted stores use the compact carrier, signed settings and fragmented WebRTC offers. They share one operator. [User guide](https://p2party.com/blind-chat/) · [Economics and privacy](https://p2party.com/whitepaper/)
+
 ## November 30 · Smaller blind-chat downloads and faster payment verification
 
 Open **Create a room → Try blind chat** to invite someone. The host supplies two store addresses. The guest opens the private invitation. The browser finds the matching signed settings automatically. The handshake code examples stay in the developer lab.

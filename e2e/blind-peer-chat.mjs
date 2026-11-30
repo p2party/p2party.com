@@ -139,6 +139,20 @@ try {
     await context.grantPermissions(["local-network-access"], { origin: app });
     const page = await context.newPage();
     const requests = [];
+    const networkErrors = [];
+    page.on("pageerror", (e) => networkErrors.push(e.name + ": " + e.message));
+    page.on("requestfailed", (r) => {
+      const url = new URL(r.url());
+      networkErrors.push(
+        url.origin + url.pathname + " " + r.failure()?.errorText,
+      );
+    });
+    page.on("response", (r) => {
+      if (r.status() >= 400) {
+        const url = new URL(r.url());
+        networkErrors.push(url.origin + url.pathname + " HTTP " + r.status());
+      }
+    });
     const signaling = [];
     const recordSignaling = (url) => {
       if (
@@ -159,7 +173,13 @@ try {
           search: url.search,
         });
     });
-    return { page, requests, signaling, view: page.locator("#blind-chat") };
+    return {
+      page,
+      requests,
+      signaling,
+      networkErrors,
+      view: page.locator("#blind-chat"),
+    };
   }
   const host = await visitor(1120),
     guest = await visitor(390);
@@ -176,11 +196,12 @@ try {
   await host.view.waitFor();
   assert.equal(new URL(host.page.url()).pathname, "/blind-chat/");
   assert.equal(await host.view.getByRole("combobox").count(), 0);
+  await host.view.getByText("Use your own stores", { exact: true }).click();
   await host.view.getByLabel("First store").fill(a);
   await host.view.getByLabel("Second store").fill(b);
   assert.deepEqual(host.requests, []);
   await host.view
-    .getByRole("button", { name: "Create private invitation" })
+    .getByRole("button", { name: "Create with these stores" })
     .click();
   function checkDiscoveryRequests() {
     assert.deepEqual(host.requests.map((r) => r.origin).sort(), [a, b].sort());
@@ -199,7 +220,21 @@ try {
     checkDiscoveryRequests();
     console.log(JSON.stringify({ fixture, incompatiblePairRejected: true }));
   } else {
-    const link = await host.view.getByLabel("Private invitation").inputValue();
+    const invitationInput = host.view.getByLabel("Private invitation");
+    try {
+      await invitationInput.waitFor({ timeout: 12000 });
+    } catch (error) {
+      throw new Error(
+        "Invitation setup: " +
+          (await host.view.getByRole("status").last().innerText()) +
+          ". " +
+          JSON.stringify(host.networkErrors) +
+          "; store methods: " +
+          host.requests.map((r) => r.method).join(", "),
+        { cause: error },
+      );
+    }
+    const link = await invitationInput.inputValue();
     const invitation = new URL(link);
     assert.equal(invitation.pathname, "/blind-chat/");
     assert.equal(invitation.search, "");
@@ -251,7 +286,7 @@ try {
     } catch {
       throw Error(
         "Peer status: " +
-          (await host.view.getByRole("status").innerText()) +
+          (await host.view.getByRole("status").last().innerText()) +
           " / " +
           (await guest.view.getByRole("status").innerText()),
       );
