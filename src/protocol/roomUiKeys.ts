@@ -2,6 +2,7 @@ import p2party from "./sdk";
 import {
   CONNECT_DIALOG_DISMISSED,
   CONNECT_DIALOG_OPEN,
+  ROOM_NAME,
   ROOM_UI_KEY_PREFIXES,
   forgetRoomAddresses,
   forgetRoomDeliveries,
@@ -55,6 +56,44 @@ const roomUiKey = (
 };
 
 /** Whether the join dialog is open in this room. */
+export function roomDisplayName(roomUrl: string): string {
+  const tag = tryRoomUiTag(roomUrl);
+  if (!tag) return "Saved room";
+  try {
+    const saved = localStorage.getItem(taggedRoomUiKey(ROOM_NAME, tag));
+    if (saved) return saved;
+  } catch {
+    /* The generated name also works with storage disabled. */
+  }
+  const places = [
+    "Orchard",
+    "Garden",
+    "Studio",
+    "Café",
+    "Courtyard",
+    "Library",
+    "Loft",
+    "Terrace",
+  ];
+  const colors = [
+    "Amber",
+    "Blue",
+    "Copper",
+    "Green",
+    "Coral",
+    "Indigo",
+    "Silver",
+    "Violet",
+  ];
+  return `${colors[parseInt(tag[0]!, 16) % colors.length]} ${places[parseInt(tag[1]!, 16) % places.length]} ${parseInt(tag.slice(2, 6), 16) % 1000}`;
+}
+export function saveRoomName(roomUrl: string, name: string) {
+  const tag = tryRoomUiTag(roomUrl);
+  const label = name.trim().replace(/\s+/gu, " ").slice(0, 64);
+  if (tag && label)
+    localStorage.setItem(taggedRoomUiKey(ROOM_NAME, tag), label);
+}
+
 export const connectDialogOpenKey = (roomUrl: string | undefined): string =>
   roomUiKey(CONNECT_DIALOG_OPEN, roomUrl);
 

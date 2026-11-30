@@ -1,6 +1,7 @@
 import { useMemo, useState, useCallback, useSyncExternalStore } from "react";
 import { shallowEqual, useSelector } from "react-redux";
 import { useLocalStorage } from "usehooks-ts";
+import { relayOnly } from "../lib/roomConnection";
 
 import p2party from "../protocol/sdk";
 import { localNetwork } from "../protocol/localNetwork";
@@ -96,8 +97,12 @@ export const useRoom = ({
       .roomSelector(state)
       .find((candidate) => candidate.url === roomUrl);
     return {
-      // The SDK holds the room once a join of it has started.
-      active: room !== undefined,
+      // Revisiting a saved background room selects it again in the SDK and
+      // requests current introductions on the existing verified socket.
+      active:
+        room !== undefined &&
+        room.signalingActive !== false &&
+        p2party.commonStateSelector(state).currentRoomUrl === roomUrl,
       id: room?.id ?? "",
       onlyConnectWithKnownAddresses:
         room?.onlyConnectWithKnownAddresses ?? false,
@@ -170,7 +175,7 @@ export const useRoom = ({
   }, [retainedPolicy, roomInvite]);
 
   const connectToRoom = useCallback(
-    async (roomUrl: string) => {
+    async (roomUrl: string, requireRelay = relayOnly()) => {
       if (roomInviteProblem)
         throw new Error(inviteProblemMessage(roomInviteProblem));
       const canonicalRoomUrl = p2party.normalizeRoomCapability(roomUrl);
@@ -198,7 +203,7 @@ export const useRoom = ({
           canonicalRoomUrl,
           signalingServerUrl,
           rtcConfig,
-          { policy, pin },
+          { policy, pin, relayOnly: requireRelay },
         );
       } catch (cause) {
         // The library fail-closes on a persisted pre-v4 room policy (it will
@@ -234,7 +239,11 @@ export const useRoom = ({
   );
 
   const sendMessage = useCallback(
-    (message: string | File, channel: string): MessageTransferHandle => {
+    (
+      message: string | File,
+      channel: string,
+      relayRecipients?: readonly string[],
+    ): MessageTransferHandle => {
       if (!roomView.id) throw new Error("No room was selected");
 
       return protocolV4.sendMessage(
@@ -243,6 +252,10 @@ export const useRoom = ({
         roomView.id,
         Math.min(99, Math.max(1, percentageFilledChunk)) / 100,
         chunks,
+        undefined,
+        undefined,
+        undefined,
+        relayRecipients ? { relayRecipients } : undefined,
       );
     },
     [chunks, percentageFilledChunk, roomView.id],

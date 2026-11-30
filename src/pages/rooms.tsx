@@ -7,6 +7,7 @@ import { Button } from "../components/button";
 import { useRoom } from "../hooks/useRoom";
 import CatAvatar from "../components/avatars/cat";
 import RoomListItem from "../components/RoomItem";
+import { RoomEntry } from "../components/RoomEntry";
 import RoomSetupAlert from "../components/RoomSetupAlert";
 import RestoreIdentityAlert from "../components/alerts/RestoreIdentityAlert";
 import { writeSavedRoomCount } from "../lib/savedRoomCount";
@@ -75,6 +76,7 @@ const RoomsPage = () => {
           </p>
         </header>
 
+        <RoomEntry />
         {rooms === null && (
           <ul aria-hidden className='space-y-2'>
             {[0, 1, 2].map((row) => (
@@ -93,15 +95,15 @@ const RoomsPage = () => {
                 No saved rooms yet
               </h2>
               <p className='mt-2 max-w-prose text-base leading-relaxed text-zinc-600 dark:text-zinc-300'>
-                Open an invite from a friend or generate a room and share its
-                link. You can chat and send files without a wallet.
+                Use an invitation above, or create a room and share it with a
+                friend. You can chat and send files without a wallet.
               </p>
               <Button
                 onClick={() => setRoomSetupOpen(true)}
                 color='orange'
                 className='shadow-brutal-sm mt-6 cursor-pointer rounded-none border-2 border-zinc-950 px-6 py-2.5 font-semibold whitespace-nowrap transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none dark:border-zinc-200'
               >
-                Generate Room
+                Create a room
               </Button>
             </div>
           </div>
@@ -117,7 +119,7 @@ const RoomsPage = () => {
       </div>
 
       {/* Hidden when the empty state already offers the same action, so the
-          page never shows two Generate Room buttons at once. */}
+          page never shows two Create a room buttons at once. */}
       {rooms !== null && rooms.length > 0 && (
         <div className='fixed right-4 bottom-4 left-4 z-20 flex justify-center lg:left-auto lg:justify-end'>
           <Button
@@ -125,7 +127,7 @@ const RoomsPage = () => {
             color='orange'
             className='shadow-brutal-sm w-full max-w-xs cursor-pointer rounded-none border-2 border-zinc-950 px-6 py-2.5 text-lg font-semibold transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none lg:w-auto dark:border-zinc-200'
           >
-            Generate Room
+            Create a room
           </Button>
         </div>
       )}

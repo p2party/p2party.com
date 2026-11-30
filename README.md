@@ -1,11 +1,15 @@
 # p2party.com
 
+The homepage and Rooms accept saved names, private invitation links and standard 24-word room invitations. Visitors can choose automatic WebRTC routing or a TURN-only connection on their device. The protocol page publishes measured stake-backed payout and receipt performance. [Rooms](https://p2party.com/rooms/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
+
 A browser client for encrypted peer-to-peer messaging and file sharing.
 Open a room, share its invitation, and communicate over a WebRTC mesh.
 Built with React, Vite, and TypeScript, with Capacitor projects for Android
 and iOS. Licensed under [AGPL-3.0-only](LICENSE.md).
 
 The [homepage](https://p2party.com/) introduces private rooms, the proposed relay economy and community voting infrastructure. The [protocol guide](https://p2party.com/protocol/) illustrates the commitment tree, reversible delegation and the difference between a pending offline signature and a payment prepared for a particular shop. Each visible illustration advances every 1.8 seconds and offers pause, manual stepping and a reduced-motion mode. The [field note](https://p2party.com/blog/paying-with-both-wallets-offline/) records the local four-validator experiment, timing results and primary research.
+
+**Room names and connection choices.** Give a room a name when creating it. Type that name on the same device to return. A newcomer can paste the invite link or the standard room’s 24 invite words on the homepage. Open **Connection** for a persistent relay preference. Select **Relay this message** beside the composer to send a text, file selection or voice note through TURN once. The SDK pins the recipients and the route. Both the setting and the usual connection return after delivery. [Room protocol](https://p2party.com/protocol/)
 
 **Research-stage software.** The project has not completed an independent
 security audit. The signaling service sees room membership and timing;
@@ -14,7 +18,7 @@ Read the [security policy](SECURITY.md) before relying on it for sensitive use.
 
 The protocol guide records a funded development ledger paying 1,024 recipient keys in one signed transaction. It includes local validator and replay timings and explains the public Hazel supply limit. [Payouts and measurements](https://p2party.com/protocol/#paying-a-thousand-recipients)
 
-The web client uses SDK **0.15.3** and signaling server **0.6.0** on protocol **5**. Hazel switches its payment rules at height 4 while preserving the old genesis, balances and signed receipts. A wallet can spend an existing unit and pay an older request in one transaction. [Wallet and network rules](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
+The web client uses SDK **0.15.4** and signaling server **0.6.0** on protocol **5**. Hazel switches its payment rules at height 4 while preserving the old genesis, balances and signed receipts. A wallet can spend an existing unit and pay an older request in one transaction. [Wallet and network rules](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
 
 The wallet derives both generations of commitments from the existing backup, verifies public receipts locally and checks the node’s pinned rules before submitting a payment. The explorer reads all supported formats. [Protocol references and wallet walkthrough](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#how-an-offline-wallet-crosses-an-upgrade) · [Measured costs](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 
@@ -127,19 +131,19 @@ recovery bounds for mobile or wide-area networks.
 
 ## Cryptography dependencies
 
-The browser bundles p2party SDK 0.15.3. Its WebAssembly combines libsodium 1.0.22-stable and mlkem-native 2.1.0, compiled with Emscripten 7.0.1. The native ML-KEM implementation supports parameter sets 512, 768 and 1024. [SDK build provenance](https://github.com/p2party/p2party-js/blob/19e71f0565a92d126c3a4fa2c16e02d16ae74d2e/src/cryptography/libcrypto.provenance.json)
+The browser bundles p2party SDK 0.15.4. Its WebAssembly combines libsodium 1.0.22-stable and mlkem-native 2.1.0, compiled with Emscripten 7.0.1. The native ML-KEM implementation supports parameter sets 512, 768 and 1024. [SDK build provenance](https://github.com/p2party/p2party-js/blob/19e71f0565a92d126c3a4fa2c16e02d16ae74d2e/src/cryptography/libcrypto.provenance.json)
 
 The signaling server verifies Ed25519 login challenges through `@ondemos/core` 0.2.11. That JavaScript package embeds a WebAssembly build of libdemos with libsodium 1.0.22. SwiftPM 0.2.4 pins the same native source for Swift clients. Hazel spending uses ML-DSA-65 or SLH-DSA-SHA2-192s with its native ledger verifier. [Signaling source](https://github.com/p2party/p2party-server/tree/4ce8f27146ddd7e1b4e0bc77c27be4d04a732eb7) · [Binding release](https://github.com/p2party/libdemos-ts/releases/tag/v0.2.11) · [Native C source](https://github.com/p2party/libdemos/tree/6f985d65e2f7bac33e919cc6c15e5248a181113d) · [Swift package](https://github.com/p2party/libdemos-swift/tree/v0.2.4)
 
 ## SDK artifacts
 
-This checkout uses the SDK release archive `file:vendor/p2party-0.15.3.tgz`
+This checkout uses the SDK release archive `file:vendor/p2party-0.15.4.tgz`
 from the [SDK Linux CI build for `19e71f0`](https://github.com/p2party/p2party-js/actions/runs/46046367358).
 The Linux `.tgz` SHA-256 is `abf31f8235d59f44920f999f3d33a3c8012686cd51c78f7811f89005d7add898`. Its decompressed tar stream matches the local release byte for byte (SHA-256 `d3cb202e2c2958dc74308f050adbe7fb3d02d8d41532c56a6c0f21dc3e3e9fce`).
 For local room tests, set **Settings → Signaling Server URL** to the WebSocket
 URL of your signaling v5 server.
 The app loads
-`public/vendor/p2party-0.15.3/libcrypto.wasm` through `src/protocol/wasm.ts`.
+`public/vendor/p2party-0.15.4/libcrypto.wasm` through `src/protocol/wasm.ts`.
 The normal SDK loader verifies the WASM against its built-in SRI pin.
 The experimental `/session-lab` entry receives fetched WASM bytes directly;
 its release provenance is checked at build time rather than by browser SRI.

@@ -1,3 +1,4 @@
+import { RoomConnectionChoice } from "../RoomConnectionChoice";
 import { FC, useState } from "react";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -95,6 +96,7 @@ const SettingsAlert: FC<SettingsAlertProps> = ({ isOpen, setIsOpen }) => {
         everyone.
       </AlertDescription>
       <AlertBody>
+        <RoomConnectionChoice />
         <Divider className='mb-3' />
 
         <Fieldset>

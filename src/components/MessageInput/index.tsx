@@ -4,7 +4,10 @@ import { Textarea } from "../textarea";
 // import { Input } from "../input";
 import { Button } from "../button";
 
-import { PaperAirplaneIcon } from "@heroicons/react/24/solid";
+import {
+  ArrowsRightLeftIcon,
+  PaperAirplaneIcon,
+} from "@heroicons/react/24/solid";
 
 import FileButton from "./FileButton";
 import MicrophoneButton from "./MicrophoneButton";
@@ -16,14 +19,28 @@ import type { KeyboardEvent } from "react";
 
 export interface MessageInputProps {
   handleFiles: (files: FileList) => void;
-  onSend: (message: string | File, channel: string) => boolean;
+  onSend: (
+    message: string | File,
+    channel: string,
+  ) => boolean | Promise<boolean>;
+  relayNext?: boolean;
+  onRelayChange?: (selected: boolean) => void;
+  relayStatus?: string;
+  relayReceipt?: string;
 }
 
 /** Why the box is disabled, in a few words. */
 export const COMPOSER_WAITING =
   "You can send messages once someone else is in the room.";
 
-const MessageInput = ({ handleFiles, onSend }: MessageInputProps) => {
+const MessageInput = ({
+  handleFiles,
+  onSend,
+  relayNext = false,
+  onRelayChange,
+  relayStatus,
+  relayReceipt,
+}: MessageInputProps) => {
   const { channels, selectedChannel } = useRoom({
     subscribeToMessages: false,
   });
@@ -58,7 +75,7 @@ const MessageInput = ({ handleFiles, onSend }: MessageInputProps) => {
 
   const handleSend = useCallback(async () => {
     if (newMessage.length === 0) return;
-    if (!onSend(newMessage, selectedChannel)) return;
+    if (!(await onSend(newMessage, selectedChannel))) return;
     setNewMessage("");
 
     if (textareaRef.current) {
@@ -84,14 +101,34 @@ const MessageInput = ({ handleFiles, onSend }: MessageInputProps) => {
   // The box is always there, so a new room has somewhere to type; until a
   // secure channel to someone exists there is nowhere to send to, and the box
   // says so rather than vanishing.
-  const canSend = channels.length > 0;
+  const canSend = channels.length > 0 && !relayStatus;
 
   return (
     <div
       ref={inputBarRef}
       className='relative z-50 w-full shrink-0 border-t-2 border-zinc-950 bg-white px-2 py-1 sm:px-4 sm:py-2 lg:px-14 dark:border-zinc-200 dark:bg-black'
     >
-      {!canSend && (
+      {onRelayChange && (
+        <div className='composer-route'>
+          <button
+            type='button'
+            aria-pressed={relayNext}
+            disabled={Boolean(relayStatus)}
+            onClick={() => onRelayChange(!relayNext)}
+            aria-describedby={relayNext ? "composer-relay-hint" : undefined}
+          >
+            <ArrowsRightLeftIcon aria-hidden='true' />
+            Relay this message
+          </button>
+          {relayNext && !relayStatus && (
+            <span id='composer-relay-hint'>
+              Send once through TURN. Applies to text, files or a voice note.
+            </span>
+          )}
+          <span role='status'>{relayStatus || relayReceipt}</span>
+        </div>
+      )}
+      {!canSend && !relayStatus && (
         <p
           id='message-input-waiting'
           className='px-1 pb-1 text-sm text-zinc-600 dark:text-zinc-300'
@@ -113,7 +150,7 @@ const MessageInput = ({ handleFiles, onSend }: MessageInputProps) => {
           placeholder='Type your message…'
           aria-label='Message'
           aria-describedby={
-            canSend
+            canSend || relayStatus
               ? "message-input-hint"
               : "message-input-waiting message-input-hint"
           }

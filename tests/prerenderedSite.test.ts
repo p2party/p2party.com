@@ -704,14 +704,16 @@ describe("the landing page says what p2party is before anything else", () => {
   )!;
   const inMain = elements(main);
 
-  test("one plain sentence, then the button that starts a room", () => {
+  test("one plain sentence, then the form that opens a room", () => {
     const sentence = inMain.find(
       (element) =>
         element.tagName === "p" &&
-        text(element).startsWith("Open a private room with a link."),
+        text(element).startsWith(
+          "Chat and send files straight from your browser",
+        ),
     );
     expect(text(sentence!).replace(/\s+/gu, " ")).toBe(
-      "Open a private room with a link. Chat and send files straight from your browser, for free and without an account.",
+      "Chat and send files straight from your browser, for free and without an account.",
     );
     // The first thing a visitor can act on is the room, not the wallet.
     const actions = inMain.filter(
@@ -719,7 +721,7 @@ describe("the landing page says what p2party is before anything else", () => {
         element.tagName === "button" ||
         (element.tagName === "a" && attribute(element, "href") !== undefined),
     );
-    expect(text(actions[0]).trim()).toBe("Generate Room");
+    expect(text(actions[0]).trim()).toBe("Enter room");
     expect(inMain.indexOf(sentence!)).toBeLessThan(inMain.indexOf(actions[0]));
     const wallet = actions.findIndex((element) =>
       /wallet/iu.test(text(element)),
@@ -755,7 +757,7 @@ describe("the landing page says what p2party is before anything else", () => {
       (steps?.childNodes ?? [])
         .filter((child) => child.tagName === "li")
         .map((li) => text(elements(li).find((e) => e.tagName === "h3")!)),
-    ).toEqual(["Start a room", "Send the link", "Talk"]);
+    ).toEqual(["Name your room", "Invite someone", "Talk and send files"]);
   });
 
   test("it names the engine the automated browser tests run in", () => {
@@ -764,17 +766,15 @@ describe("the landing page says what p2party is before anything else", () => {
     );
   });
 
-  test("what is live today comes from status.json", () => {
-    const live = inMain.find(
-      (element) =>
-        element.tagName === "ul" &&
-        attribute(element, "aria-label") === "Live on the public service",
+  test("the practical guide links directly to the live roadmap and file evidence", () => {
+    const guide = inMain.find(
+      (element) => attribute(element, "aria-labelledby") === "meet-in-a-room",
     );
-    expect(
-      elements(live!)
-        .filter((element) => element.tagName === "h4")
-        .map((element) => text(element)),
-    ).toEqual(capabilitiesIn("live").map(({ title }) => title));
+    const links = elements(guide!)
+      .filter((element) => element.tagName === "a")
+      .map((element) => attribute(element, "href"));
+    expect(links).toContain("/roadmap/");
+    expect(links).toContain("/blog/rooms-after-signaling-v5/");
   });
 
   test("the versions it states are the current release's", () => {

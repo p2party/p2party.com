@@ -1,3 +1,4 @@
+import { RoomInviteWords } from "../room/RoomInviteWords";
 import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertActions, AlertTitle, AlertBody } from "../alert";
@@ -178,6 +179,7 @@ const QRCodeAlert = ({
               : downloadError}
           </p>
         )}
+        <RoomInviteWords key={inviteUrl} inviteUrl={inviteUrl} />
         <ShareRoomWords roomPolicy={roomPolicy} />
         <p aria-live='polite' className='mt-2 min-h-4 font-mono text-xs'>
           {copyStatus}

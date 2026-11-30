@@ -1,3 +1,4 @@
+import { RoomConnectionChoice } from "../RoomConnectionChoice";
 import { useState } from "react";
 
 import { Alert, AlertActions, AlertTitle, AlertBody } from "../alert";
@@ -124,6 +125,7 @@ const ConnectAlert = ({
         {acknowledged && pinRequired ? "Enter the room PIN" : "Join this room"}
       </AlertTitle>
       <AlertBody>
+        <RoomConnectionChoice />
         {pinRequired && (
           <div className='mb-4 rounded-xl border border-orange-300/70 bg-orange-50/70 p-3 dark:border-orange-800/70 dark:bg-orange-950/25'>
             <label

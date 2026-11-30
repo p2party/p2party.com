@@ -1,3 +1,4 @@
+import { roomDisplayName } from "../../protocol/roomUiKeys";
 import { useState, useEffect, memo } from "react";
 // import { useNavigate } from "react-router-dom";
 import p2party from "../../protocol/sdk";
@@ -133,7 +134,7 @@ const RoomListItem: FC<UniqueRoom & { inviteHref?: string }> = (room) => {
       <div className='min-w-0 flex-1'>
         <div className='flex items-center gap-2'>
           <span className='truncate font-mono text-sm font-bold text-zinc-950 dark:text-white'>
-            {room.roomId.slice(0, 8)}
+            {roomDisplayName(room.roomUrl)}
           </span>
           {!inviteHref && (
             <span className='shrink-0 border-2 border-zinc-400 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.1em] text-zinc-600 uppercase dark:border-zinc-600 dark:text-zinc-400'>

@@ -47,7 +47,7 @@ Before a monetary launch, define the holder-privacy guarantee, evaluate a confid
 
 ## After the height-four upgrade
 
-**Bulk payouts.** A funded development ledger now credits 1,024 recipients in one signed payment. Tests cover conflicting spends, a late rollback, recovery by commitment and replay into a separate database. Next, run this exact payment through the stake-backed ordering protocol, verify recipient proofs from a checkpoint, and measure retained state per output to price it. Public activation also needs a denomination and funding policy. [Signed sizes, raw timings and reproduction](https://github.com/p2party/p2party-server/blob/v0.6.0/tools/ledger-width.md#one-signed-payout-on-a-funded-network)
+**Bulk payouts and finality.** The wallet paid 4,096 recipients in three linked payments on a funded ledger. On a separate four-validator network, the wallet verified a 1,697-recipient payout at a fresh checkpoint, including a run with one validator offline. Next, measure sustained independent-host throughput, disk growth and retained state per output before proposing public denominations and fees. [Results and engineering budget](/protocol/#how-many-payments-can-the-network-settle)
 
 **The next consensus integration is native v2 replay.** Reproduce Hazel’s historical receipts, output IDs and state roots under each supported rule in a multi-validator run. Then measure sustained offered and finalized load on separately administered hosts, with both public signature suites, contested inputs, a partition and a returning validator. A four-process loopback baseline already measured 125 wallet-verified payments on the earlier wire. [Results and limits](/protocol/#what-hazel-still-needs)
 

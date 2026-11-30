@@ -9,6 +9,8 @@ import { useNavigate } from "react-router";
 import { useLocalStorage } from "usehooks-ts";
 
 import p2party from "../protocol/sdk";
+import { saveRoomName } from "../protocol/roomUiKeys";
+import { RoomConnectionChoice } from "./RoomConnectionChoice";
 import { ServerNotice } from "./alerts/ServerNotice";
 import { useServerNotice } from "../hooks/useServerNotice";
 import {
@@ -64,6 +66,7 @@ const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
   );
   // Making the room is the decision; the room it opens does not ask again.
   const { acknowledged, acknowledge } = useServerNotice(signalingServerUrl);
+  const [roomName, setRoomName] = useState("");
   const [pinEnabled, setPinEnabled] = useState(false);
   const [pin, setPin] = useState("");
   const [pqMode, setPqMode] = useState<RoomPqMode>("hybrid-mlkem768");
@@ -157,6 +160,7 @@ const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
   ) => {
     const compact = p2party.encodeRoomCapabilityBase64Url(capability);
     const roomUrl = p2party.normalizeRoomCapability(compact);
+    if (roomName.trim()) saveRoomName(roomUrl, roomName);
     rememberRoomAccess(roomUrl, policy, pinBytes);
     // Straight to the room's local address: the capability never enters the
     // address bar or history. The invitation link is in the room's panel.
@@ -180,6 +184,7 @@ const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
       const policy = selectedPolicy();
       await enterRoom(capability, policy, pinBytes);
       acknowledge();
+      setRoomName("");
       setPin("");
       setIsOpen(false);
     } catch (cause) {
@@ -192,345 +197,352 @@ const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
   };
 
   return (
-    <Alert open={isOpen} onClose={close} size='3xl'>
-      <AlertTitle>New room</AlertTitle>
+    <Alert open={isOpen} onClose={close} size='xl'>
+      <AlertTitle>Create a room</AlertTitle>
       <AlertDescription>
-        You get a link to share. Anyone who opens it joins the room. These
-        settings are fixed once the room exists.
+        Give your room a name you’ll remember. When it opens, share its private
+        invitation with the people you want to talk to.
       </AlertDescription>
-
-      <div
-        role='tablist'
-        aria-label='Room settings detail'
-        className='mt-4 flex border-2 border-zinc-950 dark:border-zinc-200'
-      >
-        {[
-          { id: false, label: "Simple" },
-          { id: true, label: "Advanced" },
-        ].map((view) => (
-          <button
-            key={String(view.id)}
-            type='button'
-            role='tab'
-            aria-selected={advanced === view.id}
-            onClick={() => {
-              setAdvanced(view.id);
-              setError("");
-            }}
-            className={
-              "flex-1 px-4 py-2 font-mono text-xs font-bold tracking-[0.12em] uppercase transition-colors " +
-              (advanced === view.id
-                ? "bg-darkOrange text-white"
-                : "bg-white text-zinc-600 hover:text-zinc-950 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:text-white")
-            }
-          >
-            {view.label}
-          </button>
-        ))}
-      </div>
       <AlertBody className='space-y-4'>
-        <div className='shadow-brutal-sm rounded-none border-2 border-zinc-950 bg-white p-4 dark:border-zinc-200 dark:bg-zinc-950'>
-          <SwitchField>
-            <Label>Require a room PIN</Label>
-            <Description>
-              Share it separately from the link. Never stored.
-            </Description>
-            <Switch
-              name='Require a room PIN'
-              checked={pinEnabled}
-              onChange={(enabled) => {
-                setPinEnabled(enabled);
-                if (!enabled) setPin("");
-                setError("");
-              }}
-            />
-          </SwitchField>
+        <Field>
+          <Label htmlFor='room-local-name'>Room name on this device</Label>
+          <Input
+            id='room-local-name'
+            maxLength={64}
+            value={roomName}
+            onChange={(e) => setRoomName(e.target.value)}
+            placeholder='e.g. Friday book club'
+            autoComplete='off'
+          />
+          <Description>
+            Find it by this name in Your rooms. Leave it blank for a suggested
+            name.
+          </Description>
+        </Field>
+        <RoomConnectionChoice />
+        <details className='room-options'>
+          <summary>Room privacy settings</summary>
+          <p>
+            Standard rooms send messages immediately with hybrid encryption.
+            Open these settings to require a PIN, change encryption or disguise
+            when messages are sent.
+          </p>
 
-          <Field className='mt-4'>
-            <Label htmlFor='new-room-pin'>Room PIN</Label>
-            <Input
-              id='new-room-pin'
-              name='new-room-pin'
-              type='password'
-              autoComplete='new-password'
-              value={pin}
-              disabled={!pinEnabled}
-              onChange={(event) => {
-                setPin(event.target.value);
-                setError("");
-              }}
-              placeholder='Shared secret'
-              aria-describedby='new-room-pin-help'
-            />
-          </Field>
-        </div>
+          <div className='shadow-brutal-sm rounded-none border-2 border-zinc-950 bg-white p-4 dark:border-zinc-200 dark:bg-zinc-950'>
+            <SwitchField>
+              <Label>Require a room PIN</Label>
+              <Description>
+                A forwarded invite alone won’t open a PIN room. Give the PIN to
+                your guest separately.
+              </Description>
+              <Switch
+                name='Require a room PIN'
+                checked={pinEnabled}
+                onChange={(enabled) => {
+                  setPinEnabled(enabled);
+                  if (!enabled) setPin("");
+                  setError("");
+                }}
+              />
+            </SwitchField>
 
-        {/* Simple keeps one decision: whether the room needs a PIN.
+            {pinEnabled && (
+              <Field className='mt-4'>
+                <Label htmlFor='new-room-pin'>Room PIN</Label>
+                <Input
+                  id='new-room-pin'
+                  name='new-room-pin'
+                  type='password'
+                  autoComplete='new-password'
+                  value={pin}
+                  disabled={!pinEnabled}
+                  onChange={(event) => {
+                    setPin(event.target.value);
+                    setError("");
+                  }}
+                  placeholder='Shared secret'
+                />
+              </Field>
+            )}
+          </div>
+
+          {/* Simple keeps one decision: whether the room needs a PIN.
             The suite and the traffic policy are real choices, but they have
             defaults that are right for almost everyone and they are the two
             things a first-time visitor cannot evaluate. */}
-        {advanced && (
-          <>
-            <Field>
-              <Label htmlFor='room-mlkem-suite'>Room-wide ML-KEM suite</Label>
-              <Description>
-                Everyone in the room uses this exact suite.
-              </Description>
-              <Select
-                id='room-mlkem-suite'
-                name='room-mlkem-suite'
-                value={pqMode}
-                onChange={(event) =>
-                  setPqMode(event.target.value as RoomPqMode)
-                }
-                className='mt-2'
-              >
-                <option value='hybrid-mlkem512'>
-                  ML-KEM-512 — smaller/faster (NIST category 1)
-                </option>
-                <option value='hybrid-mlkem768'>
-                  ML-KEM-768 — balanced default (NIST category 3)
-                </option>
-                <option value='hybrid-mlkem1024'>
-                  ML-KEM-1024 — largest keys (NIST category 5)
-                </option>
-              </Select>
-            </Field>
-
-            <fieldset>
-              <legend className='text-sm font-semibold text-zinc-950 dark:text-white'>
-                Room-wide traffic policy
-              </legend>
-              <div
-                role='radiogroup'
-                aria-label='Room-wide traffic policy'
-                onKeyDown={handleCoverGroupKeyDown}
-                className='mt-2 grid gap-2 sm:grid-cols-2'
-              >
-                <button
-                  type='button'
-                  role='radio'
-                  ref={immediateCardRef}
-                  aria-checked={!coverEnabled}
-                  aria-label='Immediate'
-                  aria-describedby='cover-immediate-description'
-                  tabIndex={!coverEnabled ? 0 : -1}
-                  onClick={() => selectCoverCard(false)}
-                  className={
-                    !coverEnabled
-                      ? "rounded-xl border-2 border-orange-500 bg-white p-3 text-left dark:bg-zinc-950"
-                      : "rounded-xl border-2 border-zinc-300 bg-white p-3 text-left hover:border-orange-400 dark:border-zinc-700 dark:bg-zinc-950"
+          <button
+            type='button'
+            className='room-advanced'
+            aria-expanded={advanced}
+            onClick={() => setAdvanced(!advanced)}
+          >
+            {advanced ? "Hide protocol settings" : "Edit protocol settings"}
+          </button>
+          {advanced && (
+            <>
+              <Field>
+                <Label htmlFor='room-mlkem-suite'>Room-wide ML-KEM suite</Label>
+                <Description>
+                  Everyone in the room uses this exact suite.
+                </Description>
+                <Select
+                  id='room-mlkem-suite'
+                  name='room-mlkem-suite'
+                  value={pqMode}
+                  onChange={(event) =>
+                    setPqMode(event.target.value as RoomPqMode)
                   }
+                  className='mt-2'
                 >
-                  <div className='flex items-center justify-between gap-2'>
-                    <span className='font-mono text-sm font-semibold'>
-                      Immediate
-                    </span>
-                    <span
-                      className={
-                        "rounded bg-orange-500 px-2 py-0.5 font-mono text-[10px] font-bold text-white uppercase" +
-                        (!coverEnabled ? "" : " invisible")
-                      }
-                    >
-                      selected
-                    </span>
-                  </div>
-                  <p
-                    id='cover-immediate-description'
-                    className='mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400'
-                  >
-                    Send now. Uniform cells and per-message padding remain
-                    active, but there is no timed cover stream.
-                  </p>
-                </button>
+                  <option value='hybrid-mlkem512'>
+                    ML-KEM-512 — smaller/faster (NIST category 1)
+                  </option>
+                  <option value='hybrid-mlkem768'>
+                    ML-KEM-768 — balanced default (NIST category 3)
+                  </option>
+                  <option value='hybrid-mlkem1024'>
+                    ML-KEM-1024 — largest keys (NIST category 5)
+                  </option>
+                </Select>
+              </Field>
 
-                <button
-                  type='button'
-                  role='radio'
-                  ref={scheduledCardRef}
-                  aria-checked={coverEnabled}
-                  aria-label='Scheduled cover'
-                  aria-describedby='cover-scheduled-description'
-                  tabIndex={coverEnabled ? 0 : -1}
-                  onClick={() => selectCoverCard(true)}
-                  className={
-                    coverEnabled
-                      ? "rounded-xl border-2 border-orange-500 bg-white p-3 text-left dark:bg-zinc-950"
-                      : "rounded-xl border-2 border-zinc-300 bg-white p-3 text-left hover:border-orange-400 dark:border-zinc-700 dark:bg-zinc-950"
-                  }
+              <fieldset>
+                <legend className='text-sm font-semibold text-zinc-950 dark:text-white'>
+                  Room-wide traffic policy
+                </legend>
+                <div
+                  role='radiogroup'
+                  aria-label='Room-wide traffic policy'
+                  onKeyDown={handleCoverGroupKeyDown}
+                  className='mt-2 grid gap-2 sm:grid-cols-2'
                 >
-                  <div className='flex items-center justify-between gap-2'>
-                    <span className='font-mono text-sm font-semibold'>
-                      Scheduled cover
-                    </span>
-                    <span
-                      className={
-                        "rounded bg-orange-500 px-2 py-0.5 font-mono text-[10px] font-bold text-white uppercase" +
-                        (coverEnabled ? "" : " invisible")
-                      }
+                  <button
+                    type='button'
+                    role='radio'
+                    ref={immediateCardRef}
+                    aria-checked={!coverEnabled}
+                    aria-label='Immediate'
+                    aria-describedby='cover-immediate-description'
+                    tabIndex={!coverEnabled ? 0 : -1}
+                    onClick={() => selectCoverCard(false)}
+                    className={
+                      !coverEnabled
+                        ? "rounded-xl border-2 border-orange-500 bg-white p-3 text-left dark:bg-zinc-950"
+                        : "rounded-xl border-2 border-zinc-300 bg-white p-3 text-left hover:border-orange-400 dark:border-zinc-700 dark:bg-zinc-950"
+                    }
+                  >
+                    <div className='flex items-center justify-between gap-2'>
+                      <span className='font-mono text-sm font-semibold'>
+                        Immediate
+                      </span>
+                      <span
+                        className={
+                          "rounded bg-orange-500 px-2 py-0.5 font-mono text-[10px] font-bold text-white uppercase" +
+                          (!coverEnabled ? "" : " invisible")
+                        }
+                      >
+                        selected
+                      </span>
+                    </div>
+                    <p
+                      id='cover-immediate-description'
+                      className='mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400'
                     >
-                      selected
-                    </span>
-                  </div>
-                  <p
-                    id='cover-scheduled-description'
-                    className='mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400'
+                      Send now. Uniform cells and per-message padding remain
+                      active, but there is no timed cover stream.
+                    </p>
+                  </button>
+
+                  <button
+                    type='button'
+                    role='radio'
+                    ref={scheduledCardRef}
+                    aria-checked={coverEnabled}
+                    aria-label='Scheduled cover'
+                    aria-describedby='cover-scheduled-description'
+                    tabIndex={coverEnabled ? 0 : -1}
+                    onClick={() => selectCoverCard(true)}
+                    className={
+                      coverEnabled
+                        ? "rounded-xl border-2 border-orange-500 bg-white p-3 text-left dark:bg-zinc-950"
+                        : "rounded-xl border-2 border-zinc-300 bg-white p-3 text-left hover:border-orange-400 dark:border-zinc-700 dark:bg-zinc-950"
+                    }
                   >
-                    Every peer emits cells on the same fixed rhythm whether or
-                    not it has anything to send, so the schedule decides when a
-                    cell goes out instead of your typing. Only measured over
-                    loopback so far.
-                  </p>
-                </button>
-              </div>
+                    <div className='flex items-center justify-between gap-2'>
+                      <span className='font-mono text-sm font-semibold'>
+                        Scheduled cover
+                      </span>
+                      <span
+                        className={
+                          "rounded bg-orange-500 px-2 py-0.5 font-mono text-[10px] font-bold text-white uppercase" +
+                          (coverEnabled ? "" : " invisible")
+                        }
+                      >
+                        selected
+                      </span>
+                    </div>
+                    <p
+                      id='cover-scheduled-description'
+                      className='mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400'
+                    >
+                      Every peer emits cells on the same fixed rhythm whether or
+                      not it has anything to send, so the schedule decides when
+                      a cell goes out instead of your typing. Only measured over
+                      loopback so far.
+                    </p>
+                  </button>
+                </div>
 
-              {coverEnabled && !advanced && (
-                <Field className='mt-3'>
-                  <Label htmlFor='room-cover-cadence'>Cover cadence</Label>
-                  <Description>Everyone follows the same rhythm.</Description>
-                  <Select
-                    id='room-cover-cadence'
-                    name='room-cover-cadence'
-                    value={coverPresetId}
-                    onChange={(event) => applyPreset(event.target.value)}
-                    className='mt-2'
-                  >
-                    {SCHEDULED_COVER_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.label} — {preset.description}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              )}
-            </fieldset>
-          </>
-        )}
-
-        {advanced && (
-          <div className='space-y-4 border-2 border-zinc-950 p-4 dark:border-zinc-200'>
-            <p className='font-mono text-[11px] font-bold tracking-[0.15em] text-orange-700 uppercase dark:text-orange-400'>
-              every field the policy carries
-            </p>
-
-            {coverEnabled ? (
-              <div className='grid gap-3 sm:grid-cols-2'>
-                {(
-                  [
-                    {
-                      key: "coverCadenceMs",
-                      label: "Cycle length (ms)",
-                      min: COVER_LIMITS.minCadenceMs,
-                      max: COVER_LIMITS.maxCadenceMs,
-                    },
-                    {
-                      key: "coverLanes",
-                      label: "Lanes per peer",
-                      min: 1,
-                      max: COVER_LIMITS.maxLanes,
-                    },
-                    {
-                      key: "coverFramesPerCell",
-                      label: "Cells per lane",
-                      min: 1,
-                      max: COVER_LIMITS.maxFramesPerCell,
-                    },
-                    {
-                      key: "coverDurationEpochs",
-                      label: "Epochs per cycle",
-                      min: 1,
-                      max: 65535,
-                    },
-                  ] as const
-                ).map((field) => (
-                  <Field key={field.key}>
-                    <Label htmlFor={`cover-${field.key}`}>{field.label}</Label>
-                    <Input
-                      id={`cover-${field.key}`}
-                      name={`cover-${field.key}`}
-                      type='number'
-                      min={field.min}
-                      max={field.max}
-                      value={schedule[field.key]}
-                      onChange={(event) => {
-                        setSchedule((previous) => ({
-                          ...previous,
-                          [field.key]: Number(event.target.value),
-                        }));
-                        setCoverPresetId("custom");
-                        setError("");
-                      }}
-                    />
+                {coverEnabled && !advanced && (
+                  <Field className='mt-3'>
+                    <Label htmlFor='room-cover-cadence'>Cover cadence</Label>
+                    <Description>Everyone follows the same rhythm.</Description>
+                    <Select
+                      id='room-cover-cadence'
+                      name='room-cover-cadence'
+                      value={coverPresetId}
+                      onChange={(event) => applyPreset(event.target.value)}
+                      className='mt-2'
+                    >
+                      {SCHEDULED_COVER_PRESETS.map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.label} — {preset.description}
+                        </option>
+                      ))}
+                    </Select>
                   </Field>
-                ))}
-              </div>
-            ) : (
-              <p className='text-xs text-zinc-500 dark:text-zinc-400'>
-                Schedule fields apply to scheduled cover only.
+                )}
+              </fieldset>
+            </>
+          )}
+
+          {advanced && (
+            <div className='space-y-4 border-2 border-zinc-950 p-4 dark:border-zinc-200'>
+              <p className='font-mono text-[11px] font-bold tracking-[0.15em] text-orange-700 uppercase dark:text-orange-400'>
+                every field the policy carries
               </p>
-            )}
 
-            {coverEnabled && (
-              <p
-                className={
-                  "font-mono text-[11px] leading-relaxed " +
-                  (scheduleError
-                    ? "text-red-700 dark:text-red-400"
-                    : "text-zinc-500 dark:text-zinc-400")
-                }
-              >
-                {scheduleError ||
-                  `${coverSlotMs(schedule).toFixed(1)} ms between cells on a lane · ${String(Math.round(coverBytesPerCycle(schedule) / 1024))} KiB per cycle per peer`}
-              </p>
-            )}
+              {coverEnabled ? (
+                <div className='grid gap-3 sm:grid-cols-2'>
+                  {(
+                    [
+                      {
+                        key: "coverCadenceMs",
+                        label: "Cycle length (ms)",
+                        min: COVER_LIMITS.minCadenceMs,
+                        max: COVER_LIMITS.maxCadenceMs,
+                      },
+                      {
+                        key: "coverLanes",
+                        label: "Lanes per peer",
+                        min: 1,
+                        max: COVER_LIMITS.maxLanes,
+                      },
+                      {
+                        key: "coverFramesPerCell",
+                        label: "Cells per lane",
+                        min: 1,
+                        max: COVER_LIMITS.maxFramesPerCell,
+                      },
+                      {
+                        key: "coverDurationEpochs",
+                        label: "Epochs per cycle",
+                        min: 1,
+                        max: 65535,
+                      },
+                    ] as const
+                  ).map((field) => (
+                    <Field key={field.key}>
+                      <Label htmlFor={`cover-${field.key}`}>
+                        {field.label}
+                      </Label>
+                      <Input
+                        id={`cover-${field.key}`}
+                        name={`cover-${field.key}`}
+                        type='number'
+                        min={field.min}
+                        max={field.max}
+                        value={schedule[field.key]}
+                        onChange={(event) => {
+                          setSchedule((previous) => ({
+                            ...previous,
+                            [field.key]: Number(event.target.value),
+                          }));
+                          setCoverPresetId("custom");
+                          setError("");
+                        }}
+                      />
+                    </Field>
+                  ))}
+                </div>
+              ) : (
+                <p className='text-xs text-zinc-500 dark:text-zinc-400'>
+                  Schedule fields apply to scheduled cover only.
+                </p>
+              )}
 
-            <Field>
-              <Label htmlFor='room-rendezvous'>Rendezvous</Label>
-              <Description>
-                Private options are reserved but not implemented yet.
-              </Description>
-              <Select
-                id='room-rendezvous'
-                name='room-rendezvous'
-                value={rendezvousMode}
-                onChange={(event) => {
-                  setRendezvousMode(event.target.value as RoomRendezvousMode);
-                }}
-                className='mt-2'
-              >
-                <option value='legacy-signaling'>
-                  Signaling server introduces peers
-                </option>
-                <option value='opaque-token' disabled>
-                  Opaque token — not implemented
-                </option>
-                <option value='blind-meeting-point' disabled>
-                  Blind meeting point — not implemented
-                </option>
-              </Select>
-            </Field>
+              {coverEnabled && (
+                <p
+                  className={
+                    "font-mono text-[11px] leading-relaxed " +
+                    (scheduleError
+                      ? "text-red-700 dark:text-red-400"
+                      : "text-zinc-500 dark:text-zinc-400")
+                  }
+                >
+                  {scheduleError ||
+                    `${coverSlotMs(schedule).toFixed(1)} ms between cells on a lane · ${String(Math.round(coverBytesPerCycle(schedule) / 1024))} KiB per cycle per peer`}
+                </p>
+              )}
 
-            <Field>
-              <Label htmlFor='room-revision'>Policy revision</Label>
-              <Description>
-                Distinguishes otherwise identical rooms. Both sides must match.
-              </Description>
-              <Input
-                id='room-revision'
-                name='room-revision'
-                type='number'
-                min={0}
-                value={revision}
-                onChange={(event) => {
-                  setRevision(Math.max(0, Number(event.target.value)));
-                  setError("");
-                }}
-                className='mt-2'
-              />
-            </Field>
-          </div>
-        )}
+              <Field>
+                <Label htmlFor='room-rendezvous'>Rendezvous</Label>
+                <Description>
+                  Private options are reserved but not implemented yet.
+                </Description>
+                <Select
+                  id='room-rendezvous'
+                  name='room-rendezvous'
+                  value={rendezvousMode}
+                  onChange={(event) => {
+                    setRendezvousMode(event.target.value as RoomRendezvousMode);
+                  }}
+                  className='mt-2'
+                >
+                  <option value='legacy-signaling'>
+                    Signaling server introduces peers
+                  </option>
+                  <option value='opaque-token' disabled>
+                    Opaque token — not implemented
+                  </option>
+                  <option value='blind-meeting-point' disabled>
+                    Blind meeting point — not implemented
+                  </option>
+                </Select>
+              </Field>
 
+              <Field>
+                <Label htmlFor='room-revision'>Policy revision</Label>
+                <Description>
+                  Distinguishes otherwise identical rooms. Both sides must
+                  match.
+                </Description>
+                <Input
+                  id='room-revision'
+                  name='room-revision'
+                  type='number'
+                  min={0}
+                  value={revision}
+                  onChange={(event) => {
+                    setRevision(Math.max(0, Number(event.target.value)));
+                    setError("");
+                  }}
+                  className='mt-2'
+                />
+              </Field>
+            </div>
+          )}
+        </details>
         {!acknowledged && <ServerNotice serverUrl={signalingServerUrl} />}
 
         {error && (
@@ -551,7 +563,7 @@ const RoomSetupAlert = ({ isOpen, setIsOpen }: RoomSetupAlertProps) => {
           onClick={createRoom}
           disabled={isWorking || scheduleError.length > 0}
         >
-          {isCreating ? "Generating…" : "Generate room"}
+          {isCreating ? "Creating…" : "Create room"}
         </Button>
       </AlertActions>
     </Alert>

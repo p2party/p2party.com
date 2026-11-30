@@ -117,13 +117,13 @@ expect(
   evaluate(
     """
     const button = [...document.querySelectorAll('button')]
-      .find((b) => b.textContent.trim() === 'Generate Room');
-    if (!button) return 'no Generate Room button';
+      .find((b) => b.textContent.trim() === 'Create a room');
+    if (!button) return 'no Create a room button';
     button.click();
     for (let i = 0; i < 50; i++) {
       await new Promise((r) => setTimeout(r, 100));
       const dialog = document.querySelector('[role=dialog]');
-      if (dialog && dialog.textContent.includes('New room')) return 'open';
+      if (dialog && dialog.textContent.includes('Create a room')) return 'open';
     }
     return 'did not open';
     """), "open")

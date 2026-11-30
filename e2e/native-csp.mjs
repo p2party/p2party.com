@@ -124,14 +124,14 @@ try {
   // The room dialog. Visible to Playwright includes opacity 0, so wait for
   // the panel's entrance transition to finish.
   await page.goto(origin + "/rooms", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Generate Room" }).first().click();
+  await page.getByRole("button", { name: "Create a room" }).first().click();
   await page
     .getByRole("dialog")
-    .getByText("New room", { exact: true })
+    .getByText("Create a room", { exact: true })
     .waitFor({ state: "visible" });
   await page.waitForFunction(() => {
     const title = [...document.querySelectorAll('[role="dialog"] *')].find(
-      (node) => node.textContent === "New room",
+      (node) => node.textContent === "Create a room",
     );
     let opacity = 1;
     for (let node = title; node; node = node.parentElement)

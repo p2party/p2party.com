@@ -2,6 +2,12 @@
 
 ## November 30, 2026
 
+Add a one-time TURN choice at the composer for text, attachments and voice notes. The composer restores the usual room connection after delivery and keeps the draft if a relay cannot reach everyone. SDK 0.15.4 enforces the route during recovery.
+
+Enter a saved room by name or paste an invitation on the homepage. Rooms also accept 24 invite words for the standard settings. Room creation leads with a name and keeps privacy options together. Connection settings explain automatic and relay-only routes. The navbar spans the screen and shares the room sidebar’s color. [Enter a room](/rooms/)
+
+The funded wallet paid 4,096 recipients in three transactions. Four local stake validators certified independent payments at 28.2 per second in bursts of 64. A wallet verified a 1,697-recipient payout with one validator offline. [Measurements and limits](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
+
 - Publish the funded-ledger atomic payout, four signed wire sizes, rollback and recovery results, and ten local PostgreSQL measurements. The ledger client 0.4.0-testnet.1 is available with its source. [Protocol guide](https://p2party.com/protocol/#paying-a-thousand-recipients)
 
 - Publish the measured native transfer trees for 1,024 and 4,096 recipients, and the byte budget for a proposed 1,024-recipient atomic payout. [Protocol guide](https://p2party.com/protocol/#paying-a-thousand-recipients)

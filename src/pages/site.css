@@ -126,6 +126,58 @@
   line-height: 1;
   margin-right: auto;
 }
+.site-header .site-bar {
+  width: 100%;
+  max-width: none;
+}
+.site-header.site-header-room {
+  --site-paper: var(--color-zinc-950);
+  --site-ink: var(--color-zinc-100);
+  background: var(--site-paper);
+  color: var(--site-ink);
+  border-color: var(--color-darkOrange);
+}
+.composer-route {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 0.65rem;
+  padding: 0 0.25rem 0.25rem;
+  font-size: 0.8125rem;
+}
+.composer-route button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  font-weight: 650;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.composer-route svg {
+  width: 1rem;
+  height: 1rem;
+}
+.composer-route button[aria-pressed="true"] {
+  border-color: var(--color-darkOrange);
+}
+.composer-route button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.room-mobile-toolbar {
+  background: var(--color-zinc-950);
+  border-color: var(--color-darkOrange);
+  color: var(--color-zinc-100);
+}
+.room-mobile-toolbar :is(button, a, [data-slot="icon"]) {
+  color: inherit;
+}
+.site-header-room .account-button {
+  border-color: var(--color-zinc-100);
+  background: var(--color-zinc-950);
+  color: var(--color-zinc-100);
+}
 .site-brand img {
   width: 2rem;
   height: 2rem;
@@ -547,4 +599,240 @@
 /* The changelog's status line opens its article, so it takes no top margin. */
 .service-status > p {
   margin-block: 0 1.25rem;
+}
+
+.room-entry {
+  width: 100%;
+  text-align: start;
+  margin-block: 1rem;
+}
+.room-entry > label {
+  display: block;
+  font-weight: 800;
+  font-size: 1.2rem;
+  letter-spacing: -0.025em;
+}
+.room-entry p,
+.room-connection fieldset,
+.room-options > p,
+.room-invite-words p {
+  font-size: 0.91rem;
+  line-height: 1.5;
+}
+.room-entry > p {
+  margin: 0.25rem 0 0.65rem;
+  max-width: 55ch;
+}
+.room-entry-line {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+.room-entry-line input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid currentColor;
+  background: var(--site-paper, Canvas);
+  color: var(--site-ink, CanvasText);
+}
+.room-entry-line button,
+.room-advanced {
+  font-weight: 750;
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+}
+.room-entry-line button {
+  border: 2px solid var(--color-zinc-950);
+  color: var(--color-zinc-950);
+  background: var(--color-orange-400);
+  box-shadow: 3px 3px 0 var(--color-zinc-950);
+}
+.room-entry [role="alert"] {
+  color: var(--color-red-700);
+  font-weight: 650;
+}
+.home-room-links {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  margin-top: 0.7rem;
+}
+.home-room-links a,
+.room-invite-words button,
+.room-advanced,
+.home-room-guide a {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--color-darkOrange);
+  font-weight: 700;
+}
+.room-options,
+.room-connection,
+.room-invite-words {
+  margin: 0.65rem 0;
+  text-align: start;
+}
+.room-connection summary,
+.room-options summary,
+.home-room-guide summary {
+  cursor: pointer;
+  padding: 0.55rem 0;
+  font-weight: 700;
+}
+.room-connection summary strong {
+  font-weight: 500;
+  margin-inline-start: 0.4rem;
+}
+.room-connection fieldset,
+.room-options[open] {
+  padding: 0.75rem;
+  border: 1px solid currentColor;
+}
+.room-connection legend {
+  padding-inline: 0.25rem;
+  font-weight: 650;
+}
+.room-connection label {
+  display: flex;
+  align-items: start;
+  gap: 0.6rem;
+  cursor: pointer;
+  padding: 0.45rem 0;
+}
+.room-connection input {
+  margin-top: 0.32rem;
+  accent-color: var(--color-darkOrange);
+}
+.room-connection b {
+  display: block;
+}
+.room-invite-words button {
+  cursor: pointer;
+  padding: 0.5rem 0;
+}
+.invite-phrase {
+  font-family: var(--font-mono);
+  padding: 0.7rem;
+  border: 1px solid currentColor;
+  user-select: all;
+}
+.home-room-guide {
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto 4rem;
+  background: var(--site-paper);
+  color: var(--site-ink);
+}
+.home-room-guide h2 {
+  font-size: clamp(1.65rem, 3vw, 2.5rem);
+  font-weight: 850;
+  letter-spacing: -0.05em;
+}
+.home-room-guide ol {
+  counter-reset: room-step;
+  padding: 0;
+  list-style: none;
+  margin-top: 1rem;
+}
+.home-room-guide li {
+  counter-increment: room-step;
+  display: grid;
+  grid-template-columns: 1.6rem minmax(9rem, 0.8fr) 2fr;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--site-rule);
+}
+.home-room-guide li::before {
+  content: counter(room-step);
+  font-family: var(--font-mono);
+  color: var(--site-link);
+  font-weight: 700;
+}
+.home-room-guide h3 {
+  font-weight: 750;
+}
+.home-room-guide p {
+  max-width: 65ch;
+  color: var(--site-muted);
+  line-height: 1.55;
+}
+.home-room-guide details {
+  border-block: 1px solid var(--site-rule);
+  padding: 0.35rem 0;
+}
+.home-room-guide details div {
+  padding-bottom: 1rem;
+}
+.home-room-guide details p {
+  margin-top: 0.5rem;
+}
+@media (max-width: 40rem) {
+  .room-entry-line {
+    flex-wrap: wrap;
+  }
+  .room-entry-line input {
+    flex-basis: 12rem;
+  }
+  .home-room-guide li {
+    grid-template-columns: 1.4rem 1fr;
+    gap: 0.15rem 0.6rem;
+  }
+  .home-room-guide li p {
+    grid-column: 2;
+  }
+}
+
+.room-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid currentColor;
+  background: var(--color-zinc-50);
+  color: var(--color-zinc-950);
+  max-height: 35%;
+  overflow: auto;
+}
+.room-heading .room-connection {
+  margin: 0;
+}
+.room-heading .room-connection[open] {
+  flex-basis: 100%;
+}
+.room-name {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  min-height: 2.5rem;
+  min-width: 0;
+}
+.room-name h1 {
+  font-size: 1.1rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.room-name button {
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  padding: 0.45rem 0.2rem;
+}
+.room-name input {
+  max-width: 100%;
+  border: 1px solid currentColor;
+  padding: 0.35rem;
+}
+@media (prefers-color-scheme: dark) {
+  .room-heading {
+    background: var(--color-zinc-950);
+    color: var(--color-zinc-100);
+  }
+  .room-entry [role="alert"] {
+    color: var(--color-red-400);
+  }
 }

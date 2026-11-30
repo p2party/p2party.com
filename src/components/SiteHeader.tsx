@@ -31,7 +31,11 @@ export function SiteHeader({
   // A room is a place in the rooms section.
   const section = path === "/r" ? "/rooms" : path;
   return (
-    <header className='site-header site-tokens'>
+    <header
+      className={
+        "site-header site-tokens" + (inRoom ? " site-header-room" : "")
+      }
+    >
       <nav className='site-bar' aria-label='Site navigation'>
         <Link
           href='/'

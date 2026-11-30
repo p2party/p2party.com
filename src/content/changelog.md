@@ -6,13 +6,19 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## 30 November 2026
 
+**Rooms and relays.** Name a room when creating it and enter its name to return. Friends can enter the standard room’s 24 invite words on the homepage. Choose **Connection → Relay only** before joining to keep your IP address out of peer connection details. Choose **Relay this message** by Send for a single text, file selection or voice note. If TURN cannot reach the recipients, the draft stays in the composer. [Room protocol](/protocol/#sending-and-recovering-a-message)
+
+Enter a saved room by name or paste an invitation on the homepage. Rooms also accept 24 invite words for the standard settings. Room creation leads with a name and keeps privacy options together. Connection settings explain automatic and relay-only routes. The navbar spans the screen and shares the room sidebar’s color. [Enter a room](/rooms/)
+
+The funded wallet paid 4,096 recipients in three transactions. Four local stake validators certified independent payments at 28.2 per second in bursts of 64. A wallet verified a 1,697-recipient payout with one validator offline. [Measurements and limits](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
+
 A funded development ledger paid 1,024 distinct recipients in one signed transaction. The test checked all 1,024 credits, a complete rollback and recovery by a second local database. [Protocol and timings](/protocol/#paying-a-thousand-recipients)
 
 A local native-format payout reached 4,096 distinct recipient keys, and every recipient’s onward spend verified. The protocol guide compares the cost of crediting 1,024 people at once with collecting 1,024 independent signatures. [Native transfer-tree study](/protocol/#paying-a-thousand-recipients)
 
 The homepage now introduces rooms, the proposed relay economy and community voting. Seven protocol illustrations cover messages, payments, reversible delegation and validator agreement. They advance every 1.8 seconds in view, offer a pause control and start in manual mode for reduced motion. The field note reports what a shop verified with both wallets offline and how long local validators took to certify a payment. [See how delegation works](/protocol/#walkthrough-voting) · [Try both offline payments](/protocol/#walkthrough-handoff) · [Read the field note](/blog/paying-with-both-wallets-offline/)
 
-SDK 0.15.3 is the room client on this site. It decodes transfer identifiers with the runtime’s native hex codec, and packs file metadata directly into the existing wire format. The crypto module has the same verified bytes as 0.15.2. [SDK 0.15.3 release](https://github.com/p2party/p2party-js/releases/tag/v0.15.3) · [Measured costs](/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
+SDK 0.15.3 introduced native codecs. It decodes transfer identifiers with the runtime’s native hex codec, and packs file metadata directly into the existing wire format. The crypto module has the same verified bytes as 0.15.2. [SDK 0.15.3 release](https://github.com/p2party/p2party-js/releases/tag/v0.15.3) · [Measured costs](/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 
 Signaling server **0.5.0** and ledger client **0.3.0-testnet.1** let holders spend an older unit in one payment from height 4. Hazel keeps its public genesis and its first three signed receipts. Wallets can stay offline through activation. The updated grant tool uses the same transfer. [Protocol and activation](/protocol/#testnet-1-upgrade-at-height-4) · [Explorer](/explorer/testnet/)
 

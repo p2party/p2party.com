@@ -36,6 +36,8 @@ for (const url of [new URL(app), new URL(signaling)])
     "Only a local stack is allowed",
   );
 
+// Set to "available" with a local TURN service or "unavailable" without one.
+const relayCheck = process.env.RELAY_CHECK;
 const report = { app, signaling, inviteOrigin, checks: [], passed: false };
 const log = (...args) =>
   console.log(new Date().toISOString().slice(11, 19), ...args);
@@ -67,6 +69,44 @@ const profile = async (browser, tag, viewport) => {
       localStorage.setItem("stunServerUrls", JSON.stringify([]));
     }
   }, signaling);
+  if (relayCheck)
+    await context.addInitScript(() => {
+      window.messageRoutes = [];
+      window.observedPeers = new Set();
+      // Observe native sends on per-message channels. Store only candidate types.
+      const createChannel = RTCPeerConnection.prototype.createDataChannel;
+      RTCPeerConnection.prototype.createDataChannel = function (...args) {
+        const channel = createChannel.apply(this, args);
+        if (channel.label.length < 64) return channel;
+        const pc = this;
+        window.observedPeers.add(pc);
+        const send = channel.send.bind(channel);
+        channel.send = (data) => {
+          const policy = pc.getConfiguration().iceTransportPolicy;
+          const pair =
+            pc.sctp?.transport?.iceTransport?.getSelectedCandidatePair?.();
+          if (pair?.local?.type)
+            window.messageRoutes.push({ policy, type: pair.local.type });
+          else
+            void pc.getStats().then((stats) => {
+              for (const row of stats.values()) {
+                if (row.type !== "transport" || !row.selectedCandidatePairId)
+                  continue;
+                const local = stats.get(
+                  stats.get(row.selectedCandidatePairId)?.localCandidateId,
+                );
+                if (local)
+                  window.messageRoutes.push({
+                    policy,
+                    type: local.candidateType,
+                  });
+              }
+            });
+          return send(data);
+        };
+        return channel;
+      };
+    });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(`${tag}: ${error.message}`));
@@ -84,9 +124,11 @@ const until = async (page, read, arg, label, timeout = 60_000) => {
   throw new Error(`${label}: timed out (last=${JSON.stringify(last)})`);
 };
 
-const authenticated = () => {
+const authenticated = (capability) => {
   const P = window.p2party;
-  const room = P?.roomSelector(P.store.getState()).find((r) => r.id);
+  const room = P?.roomSelector(P.store.getState()).find(
+    (r) => r.url === capability,
+  );
   return room
     ? room.peers.filter(
         (peer) =>
@@ -155,10 +197,15 @@ try {
   // 1. A makes a room: one dialog, then the room, alone, with its link.
   await A.page.goto(`${app}/`, { waitUntil: "networkidle" });
   await A.page
-    .getByRole("button", { name: "Generate Room", exact: true })
+    .getByRole("button", { name: "Create a room", exact: true })
     .click();
+  check(
+    "privacy settings start collapsed",
+    !(await A.page.locator(".room-options").evaluate((node) => node.open)),
+  );
+  await A.page.getByLabel("Room name on this device").fill("Friday book club");
   await A.page
-    .getByRole("button", { name: "Generate room", exact: true })
+    .getByRole("button", { name: "Create room", exact: true })
     .click();
   await until(A.page, bodyHas, "Your room is ready", "A's room is ready");
   check(
@@ -184,18 +231,33 @@ try {
   check(
     "the copied link names the invitation origin",
     new URL(copied).origin === inviteOrigin,
-    copied.slice(0, 40),
+    new URL(copied).origin,
   );
   const fragment = copied.slice(copied.indexOf("#") + 1).split("&")[0];
   check("the copied link carries the invitation", fragment.startsWith("v1."));
 
   // 3. B joins from it.
-  await B.page.goto(app + copied.slice(new URL(copied).origin.length), {
-    waitUntil: "networkidle",
-  });
+  if (relayCheck) {
+    await A.page.getByRole("button", { name: "Show 24 invite words" }).click();
+    const words = await A.page.locator(".invite-phrase").innerText();
+    assert.equal(words.trim().split(/\s+/u).length, 24);
+    await B.page.goto(app, { waitUntil: "networkidle" });
+    const form = B.page.getByRole("form", { name: "Enter a room" });
+    await form.getByRole("textbox").fill(words);
+    await form.getByRole("button", { name: "Enter room", exact: true }).click();
+  } else {
+    await B.page.goto(app + copied.slice(new URL(copied).origin.length), {
+      waitUntil: "networkidle",
+    });
+  }
+  if (process.env.ROOM_START_RELAY_PEER === "1") {
+    const preferred = B.page.getByRole("dialog").locator(".room-connection");
+    await preferred.locator("summary").click();
+    await preferred.getByRole("radio", { name: /Relay only/ }).check();
+  }
   await B.page.getByRole("button", { name: "Connect", exact: true }).click();
-  await until(A.page, authenticated, null, "A authenticates B");
-  await until(B.page, authenticated, null, "B authenticates A");
+  await until(A.page, authenticated, capability, "A authenticates B");
+  await until(B.page, authenticated, capability, "B authenticates A");
   await until(
     B.page,
     () => location.hash.startsWith("#local."),
@@ -203,6 +265,48 @@ try {
     "B's address becomes local",
   );
 
+  for (const person of [A, B]) {
+    const layout = await person.page.evaluate(() => {
+      const header = document.querySelector(".site-header-room");
+      const bar = header?.querySelector("nav");
+      const sidebar = document.querySelector("nav.border-darkOrange");
+      const mobile = document.querySelector(".room-mobile-toolbar");
+      const rect = bar?.getBoundingClientRect();
+      return {
+        width: innerWidth,
+        actual: rect?.width,
+        left: rect?.left,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+        header: header && getComputedStyle(header).backgroundColor,
+        sidebar: sidebar && getComputedStyle(sidebar).backgroundColor,
+        mobile: mobile && getComputedStyle(mobile).backgroundColor,
+      };
+    });
+    check(
+      person.tag +
+        " room navigation spans the viewport and matches the sidebar",
+      layout.left === 0 &&
+        layout.actual === layout.width &&
+        !layout.overflow &&
+        layout.header &&
+        layout.header === layout.sidebar &&
+        layout.mobile === layout.header,
+      layout,
+    );
+  }
+  if (process.env.ROOM_START_RELAY_PEER === "1") {
+    const relayed = await B.page.evaluate((capability) => {
+      const sdk = window.p2party;
+      const room = sdk
+        .roomSelector(sdk.store.getState())
+        .find((r) => r.url === capability);
+      return sdk.channelRecipients(room.id, "main", true).length;
+    }, capability);
+    check(
+      "the join dialog establishes the peer's persistent relay-only route",
+      relayed === 1,
+    );
+  }
   // 4. Where the invitation is now. The capability is checked in both of the
   //    spellings an address can carry: hex, and the link's base64url.
   for (const p of [A, B]) {
@@ -225,8 +329,10 @@ try {
     report.exposureA,
   );
   check(
-    "B's navigation entry is the one place the invitation remains",
-    report.exposureB.link.navigationEntry === true,
+    relayCheck
+      ? "pasted words leave no invite in navigation history"
+      : "an opened invite remains only in the original navigation entry",
+    report.exposureB.link.navigationEntry === !relayCheck,
     report.exposureB,
   );
 
@@ -241,10 +347,119 @@ try {
   await fileShown(A, "from-b.txt");
   check("a text and a file each way", true);
 
+  if (relayCheck) {
+    const route = A.page.getByRole("button", { name: "Relay this message" });
+    await route.click();
+    check(
+      "one-time route is selected",
+      (await route.getAttribute("aria-pressed")) === "true",
+    );
+    await A.page.evaluate(() => {
+      window.messageRoutes = [];
+    });
+    await sendText(A, "once through TURN");
+    if (relayCheck === "available") {
+      await until(
+        B.page,
+        bodyHas,
+        "once through TURN",
+        "relayed text arrived",
+        35000,
+      );
+      await until(
+        A.page,
+        () =>
+          document
+            .querySelector(".composer-route button")
+            ?.getAttribute("aria-pressed") === "false" &&
+          !document.querySelector(".composer-route button")?.disabled,
+        null,
+        "route reset after confirmation",
+        35000,
+      );
+      const used = await A.page.evaluate(() => window.messageRoutes);
+      check(
+        "every observed message send used relay-only ICE and a native relay candidate",
+        used.length &&
+          used.every(
+            ({ policy, type }) => policy === "relay" && type === "relay",
+          ),
+      );
+    } else {
+      await until(
+        A.page,
+        bodyHas,
+        "Your message was not sent",
+        "unavailable TURN keeps the draft",
+        45000,
+      );
+      await until(
+        A.page,
+        () => !document.querySelector(".composer-route button")?.disabled,
+        null,
+        "room restored",
+      );
+      check(
+        "no message channel transmitted when TURN was unavailable",
+        !(await A.page.evaluate(() => window.messageRoutes.length)),
+      );
+      check(
+        "relay failure keeps the exact draft",
+        (await A.page.locator("textarea").inputValue()) === "once through TURN",
+      );
+      check(
+        "the other browser received nothing",
+        !(await B.page.evaluate(bodyHas, "once through TURN")),
+      );
+      await route.click();
+    }
+    await A.page.evaluate(() => {
+      window.messageRoutes = [];
+    });
+    await sendText(A, "ordinary route again");
+    await until(
+      B.page,
+      bodyHas,
+      "ordinary route again",
+      "normal delivery resumes",
+    );
+    const normal = await A.page.evaluate(() => window.messageRoutes);
+    check(
+      "next ordinary send follows the room's automatic policy",
+      normal.length && normal.every(({ policy }) => policy === "all"),
+    );
+    if (relayCheck === "available") {
+      await route.click();
+      await A.page.evaluate(() => {
+        window.messageRoutes = [];
+      });
+      await sendFile(A, "relayed-attachment.txt");
+      await fileShown(B, "relayed-attachment.txt");
+      await until(
+        A.page,
+        () =>
+          document
+            .querySelector(".composer-route")
+            ?.textContent.includes("Delivered through TURN.") &&
+          !document.querySelector(".composer-route button")?.disabled,
+        null,
+        "attachment relay receipt",
+      );
+      const fileRoutes = await A.page.evaluate(() => window.messageRoutes);
+      check(
+        "attachment used only a TURN candidate",
+        fileRoutes.length > 0 &&
+          fileRoutes.every(
+            ({ policy, type }) => policy === "relay" && type === "relay",
+          ),
+      );
+    }
+  }
+
   // 6. A reloads and carries on.
   await A.page.reload({ waitUntil: "networkidle" });
   check("a reload keeps the local address", A.page.url() === address);
-  await until(A.page, authenticated, null, "A back with B after reload");
+  await until(A.page, authenticated, capability, "A back with B after reload");
   await sendText(A, "after the reload");
   await until(B.page, bodyHas, "after the reload", "B gets it");
   const reloaded = await A.page.evaluate(exposure, fragment);
@@ -265,9 +480,16 @@ try {
     "the rooms list shows the last message, not a placeholder",
     !(await A.page.locator("main li").innerText()).includes("No message "),
   );
+  if (relayCheck) {
+    const form = A.page.getByRole("form", { name: "Enter a room" });
+    await form.getByRole("textbox").fill("friday book club");
+    await form.getByRole("button", { name: "Enter room", exact: true }).click();
+    await A.page.waitForURL(address);
+    await A.page.goBack();
+  }
   await A.page.goBack();
   await A.page.waitForURL(address);
-  await until(A.page, authenticated, null, "the room after Back");
+  await until(A.page, authenticated, capability, "the room after Back");
   await A.page.goForward();
   await A.page.waitForURL(/\/rooms\/$/u);
   await A.page.goBack();
@@ -307,10 +529,10 @@ try {
       .click();
   await openRooms();
   await A.page
-    .getByRole("button", { name: "Generate Room", exact: true })
+    .getByRole("button", { name: "Create a room", exact: true })
     .click();
   await A.page
-    .getByRole("button", { name: "Generate room", exact: true })
+    .getByRole("button", { name: "Create room", exact: true })
     .click();
   await until(A.page, bodyHas, "Your room is ready", "A's second room");
   check(
@@ -333,7 +555,7 @@ try {
   await until(
     A.page,
     authenticated,
-    null,
+    capability,
     "A and B after visiting a second room",
   );
   await sendText(A, "back from the second room");
@@ -355,12 +577,58 @@ try {
     [...A.external, ...B.external],
   );
   report.passed = true;
+} catch (error) {
+  for (const participant of [A, B]) {
+    const state = await participant.page
+      .evaluate(() => {
+        const sdk = window.p2party;
+        const text = document.body.innerText;
+        const rooms = sdk?.roomSelector(sdk.store.getState()) ?? [];
+        return {
+          rooms: rooms.map((r) => ({
+            active: r.signalingActive,
+            peers: r.peers.length,
+            channelPeers: r.channels.find((c) => c.label === "main")?.peerIds
+              .length,
+            handshakes: Object.values(r.handshakeStatusByPeer ?? {}).map(
+              (x) => [x.status, x.reason],
+            ),
+            authenticated: Object.values(r.handshakeStatusByPeer ?? {}).filter(
+              (x) => x.status === "authenticated",
+            ).length,
+          })),
+          connections: [...(window.observedPeers ?? [])]
+            .slice(-6)
+            .map((pc) => [
+              pc.connectionState,
+              pc.iceConnectionState,
+              pc.signalingState,
+            ]),
+          route: document.querySelector(".composer-route [role=status]")
+            ?.textContent,
+          notices: [
+            "Finish or cancel",
+            "Could not reach everyone",
+            "Relay delivery failed",
+            "Delivery was incomplete",
+            "Enter the room PIN",
+            "Open Connection and reconnect",
+          ].filter((str) => text.includes(str)),
+        };
+      })
+      .catch(() => ({}));
+    log(participant.tag, JSON.stringify(state));
+  }
+  throw error;
 } finally {
   mkdirSync(new URL("../logs/newcomer-room/", import.meta.url), {
     recursive: true,
   });
   writeFileSync(
-    new URL("../logs/newcomer-room/result.json", import.meta.url),
+    new URL(
+      `../logs/newcomer-room/result${relayCheck ? "-" + relayCheck : ""}.json`,
+      import.meta.url,
+    ),
     JSON.stringify(report, null, 2),
   );
   await browser.close();

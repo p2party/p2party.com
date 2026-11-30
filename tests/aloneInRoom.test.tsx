@@ -64,7 +64,7 @@ describe("a room whose creator is alone", () => {
     expect(words(html)).toContain(INVITE_WHO);
     expect(html).toContain(`value="${LINK}"`);
     expect(html).toMatch(/<label[^>]*>Invitation link<\/label>/u);
-    expect(buttons(html)).toEqual(["Copy link"]);
+    expect(buttons(html)).toEqual(["Show 24 invite words", "Copy link"]);
     expect(html).toMatch(/<canvas[^>]*role="img"[^>]*aria-hidden="true"/u);
   });
 
@@ -72,7 +72,11 @@ describe("a room whose creator is alone", () => {
     const html = renderToString(
       <InvitePanel inviteUrl={LINK} pinRequired={false} canShare />,
     );
-    expect(buttons(html)).toEqual(["Copy link", "Share"]);
+    expect(buttons(html)).toEqual([
+      "Show 24 invite words",
+      "Copy link",
+      "Share",
+    ]);
   });
 
   test("a PIN room's panel says the PIN travels separately", () => {

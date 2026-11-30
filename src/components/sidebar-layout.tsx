@@ -85,7 +85,7 @@ export function SidebarLayout({
         </MobileSidebar>
 
         {/* Navbar on mobile */}
-        <header className='relative z-50 flex shrink-0 items-center border-b-2 border-zinc-950 bg-white px-1 sm:px-4 lg:hidden dark:border-zinc-200 dark:bg-black'>
+        <header className='room-mobile-toolbar relative z-50 flex shrink-0 items-center border-b-2 px-1 sm:px-4 lg:hidden'>
           <div className='py-2'>
             <NavbarItem
               onClick={() => setShowSidebar(true)}

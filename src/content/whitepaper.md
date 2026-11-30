@@ -88,6 +88,8 @@ Sui’s programmable transaction blocks illustrate how bounded commands can comp
 
 For a cooperative settling thousands of relay invoices, each receiving output is much smaller than a separate spending signature. On a separately funded ledger, a single signed payment now credits 1,024 suppliers atomically. A reused receive commitment cancels the whole payment, so the cooperative can correct the invoice and retry. Larger campaigns could publish a funded distribution with independently claimable amounts. Try the same service model with direct payouts and claims, and compare who pays the transaction fee, when wallets see the credit and what receipt data must stay available. [Measured payout and consolidation sizes](/protocol/#paying-a-thousand-recipients)
 
+A funded cooperative can now pay 4,096 invoices from one input in three transactions. A separate stake committee certified up to 1,697 recipients in one envelope and supplied a proof to the last recipient after a fresh checkpoint challenge. More recipients increase storage and proof-generation work. Fee design needs measured long-term costs under independent operation. [Payout and throughput study](/protocol/#how-many-payments-can-the-network-settle)
+
 ## Supply and operator funding
 
 Hazel began with 128 valueless units. That allocation is a test fixture and gives no entitlement to future mainnet units. This proposal leaves mainnet supply, distribution, issuance, fee levels and validator selection open. The ticker is **P2PARTY**. The coin uses the same cat icon as the site.

@@ -75,6 +75,14 @@ const bundled = await build({
     {
       name: "controlled-room-boundary",
       setup(plugin) {
+        // The fixture measures dialogs without navigating to a content page.
+        plugin.onResolve({ filter: /pages\/registry$/ }, () => ({
+          path: "registry",
+          namespace: "fixture",
+        }));
+        plugin.onLoad({ filter: /^registry$/, namespace: "fixture" }, () => ({
+          contents: "export const pagesForPath=()=>[],routeOf=()=>undefined;",
+        }));
         plugin.onResolve({ filter: /(?:^|\/)sdk$/ }, () => ({
           path: "sdk",
           namespace: "fixture",
@@ -480,8 +488,8 @@ try {
                 ],
                 [
                   "Room setup",
-                  "New room",
-                  ["Cancel", "Generate room"],
+                  "Create a room",
+                  ["Cancel", "Create room"],
                   "Cancel",
                 ],
                 [
@@ -523,7 +531,10 @@ try {
                       )),
                     });
                   await actual
-                    .getByRole("tab", { name: "Advanced", exact: true })
+                    .getByText("Room privacy settings", { exact: true })
+                    .click();
+                  await actual
+                    .getByRole("button", { name: "Edit protocol settings" })
                     .click();
                   await actual
                     .getByRole("switch", {

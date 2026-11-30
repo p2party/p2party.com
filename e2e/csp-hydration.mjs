@@ -249,7 +249,7 @@ try {
         await page.evaluate(() => window.scrollTo(0, 0));
         for (const target of [
           page.getByText("p2party is free, private chat", { exact: false }),
-          page.getByRole("button", { name: "Generate Room", exact: true }),
+          page.getByRole("button", { name: "Create a room", exact: true }),
         ]) {
           const box = await target.first().boundingBox();
           assert(
