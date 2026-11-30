@@ -88,8 +88,12 @@ test("browser creation and backup refresh protect both suites and the lower-leve
       wallet.reviewTransfer(proposal).recipient.commitment,
       account.commitment,
     );
-    if (process.env.P2PARTY_WALLET_VERIFIER)
-      assertVerified(await wallet.signPayment(proposal), peer);
+    assert.equal(proposal.version, 2);
+    if (process.env.P2PARTY_WALLET_VERIFIER) {
+      // The historical standalone verifier reads version-one records.
+      const { version, ...historical } = proposal;
+      assertVerified(await wallet.signPayment(historical), peer);
+    }
     for (const change of [
       { genesis: "wrong" },
       { chainId: "wrong" },

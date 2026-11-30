@@ -218,7 +218,7 @@ function checkedHead(value: unknown, network: unknown) {
     quantity(network) !== RPC_CHAIN_ID
   )
     throw new LedgerReadError(
-      "The RPC returned a different network from P2Party Testnet 1.",
+      "The RPC returned a different network from P2Party Hazel.",
     );
   return quantity(current.height);
 }

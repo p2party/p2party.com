@@ -24,7 +24,7 @@ export function reportedBalance(snapshot, accounts) {
     snapshot.units.length !== 128
   )
     throw new WalletError(
-      "Choose a complete Testnet 1 snapshot from a trusted synchronized replica.",
+      "Choose a complete Hazel snapshot from a trusted synchronized replica.",
     );
   const owned = new Map(
     accounts.map((account) => [account.commitment, account.suite]),
@@ -45,7 +45,7 @@ export function reportedBalance(snapshot, accounts) {
       commitments.has(unit.commitment)
     )
       throw new WalletError(
-        "The snapshot contains a duplicate or invalid Testnet 1 unit.",
+        "The snapshot contains a duplicate or invalid Hazel unit.",
       );
     ids.add(unit.id);
     commitments.add(unit.commitment);
@@ -57,7 +57,7 @@ export function reportedBalance(snapshot, accounts) {
       matched++;
     }
   }
-  // Testnet 1 has 128 indivisible units of weight one. This is an observation of the supplied file.
+  // Hazel has 128 indivisible units of weight one. This is an observation of the supplied file.
   return {
     amount: String(matched),
     height: BigInt(snapshot.height).toString(),

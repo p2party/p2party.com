@@ -9,7 +9,7 @@
     <title>P2PARTY wallet · p2party</title>
     <meta
       name="description"
-      content="Create or restore your P2PARTY wallet and check Testnet 1 payments on this device."
+      content="Create or restore your P2PARTY wallet and check Hazel payments on this device."
     />
     <link rel="canonical" href="https://p2party.com/wallet/" />
     <link rel="icon" href="__WALLET_ICON__" />
@@ -68,7 +68,7 @@
           Close
         </button>
       </div>
-      <p class="hint">P2Party Testnet 1 · No monetary value</p>
+      <p class="hint">P2Party Hazel · No monetary value</p>
       <div class="balance-amount">
         <span>Reported available</span
         ><strong id="balance-amount">Locked</strong>
@@ -102,7 +102,7 @@
         <details id="balance-offline">
           <summary>Import a snapshot offline</summary>
           <form id="balance-form" autocomplete="off">
-            <label for="balance-file">Testnet 1 snapshot (.json)</label>
+            <label for="balance-file">Hazel snapshot (.json)</label>
             <input
               id="balance-file"
               type="file"
@@ -136,20 +136,13 @@
     </dialog>
     <main id="main" tabindex="-1">
       <div class="intro">
-        <p class="chain-label">Testnet 1 · No monetary value</p>
+        <p class="chain-label">Hazel · No monetary value</p>
         <h1 id="title" tabindex="-1">P2PARTY wallet</h1>
         <p id="intro">
           Create a wallet to receive your first test payment, or open one you
           already have.
         </p>
       </div>
-      <p class="hint">
-        Already hold a test unit? Your existing backup and recovery code can
-        upgrade it for free.
-        <a href="/protocol/#testnet-1-upgrade-at-height-4"
-          >How the upgrade works</a
-        >.
-      </p>
       <div id="welcome" class="task-list" aria-label="Wallet actions">
         <a class="task" href="#create">
           <strong>Create a wallet</strong>
@@ -397,16 +390,6 @@
             and sync. In this offline copy, you can import a snapshot through
             Balance to see the units it reports.
           </p>
-          <div id="upgrade-availability" hidden>
-            <p id="upgrade-availability-text" role="status">
-              Testnet 1 is preparing its height 4 upgrade. Your backup and
-              balance are available. Check the validator before sharing a new
-              payment request.
-            </p>
-            <button class="secondary" id="check-upgrade" type="button">
-              Check transfer availability
-            </button>
-          </div>
           <div id="request-public-data">
             <p>
               Send the payer this public request as text, a file or a QR code.
@@ -469,10 +452,10 @@
         aria-labelledby="payment-heading"
       >
         <details id="payment-panel">
-          <summary id="payment-heading">Send P2PARTY or upgrade a unit</summary>
+          <summary id="payment-heading">Send P2PARTY</summary>
           <p>
-            Choose a unit. To send it, paste the recipient’s payment request.
-            For an older unit, choose <strong>Upgrade this unit</strong> first.
+            Choose a test unit and paste the recipient’s payment request. You’ll
+            review the payment before signing.
           </p>
           <form id="compose-form" autocomplete="off">
             <label for="payer-request"
@@ -498,9 +481,6 @@
                 spellcheck="false"
               ></textarea>
             </div>
-            <button type="button" id="upgrade-unit" class="secondary" hidden>
-              Upgrade this unit
-            </button>
             <label for="payer-expiry">Last valid block height (inclusive)</label
             ><input
               id="payer-expiry"
@@ -544,8 +524,8 @@
           <div id="signed-panel" hidden>
             <h3 tabindex="-1" id="signed-heading">Payment signed</h3>
             <p>
-              Send the signed record to the Testnet 1 validator, or download it
-              for another device. Your signing key stays in this wallet.
+              Send the signed record to the Hazel validator, or download it for
+              another device. Your signing key stays in this wallet.
             </p>
             <p>
               On a connected device, submit the file’s signed wire with ethers
@@ -559,7 +539,7 @@
             </p>
             <div class="actions">
               <button id="submit-signed" type="button" hidden>
-                Submit to Testnet 1</button
+                Submit to Hazel</button
               ><button id="download" class="secondary" type="button">
                 Download signed record
               </button>

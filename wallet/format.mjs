@@ -33,7 +33,7 @@ export function exactFields(value, names) {
 export function checkSuite(suite) {
   requireWallet(
     ALGORITHMS.has(suite),
-    "Select a supported Testnet 1 signing suite.",
+    "Select a supported Hazel signing suite.",
   );
 }
 export function bytes(value, min, max) {
@@ -125,7 +125,7 @@ export async function unpackArchive(archive, code) {
   } catch {
     key?.fill(0);
     throw new WalletError(
-      "Could not open this Testnet 1 backup. Check the file and its recovery code.",
+      "Could not open this Hazel backup. Check the file and its recovery code.",
     );
   } finally {
     plaintext?.fill(0);
@@ -142,7 +142,7 @@ export function reviewPayment(request, accounts) {
     ]) &&
       request.chainId === CHAIN &&
       request.genesis === GENESIS,
-    "Choose a transfer request for Testnet 1.",
+    "Choose a transfer request for Hazel.",
   );
   const { input, recipient, expiryHeight } = request;
   const isId = (value) =>

@@ -8,6 +8,7 @@ export const testnet1Protocol = Object.freeze({
   chainId: chain,
   genesisHash: genesis,
   activationHeight: "0x4",
+  directSpendHeight: "0x4",
   rulesDigest:
     "0x8da203c0ec75da7f6279683f2449abe69affd8b4634855ec217d0a12989fef66fe8e38fac7930fd1942a49c3e95479ba41661da2962fb9a49b6802e80a322b1d",
 });

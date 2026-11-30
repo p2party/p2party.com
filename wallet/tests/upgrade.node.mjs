@@ -99,3 +99,82 @@ test("a restored backup claims a unit, sends it, and an offline recipient recove
     destination.cancel();
   }
 });
+
+test("an offline wallet keeps an older unit and an unused receive request across activation", async () => {
+  const checkpoint = JSON.parse(
+    await readFile(
+      new URL("../../public/wallet/snapshot/checkpoint.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const payerKit = await prepareNewWallet(1);
+  const receiverKit = await prepareNewWallet(2);
+  const open = (kit) => restoreWallet(kit.archive, kit.getRecoveryCode());
+  const payer = await open(payerKit);
+  let receiver = await open(receiverKit);
+  try {
+    const request = receiver.paymentRequest(receiver.accounts[0].commitment, 1);
+    receiver.lock();
+    const old = checkpoint.snapshot.units[0];
+    Object.assign(old, {
+      suite: payer.accounts[0].suite,
+      commitment: payer.accounts[0].commitment,
+    });
+    const input = { ...old, createdHeight: "0x0", spentHeight: null };
+    const expected = (height, units) => ({
+      ...checkpoint.snapshot,
+      height,
+      units: [units, ...checkpoint.snapshot.units.slice(1)],
+    });
+    const paid = await payer.signPayment(
+      composeTransfer(input, request, "0x9"),
+    );
+    assert.ok(paid.wire.startsWith("0x504c0201"));
+    const output = {
+      ...parsePaymentRequest(request).recipient,
+      id: paid.outputId,
+      weight: "0x1",
+    };
+    const replay = createReplay(checkpoint, "0x4", paid.moveId);
+    await replay.append("0x3", [paid.wire]);
+    const at4 = replay.finish(expected("0x4", output));
+    receiver = await open(receiverKit);
+    assert.equal((await receiver.balance(at4.snapshot)).amount, "1");
+    assert.equal((await payer.balance(at4.snapshot)).amount, "0");
+    const next = await prepareNewWallet(1);
+    const recipient = await open(next);
+    try {
+      const onwardRequest = recipient.paymentRequest(
+        recipient.accounts[0].commitment,
+        2,
+      );
+      const onward = await receiver.signPayment(
+        composeTransfer(
+          { ...output, createdHeight: "0x4", spentHeight: null },
+          onwardRequest,
+          "0x9",
+        ),
+        "0x4",
+      );
+      const history = createReplay(checkpoint, "0x5", onward.moveId);
+      await history.append("0x3", [paid.wire, onward.wire]);
+      const at5 = history.finish(
+        expected("0x5", {
+          ...parsePaymentRequest(onwardRequest).recipient,
+          id: onward.outputId,
+          weight: "0x1",
+        }),
+      );
+      assert.equal((await recipient.balance(at5.snapshot)).amount, "1");
+      assert.equal((await receiver.balance(at5.snapshot)).amount, "0");
+    } finally {
+      recipient.lock();
+      next.cancel();
+    }
+  } finally {
+    payer.lock();
+    receiver.lock();
+    payerKit.cancel();
+    receiverKit.cancel();
+  }
+});

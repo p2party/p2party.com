@@ -179,7 +179,7 @@ export function installWalletBalance(onChange = () => {}) {
     run(
       async (signal) => {
         if (!file || !file.size || file.size > 128 * 1024)
-          throw Error("Choose a Testnet 1 snapshot file up to 128 KiB.");
+          throw Error("Choose a Hazel snapshot file up to 128 KiB.");
         let snapshot;
         try {
           snapshot = JSON.parse(await file.text());

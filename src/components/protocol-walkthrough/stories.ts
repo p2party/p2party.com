@@ -193,12 +193,12 @@ export const stories: Story[] = [
   {
     id: "ledger",
     label: "Testnet ledger",
-    context: "Public Testnet 1 · single operator",
+    context: "Public Hazel · single operator",
     frames: [
       {
         title: "Start with an unspent unit",
         detail:
-          "Testnet 1 started with 128 valueless units. Each has an output ID, a weight and an owner commitment. This example follows one unit of weight one.",
+          "Hazel started with 128 valueless units. Each has an output ID, a weight and an owner commitment. This example follows one unit of weight one.",
         value: "Input · 1 P2PARTY",
         nodes: unit,
         edges: unitEdges,
@@ -245,7 +245,7 @@ export const stories: Story[] = [
   {
     id: "commitments",
     label: "Commitment tree",
-    context: "Karoukis (2023), Fig. 1 · Testnet 1 adaptation",
+    context: "Karoukis (2023), Fig. 1 · Hazel adaptation",
     frames: [
       {
         title: "Hash the first owner’s two leaves",
@@ -282,7 +282,7 @@ export const stories: Story[] = [
       {
         title: "Compare the native owner commitment",
         detail:
-          "In Testnet 1, a tagged SHA-512 hash binds the signature suite, a hash of the 32-byte nonce and a hash of the public key. The signed spend links to the previous output separately. Coin transfers use a fresh destination.",
+          "In Hazel, a tagged SHA-512 hash binds the signature suite, a hash of the 32-byte nonce and a hash of the public key. The signed spend links to the previous output separately. Coin transfers use a fresh destination.",
         value: "tagged SHA-512(“unit/owner”, suite ∥ H(nonce) ∥ H(pk))",
         nodes: nativeOwner,
         edges: nativeEdges,
@@ -335,7 +335,7 @@ export const stories: Story[] = [
       {
         title: "Order, execute and certify",
         detail:
-          "Later support in the graph can commit an eligible anchor. Validators derive the same order, execute valid spends and sign the resulting height, receipt root and spent-state root. Testnet 1 still uses one public operator.",
+          "Later support in the graph can commit an eligible anchor. Validators derive the same order, execute valid spends and sign the resulting height, receipt root and spent-state root. Hazel still uses one public operator.",
         value: "Local pilot · matching order and state",
         nodes: proposals,
         edges: parents,
@@ -365,7 +365,7 @@ export const stories: Story[] = [
   {
     id: "receive",
     label: "Offline payments",
-    context: "Public Testnet 1 · one unit per request",
+    context: "Public Hazel · one unit per request",
     frames: [
       {
         title: "Share a backed-up request",

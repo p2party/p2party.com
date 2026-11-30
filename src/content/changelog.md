@@ -8,13 +8,13 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 SDK 0.15.3 is the room client on this site. It decodes transfer identifiers with the runtime’s native hex codec, and packs file metadata directly into the existing wire format. The crypto module has the same verified bytes as 0.15.2. [SDK 0.15.3 release](https://github.com/p2party/p2party-js/releases/tag/v0.15.3) · [Measured costs](/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 
-Signaling server **0.4.0** is live. The public validator now accepts owner-signed upgrades starting at the announced **height 4**. After deployment, the genesis and all three earlier signed receipts matched the copies saved before it. At that check the head was still 3. An owner can create the next receipt by upgrading a unit from their wallet for zero fee. [Protocol and activation height](/protocol/#testnet-1-upgrade-at-height-4) · [Testnet explorer](/explorer/testnet/)
+Signaling server **0.5.0** and ledger client **0.3.0-testnet.1** let holders spend an older unit in one payment from height 4. Hazel keeps its public genesis and its first three signed receipts. Wallets can stay offline through activation. The updated grant tool uses the same transfer. [Protocol and activation](/protocol/#testnet-1-upgrade-at-height-4) · [Explorer](/explorer/testnet/)
 
-The ledger client download now includes current ethers and viem signing examples. An operator can use the same payment request a wallet shares with any payer. Tests with disposable keys recovered both parts of a grant after interrupted connections, including after the recipient had already spent the unit. [Client download and examples](/developers/#sign-an-upgraded-testnet-1-payment)
+Wallet tests covered restoring an old backup, paying a request issued before activation, receiving offline and spending again. The JSON-RPC examples cover ethers and viem. [Client download and examples](/developers/#sign-an-upgraded-testnet-1-payment)
 
-The wallet can now prepare an ownership upgrade from an existing backup, show the fee and destination, and verify what arrived while the recipient was offline. It checks the validator’s network and rules before submitting anything you sign. Developers can reproduce the binary codec measurements on their own hardware or download the native verifier with its OpenSSL provider included. [Wallet guide](/wallet/help/#upgrading-an-existing-unit) · [Measurements and method](/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy) · [Native worker release](https://github.com/p2party/libdemos/releases/tag/ledger-worker-v2-preview.2)
+Website visitors now reach HTTPS on the first redirect, including through old www links. Room paths and query strings carry through. [Open Rooms](/r/)
 
-The development server can now tell a wallet whether a v2 move is invalid or whether the machine failed to verify it. Two local workers checked all 259 reference cases. A new section of the field note explains retries, the identifiers a wallet can compare and how the two signature families store keys. The public wallet and explorer still show Testnet 1. [Read about the validator](/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment) · [Roadmap](/roadmap/)
+The development server can now tell a wallet whether a v2 move is invalid or whether the machine failed to verify it. Two local workers checked all 259 reference cases. A new section of the field note explains retries, the identifiers a wallet can compare and how the two signature families store keys. The public wallet and explorer still show Hazel. [Read about the validator](/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment) · [Roadmap](/roadmap/)
 
 Developers on Linux x86-64 can download the native worker with its build record, executable checksum and rules digest. The preview passed the release build, sanitizers and 20,000 fuzz inputs in Linux CI. [Native worker preview 1](https://github.com/p2party/libdemos/releases/tag/ledger-worker-v2-preview.1) · [Build and test results](https://github.com/p2party/libdemos/actions/runs/46317949057)
 
@@ -28,15 +28,15 @@ The contact addresses on the security, about and legal pages are readable with J
 
 - A returning browser can reconnect to a different worker. PostgreSQL records connection ownership, queued messages and departures.
 - The server keeps offline identities and room memberships for 90 days by default. When all places belong to recent users, a new identity is asked to retry.
-- A disconnected RPC client gives up its place in the request queue. Wallets and the explorer continue to use the same Testnet 1 genesis. [Server source and tests](https://github.com/p2party/p2party-server/tree/4ce8f27146ddd7e1b4e0bc77c27be4d04a732eb7)
+- A disconnected RPC client gives up its place in the request queue. Wallets and the explorer continue to use the same Hazel genesis. [Server source and tests](https://github.com/p2party/p2party-server/tree/4ce8f27146ddd7e1b4e0bc77c27be4d04a732eb7)
 - During the first rollout attempt, the public ledger temporarily returned HTTP 503. The playbook had issued the database certificate for an example address. Restoring the certificate and access rule restored reads at height 3. The playbook now checks the address and subnet before touching PostgreSQL. [Deployment correction](https://github.com/p2party/p2party-server/commit/c9340c4f57a7297029ed3528324db27d39813886)
 
 ## 27 November 2026
 
 ### Website
 
-- A browser wallet for Testnet 1: create one, back it up, restore it in another browser and check for payments. [Wallet help](/wallet/help/)
-- An explorer for Testnet 1, where anyone can look up a transfer receipt by height or ID. [Explorer](/explorer/)
+- A browser wallet for Hazel: create one, back it up, restore it in another browser and check for payments. [Wallet help](/wallet/help/)
+- An explorer for Hazel, where anyone can look up a transfer receipt by height or ID. [Explorer](/explorer/)
 - The protocol guide lets you play or step through a handshake, a payment, the commitment tree, a consensus vote and an offline payment. [Protocol](/protocol/)
 - The site moved to SDK 0.15.2 and signaling server 0.2.4.
 - Two fresh pairs of browsers exchanged a message and a 32 KiB file through the public service, one directly and one through a relay. [Results](/blog/rooms-after-signaling-v5/)
@@ -69,7 +69,7 @@ The contact addresses on the security, about and legal pages are readable with J
 
 ### Signaling server 0.2.3
 
-- Added a way for wallets and copies of the ledger to check that they follow the same Testnet 1 genesis.
+- Added a way for wallets and copies of the ledger to check that they follow the same Hazel genesis.
 - The transfer checker reports a failure of its own signature provider as unavailable, and still rejects invalid transfers.
 - The live testnet kept its first three receipts.
 
@@ -81,7 +81,7 @@ The contact addresses on the security, about and legal pages are readable with J
 
 ### Signaling server 0.2.1
 
-- Started Testnet 1: 128 valueless units and one validator that orders signed transfers.
+- Started Hazel: 128 valueless units and one validator that orders signed transfers.
 - Recorded its first grant and two spends of the same unit, made with ethers and viem.
 - Wallets using ethers or viem can read heights and balances.
 

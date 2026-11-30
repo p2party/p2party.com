@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
 import { lookupTestnetBalance, publicReadHandle } from "../lib/ledgerExplorer";
 
-// Derived from the first public Testnet 1 genesis receive descriptor.
+// Derived from the first public Hazel genesis receive descriptor.
 const genesisExample = "0x5ea5736cc5cd0e175c415c4dd31f67f71b34e872";
 
 const noEvents = () => () => {};
@@ -48,7 +48,7 @@ function BalanceForm({ initial }: { initial: string }) {
         request.current?.abort();
         const controller = new AbortController();
         request.current = controller;
-        setStatus("Checking Testnet 1…");
+        setStatus("Checking Hazel…");
         try {
           const result = await lookupTestnetBalance(handle, controller.signal);
           if (!controller.signal.aborted)
@@ -68,7 +68,7 @@ function BalanceForm({ initial }: { initial: string }) {
         }
       }}
     >
-      <label htmlFor='read-handle'>Check a Testnet 1 balance</label>
+      <label htmlFor='read-handle'>Check a Hazel balance</label>
       {initial && (
         <p className='font-bold'>
           You opened a watch-only link. Check the balance when you’re ready.

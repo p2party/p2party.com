@@ -31,11 +31,11 @@
   },
   "wallet": {
     "title": "P2PARTY wallet",
-    "description": "Restore your P2PARTY wallet with its backup file and recovery code, or create your first wallet for Testnet 1. The test units have no monetary value."
+    "description": "Restore your P2PARTY wallet with its backup file and recovery code, or create your first wallet for Hazel. The test units have no monetary value."
   },
   "wallet/help": {
     "title": "Wallet help",
-    "description": "Move a P2PARTY wallet between browsers, check for an offline payment, or look up a public receive request on Testnet 1."
+    "description": "Move a P2PARTY wallet between browsers, check for an offline payment, or look up a public receive request on Hazel."
   },
   "about": {
     "title": "About",
@@ -48,7 +48,7 @@
     "updated": "2026-11-30"
   },
   "token": {
-    "title": "P2PARTY on Testnet 1",
+    "title": "P2PARTY on Hazel",
     "description": "What the P2PARTY test unit is, that it has no value and no claim on any later network, what you can and cannot do with it today, and what is undecided.",
     "updated": "2026-11-29"
   }

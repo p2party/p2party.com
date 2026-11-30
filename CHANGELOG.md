@@ -2,6 +2,8 @@
 
 ## November 30, 2026
 
+- Name the existing public testnet Hazel. Network activation needs no wallet action. The wallet and native client retain existing receive requests, balances and keys. [Wallet help](https://p2party.com/wallet/help/#upgrading-an-existing-unit) · [Sui and Cosmos references](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#how-an-offline-wallet-crosses-an-upgrade)
+
 - Update the native ledger client download to 0.2.0-testnet.2. It contains the same executable code as testnet.1 and new examples for a format-2 request, owner-signed upgrade and payment through ethers or viem. [Developer guide](https://p2party.com/developers/#sign-an-upgraded-testnet-1-payment)
 
 - Enable ownership upgrades in the hosted wallet after verifying the live 0.4.0 validator's chain, genesis, activation height and native rules. The three signed receipts at heights 1–3 matched the pre-deployment copies byte for byte. [Testnet 1 explorer](https://p2party.com/explorer/testnet/)

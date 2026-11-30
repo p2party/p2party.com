@@ -114,10 +114,9 @@ try {
         .click();
       await expect(page.locator("#dashboard")).toBeVisible();
       assert.ok(!urls.some((v) => v.includes("/snapshot/")));
-      if (await page.locator("#check-upgrade").isVisible()) {
-        await expect(page.locator("#request-public-data")).toBeHidden();
-        await page.locator("#check-upgrade").click();
-      }
+      await expect(page.locator("#upgrade-unit, #check-upgrade")).toHaveCount(
+        0,
+      );
       await expect(page.locator("#request-public-data")).toBeVisible();
       const request = await page.locator("#receive-text").inputValue();
       assert.ok(request.includes('"commitment"'));
@@ -136,8 +135,6 @@ try {
       await tab.locator("#code").fill(kit.code);
       await tab.locator("#open").click();
       await expect(tab.locator("#dashboard")).toBeVisible();
-      if (await tab.locator("#check-upgrade").isVisible())
-        await tab.locator("#check-upgrade").click();
       await expect(tab.locator("#request-public-data")).toBeVisible();
       assert.equal(
         await tab.locator("#receive-text").inputValue(),

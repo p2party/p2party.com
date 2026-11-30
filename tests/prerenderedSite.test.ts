@@ -1378,7 +1378,7 @@ describe("/token/ says what P2PARTY is and is not", () => {
 
   test("no value and no claim, in the whitepaper's words", () => {
     const words =
-      "Testnet 1 began with 128 valueless units. That allocation is a test fixture and gives no entitlement to future mainnet units.";
+      "Hazel began with 128 valueless units. That allocation is a test fixture and gives no entitlement to future mainnet units.";
     expect(whitepaper).toContain(words);
     expect(body).toContain(words);
   });

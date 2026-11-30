@@ -32,7 +32,7 @@ function NetworkDirectory() {
           <i className='ex-dot' /> Public testnet
         </span>
         <h2>
-          Testnet 1 <span aria-hidden='true'>↗</span>
+          Hazel <span aria-hidden='true'>↗</span>
         </h2>
         <p>
           Look up native transfers and follow receipts on the public validator.
@@ -75,11 +75,11 @@ function Mainnet() {
         RPC endpoint have yet to be published.
       </p>
       <p>
-        You can already explore native transfers on Testnet 1 using valueless
-        test units.
+        You can already explore native transfers on Hazel using valueless test
+        units.
       </p>
       <Link className='ex-button' href='/explorer/testnet/'>
-        Explore Testnet 1 <span aria-hidden='true'>→</span>
+        Explore Hazel <span aria-hidden='true'>→</span>
       </Link>
       <p>
         <Link className='ex-text-button' href='/whitepaper/'>
@@ -354,7 +354,7 @@ function Overview({ from, retry }: { from: string; retry: () => void }) {
               result.state === "loaded" ? "ex-dot" : "ex-dot ex-dot-muted"
             }
           />{" "}
-          Testnet 1 validator
+          Hazel validator
         </span>
         <button type='button' onClick={retry} className='ex-text-button'>
           Refresh
@@ -476,7 +476,7 @@ export default function Explorer({ page }: { page: Page }) {
             {page !== "overview" && (
               <>
                 <span aria-hidden='true'>/</span>
-                {page === "testnet" ? "Testnet 1" : "Mainnet"}
+                {page === "testnet" ? "Hazel" : "Mainnet"}
               </>
             )}
           </p>
@@ -484,7 +484,7 @@ export default function Explorer({ page }: { page: Page }) {
             {page === "overview"
               ? "Ledger explorer"
               : page === "testnet"
-                ? "Testnet 1"
+                ? "Hazel"
                 : "Mainnet"}
           </h1>
           <p className='site-intro'>
@@ -513,7 +513,7 @@ export default function Explorer({ page }: { page: Page }) {
             {k === "overview"
               ? "Networks"
               : k === "testnet"
-                ? "Testnet 1"
+                ? "Hazel"
                 : "Mainnet"}
           </Link>
         ))}
@@ -521,7 +521,7 @@ export default function Explorer({ page }: { page: Page }) {
       {page === "overview" ? (
         <>
           <NetworkDirectory />
-          <ReceiptSearch query='' label='Find a Testnet 1 receipt' />
+          <ReceiptSearch query='' label='Find a Hazel receipt' />
         </>
       ) : page === "testnet" ? (
         <Testnet />

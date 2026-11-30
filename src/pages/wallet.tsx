@@ -19,7 +19,7 @@ export function WalletGuide() {
         <h1 className='site-title'>Wallet help</h1>
         <p>
           Recover a wallet, check a payment or look up a public request on
-          Testnet 1. Its units have no monetary value.{" "}
+          Hazel. Its units have no monetary value.{" "}
           <Link
             href='/token/'
             className='text-orange-700 underline underline-offset-4 dark:text-orange-400'

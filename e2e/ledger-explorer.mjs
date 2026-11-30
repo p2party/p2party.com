@@ -61,7 +61,7 @@ try {
   await page.getByRole("heading", { name: "Network status" }).waitFor();
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(methods.length, 0);
-  await page.getByRole("link", { name: "Explore Testnet 1" }).click();
+  await page.getByRole("link", { name: "Explore Hazel" }).click();
   await page
     .getByText("No transfers have been recorded in this range.")
     .waitFor();
@@ -103,9 +103,7 @@ try {
   assert.equal(new URL(page.url()).pathname, "/wallet/");
   assert.equal(await page.locator("#root").count(), 0);
   await page.goto(origin.origin + "/wallet/help/#check-a-public-balance");
-  await page
-    .getByLabel("Check a Testnet 1 balance")
-    .fill("0x" + "a".repeat(128));
+  await page.getByLabel("Check a Hazel balance").fill("0x" + "a".repeat(128));
   await page
     .getByRole("button", { name: "Check balance", exact: true })
     .click();
@@ -150,7 +148,7 @@ try {
     waitUntil: "networkidle",
   });
   assert.equal(
-    await secondPage.getByLabel("Check a Testnet 1 balance").inputValue(),
+    await secondPage.getByLabel("Check a Hazel balance").inputValue(),
     handle,
   );
   assert.deepEqual(methods, []);
@@ -171,7 +169,7 @@ try {
     waitUntil: "networkidle",
   });
   assert.equal(
-    await secondPage.getByLabel("Check a Testnet 1 balance").inputValue(),
+    await secondPage.getByLabel("Check a Hazel balance").inputValue(),
     "",
   );
   assert.deepEqual(methods, []);

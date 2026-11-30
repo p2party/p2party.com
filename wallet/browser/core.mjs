@@ -153,8 +153,6 @@ function openedWallet(records, walletId, revision, base) {
   function reviewTransfer(request) {
     if (records.size === 0)
       throw new WalletError("Open your wallet to review a transfer.");
-    if (request.version === 2 && BigInt(request.input.createdHeight) < 4n)
-      throw new WalletError("Upgrade this unit before sending it.");
     if (
       request.version !== 2 &&
       BigInt(request.input.createdHeight) >= 4n &&
@@ -221,11 +219,13 @@ function openedWallet(records, walletId, revision, base) {
         const { signer, nonce } = entry(request.input.commitment);
         const created = BigInt(request.input.createdHeight),
           expiry = BigInt(request.expiryHeight);
+        const activation = BigInt(testnet1Upgrade.directSpendHeight);
+        const first = created + 1n > activation ? created + 1n : activation;
         const next =
           headHeight === undefined
-            ? expiry > created + 86401n
+            ? expiry > first + 86400n
               ? expiry - 86400n
-              : created + 1n
+              : first
             : BigInt(headHeight) + 1n;
         const wire = await signPaymentV2(
           testnet1Upgrade,

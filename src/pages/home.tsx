@@ -162,7 +162,7 @@ const results = [
   },
   {
     title: "A native testnet transfer through ethers and viem",
-    body: "The signaling host also validates P2Party Testnet 1. Public receipts record an ethers transfer signed with ML-DSA-65 and a viem transfer signed with SLH-DSA-SHA2-192s. Both moved the same valueless unit. One public operator orders transfers.",
+    body: "The signaling host also validates P2Party Hazel. Public receipts record an ethers transfer signed with ML-DSA-65 and a viem transfer signed with SLH-DSA-SHA2-192s. Both moved the same valueless unit. One public operator orders transfers.",
     href: "/protocol/",
   },
   {
@@ -183,7 +183,7 @@ const results = [
   },
   {
     title: "Four stake-backed processes agreed on two native spends",
-    body: "Four local processes voted using bonded units and recovered the same state after a disconnect. In a separate test, two server workers checked all 259 v2 move cases. Public Testnet 1 still uses one operator.",
+    body: "Four local processes voted using bonded units and recovered the same state after a disconnect. In a separate test, two server workers checked all 259 v2 move cases. Public Hazel still uses one operator.",
     href: "/roadmap/",
   },
 ];
@@ -574,8 +574,8 @@ const HomePage = () => {
             </h3>
             <p className='text-sm leading-relaxed text-zinc-500 dark:text-zinc-400'>
               Introduces peers by room hash and helps them reconnect. The same
-              host runs the RPC and validator for P2Party Testnet 1. Messages
-              and files travel separately over WebRTC.
+              host runs the RPC and validator for P2Party Hazel. Messages and
+              files travel separately over WebRTC.
             </p>
           </div>
 

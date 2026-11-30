@@ -84,7 +84,7 @@
     "id": "testnet",
     "state": "live",
     "topic": "ledger",
-    "title": "P2PARTY Testnet 1",
+    "title": "P2PARTY Hazel",
     "description": "A public test ledger with one validator. Its 128 units have no monetary value.",
     "evidence": "/explorer/testnet/",
     "evidenceLabel": "Browse the receipts"
@@ -94,7 +94,7 @@
     "state": "live",
     "topic": "ledger",
     "title": "Browser wallet",
-    "description": "Create a Testnet 1 wallet, back it up, restore it in another browser and check for payments.",
+    "description": "Create a Hazel wallet, back it up, restore it in another browser and check for payments.",
     "evidence": "/wallet/help/",
     "evidenceLabel": "Wallet help"
   },

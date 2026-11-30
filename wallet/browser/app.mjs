@@ -538,10 +538,7 @@ function startWalletPage() {
   });
   function showReview(request) {
     resetPayment();
-    if (request.version !== 2)
-      throw Error(
-        "Ask the recipient for a new Testnet 1 receive request. Older units can be upgraded from the unit selector.",
-      );
+    if (request.version === undefined) request = { ...request, version: 2 };
     el("payment-panel").open = true;
     const info = wallet.reviewTransfer(request);
     reviewed = request;
@@ -596,10 +593,10 @@ function startWalletPage() {
       const request = reviewed;
       if (!request) return;
       status("Signing locally…");
-      const result =
-        request.kind === "claim"
-          ? await wallet.claimUnit(request.input, request.height)
-          : await wallet.signPayment(request, balance.current().report?.height);
+      const result = await wallet.signPayment(
+        request,
+        balance.current().report?.height,
+      );
       if (token !== generation || reviewed !== request) return;
       const { chainId, inputId, moveId, outputId, recipient, wire } = result;
       receive?.markSigned(inputId);
@@ -607,10 +604,7 @@ function startWalletPage() {
       reviewed = null;
       show("review-panel", false);
       show("signed-panel", true);
-      el("signed-heading").textContent =
-        request.kind === "claim"
-          ? "Ownership upgrade signed"
-          : "Payment signed";
+      el("signed-heading").textContent = "Payment signed";
       show(
         "submit-signed",
         location.protocol === "https:" ||
@@ -674,7 +668,7 @@ function startWalletPage() {
         "/explorer/testnet/?receipt=" + record.moveId;
       show("submitted-receipt", true);
       show("submit-signed", false);
-      status("Accepted on Testnet 1. Check your balance for the updated unit.");
+      status("Accepted on Hazel. Check your balance for the updated unit.");
       await balance.refresh();
     }),
   );
@@ -698,21 +692,7 @@ function startWalletPage() {
   });
   receive = installReceiveUI({
     balance,
-    checkUpgrade: () => askValidator({ type: "status" }),
     review: showReview,
-    reviewClaim(input, height) {
-      resetPayment();
-      reviewed = { kind: "claim", input, height };
-      el("payment-panel").open = true;
-      el("review-heading").textContent = "Upgrade 1 P2PARTY";
-      el("sign").textContent = "Sign ownership upgrade";
-      el("review-instructions").textContent =
-        "The validator will move this unit to its new commitment. Your existing backup controls it. The fee is zero.";
-      detailsRow(el("review-details"), "Unit", input.id);
-      detailsRow(el("review-details"), "Destination", "This wallet");
-      show("review-panel", true);
-      el("review-heading").focus();
-    },
     resetPayment,
     isRemembered: () =>
       Boolean(currentArchive && currentArchive === loadSaved()),

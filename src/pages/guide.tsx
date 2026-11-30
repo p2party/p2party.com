@@ -85,7 +85,13 @@ const Guide = ({ page }: { page: GuidePage }) => {
   const headings = [...articles[page].matchAll(/^## (.+)$/gm)].map(
     (match) => match[1],
   );
+  // Published fragments also appear in older wallets and operator guides.
+  const stableIds: Record<string, string> = {
+    "Hazel upgrade at height 4": "testnet-1-upgrade-at-height-4",
+    "Sign a Hazel payment": "sign-an-upgraded-testnet-1-payment",
+  };
   const anchor = (text: string) =>
+    stableIds[text] ??
     text
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
