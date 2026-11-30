@@ -141,6 +141,86 @@ const voteEdges: Edge[] = [
   [2, 4],
   [3, 4],
 ];
+const counter: Point[] = [
+  [0.16, 0.7, "Payer", "carries opening"],
+  [0.5, 0.23, "Validators", "funding proof"],
+  [0.84, 0.7, "Shop", "holds key"],
+];
+const counterEdges: Edge[] = [
+  [0, 1],
+  [1, 0],
+  [0, 2],
+  [2, 1],
+];
+const conflict: Point[] = [
+  [0.17, 0.25, "Shop", "offline"],
+  [0.17, 0.75, "Café", "other payee"],
+  [0.77, 0.5, "Hazel", "one unspent unit"],
+];
+const conflictEdges: Edge[] = [
+  [0, 2],
+  [1, 2],
+];
+const delegation: Point[] = [
+  [0.19, 0.72, "Member", "voting unit"],
+  [0.8, 0.72, "Delegate", "fresh key"],
+  [0.5, 0.22, "Ledger", "public proofs"],
+];
+const delegationEdges: Edge[] = [
+  [0, 1],
+  [0, 2],
+  [1, 2],
+  [2, 0],
+];
+export const ordinaryOfflineSpend: Story = {
+  id: "handoff",
+  label: "At an offline counter",
+  context: "Ordinary signed transfer · Hazel rules",
+  frames: [
+    {
+      title: "The shop receives a signed payment",
+      detail:
+        "Both people are offline. The payer signs an instruction to send one unit to the shop. The shop has a signature, and the ledger still shows the original unit.",
+      value: "At the counter · awaiting settlement",
+      nodes: conflict,
+      edges: conflictEdges,
+      active: [],
+      focus: [0],
+    },
+    {
+      title: "The same owner signs for a café",
+      detail:
+        "A second instruction can carry a genuine signature from the same wallet. Neither disconnected recipient can see what the other one holds.",
+      value: "One input · two different destinations",
+      nodes: conflict,
+      edges: conflictEdges,
+      active: [],
+      focus: [0, 1],
+    },
+    {
+      title: "One payment reaches settlement first",
+      detail:
+        "In this example Hazel accepts the café’s payment first. It records the receipt and consumes the input together. Signing earlier gives the shop no priority.",
+      value: "The café receives the unit",
+      nodes: conflict,
+      edges: conflictEdges,
+      active: [1],
+    },
+    {
+      title: "The shop discovers the conflict",
+      detail:
+        "When the shop submits its payment, the validator finds the input already spent. Reversing the order of valid settlement would reverse who gets paid. Repeating the exact accepted payment yields the original receipt.",
+      value: "Shop received 0 · café received 1",
+      nodes: conflict,
+      edges: conflictEdges,
+      active: [0],
+    },
+  ],
+  sources: [
+    ["Hazel settlement rules", "#when-both-wallets-are-offline"],
+    ["Explore a receipt", "/explorer/testnet/"],
+  ],
+};
 export const stories: Story[] = [
   {
     id: "rooms",
@@ -301,6 +381,57 @@ export const stories: Story[] = [
     ],
   },
   {
+    id: "voting",
+    label: "Community voting",
+    context: "Delegative voting · research design",
+    frames: [
+      {
+        title: "Give members a say",
+        detail:
+          "A cooperative decides who can vote on its next project. In this example each eligible member receives one voting unit. The issuer and eligibility rules are decisions for the cooperative.",
+        value: "One member · one voting unit in this example",
+        nodes: delegation,
+        edges: delegationEdges,
+        active: [],
+        focus: [0],
+      },
+      {
+        title: "Choose a delegate",
+        detail:
+          "A member can exercise the unit directly or delegate it. In the paper, a fresh owner commitment links the delegate’s key and nonce to the unit’s previous root.",
+        value: "Same voting unit · new commitment",
+        nodes: delegation,
+        edges: delegationEdges,
+        active: [0, 1],
+        waves: [[0], [1]],
+      },
+      {
+        title: "Take the delegation back",
+        detail:
+          "The paper’s reversible delegation retains the evidence needed to reclaim voting power. A community ballot would need a published cutoff and a rule for a vote and a reclaim arriving together.",
+        value: "A reclaim must follow the recorded delegation",
+        nodes: delegation,
+        edges: delegationEdges,
+        active: [1, 3],
+        waves: [[1], [3]],
+      },
+      {
+        title: "Check one unit once",
+        detail:
+          "A verifier would check the eligible units, their valid histories and the tally for this proposal. The paper opens commitments during voting. Ballot secrecy and coercion resistance need their own design and evaluation.",
+        value:
+          "Hazel currently accepts currency payments. Community ballots are proposed.",
+        nodes: delegation,
+        edges: delegationEdges,
+        active: [2],
+      },
+    ],
+    sources: [
+      ["Voting and delegation", "#voting-and-delegation"],
+      ["Karoukis (2023), original paper", "https://arxiv.org/abs/2302.14421v2"],
+    ],
+  },
+  {
     id: "consensus",
     label: "Validator consensus",
     context: "Local four-process prototype · bonded weight 14",
@@ -408,6 +539,56 @@ export const stories: Story[] = [
     sources: [
       ["Receive and restore a wallet", "/wallet/"],
       ["Inspect public receipts", "/explorer/testnet/"],
+    ],
+  },
+  {
+    id: "handoff",
+    label: "At an offline counter",
+    context: "Prepared payment · local four-validator experiment",
+    frames: [
+      {
+        title: "Set aside one unit for this shop",
+        detail:
+          "The shop creates a fresh key for this sale. While connected, the payer funds an output that commits to the shop’s public key and a random secret. The payer keeps the secret.",
+        value: "The destination is fixed before disconnection",
+        nodes: counter,
+        edges: counterEdges,
+        active: [0],
+      },
+      {
+        title: "Collect proof before going offline",
+        detail:
+          "Validators certify the executed ledger. The payer takes the certificate and a short inclusion proof to the shop. A second payment from the original input can no longer settle.",
+        value: "Certified funding · payer cannot redirect it",
+        nodes: counter,
+        edges: counterEdges,
+        active: [1],
+      },
+      {
+        title: "Hand over the secret at the counter",
+        detail:
+          "Both devices can be offline. The shop checks the proof against its pinned validator keys, checks its own invoice and records the opening. Presenting the same package again earns no second credit at this till.",
+        value: "The shop now has both the opening and its signing key",
+        nodes: counter,
+        edges: counterEdges,
+        active: [2],
+      },
+      {
+        title: "Spend when the shop reconnects",
+        detail:
+          "The shop signs its own next payment. Learning the opening gives another person no power to sign for the shop. This prototype needs a named recipient in advance and the shop’s intact invoice journal.",
+        value: "One prepared payment · one recipient",
+        nodes: counter,
+        edges: counterEdges,
+        active: [3],
+      },
+    ],
+    sources: [
+      ["Read the offline experiment", "#when-both-wallets-are-offline"],
+      [
+        "Bank of England’s offline experiments",
+        "https://www.bankofengland.co.uk/report/2025/digital-pound-experiment-report-offline-payments",
+      ],
     ],
   },
 ];

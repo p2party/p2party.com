@@ -708,10 +708,10 @@ describe("the landing page says what p2party is before anything else", () => {
     const sentence = inMain.find(
       (element) =>
         element.tagName === "p" &&
-        text(element).startsWith("p2party is free, private chat"),
+        text(element).startsWith("Open a private room with a link."),
     );
     expect(text(sentence!).replace(/\s+/gu, " ")).toBe(
-      "p2party is free, private chat and file transfer between browsers with no account, an open-source SDK for developers, and a test ledger whose units have no value.",
+      "Open a private room with a link. Chat and send files straight from your browser, for free and without an account.",
     );
     // The first thing a visitor can act on is the room, not the wallet.
     const actions = inMain.filter(
@@ -725,6 +725,24 @@ describe("the landing page says what p2party is before anything else", () => {
       /wallet/iu.test(text(element)),
     );
     expect(wallet).toBeGreaterThan(0);
+  });
+
+  test("rooms, the proposed economy and community voting each have a short list", () => {
+    const groups = inMain.filter(
+      (element) =>
+        element.tagName === "section" &&
+        ["home-goals", "home-economy", "home-voting"].includes(
+          attribute(element, "aria-labelledby") ?? "",
+        ),
+    );
+    expect(
+      groups.map(
+        (group) =>
+          elements(group).filter((child) => child.tagName === "li").length,
+      ),
+    ).toEqual([3, 3, 3]);
+    expect(text(groups[1])).toContain("Relay payments are a local experiment.");
+    expect(text(groups[2])).toContain("Community ballots are a proposed use");
   });
 
   test("three steps: start a room, send the link, talk", () => {

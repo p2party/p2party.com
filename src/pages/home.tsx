@@ -162,7 +162,7 @@ const results = [
   },
   {
     title: "A native testnet transfer through ethers and viem",
-    body: "The signaling host also validates P2Party Hazel. Public receipts record an ethers transfer signed with ML-DSA-65 and a viem transfer signed with SLH-DSA-SHA2-192s. Both moved the same valueless unit. One public operator orders transfers.",
+    body: "The signaling host also validates P2Party Hazel. Follow one test unit through two public receipts, first with ethers and ML-DSA-65, then with viem and SLH-DSA-SHA2-192s. One public operator orders transfers.",
     href: "/protocol/",
   },
   {
@@ -259,9 +259,8 @@ const HomePage = () => {
             </span>
           </h1>
           <p className='animate-slide-up mt-4 max-w-lg text-lg leading-relaxed text-zinc-600 dark:text-zinc-300'>
-            p2party is free, private chat and file transfer between browsers
-            with no account, an open-source SDK for developers, and a test
-            ledger whose units have no value.
+            Open a private room with a link. Chat and send files straight from
+            your browser, for free and without an account.
           </p>
 
           <div className='animate-slide-up mt-6 flex w-full flex-col items-stretch gap-3 sm:mt-7'>
@@ -338,6 +337,84 @@ const HomePage = () => {
           <RoomSetupAlert isOpen={roomSetupOpen} setIsOpen={setRoomSetupOpen} />
         )}
       </Suspense>
+      <div className='home-purpose mb-14 w-full max-w-6xl'>
+        <section aria-labelledby='home-goals'>
+          <h2 id='home-goals'>What we’re building</h2>
+          <ul>
+            <li>
+              <strong>Private rooms anyone can open.</strong> Share one invite
+              to bring people together. Messages and files stay encrypted
+              between participants.
+            </li>
+            <li>
+              <strong>Connections that recover.</strong> Peers can resume a
+              prepared file transfer after a browser reloads.
+            </li>
+            <li>
+              <strong>Tools anyone can build with.</strong> Use the open-source
+              SDK to bring the same rooms and transfers into another app.
+            </li>
+          </ul>
+        </section>
+        <section aria-labelledby='home-economy'>
+          <h2 id='home-economy'>The economy we’re testing</h2>
+          <div>
+            <ul>
+              <li>
+                <strong>Buy a route.</strong> Choose how much to spend on a file
+                delivery, even when it takes several relays to reach a friend.
+              </li>
+              <li>
+                <strong>Earn by carrying traffic.</strong> People who opt in to
+                forward encrypted data could earn P2PARTY for the part they
+                deliver.
+              </li>
+              <li>
+                <strong>Sponsor a room.</strong> A community could cover its
+                members’ connection costs. Guests would still join with an
+                invite.
+              </li>
+            </ul>
+            <p>
+              Relay payments are a local experiment. Hazel is the public
+              testnet.{" "}
+              <a href={documentHref("/whitepaper/")}>
+                Read the economic design
+              </a>{" "}
+              · <a href={documentHref("/explorer/testnet/")}>Explore Hazel</a>
+            </p>
+          </div>
+        </section>
+        <section aria-labelledby='home-voting'>
+          <h2 id='home-voting'>Voting and delegation</h2>
+          <div>
+            <ul>
+              <li>
+                <strong>Decide together.</strong> A cooperative could give each
+                member a vote on which project to fund, regardless of their
+                P2PARTY balance.
+              </li>
+              <li>
+                <strong>Choose a delegate.</strong> Members could entrust
+                someone with their voting power and take it back under the
+                proposal’s rules.
+              </li>
+              <li>
+                <strong>Check the result.</strong> A public record would let
+                members check how voting power moved and whether the tally
+                counted each eligible unit once.
+              </li>
+            </ul>
+            <p>
+              The commitment scheme is published. Community ballots are a
+              proposed use of the ledger.{" "}
+              <a href={documentHref("/protocol/#voting-and-delegation")}>
+                Explore the voting design
+              </a>
+            </p>
+          </div>
+        </section>
+      </div>
       {/* Three steps */}
       <section
         className='relative mb-14 w-full max-w-6xl'

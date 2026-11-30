@@ -32,6 +32,8 @@ The web client uses SDK **{{sdk.version}}**, signaling server **{{signaling.serv
 
 ## Next milestones
 
+**Community voting.** Pilot a non-monetary ballot with an explicit membership rule, reversible delegation, a voting cutoff and an independently reproducible tally. Include a test where a member reclaims voting power while a delegate tries to cast it. The paper supplies the commitment model. Election rules and voter privacy require their own specification and review. [Voting design](/protocol/#voting-and-delegation)
+
 Direction, not a schedule: nothing here is promised by a date. [SDK roadmap](https://github.com/p2party/p2party-js/blob/master/ROADMAP.md)
 
 1. **Measure room behavior across networks.** Repeat the timing comparison with more browsers, independent stores and realistic network delay. Measure cover traffic and recovery across networks. The two-store schedule remains experimental.
@@ -44,6 +46,10 @@ Direction, not a schedule: nothing here is promised by a date. [SDK roadmap](htt
 Before a monetary launch, define the holder-privacy guarantee, evaluate a confidential transfer design, obtain independent review, and publish the proposed issuance and governance rules. The current testnet uses valueless units. [Testnet explorer](/explorer/testnet/) · [Mainnet status](/explorer/mainnet/) · [P2PARTY whitepaper](/whitepaper/). [SDK roadmap](https://github.com/p2party/p2party-js/blob/master/ROADMAP.md)
 
 ## After the height-four upgrade
+
+**The next consensus integration is native v2 replay.** Reproduce Hazel’s historical receipts, output IDs and state roots under each supported rule in a multi-validator run. Then measure sustained offered and finalized load on separately administered hosts, with both public signature suites, contested inputs, a partition and a returning validator. A four-process loopback baseline already measured 125 wallet-verified payments on the earlier wire. [Results and limits](/protocol/#what-hazel-still-needs)
+
+**The next wallet integration is offline acceptance for a known payee.** A local shop accepted a quorum-funded payment with all validators stopped. To bring it to Hazel, the wallet needs authenticated one-use invoices, a pinned funding committee, a durable credit journal and safe recovery across devices. A separate research track covers paying a previously unknown shop with both devices offline. [What the shop could verify](/blog/paying-with-both-wallets-offline/)
 
 Hazel keeps one writer and one-unit, zero-fee payments. Before mainnet, separately administered validators must agree on a protocol version, the conditions for activation, and a checkpoint the wallet can verify after being offline. Sui’s stake-weighted readiness and epoch reconfiguration are a reference for that work. Cosmos SDK provides a reference for carrying state through a scheduled height. [Sui, _Epochs and reconfiguration_](https://docs.sui.io/develop/sui-architecture/epochs) · [Cosmos SDK, _x/upgrade_](https://docs.cosmos.network/sdk/latest/modules/upgrade/README) · [Hazel protocol](/protocol/#testnet-1-upgrade-at-height-4)
 

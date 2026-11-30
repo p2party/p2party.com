@@ -5,6 +5,8 @@ Open a room, share its invitation, and communicate over a WebRTC mesh.
 Built with React, Vite, and TypeScript, with Capacitor projects for Android
 and iOS. Licensed under [AGPL-3.0-only](LICENSE.md).
 
+The [homepage](https://p2party.com/) introduces private rooms, the proposed relay economy and community voting infrastructure. The [protocol guide](https://p2party.com/protocol/) illustrates the commitment tree, reversible delegation and the difference between a pending offline signature and a payment prepared for a particular shop. Each visible illustration advances every 1.8 seconds and offers pause, manual stepping and a reduced-motion mode. The [field note](https://p2party.com/blog/paying-with-both-wallets-offline/) records the local four-validator experiment, timing results and primary research.
+
 **Research-stage software.** The project has not completed an independent
 security audit. The signaling service sees room membership and timing;
 server-blind rendezvous and Sybil resistance are not shipped guarantees.

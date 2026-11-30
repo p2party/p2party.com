@@ -56,6 +56,14 @@ export function WalletGuide() {
           covers. You can choose to show that amount in Account for this tab.{" "}
           <a href={documentHref("/wallet/#balance")}>Check your balance</a>
         </p>
+        <p>
+          If both wallets were offline when the payer signed, check that Hazel
+          recorded the payment to your request before counting it. A signature
+          on its own leaves time for another spend of the same unit.{" "}
+          <a href={documentHref("/protocol/#walkthrough-handoff")}>
+            See how offline payments work
+          </a>
+        </p>
         <ReactMarkdown
           components={{
             h2: ({ children }) => (

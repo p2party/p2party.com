@@ -63,16 +63,16 @@ export function FlowMap({ frame, still }: { frame: Frame; still: boolean }) {
           x: x * width,
           y: y * height,
           w: Math.max(
-            33,
+            sub === "browser" ? (width < 400 ? 76 : 116) : 33,
             Math.max(titleWidth, ctx.measureText(sub || "").width) +
               (width < 400 ? 12 : 22),
           ),
-          h: sub ? 45 : 30,
+          h: sub === "browser" ? 64 : sub ? 45 : 30,
         };
       });
       const elapsed = Math.max(0, now - start);
       // Each transition plays once. Pause and reduced-motion use the same static frame.
-      const duration = frame.waves ? 3200 : 2050;
+      const duration = frame.waves ? 1450 : 1250;
       const progress = still ? 1 : Math.min(1, elapsed / duration);
       const selected = new Set(frame.active);
       const focus = new Set(frame.focus);
@@ -146,15 +146,22 @@ export function FlowMap({ frame, still }: { frame: Frame; still: boolean }) {
         ctx.lineWidth = active ? 2 : 1;
         ctx.strokeStyle = active ? accent : muted;
         ctx.strokeRect(left, top, w, h);
+        if (sub === "browser") {
+          ctx.fillStyle = active ? accent : muted;
+          ctx.fillRect(left, top + 13, w, 1);
+          for (let mark = 0; mark < 3; mark++)
+            ctx.fillRect(left + 6 + 6 * mark, top + 5, 3, 3);
+        }
+        const textY = sub === "browser" ? y + 6 : y;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = ink;
         ctx.font = titleFont;
-        ctx.fillText(title, x, sub ? y - 7 : y);
+        ctx.fillText(title, x, sub ? textY - 7 : textY);
         if (sub) {
           ctx.fillStyle = muted;
           ctx.font = subFont;
-          ctx.fillText(sub, x, y + 10);
+          ctx.fillText(sub, x, textY + 10);
         }
       });
       if (progress < 1) handle = requestAnimationFrame(draw);

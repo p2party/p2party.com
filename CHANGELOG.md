@@ -2,6 +2,8 @@
 
 ## November 30, 2026
 
+- Introduce private rooms, relay payments and community voting in three short landing-page lists. Add reversible delegation and an offline-counter comparison to the protocol illustrations, with automatic 1.8-second steps, pause and reduced-motion support. Publish the local payment measurements, mainnet gaps and bounded relay contract proposal. [Protocol guide](https://p2party.com/protocol/) · [Experiment](https://p2party.com/blog/paying-with-both-wallets-offline/)
+
 - Name the existing public testnet Hazel. Network activation needs no wallet action. The wallet and native client retain existing receive requests, balances and keys. [Wallet help](https://p2party.com/wallet/help/#upgrading-an-existing-unit) · [Sui and Cosmos references](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#how-an-offline-wallet-crosses-an-upgrade)
 
 - Update the native ledger client download to 0.2.0-testnet.2. It contains the same executable code as testnet.1 and new examples for a format-2 request, owner-signed upgrade and payment through ethers or viem. [Developer guide](https://p2party.com/developers/#sign-an-upgraded-testnet-1-payment)

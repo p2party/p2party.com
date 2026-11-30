@@ -6,6 +6,8 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## 30 November 2026
 
+The homepage now introduces rooms, the proposed relay economy and community voting. Seven protocol illustrations cover messages, payments, reversible delegation and validator agreement. They advance every 1.8 seconds in view, offer a pause control and start in manual mode for reduced motion. The field note reports what a shop verified with both wallets offline and how long local validators took to certify a payment. [See how delegation works](/protocol/#walkthrough-voting) · [Try both offline payments](/protocol/#walkthrough-handoff) · [Read the field note](/blog/paying-with-both-wallets-offline/)
+
 SDK 0.15.3 is the room client on this site. It decodes transfer identifiers with the runtime’s native hex codec, and packs file metadata directly into the existing wire format. The crypto module has the same verified bytes as 0.15.2. [SDK 0.15.3 release](https://github.com/p2party/p2party-js/releases/tag/v0.15.3) · [Measured costs](/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 
 Signaling server **0.5.0** and ledger client **0.3.0-testnet.1** let holders spend an older unit in one payment from height 4. Hazel keeps its public genesis and its first three signed receipts. Wallets can stay offline through activation. The updated grant tool uses the same transfer. [Protocol and activation](/protocol/#testnet-1-upgrade-at-height-4) · [Explorer](/explorer/testnet/)

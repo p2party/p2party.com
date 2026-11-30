@@ -1,7 +1,26 @@
 import { documentHref } from "../../lib/nativeShell";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { stories } from "./stories";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ordinaryOfflineSpend, stories } from "./stories";
 import { FlowMap } from "./FlowMap";
+import {
+  ArrowsRightLeftIcon,
+  ChatBubbleLeftRightIcon,
+  BuildingStorefrontIcon,
+  HandRaisedIcon,
+  ShareIcon,
+  SignalSlashIcon,
+  Squares2X2Icon,
+} from "@heroicons/react/24/outline";
+
+const topicIcons: Record<string, typeof ShareIcon> = {
+  rooms: ChatBubbleLeftRightIcon,
+  ledger: ArrowsRightLeftIcon,
+  commitments: ShareIcon,
+  consensus: Squares2X2Icon,
+  receive: SignalSlashIcon,
+  handoff: BuildingStorefrontIcon,
+  voting: HandRaisedIcon,
+};
 
 const subscribe = (fn: () => void) => {
   window.addEventListener("hashchange", fn);
@@ -13,28 +32,55 @@ const subscribeMotion = (fn: () => void) => {
   media.addEventListener("change", fn);
   return () => media.removeEventListener("change", fn);
 };
-function Player({ story }: { story: (typeof stories)[number] }) {
+function Player({
+  story,
+  playing,
+  setPlaying,
+}: {
+  story: (typeof stories)[number];
+  playing: boolean | null;
+  setPlaying: (play: boolean) => void;
+}) {
   const reduce = useSyncExternalStore(
     subscribeMotion,
     () => window.matchMedia(motionPreference).matches,
-    () => false,
+    () => true,
   );
   const [step, setStep] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  const diagram = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(false);
   const last = story.frames.length - 1;
   const frame = story.frames[step];
+  const auto = (playing ?? !reduce) && step < last;
   useEffect(() => {
-    if (!playing || step === last) return;
-    const timer = window.setTimeout(() => setStep(step + 1), 6500);
+    if (!diagram.current) return;
+    let onScreen = false;
+    const refresh = () => setVisible(onScreen && !document.hidden);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        onScreen = entry.intersectionRatio >= 0.2;
+        refresh();
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(diagram.current);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  useEffect(() => {
+    if (!auto || !visible) return;
+    const timer = window.setTimeout(() => setStep(step + 1), 1800);
     return () => window.clearTimeout(timer);
-  }, [playing, step, last]);
+  }, [auto, visible, step]);
   const change = (next: number) => {
     setPlaying(false);
     setPaused(false);
     setStep(next);
   };
-  const auto = playing && step < last;
   const toggle = () => {
     if (auto) {
       setPlaying(false);
@@ -47,22 +93,36 @@ function Player({ story }: { story: (typeof stories)[number] }) {
   };
   return (
     <>
-      <div className='walk-grid'>
+      <div className='walk-grid' ref={diagram}>
         <figure>
-          <figcaption>{story.context}</figcaption>
+          <figcaption>
+            <span>{story.context}</span>
+            <button type='button' className='walk-play' onClick={toggle}>
+              {auto ? "Pause" : step === last ? "Replay" : "Play"}
+            </button>
+          </figcaption>
           <FlowMap frame={frame} still={reduce || paused} />
+          <div className='walk-track' aria-hidden='true'>
+            {story.frames.map((item, index) => (
+              <span key={item.title} data-reached={index <= step} />
+            ))}
+          </div>
         </figure>
         <div
           className='walk-detail'
           aria-live={auto ? "off" : "polite"}
           aria-atomic='true'
         >
-          <p className='walk-count'>
-            Step {step + 1} of {last + 1}
-          </p>
-          <h3>{frame.title}</h3>
-          <p>{frame.detail}</p>
-          <p className='walk-value'>{frame.value}</p>
+          <div>
+            <p className='walk-count'>
+              Step {step + 1} of {last + 1}
+            </p>
+            <h3>{frame.title}</h3>
+          </div>
+          <div>
+            <p>{frame.detail}</p>
+            <p className='walk-value'>{frame.value}</p>
+          </div>
         </div>
       </div>
       <div
@@ -70,9 +130,6 @@ function Player({ story }: { story: (typeof stories)[number] }) {
         role='group'
         aria-label='Walkthrough playback'
       >
-        <button type='button' className='walk-play' onClick={toggle}>
-          {auto ? "Pause" : step === last ? "Replay" : "Play"}
-        </button>
         <button
           type='button'
           aria-label='Previous step'
@@ -108,34 +165,74 @@ export function ProtocolWalkthrough() {
   );
   const story =
     stories.find(({ id }) => hash === "#walkthrough-" + id) ?? stories[0];
+  const [prepared, setPrepared] = useState(true);
+  const [playing, setPlaying] = useState<boolean | null>(null);
+  const atCounter = story.id === "handoff";
   return (
     <section
       className='site-paper walk'
       id='walkthrough'
       aria-labelledby='walk-title'
     >
-      <h2 id='walk-title'>Walk through the protocol</h2>
-      <p className='walk-intro'>
-        Follow a message, a coin or a vote. Each illustration plays locally
-        using an example.
-      </p>
-      <nav aria-label='Choose a protocol walkthrough' className='walk-topics'>
-        {stories.map(({ id, label }) => (
-          <a
-            key={id}
-            id={"walkthrough-" + id}
-            href={"#walkthrough-" + id}
-            aria-current={story.id === id ? "true" : undefined}
-          >
-            {label}
-          </a>
-        ))}
-      </nav>
-      <Player key={story.id} story={story} />
+      <header className='walk-heading'>
+        <h2 id='walk-title'>Walk through the protocol</h2>
+        <p className='walk-intro'>
+          Follow the arrows. Pause at any step to read or explore at your own
+          pace.
+        </p>
+      </header>
+      <div className='walk-layout'>
+        <nav aria-label='Choose a protocol walkthrough' className='walk-topics'>
+          {stories.map(({ id, label }) => {
+            const Icon = topicIcons[id];
+            return (
+              <a
+                key={id}
+                id={"walkthrough-" + id}
+                href={"#walkthrough-" + id}
+                aria-current={story.id === id ? "true" : undefined}
+              >
+                <Icon aria-hidden='true' />
+                {label}
+              </a>
+            );
+          })}
+        </nav>
+        <div className='walk-stage'>
+          {atCounter && (
+            <div
+              className='walk-variants'
+              role='group'
+              aria-label='Compare offline payments'
+            >
+              <button
+                type='button'
+                aria-pressed={prepared}
+                onClick={() => setPrepared(true)}
+              >
+                Prepared for the shop
+              </button>
+              <button
+                type='button'
+                aria-pressed={!prepared}
+                onClick={() => setPrepared(false)}
+              >
+                Ordinary signed payment
+              </button>
+            </div>
+          )}
+          <Player
+            key={atCounter ? String(prepared) : story.id}
+            story={atCounter && !prepared ? ordinaryOfflineSpend : story}
+            playing={playing}
+            setPlaying={setPlaying}
+          />
+        </div>
+      </div>
       <noscript>
         <h3>Walkthrough transcripts</h3>
-        {stories.map((s) => (
-          <section key={s.id}>
+        {[...stories, ordinaryOfflineSpend].map((s) => (
+          <section key={s.context}>
             <h4>
               {s.label} · {s.context}
             </h4>

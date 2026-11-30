@@ -94,12 +94,30 @@ const Guide = ({ page }: { page: GuidePage }) => {
     sections.unshift({ id: "walkthrough", title: "Walk through the protocol" });
   return (
     <main className='site-reading'>
-      <header className='site-reading-header'>
-        <h1 className='site-title'>{title}</h1>
-        <p className='site-intro'>{description}</p>
-        <p className='site-meta'>
-          Updated <time dateTime={updated}>{longDate(updated)}</time>
-        </p>
+      <header
+        className={
+          page === "protocol"
+            ? "site-reading-header protocol-header"
+            : "site-reading-header"
+        }
+      >
+        <div>
+          <h1 className='site-title'>{title}</h1>
+          <p className='site-intro'>{description}</p>
+          <p className='site-meta'>
+            Updated <time dateTime={updated}>{longDate(updated)}</time>
+          </p>
+        </div>
+        {page === "protocol" && (
+          <nav aria-label='Protocol questions'>
+            <a href='#when-both-wallets-are-offline'>
+              Can I accept a payment offline?
+            </a>
+            <a href='#what-hazel-still-needs'>
+              What does Hazel need for mainnet?
+            </a>
+          </nav>
+        )}
       </header>
       {page === "protocol" && <ProtocolWalkthrough />}
       <div className='site-reading-grid'>

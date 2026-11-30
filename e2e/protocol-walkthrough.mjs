@@ -8,8 +8,10 @@ const cases = [
   ["Encrypted rooms", "Verify and reassemble"],
   ["Testnet ledger", "Replace the input with its output"],
   ["Commitment tree", "Compare the native owner commitment"],
+  ["Community voting", "Check one unit once"],
   ["Validator consensus", "Order, execute and certify"],
   ["Offline payments", "Recognize the payment locally"],
+  ["At an offline counter", "Spend when the shop reconnects"],
 ];
 try {
   const staticPage = await browser.newPage({ javaScriptEnabled: false });
@@ -25,6 +27,23 @@ try {
     "The prerendered illustration must be styled before hydration.",
   );
   await staticPage.close();
+  const automatic = await browser.newPage({
+    viewport: { width: 1100, height: 800 },
+    reducedMotion: "no-preference",
+  });
+  await automatic.goto(origin + "/protocol/#what-hazel-still-needs");
+  const player = automatic.locator("#walkthrough");
+  await automatic.waitForTimeout(1950);
+  await player.getByText("Step 1 of 4", { exact: true }).waitFor();
+  await player.locator("figure").scrollIntoViewIfNeeded();
+  await player
+    .getByText("Step 2 of 4", { exact: true })
+    .waitFor({ timeout: 3300 });
+  await player.getByRole("button", { name: "Pause", exact: true }).click();
+  const pausedAt = await player.locator(".walk-count").textContent();
+  await automatic.waitForTimeout(2000);
+  assert.equal(await player.locator(".walk-count").textContent(), pausedAt);
+  await automatic.close();
   for (const mobile of [false, true]) {
     const page = await browser.newPage({
       viewport: mobile
@@ -53,6 +72,12 @@ try {
       .waitFor();
     const graph = panel.locator("canvas");
     await graph.waitFor();
+    if (mobile) {
+      await graph.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(2000);
+      await panel.getByText("Step 1 of 4", { exact: true }).waitFor();
+      await panel.getByRole("button", { name: "Play", exact: true }).waitFor();
+    }
     await panel.getByRole("button", { name: "Next step" }).click();
     const bitmap = () => graph.evaluate((canvas) => canvas.toDataURL());
     const first = await bitmap();
@@ -91,6 +116,18 @@ try {
         await panel.getByRole("button", { name: "Next step" }).isDisabled(),
       );
     }
+    await panel
+      .getByRole("button", { name: "Ordinary signed payment" })
+      .click();
+    await panel
+      .getByRole("heading", { name: "The shop receives a signed payment" })
+      .waitFor();
+    for (let step = 1; step <= 3; step++)
+      await panel.getByRole("button", { name: "Next step" }).click();
+    await panel.getByText("Shop received 0 · café received 1").waitFor();
+    await panel.getByRole("button", { name: "Prepared for the shop" }).click();
+    for (let step = 1; step <= 3; step++)
+      await panel.getByRole("button", { name: "Next step" }).click();
     await panel.getByRole("button", { name: "Replay", exact: true }).click();
     await panel.getByRole("button", { name: "Pause", exact: true }).click();
     await panel.getByText("Step 1 of 4", { exact: true }).waitFor();
@@ -119,9 +156,9 @@ try {
   await noJs
     .getByRole("heading", { name: "Walkthrough transcripts" })
     .waitFor();
-  assert.equal(await noJs.locator("#walkthrough noscript li").count(), 20);
+  assert.equal(await noJs.locator("#walkthrough noscript li").count(), 32);
   console.log(
-    "Five illustrated paths passed at desktop and mobile sizes, including direct links, playback, reduced motion and script-free transcripts.",
+    "Seven illustrated paths and both offline outcomes passed at desktop and mobile sizes, including visible autoplay, pause, reduced motion and script-free transcripts.",
   );
 } finally {
   await browser.close();
