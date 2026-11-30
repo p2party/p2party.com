@@ -2,6 +2,8 @@
 
 ## November 30, 2026
 
+- Publish the funded-ledger atomic payout, four signed wire sizes, rollback and recovery results, and ten local PostgreSQL measurements. The ledger client 0.4.0-testnet.1 is available with its source. [Protocol guide](https://p2party.com/protocol/#paying-a-thousand-recipients)
+
 - Publish the measured native transfer trees for 1,024 and 4,096 recipients, and the byte budget for a proposed 1,024-recipient atomic payout. [Protocol guide](https://p2party.com/protocol/#paying-a-thousand-recipients)
 
 - Introduce private rooms, relay payments and community voting in three short landing-page lists. Add reversible delegation and an offline-counter comparison to the protocol illustrations, with automatic 1.8-second steps, pause and reduced-motion support. Publish the local payment measurements, mainnet gaps and bounded relay contract proposal. [Protocol guide](https://p2party.com/protocol/) · [Experiment](https://p2party.com/blog/paying-with-both-wallets-offline/)

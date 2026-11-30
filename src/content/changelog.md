@@ -6,7 +6,9 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## 30 November 2026
 
-A local native-format payout reached 4,096 distinct recipient keys, and every recipient’s onward spend verified. The protocol guide compares the cost of crediting 1,024 people at once with collecting 1,024 independent signatures. [Payout study and proposed limit](/protocol/#paying-a-thousand-recipients)
+A funded development ledger paid 1,024 distinct recipients in one signed transaction. The test checked all 1,024 credits, a complete rollback and recovery by a second local database. [Protocol and timings](/protocol/#paying-a-thousand-recipients)
+
+A local native-format payout reached 4,096 distinct recipient keys, and every recipient’s onward spend verified. The protocol guide compares the cost of crediting 1,024 people at once with collecting 1,024 independent signatures. [Native transfer-tree study](/protocol/#paying-a-thousand-recipients)
 
 The homepage now introduces rooms, the proposed relay economy and community voting. Seven protocol illustrations cover messages, payments, reversible delegation and validator agreement. They advance every 1.8 seconds in view, offer a pause control and start in manual mode for reduced motion. The field note reports what a shop verified with both wallets offline and how long local validators took to certify a payment. [See how delegation works](/protocol/#walkthrough-voting) · [Try both offline payments](/protocol/#walkthrough-handoff) · [Read the field note](/blog/paying-with-both-wallets-offline/)
 
