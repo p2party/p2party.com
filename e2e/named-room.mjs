@@ -1,7 +1,7 @@
 // Two empty browser profiles. Only synthetic rooms and messages are created.
 // APP_URL defaults to loopback. Production smoke requires an explicit selection.
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, expect } from "@playwright/test";
 
 const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5840").origin;
 const live =
@@ -54,7 +54,9 @@ try {
     "#name=" + encodeURIComponent(name.replace(" ", "-")),
   );
   await b.goto(app + nameUrl.pathname + nameUrl.hash);
-  assert.equal(await b.getByLabel("Two-word room name").inputValue(), name);
+  await expect(b.getByLabel("Two-word room name")).toHaveValue(name, {
+    timeout: 30000,
+  });
   assert.equal(
     await b.getByLabel("Four-word PIN", { exact: true }).inputValue(),
     "",

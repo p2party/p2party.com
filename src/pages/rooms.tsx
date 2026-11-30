@@ -71,9 +71,8 @@ const RoomsPage = () => {
         <header className='pt-8 pb-6 sm:pt-12'>
           <h1 className='site-title'>Your rooms</h1>
           <p className='mt-3 text-base leading-relaxed text-zinc-600 dark:text-zinc-300'>
-            Rooms you join are saved in this browser. Keep the room name and its
-            four PIN words to reopen it on another device. If you joined by
-            invitation link, keep that link.
+            This browser remembers the rooms you join. On another device, enter
+            the same two-word name and four PIN words.
           </p>
         </header>
 
@@ -96,8 +95,8 @@ const RoomsPage = () => {
                 No saved rooms yet
               </h2>
               <p className='mt-2 max-w-prose text-base leading-relaxed text-zinc-600 dark:text-zinc-300'>
-                Use an invitation above, or create a room and share it with a
-                friend. You can chat and send files without a wallet.
+                Enter the name and PIN words a friend gave you, or create your
+                own room. You can chat and send files without a wallet.
               </p>
               <Button
                 onClick={() => setRoomSetupOpen(true)}
