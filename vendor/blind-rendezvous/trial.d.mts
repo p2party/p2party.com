@@ -16,7 +16,7 @@ export function runBrowserTrial(
   signal: AbortSignal,
   progress: (step: DiscoveryStep) => void,
   options?: {
-    deliveryProfile: "experimental-early-read-v1";
+    deliveryProfile: "experimental-early-read-v1" | "experimental-compact-v1";
     deliveryWindowMs: bigint;
   },
 ): Promise<DiscoveryResult>;
@@ -30,6 +30,7 @@ export function connectBrowserPeer(options: {
   capability: Uint8Array;
   origins: readonly [string, string];
   windowMs: number;
+  profile?: "compact" | "full";
   rtcConfig: RTCConfiguration;
   signal: AbortSignal;
   onProgress: (stage: "identity" | "authenticated") => void;

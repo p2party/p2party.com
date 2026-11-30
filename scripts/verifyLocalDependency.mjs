@@ -149,6 +149,9 @@ if (
   ) ||
   createHash("sha256")
     .update(readFileSync(path.join(trial, "trial.mjs")))
-    .digest("hex") !== discovery.sha256
+    .digest("hex") !== discovery.sha256 ||
+  createHash("sha256")
+    .update(readFileSync(path.join(trial, "profiles.json")))
+    .digest("hex") !== discovery.profilesSha256
 )
   throw new Error("Blind discovery module differs from its pinned SDK build.");

@@ -1652,6 +1652,15 @@
 .blind-messages {
   overflow-wrap: anywhere;
 }
+.blind-profile-settings {
+  flex-basis: 100%;
+}
+.blind-profile-settings > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  max-width: 32rem;
+}
 .blind-messages {
   padding: 0.5rem 0;
   max-height: 16rem;

@@ -1,7 +1,7 @@
 ---
 title: "What twelve seconds of blind discovery costs"
 slug: "what-twelve-seconds-of-blind-discovery-costs"
-description: "A browser trial halves the time to a signed introduction. Its 37 MB of local traffic explains why blind discovery is still an experiment."
+description: "How two browsers find each other through encrypted stores, what each one downloads, and where a 20 Mbit/s connection still struggles."
 author: "P2Party"
 date: "2026-11-30"
 series: "Field notes"
@@ -10,6 +10,18 @@ status: "published"
 ---
 
 Press **Run blind discovery** and two temporary peers try to find each other. They share an invitation. Each posts encrypted introductions to two stores, reads a scheduled batch and recognizes the other peer’s introduction locally. The timer ends when both have verified the same channel and reciprocal certificate fingerprints. All four participants run in your tab. [Run the browser experiment](/session-lab/#blind-rendezvous)
+
+## What changed when the stores got smaller slots
+
+An idle browser reads the same public batches as a browser that is looking for a peer. That made the large empty slots expensive. Claude’s September study measured typical connection descriptions of about 0.7–1.0 KB. The largest encrypted protocol control can be much larger, so the compact profile carries a long signed operation across successive scheduled slots. It keeps both browsers’ connection candidates intact. [September study](https://github.com/p2party/p2party-js/blob/aa5c50daf862cc5742d86b3725430a51e389bad6/docs/rendezvous-latency-2026-09/angle-shrink-class-1.md) · [Wire format, measurements and reproduction](https://github.com/p2party/p2party-js/blob/aa5c50daf862cc5742d86b3725430a51e389bad6/examples/browser-rendezvous/compact-profile.md)
+
+Each peer now downloads **141,296 carrier bytes per store per window**, down from 1,380,336. At a one-second interval, that is about **17 MB per minute** across both stores. In four 145 ms trials on one laptop, two separate browsers verified encrypted messages in **815–920 ms**. Adding 5,000 bytes to each signed offer and answer made the same exchange take **14.83 seconds** at 200 ms. Each store received the usual fixed-size objects throughout. [Run with your stores](/session-lab/#blind-chat)
+
+The website has a longer clock than the protocol harness. On the local site, two browser profiles clicked **Connect to peer**, authenticated in 1.31 seconds and exchanged both typed messages in 1.46 seconds at the 145 ms interval. With the one-second setting, a very long introduction can outlast the first minute. Both people can choose **Add one minute** while waiting.
+
+Bandwidth still decides which setting works. With Chromium limited to 20 Mbit/s and zero added latency, the 145 ms schedule missed three reads. At 500 ms the slower peer verified its message in **3.13 seconds** and every deadline check passed. The one-tab fast trial now handles about 4 MB across its two peers and stores. The measurements below trace how we arrived here. [Compact study and raw timings](https://github.com/p2party/p2party-js/blob/aa5c50daf862cc5742d86b3725430a51e389bad6/examples/browser-rendezvous/compact-profile.md)
+
+Liu and Tromer study how to retrieve relevant messages from a server while hiding which messages belong to the recipient. That question matters here because fetching a recognizable room-specific object could tell a store which peers are meeting. The current compact profile still downloads every public slot. [Zeyu Liu and Eran Tromer, _Oblivious Message Retrieval_, IACR ePrint 2021/1256](https://eprint.iacr.org/2021/1256)
 
 ## What changed with the fast trial
 

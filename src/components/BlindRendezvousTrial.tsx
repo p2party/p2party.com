@@ -71,7 +71,9 @@ export default function BlindRendezvousTrial() {
           AbortSignal.any([controller.signal, deadline]),
           progress,
           {
-            deliveryProfile: "experimental-early-read-v1",
+            deliveryProfile: fast
+              ? "experimental-compact-v1"
+              : "experimental-early-read-v1",
             deliveryWindowMs: windowMs,
           },
         );
@@ -175,10 +177,11 @@ export default function BlindRendezvousTrial() {
           ends when both have verified the same channel and matched the other
           peer’s connection fingerprint. The stores disappear when the trial
           ends. The standard trial reads every two seconds. The fast trial reads
-          every 115 ms and took about 0.69 seconds on a test laptop. If that
-          schedule misses its deadline, it retries once at 250 ms. A successful
-          trial handles roughly 37 MB inside the tab. Meeting someone on another
-          device in a named room still uses signaling v5.
+          compact batches every 115 ms and took 0.63–0.71 seconds on a test
+          laptop. If that schedule misses its deadline, it retries once at 250
+          ms. A successful fast trial handles roughly 4 MB inside the tab.
+          Meeting someone on another device in a named room still uses signaling
+          v5.
         </p>
         <a href='/blog/what-twelve-seconds-of-blind-discovery-costs/'>
           Read the timing study and two-browser results

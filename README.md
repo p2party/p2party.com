@@ -15,9 +15,9 @@ The [homepage](https://p2party.com/) introduces private rooms, the proposed rela
 
 On phones, the menu beside the logo holds room invitations, people and site navigation. The room name and status share a row with **Connection** and **Leave**. The account menu remains available from the top bar.
 
-**Blind discovery.** Two people can chat using their own HTTPS stores. The fast one-tab introduction took 654–731 ms. Two browsers using durable HTTP stores verified messages in 1.115–1.287 s across four clean 200 ms trials. [Chat with a peer](https://p2party.com/session-lab/#blind-chat) · [Try it on your device](https://p2party.com/session-lab/#blind-rendezvous) · [Claude-assisted research and current timings](https://github.com/p2party/p2party-js/blob/fd7b2c08d6d39f45a4656ae2b842d5dae9ab96f3/examples/browser-rendezvous/fast-handoff.md)
+**Blind discovery.** Two people can exchange encrypted messages using two participant-provided HTTPS stores. Compact scans cost about 17 MB per connected minute at the one-second interval. At 145 ms, two local browser peers verified both messages in 815–920 ms. [Chat with a peer](https://p2party.com/session-lab/#blind-chat) · [Measurements, long offers and limited-bandwidth results](https://github.com/p2party/p2party-js/blob/aa5c50daf862cc5742d86b3725430a51e389bad6/examples/browser-rendezvous/compact-profile.md)
 
-**Signed payments.** Four local validators verified 496.51 payments/s in 1,024-payment bursts. When 2,048 payments arrived at a scheduled 1,000/s, wallets verified a median 463.38/s. Public Hazel has one operator. [Methods and raw records](https://github.com/p2party/p2party-server/blob/3cb12ba06ba3f57ecccab78a9615ae6e192c99c8/tools/ordering/payment-capacity.md)
+**Signed payments.** A wallet verified a median 521.53 independently signed payments/s on four local validators with 2,048 payments offered at 1,000/s. Public Hazel has one operator. [Matched workload and receipt latency](https://github.com/p2party/p2party-server/blob/9889a5b6db7a341d067243845f1c017e6f302f0d/tools/ordering/payment-capacity.md)
 
 **Research-stage software.** The project has not completed an independent
 security audit. The signaling service sees room membership and timing;

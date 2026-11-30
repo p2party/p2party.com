@@ -103,7 +103,7 @@
     "state": "live",
     "topic": "rooms",
     "title": "Finding each other without the signaling service",
-    "description": "Two people can exchange encrypted messages using two participant-provided HTTPS stores. Named rooms use signaling v5.",
+    "description": "Compact blind chats read about 17 MB per minute at a one-second interval across two participant-provided stores. Named rooms use signaling v5.",
     "evidence": "/session-lab/#blind-chat",
     "evidenceLabel": "Start a blind chat"
   },
@@ -130,7 +130,7 @@
     "state": "tested-locally",
     "topic": "ledger",
     "title": "Several validators agreeing",
-    "description": "Four validators on one M2 Max reached 496.51 wallet-verified payments/s in bursts of 1,024. With 1,000 offered per second the measured rate was 463.38/s.",
+    "description": "Four validators on one M2 Max delivered 521.53 wallet-verified payments/s with 1,000 offered each second. Public Hazel has one operator.",
     "evidence": "/protocol/#how-many-payments-can-the-network-settle",
     "evidenceLabel": "Throughput and receipt latency"
   },

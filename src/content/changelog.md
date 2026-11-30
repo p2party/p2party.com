@@ -4,6 +4,12 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## November 30 · Smaller blind-chat downloads and faster payment verification
+
+The compact blind-chat profile uses 89.8% fewer carrier bytes per public scan and carries large offers across fixed slots. The on-device demonstration and participant-store chat both support it. [Try with a peer](/session-lab/#blind-chat) · [Read the measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/)
+
+Four local validators reached 521.53 wallet-verified payments/s under a 1,000/s offered workload, compared with 468.19/s in matched reference runs. Public Hazel continues with one operator. [Benchmark and limitations](https://github.com/p2party/p2party-server/blob/9889a5b6db7a341d067243845f1c017e6f302f0d/tools/ordering/payment-capacity.md)
+
 ## November 30 · Faster blind introductions and wallet receipts
 
 Two visitors can now use participant-provided HTTPS stores to exchange encrypted messages. The regular Hazel wallet downloads two bounded receipt batches concurrently, and the one-tab discovery trial starts on the fast schedule. [Open blind chat](/session-lab/#blind-chat) · [Refresh a Hazel wallet](/wallet/).

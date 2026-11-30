@@ -12,6 +12,15 @@ import { chromium } from "playwright";
 
 const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const sdk = process.env.P2PARTY_SDK_CHECKOUT;
+const storeProfiles = JSON.parse(
+  await readFile(
+    new URL("../vendor/blind-rendezvous/profiles.json", import.meta.url),
+    "utf8",
+  ),
+);
+const storeProfile =
+  process.env.BLIND_STORE_PROFILE === "full" ? "full" : "compact";
+const windowMs = Number(process.env.BLIND_STORE_WINDOW_MS ?? 500);
 if (!sdk) throw Error("Set P2PARTY_SDK_CHECKOUT to the matching SDK checkout.");
 const temp = await mkdtemp(join(tmpdir(), "p2party-blind-chat-"));
 const children = [],
@@ -60,8 +69,8 @@ async function startStore(index, tls) {
         P2PARTY_STORE_OPEN_ALLOCATION: "1",
         P2PARTY_STORE_PORT: String(port),
         P2PARTY_STORE_PUBLIC_ORIGIN: origin,
-        P2PARTY_STORE_WINDOW_MS: "500",
-        P2PARTY_STORE_DELIVERY_PROFILE: "experimental-early-read-v1",
+        P2PARTY_STORE_WINDOW_MS: String(windowMs),
+        P2PARTY_STORE_DELIVERY_PROFILE: storeProfiles[storeProfile].name,
         P2PARTY_STORE_DB: join(temp, index + ".sqlite"),
         P2PARTY_STORE_KEY_FILE: join(temp, index + ".key"),
       },
@@ -129,15 +138,34 @@ try {
   await host.page.goto(app + "/session-lab/#blind-chat");
   await host.view.getByLabel("First store").fill(a);
   await host.view.getByLabel("Second store").fill(b);
-  await host.view.getByLabel("Stores’ window interval").selectOption("500");
+  await host.view.getByText("Store settings", { exact: true }).click();
+  if (storeProfile === "full")
+    await host.view.getByLabel("Store profile").selectOption("full");
+  await host.view
+    .getByLabel("Stores’ window interval")
+    .selectOption(String(windowMs));
   await host.view
     .getByRole("button", { name: "Create private invitation" })
     .click();
   const link = await host.view.getByLabel("Private invitation").inputValue();
+  assert(
+    new URL(link).hash.startsWith(
+      storeProfile === "compact" ? "#blind-v2&" : "#blind-v1&",
+    ),
+  );
   await guest.page.goto(link);
   await guest.view.getByRole("button", { name: "Connect to peer" }).waitFor();
   assert.equal(new URL(guest.page.url()).hash, "#blind-chat");
   for (const visitor of [host, guest]) {
+    const mb = Math.round(
+      (2 * storeProfiles[storeProfile].scanBytesPerStore * 60000) /
+        windowMs /
+        1e6,
+    );
+    assert.match(
+      await visitor.view.locator(".blind-endpoints").innerText(),
+      new RegExp(mb + " MB per minute"),
+    );
     assert(
       !visitor.requests.includes(a) && !visitor.requests.includes(b),
       "Store contacted before Connect",
@@ -203,7 +231,8 @@ try {
       bothMessagesMs,
       stores: 2,
       peers: 2,
-      windowMs: 500,
+      storeProfile,
+      windowMs,
       applicationOrigin: app,
     }),
   );

@@ -2,10 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { BrowserPeer } from "../../vendor/blind-rendezvous/trial.mjs";
 import {
   blindChatWindows,
+  blindChatMBPerMinute,
+  isBlindInvite,
   blindInviteLink,
   makeBlindInvite,
   readBlindInvite,
   type BlindChatInvite,
+  type BlindChatProfile,
 } from "../lib/blindChatInvite";
 import { DEFAULT_STUN_URLS, relayOnly } from "../lib/roomConnection";
 import { roomCryptoEnabled } from "../lib/inviteProblems";
@@ -15,6 +18,7 @@ const lifetimeMs = 60_000;
 
 export default function BlindPeerChat() {
   const [invite, setInvite] = useState<BlindChatInvite | null>(null);
+  const [storeProfile, setStoreProfile] = useState<BlindChatProfile>("compact");
   const [status, setStatus] = useState("");
   const [phase, setPhase] = useState<"idle" | "waiting" | "connected">("idle");
   const [sending, setSending] = useState(false);
@@ -44,7 +48,7 @@ export default function BlindPeerChat() {
   }
   useEffect(() => {
     const read = () => {
-      if (!location.hash.startsWith("#blind-v1&")) return;
+      if (!isBlindInvite(location.hash)) return;
       const hash = location.hash;
       history.replaceState(
         history.state,
@@ -89,6 +93,7 @@ export default function BlindPeerChat() {
         String(form.get("b")),
         Number(form.get("window")),
         crypto.getRandomValues(new Uint8Array(32)),
+        storeProfile,
       );
       inviteRef.current = next;
       setInvite(next);
@@ -144,6 +149,7 @@ export default function BlindPeerChat() {
         capability: invite.secret.slice(),
         origins: invite.origins,
         windowMs: invite.windowMs,
+        profile: invite.profile,
         rtcConfig: {
           iceServers: [{ urls: DEFAULT_STUN_URLS }],
           iceCandidatePoolSize: 0,
@@ -187,7 +193,7 @@ export default function BlindPeerChat() {
           : message.includes("retired")
             ? message
             : !peer.current
-              ? "Could not connect. Check that both stores are running the selected interval and your peer opened the same invite."
+              ? "Could not connect. Check the profile and interval with both store operators and open the same invitation on both devices."
               : "The connection closed. Reconnect with the same invitation to try again.",
       );
     } finally {
@@ -261,27 +267,52 @@ export default function BlindPeerChat() {
                 maxLength={400}
               />
             </label>
-            <label>
-              Stores’ window interval
-              <select name='window' defaultValue='1000'>
-                {blindChatWindows.map((ms) => (
-                  <option key={ms} value={ms}>
-                    {ms} ms
-                  </option>
-                ))}
-              </select>
-            </label>
             <button type='submit' className='ex-button'>
               Create private invitation
             </button>
+            <details className='blind-profile-settings'>
+              <summary>Store settings</summary>
+              <p>
+                This invitation starts with Compact at one second. Use the
+                profile and interval your store operators gave you.
+              </p>
+              <div>
+                <label>
+                  Store profile
+                  <select
+                    value={storeProfile}
+                    onChange={(event) =>
+                      setStoreProfile(
+                        event.target.value === "full" ? "full" : "compact",
+                      )
+                    }
+                  >
+                    <option value='compact'>Compact · lower data use</option>
+                    <option value='full'>Original · older stores</option>
+                  </select>
+                </label>
+                <label>
+                  Stores’ window interval
+                  <select key={storeProfile} name='window' defaultValue='1000'>
+                    {blindChatWindows
+                      .filter((ms) => storeProfile === "compact" || ms >= 200)
+                      .map((ms) => (
+                        <option key={ms} value={ms}>
+                          {ms} ms
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+            </details>
           </form>
           <details>
             <summary>Running a store?</summary>
             <p>
-              Give each participant its HTTPS address and signed window
+              Give each participant its HTTPS address, profile and window
               interval.
             </p>
-            <a href='https://github.com/p2party/p2party-js/blob/fd7b2c08d6d39f45a4656ae2b842d5dae9ab96f3/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'>
+            <a href='https://github.com/p2party/p2party-js/blob/aa5c50daf862cc5742d86b3725430a51e389bad6/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'>
               Store setup and traffic estimates
             </a>
           </details>
@@ -320,10 +351,9 @@ export default function BlindPeerChat() {
                 Both browsers contact <b>{invite.origins[0]}</b> and{" "}
                 <b>{invite.origins[1]}</b>. Keep the tab open. At{" "}
                 {invite.windowMs} ms each browser downloads about{" "}
-                {Math.round((2 * 1.380336 * 60000) / invite.windowMs)} MB per
-                minute. Your session stops after a minute unless you extend it.
-                The stores, p2party’s STUN service and your peer can see your IP
-                address.
+                {blindChatMBPerMinute(invite)} MB per minute. Your session stops
+                after a minute unless you extend it. The stores, p2party’s STUN
+                service and your peer can see your IP address.
               </p>
             </>
           )}
