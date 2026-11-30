@@ -2,6 +2,7 @@ import { useId, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { nameFromRoomLink } from "../lib/namedRoomLink";
 import { RoomConnectionChoice } from "./RoomConnectionChoice";
+import { ROOM_RELOAD_MINUTES } from "../protocol/roomReload";
 
 const onHash = (notify: () => void) => {
   window.addEventListener("hashchange", notify);
@@ -40,7 +41,11 @@ export function RoomEntry() {
   return (
     <section className='room-entry' aria-label='Enter a room'>
       <h2>Enter a room</h2>
-      <p>Use the name and PIN words your friend gave you.</p>
+      <p>
+        Use the name and PIN words your friend gave you. Refreshing this tab
+        remembers the room for {ROOM_RELOAD_MINUTES} minutes after your last
+        activity.
+      </p>
       <form className='room-entry-line named-room-entry' onSubmit={enter}>
         <label htmlFor={id + "-name"}>
           Two-word room name

@@ -13,8 +13,7 @@ import { releases } from "../lib/releases";
 import { RoomEntry } from "../components/RoomEntry";
 import { ArrowUpRightIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
 import { Link } from "../components/link";
-import courtyard from "../assets/room-courtyard.webp";
-import courtyardSmall from "../assets/room-courtyard-small.webp";
+import CourtyardMessage from "../components/CourtyardMessage";
 import { prefetchCryptoModule } from "../protocol/wasm";
 import { prefetchRoute } from "../lib/routePrefetch";
 import {
@@ -126,16 +125,7 @@ const HomePage = () => {
             </Link>
           )}
         </div>
-        <img
-          className='home-art'
-          src={courtyard}
-          srcSet={courtyardSmall + " 540w, " + courtyard + " 960w"}
-          sizes='(max-width: 44rem) calc(100vw - 2.5rem), (max-width: 75rem) 46vw, 560px'
-          width={960}
-          height={640}
-          fetchPriority='high'
-          alt='Two party cats chatting across a courtyard on a tin-can telephone.'
-        />
+        <CourtyardMessage />
       </section>
       <Suspense>
         {/* Mounted on demand: the chunk (and the SDK it needs to make a room)

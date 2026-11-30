@@ -53,7 +53,7 @@ import ServerUnreachable from "../components/room/ServerUnreachable";
 
 // Not lazy either: each is small, and as separate chunks they arrived in two
 // more round trips after the room had hydrated.
-import CatAvatar from "../components/avatars/cat";
+import { LOGO_TIGHT } from "../lib/logo";
 import MessageItem from "../components/MessageItem";
 import MessageInput from "../components/MessageInput";
 import { RoomName } from "../components/room/RoomName";
@@ -696,18 +696,6 @@ const ChatPage = () => {
       onDrop={handleDrop}
       className='relative flex min-h-0 flex-1 flex-col overflow-hidden lg:my-2'
     >
-      {!isAloneInEmptyRoom && (
-        <div className='pointer-events-none absolute inset-0 z-0 flex items-center justify-center'>
-          <CatAvatar
-            className={`w-full max-w-3xl transition-opacity duration-500 md:w-4/5 lg:w-3/4 ${
-              messages.length > 0
-                ? "opacity-[0.09] dark:opacity-[0.14]"
-                : "opacity-[0.16] dark:opacity-[0.26]"
-            }`}
-          />
-        </div>
-      )}
-
       {isDragging && (
         <div className='pointer-events-none absolute inset-0 z-[60] flex items-center justify-center bg-white/85 dark:bg-black/85'>
           <div className='border-2 border-dashed border-orange-500 px-8 py-6 text-center'>
@@ -843,53 +831,67 @@ const ChatPage = () => {
             empty list mounted preserves the same geometry before the first
             message instead of switching layout modes. */}
         <div
-          ref={messageListRef}
-          onScroll={handleMessageListScroll}
-          onWheel={markReaderScrollIntent}
-          onTouchMove={markReaderScrollIntent}
-          onFocusCapture={(event) => {
-            if (event.target !== event.currentTarget) markReaderScrollIntent();
-          }}
-          onPointerDown={(event) => {
-            if (event.target === event.currentTarget) markReaderScrollIntent();
-          }}
-          onKeyDown={(event) => {
-            if (
-              [
-                "ArrowUp",
-                "ArrowDown",
-                "PageUp",
-                "PageDown",
-                "Home",
-                "End",
-                " ",
-                "Tab",
-              ].includes(event.key)
-            )
-              markReaderScrollIntent();
-          }}
-          role='log'
-          aria-label={`Messages in ${selectedChannel}`}
-          aria-live='polite'
-          aria-relevant='additions text'
-          tabIndex={0}
-          className='min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-white dark:bg-black'
+          className='room-transcript'
+          data-empty={selectedMessages.length === 0}
         >
-          <div ref={messageContentRef} className='flow-root'>
-            {selectedMessages.map((message) => (
-              <MessageItem
-                key={`${message.sha512Hex}-${message.timestamp}`}
-                message={message}
-                roomTag={roomTag || undefined}
-                roomId={roomId}
-                transfer={
-                  message.transferId === undefined
-                    ? undefined
-                    : transfersByMessage.get(message.transferId)
-                }
-                onCancelTransfer={cancelTransfer}
-              />
-            ))}
+          <img
+            className='room-watermark'
+            src={LOGO_TIGHT}
+            alt=''
+            aria-hidden='true'
+            draggable={false}
+          />
+          <div
+            ref={messageListRef}
+            onScroll={handleMessageListScroll}
+            onWheel={markReaderScrollIntent}
+            onTouchMove={markReaderScrollIntent}
+            onFocusCapture={(event) => {
+              if (event.target !== event.currentTarget)
+                markReaderScrollIntent();
+            }}
+            onPointerDown={(event) => {
+              if (event.target === event.currentTarget)
+                markReaderScrollIntent();
+            }}
+            onKeyDown={(event) => {
+              if (
+                [
+                  "ArrowUp",
+                  "ArrowDown",
+                  "PageUp",
+                  "PageDown",
+                  "Home",
+                  "End",
+                  " ",
+                  "Tab",
+                ].includes(event.key)
+              )
+                markReaderScrollIntent();
+            }}
+            role='log'
+            aria-label={`Messages in ${selectedChannel}`}
+            aria-live='polite'
+            aria-relevant='additions text'
+            tabIndex={0}
+            className='relative h-full overflow-x-hidden overflow-y-auto overscroll-contain'
+          >
+            <div ref={messageContentRef} className='flow-root'>
+              {selectedMessages.map((message) => (
+                <MessageItem
+                  key={`${message.sha512Hex}-${message.timestamp}`}
+                  message={message}
+                  roomTag={roomTag || undefined}
+                  roomId={roomId}
+                  transfer={
+                    message.transferId === undefined
+                      ? undefined
+                      : transfersByMessage.get(message.transferId)
+                  }
+                  onCancelTransfer={cancelTransfer}
+                />
+              ))}
+            </div>
           </div>
         </div>
 

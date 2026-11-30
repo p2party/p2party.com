@@ -8,6 +8,7 @@ import { SidebarLayout } from "../sidebar-layout";
 import { useJoinRoom } from "../../hooks/useJoinRoom";
 import { useRoom } from "../../hooks/useRoom";
 import { useRoomInvite } from "../../hooks/useRoomInvite";
+import { watchJoinedRoom } from "../../protocol/roomAccess";
 import {
   localRoomPath,
   rememberLocalRoom,
@@ -135,6 +136,11 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     needsAnswer,
   } = useJoinRoom();
   const autoConnectAttemptedRoomRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (roomUrl && roomId && hasPin && !pressedCancelInConnect)
+      return watchJoinedRoom(roomUrl);
+  }, [roomUrl, roomId, hasPin, pressedCancelInConnect]);
 
   useEffect(() => {
     if (

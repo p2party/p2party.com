@@ -1,4 +1,9 @@
-import { sharedRoomName } from "./roomUiKeys";
+import { sharedRoomName, tryRoomUiTag } from "./roomUiKeys";
+import {
+  roomReloadDeadline,
+  saveRoomReload,
+  takeRoomReload,
+} from "./roomReload";
 import { namedRoomLink } from "../lib/namedRoomLink";
 import type { SpokenInvite } from "./namedRoom";
 import p2party from "./sdk";
@@ -12,8 +17,13 @@ import {
 } from "./v4";
 
 const spokenInvites = new Map<string, SpokenInvite>();
+let reloadWindow: { room: string; expires: number } | undefined;
+let joinedForReload: string | undefined;
+let restored = typeof window !== "undefined" ? takeRoomReload() : undefined;
 export const rememberSpokenInvite = (room: string, invite: SpokenInvite) => {
-  spokenInvites.set(canonicalRoomKey(room), { ...invite });
+  const key = canonicalRoomKey(room);
+  spokenInvites.set(key, { ...invite });
+  reloadWindow = { room: key, expires: roomReloadDeadline() };
 };
 export const getSpokenInvite = (room: string) =>
   spokenInvites.get(canonicalRoomKey(room));
@@ -31,12 +41,8 @@ export const rememberRoomAccess = (
   pin?: Uint8Array,
 ): void => {
   const roomKey = canonicalRoomKey(roomUrl);
-  spokenInvites.delete(roomKey);
+  forgetRoomPin(roomKey);
   transientPolicies.set(roomKey, copyPolicy(policy));
-
-  const previous = transientPins.get(roomKey);
-  previous?.fill(0);
-  transientPins.delete(roomKey);
 
   if (policy.authMode === "pin") {
     if (!(pin instanceof Uint8Array) || pin.length === 0)
@@ -47,15 +53,46 @@ export const rememberRoomAccess = (
   }
 };
 
+function roomPin(roomUrl: string) {
+  const key = canonicalRoomKey(roomUrl);
+  if (restored && tryRoomUiTag(key) === restored.tag) {
+    if (restored.expires > Date.now() && !transientPins.has(key)) {
+      transientPins.set(key, restored.pin);
+      reloadWindow = { room: key, expires: restored.expires };
+    } else restored.pin.fill(0);
+    restored = undefined;
+  }
+  return transientPins.get(key);
+}
+
 export const getTransientRoomPin = (
   roomUrl: string,
 ): Uint8Array | undefined => {
-  const pin = transientPins.get(canonicalRoomKey(roomUrl));
+  const pin = roomPin(roomUrl);
   return pin ? Uint8Array.from(pin) : undefined;
 };
 
 export const hasTransientRoomPin = (roomUrl: string): boolean =>
-  transientPins.has(canonicalRoomKey(roomUrl));
+  roomPin(roomUrl) !== undefined;
+
+/** Reading or writing in an unlocked room renews the grace period. An
+ * automatic reconnect or another reload carries the original deadline. */
+export function watchJoinedRoom(roomUrl: string) {
+  const room = canonicalRoomKey(roomUrl);
+  if (reloadWindow?.room !== room) return;
+  joinedForReload = room;
+  const activity = (event: Event) => {
+    if (event.isTrusted && reloadWindow?.room === room)
+      reloadWindow.expires = roomReloadDeadline();
+  };
+  const events = ["keydown", "pointerdown", "wheel", "touchmove"];
+  for (const name of events)
+    window.addEventListener(name, activity, { passive: true });
+  return () => {
+    for (const name of events) window.removeEventListener(name, activity);
+    if (joinedForReload === room) joinedForReload = undefined;
+  };
+}
 
 export const getTransientRoomPolicy = (
   roomUrl: string,
@@ -75,6 +112,11 @@ export const getTransientRoomPolicy = (
  */
 export const forgetRoomPin = (roomUrl: string): void => {
   const roomKey = canonicalRoomKey(roomUrl);
+  if (reloadWindow?.room === roomKey) reloadWindow = undefined;
+  if (restored && restored.tag === tryRoomUiTag(roomKey)) {
+    restored.pin.fill(0);
+    restored = undefined;
+  }
   spokenInvites.delete(roomKey);
   transientPins.get(roomKey)?.fill(0);
   transientPins.delete(roomKey);
@@ -82,13 +124,15 @@ export const forgetRoomPin = (roomUrl: string): void => {
 
 export const forgetRoomAccess = (roomUrl: string): void => {
   const roomKey = canonicalRoomKey(roomUrl);
-  spokenInvites.delete(roomKey);
-  transientPins.get(roomKey)?.fill(0);
-  transientPins.delete(roomKey);
+  forgetRoomPin(roomKey);
   transientPolicies.delete(roomKey);
 };
 
 export const clearTransientRoomAccess = (): void => {
+  restored?.pin.fill(0);
+  restored = undefined;
+  reloadWindow = undefined;
+  joinedForReload = undefined;
   for (const pin of transientPins.values()) pin.fill(0);
   transientPins.clear();
   transientPolicies.clear();
@@ -464,5 +508,30 @@ export const resolveRoomInvite = (
 };
 
 if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", clearTransientRoomAccess);
+  let departing: NavigationType | undefined;
+  window.navigation?.addEventListener("navigate", (event) => {
+    if (!event.destination.sameDocument || event.navigationType === "reload") {
+      departing = event.navigationType;
+      event.signal.addEventListener(
+        "abort",
+        () => {
+          departing = undefined;
+        },
+        { once: true },
+      );
+    }
+  });
+  window.addEventListener("pagehide", (event) => {
+    if (
+      !event.persisted &&
+      (departing === undefined || departing === "reload") &&
+      joinedForReload &&
+      reloadWindow?.room === joinedForReload
+    ) {
+      const pin = transientPins.get(joinedForReload);
+      const tag = tryRoomUiTag(joinedForReload);
+      if (pin && tag) saveRoomReload(tag, pin, reloadWindow.expires);
+    }
+    clearTransientRoomAccess();
+  });
 }

@@ -11,6 +11,7 @@ import {
   ROUTE_PENDING,
 } from "./lib/prerenderedRoute";
 import { scrubLegacyRoomUiKeysAtStartup } from "./protocol/roomUiStorage";
+import { discardUnrelatedRoomReload } from "./protocol/roomReload";
 import { scheduleLikelyRoutes } from "./lib/routePrefetch";
 import { NATIVE_BUILD } from "./lib/nativeShell";
 
@@ -19,6 +20,7 @@ import { NATIVE_BUILD } from "./lib/nativeShell";
 // anything renders, so a visit that never opens a room still removes them.
 // The scrub module does not import the SDK, which stays on the room routes.
 scrubLegacyRoomUiKeysAtStartup(() => window.localStorage);
+discardUnrelatedRoomReload();
 
 // On Android and iOS, opened attachments and saved room QR codes are copies in
 // the cache folder, and earlier builds left copies in the app's documents.

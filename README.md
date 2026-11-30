@@ -120,8 +120,9 @@ browser hashes the capability with SHA-512 and sends the resulting room
 identifier to the signaling service. Direct WebRTC connections also reveal
 network metadata to peers.
 
-PIN bytes are retained only in memory and cleared when forgotten. Identity
-keys, received content, and pending transfers use browser storage; a compromised
+The four PIN words stay in page memory. To reconnect on refresh, the active named room can hand its derived 32-byte room authentication credential to the next document through tab-scoped session storage. The browser consumes that entry on read and accepts it only on a reload of the same saved room within 15 minutes of local activity. A fresh tab or explicit Leave requires the words. The credential can authenticate to that room, so it needs the same care as the PIN. Peers establish fresh encryption keys after a reload. [Room access and limitations](https://p2party.com/protocol/#joining-a-room)
+
+Identity keys, received content, and pending transfers use browser storage. A compromised
 browser, extension, or application origin can access them. Keep recovery phrases
 and room invitations out of issue reports, logs, screenshots, and analytics.
 
@@ -280,12 +281,19 @@ files contain identifiers and certificate fingerprints, never private keys.
 
 ## Homepage artwork
 
-The courtyard illustration was made with the built-in ImageGen tool. The browser selects a WebP sized for its display. [960-pixel illustration](src/assets/room-courtyard.webp) · [540-pixel illustration](src/assets/room-courtyard-small.webp)
+The courtyard illustration and its separate rooftop cat were made with the built-in ImageGen tool. The browser selects a print sized for its display and animates the message over the existing composition. For “Meet at dusk.” the first six encrypted bytes after the 69-byte header in one synthetic SDK v4 frame were `a1 38 7e e8 93 7c`. The paired session recovered the words. A separately established session rejected the same envelope. Each new encryption produces its own bytes. The homepage replays this sample without opening a room. [960-pixel print](src/assets/room-courtyard.webp) · [540-pixel print](src/assets/room-courtyard-small.webp) · [Rooftop cat](src/assets/courtyard-listener.webp) · [Run a session](https://p2party.com/session-lab/)
 
 <details>
 <summary>Illustration prompt</summary>
 
 Landscape 3:2 original editorial illustration for p2party's homepage, a private browser-to-browser chat service with an orange party-cat mascot. One bold, playful two-ink risograph print for an independent European comic zine. Two expressive, clearly feline street cats in small folded paper party hats lean out of facing apartment windows and talk through a classic tin-can telephone, one holding a can to its ear and the other speaking into a can. An orange string visibly connects the two cans across a small courtyard in one sweeping curve. Wide, close, balanced composition, cats, faces, hands and string clearly readable at 320 pixels wide. Use confident hand-drawn black ink, a vivid vermilion-orange spot ink and light warm ivory paper. Rough printed edges, restrained halftone shadows, ample light areas and a few bold architectural shapes. Art fills an edge-to-edge landscape print, no drawn border. No lettering, numbers, interface, speech bubbles, watermarks, or logos.
+
+</details>
+
+<details>
+<summary>Rooftop cat prompt</summary>
+
+Precise character cutout for the existing two-ink printed courtyard illustration supplied as a style reference. Draw only one new, third street cat: an inquisitive small charcoal-black tuxedo cat with an ivory muzzle, two tall ears, round eyes glancing up toward its right, and two front paws hooked over an invisible roof edge. One ear tilts as if listening to the tin-can line. Head and paws, front three-quarter view, a readable expressive silhouette when displayed only 42 pixels wide. Match the supplied comic's confident rough black contours, ivory and vermilion spot ink, tiny halftone shadows and ink-on-paper texture. No hat, cans, wires, frame, background, roof, lettering, speech bubbles or shadows outside the cat. Genuine transparent surroundings with close framing, an isolated spot illustration suitable for overlaying on the unchanged courtyard artwork.
 
 </details>
 

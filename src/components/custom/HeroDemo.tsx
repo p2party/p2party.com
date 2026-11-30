@@ -1,4 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  useReducedMotion,
+  useVisibleIllustration,
+} from "../../hooks/useIllustration";
 
 import { FileCard, MessageBubble } from "./MessageBubble";
 import { LOGO_TIGHT } from "../../lib/logo";
@@ -114,46 +118,22 @@ const REAL_CELLS = new Set([0, 2, 3, 5, 6]);
  */
 const NUMBER_LOCALE = "en-US";
 
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-
-const subscribeToReducedMotion = (onChange: () => void) => {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY);
-  query.addEventListener("change", onChange);
-  return () => {
-    query.removeEventListener("change", onChange);
-  };
-};
-
-const getReducedMotion = () => window.matchMedia(REDUCED_MOTION_QUERY).matches;
-
-/** No document, no preference: the animation's finished frame is the default. */
-const getReducedMotionOnServer = () => false;
-
 const HeroDemo = () => {
   const [step, setStep] = useState(0);
-  // useSyncExternalStore rather than state seeded during render: the build
-  // cannot know the visitor's motion preference, and reading it in a useState
-  // initializer made a reduced-motion visitor's first render disagree with the
-  // prerendered HTML -- for which React's remedy is to throw the whole
-  // prerendered page away. The third argument is the server snapshot, so the
-  // build and the first client render always agree and the real preference
-  // arrives immediately after.
-  const reduced = useSyncExternalStore(
-    subscribeToReducedMotion,
-    getReducedMotion,
-    getReducedMotionOnServer,
-  );
+  const diagram = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
+  const visible = useVisibleIllustration(diagram);
 
   useEffect(() => {
     // Reduced motion holds the finished state; no timer, no state writes.
-    if (reduced) return;
+    if (reduced || !visible) return;
     const timer = setTimeout(() => {
       setStep((current) => (current + 1) % SCRIPT.length);
     }, SCRIPT[step]?.ms ?? 1000);
     return () => {
       clearTimeout(timer);
     };
-  }, [step, reduced]);
+  }, [step, reduced, visible]);
 
   // Derived, not stored: with reduced motion the last step is simply what we
   // render, so the effect never has to write state to reach it.
@@ -167,6 +147,7 @@ const HeroDemo = () => {
 
   return (
     <figure
+      ref={diagram}
       className='shadow-brutal relative w-full max-w-lg overflow-hidden border-2 border-zinc-950 bg-white dark:border-zinc-200 dark:bg-zinc-950'
       aria-label='Illustration of one message crossing the wire as uniform encrypted cells'
     >

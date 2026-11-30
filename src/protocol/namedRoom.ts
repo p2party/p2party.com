@@ -56,9 +56,10 @@ function derive(request: NamedInviteRequest): Promise<Derived> {
 }
 
 /** A saved reference can only be reopened with words for that same room. */
-export async function openNamedRoom(
+async function withDerivedRoom<T>(
   request: NamedInviteRequest,
-  expectedRoom?: string,
+  expectedRoom: string | undefined,
+  accept: (room: string, pin: Uint8Array, invitation: SpokenInvite) => T,
 ) {
   const { capability, pin, ...invitation } = await derive(request);
   try {
@@ -67,6 +68,31 @@ export async function openNamedRoom(
     );
     if (expectedRoom && room !== p2party.normalizeRoomCapability(expectedRoom))
       throw Error("These PIN words do not match this saved room.");
+    return accept(room, pin, invitation);
+  } finally {
+    capability.fill(0);
+    pin.fill(0);
+  }
+}
+
+/** Checking an invitation for display cannot rejoin a room the user has left. */
+export function recoverSpokenInvite(
+  expectedRoom: string,
+  name: string,
+  words: string,
+) {
+  return withDerivedRoom(
+    { create: false, name, words },
+    expectedRoom,
+    (_room, _pin, invitation) => invitation,
+  );
+}
+
+export function openNamedRoom(
+  request: NamedInviteRequest,
+  expectedRoom?: string,
+) {
+  return withDerivedRoom(request, expectedRoom, (room, pin, invitation) => {
     const policy = immediateRoomPolicy("pin");
     saveSharedRoomName(room, invitation.name);
     if (!hasRoomNickname(room))
@@ -74,8 +100,5 @@ export async function openNamedRoom(
     rememberRoomAccess(room, policy, pin);
     rememberSpokenInvite(room, invitation);
     return localRoomPath(rememberLocalRoom(room, policy, EVERYTHING_SPECIFIED));
-  } finally {
-    capability.fill(0);
-    pin.fill(0);
-  }
+  });
 }

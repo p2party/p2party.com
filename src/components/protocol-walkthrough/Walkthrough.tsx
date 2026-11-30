@@ -1,5 +1,9 @@
 import { documentHref } from "../../lib/nativeShell";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useReducedMotion,
+  useVisibleIllustration,
+} from "../../hooks/useIllustration";
 import { ordinaryOfflineSpend, stories } from "./stories";
 import { FlowMap } from "./FlowMap";
 import {
@@ -26,12 +30,6 @@ const subscribe = (fn: () => void) => {
   window.addEventListener("hashchange", fn);
   return () => window.removeEventListener("hashchange", fn);
 };
-const motionPreference = "(prefers-reduced-motion: reduce)";
-const subscribeMotion = (fn: () => void) => {
-  const media = window.matchMedia(motionPreference);
-  media.addEventListener("change", fn);
-  return () => media.removeEventListener("change", fn);
-};
 function revealChart(chart: HTMLDivElement | null) {
   chart?.focus({ preventScroll: true });
   chart?.scrollIntoView({ block: "start" });
@@ -45,36 +43,14 @@ function Player({
   playing: boolean | null;
   setPlaying: (play: boolean) => void;
 }) {
-  const reduce = useSyncExternalStore(
-    subscribeMotion,
-    () => window.matchMedia(motionPreference).matches,
-    () => true,
-  );
+  const reduce = useReducedMotion();
   const [step, setStep] = useState(0);
   const diagram = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+  const visible = useVisibleIllustration(diagram);
   const [paused, setPaused] = useState(false);
   const last = story.frames.length - 1;
   const frame = story.frames[step];
   const auto = (playing ?? !reduce) && step < last;
-  useEffect(() => {
-    if (!diagram.current) return;
-    let onScreen = false;
-    const refresh = () => setVisible(onScreen && !document.hidden);
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        onScreen = entry.intersectionRatio >= 0.2;
-        refresh();
-      },
-      { threshold: 0.2 },
-    );
-    observer.observe(diagram.current);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, []);
   useEffect(() => {
     if (!auto || !visible) return;
     const timer = window.setTimeout(() => setStep(step + 1), 1800);

@@ -5,6 +5,10 @@ import { removeAppFileCopies } from "../protocol/nativeFiles";
 import { forgetSavedRoomCount } from "../lib/savedRoomCount";
 import { purgeFailed, purgeSucceeded } from "../protocol/purgeOutcome";
 import { forgetRoomUiState } from "../protocol/roomUiKeys";
+import {
+  clearTransientRoomAccess,
+  forgetRoomAccess,
+} from "../protocol/roomAccess";
 import { forgetAllRoomUiState } from "../protocol/roomUiStorage";
 import { forgetServerNotices } from "../lib/serverNotice";
 
@@ -139,6 +143,8 @@ export const usePurge = (roomUrl: string | undefined): PurgeAction => {
       // Two terminal teardowns racing would report whichever finished last.
       if (inFlight.current) return;
       inFlight.current = true;
+      if (target === "room" && roomUrl) forgetRoomAccess(roomUrl);
+      else if (target !== "room") clearTransientRoomAccess();
       setOutcome(null);
       setPending(target);
 

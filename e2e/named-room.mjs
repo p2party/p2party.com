@@ -86,6 +86,24 @@ try {
   const heading = a.getByRole("main").locator(".room-heading");
   for (const width of [320, 390]) {
     await a.setViewportSize({ width, height: width === 320 ? 700 : 844 });
+    const cat = a.locator(".room-watermark");
+    await expect
+      .poll(() =>
+        cat.evaluate((image) => {
+          const bounds = image.getBoundingClientRect();
+          const pane = image.parentElement.getBoundingClientRect();
+          const log = image.nextElementSibling;
+          return (
+            image.complete &&
+            image.naturalWidth > 0 &&
+            bounds.height > 40 &&
+            bounds.top >= pane.top &&
+            bounds.bottom <= pane.bottom &&
+            getComputedStyle(log).backgroundColor === "rgba(0, 0, 0, 0)"
+          );
+        }),
+      )
+      .toBe(true);
     await expect
       .poll(() =>
         heading.evaluate((node) => node.getBoundingClientRect().bottom),
@@ -312,9 +330,39 @@ try {
   }
   const reload = performance.now();
   await b.reload();
+  await Promise.all([connected(a), connected(b)]);
+  finishStage("refreshToBothAuthenticated", reload);
+  assert.equal(await b.getByLabel(/Four-word PIN for/).count(), 0);
+  assert(
+    await b.evaluate(
+      () => sessionStorage.getItem("p2party.roomReload.v1") === null,
+    ),
+  );
+  await message(
+    b,
+    a,
+    "Delivered after refreshing.",
+    "refreshedReplyVisible",
+    true,
+  );
+  const freshTab = await b.context().newPage();
+  try {
+    await freshTab.goto(b.url());
+    await freshTab.getByLabel(/Four-word PIN for/).waitFor({ timeout: 30000 });
+  } finally {
+    await freshTab.close();
+  }
+  // Advance only this document's local grace clock as it closes. The new
+  // document, signaling server and peer still have their normal clocks.
+  await b.evaluate(() => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + 16 * 60_000;
+  });
+  const expired = performance.now();
+  await b.reload();
   const restore = b.getByLabel(/Four-word PIN for/);
   await restore.waitFor({ timeout: 30000 });
-  finishStage("reloadToPinPrompt", reload);
+  finishStage("expiredRefreshToPinPrompt", expired);
   let wrong = pin.split(" ");
   wrong[0] = wrong[0] === "able" ? "about" : "able";
   await restore.fill(wrong.join(" "));
@@ -329,10 +377,20 @@ try {
   await Promise.all([connected(a), connected(b)]);
   finishStage("restoreToBothAuthenticated", rejoin);
   await message(b, a, "Named room reconnected.", "replyVisible", true);
+  await b.getByRole("button", { name: "Leave room", exact: true }).click();
+  const reenter = b.getByRole("button", {
+    name: "Join this room",
+    exact: true,
+  });
+  await expect(reenter).toBeVisible();
+  await reenter.click({ timeout: 20000 });
+  await restore.waitFor({ timeout: 30000 });
+  await b.reload();
+  await restore.waitFor({ timeout: 30000 });
   if (process.env.P2PARTY_ROOM_PROFILE === "1")
     console.log(JSON.stringify({ stagesMs: stages }));
   console.log(
-    "Two fresh browsers joined by name and four words, exchanged encrypted messages, rejected transcription errors and rejoined after reload.",
+    "Two browsers exchanged encrypted messages, resumed after refresh, and requested the PIN in a fresh tab, after expiry and after Leave.",
   );
 } finally {
   await browser.close();

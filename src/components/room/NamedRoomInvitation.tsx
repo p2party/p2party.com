@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { namedRoomLink } from "../../lib/namedRoomLink";
 import { drawInviteQr, INVITE_QR_PIXELS } from "../../lib/inviteQr";
 import { Button } from "../button";
 import { AlertTitle } from "../alert";
 import { getSpokenInvite } from "../../protocol/roomAccess";
 import { sharedRoomName } from "../../protocol/roomUiKeys";
+import type { SpokenInvite } from "../../protocol/namedRoom";
 
 export function NamedRoomInvitation({
   room,
@@ -13,7 +14,8 @@ export function NamedRoomInvitation({
   room: string;
   inDialog?: boolean;
 }) {
-  const invite = getSpokenInvite(room);
+  const [revealed, setRevealed] = useState<SpokenInvite>();
+  const invite = getSpokenInvite(room) ?? revealed;
   const canonical = invite?.name ?? sharedRoomName(room) ?? "";
   const name = canonical.replace("-", " ");
   const url = namedRoomLink(canonical);
@@ -31,6 +33,29 @@ export function NamedRoomInvitation({
     };
   }, [canvas, showQr, url]);
   const [copied, setCopied] = useState("");
+  const [entering, setEntering] = useState(false);
+  const [words, setWords] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState("");
+  const inputId = useId();
+  const reveal = async (event: FormEvent) => {
+    event.preventDefault();
+    if (checking) return;
+    setChecking(true);
+    setError("");
+    try {
+      const { recoverSpokenInvite } = await import("../../protocol/namedRoom");
+      setRevealed(await recoverSpokenInvite(room, canonical, words));
+      setWords("");
+      setEntering(false);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Could not check the PIN.",
+      );
+    } finally {
+      setChecking(false);
+    }
+  };
   const copy = async () => {
     if (!invite) return;
     try {
@@ -56,21 +81,51 @@ export function NamedRoomInvitation({
           </Button>
         )}
       </div>
-      <p className='invite-instructions'>
-        Share these words privately. Your guest enters them at p2party.com.
-      </p>
+      {invite && (
+        <p className='invite-instructions'>
+          Share these words privately. Your guest enters them at p2party.com.
+        </p>
+      )}
       <dl className='invite-credentials'>
         <div>
           <dt>Room name</dt>
           <dd data-room-invite-name>{name}</dd>
         </div>
-        <div>
-          <dt>Four-word PIN</dt>
-          <dd data-room-invite-pin>
-            {invite?.words ?? "Reconnect with your PIN to share it."}
-          </dd>
-        </div>
+        {invite && (
+          <div>
+            <dt>Four-word PIN</dt>
+            <dd data-room-invite-pin>{invite.words}</dd>
+          </div>
+        )}
       </dl>
+      {!invite &&
+        (entering ? (
+          <form className='invite-reveal' onSubmit={reveal}>
+            <label htmlFor={inputId}>Your four PIN words</label>
+            <input
+              id={inputId}
+              type='password'
+              value={words}
+              onChange={(event) => setWords(event.target.value)}
+              spellCheck={false}
+              autoComplete='off'
+              maxLength={150}
+              required
+            />
+            <Button type='submit' color='orange' disabled={checking}>
+              {checking ? "Checking…" : "Show invite"}
+            </Button>
+            {error && <p role='alert'>{error}</p>}
+          </form>
+        ) : (
+          <button
+            type='button'
+            className='invite-reveal-trigger'
+            onClick={() => setEntering(true)}
+          >
+            Enter your PIN to copy the full invite
+          </button>
+        ))}
       <details
         className='invite-sharing'
         onToggle={(e) => setShowQr(e.currentTarget.open)}

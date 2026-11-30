@@ -4,7 +4,7 @@ import { useConnectDialog } from "./useConnectDialog";
 import { useRoom } from "./useRoom";
 import { useServerNotice } from "./useServerNotice";
 import { joinNeedsAnswer } from "../lib/autoConnectGate";
-import { hasTransientRoomPin } from "../protocol/roomAccess";
+import { forgetRoomPin, hasTransientRoomPin } from "../protocol/roomAccess";
 
 /**
  * Whether this room is joined, and how to join it, as the layout and the room
@@ -45,6 +45,7 @@ export const useJoinRoom = () => {
    * nor the room's retry clock joins it again; the messages stay saved.
    */
   const leave = useCallback(async () => {
+    if (roomUrl) forgetRoomPin(roomUrl);
     setIsOpen(false);
     setWasDismissed(true);
     try {
@@ -56,6 +57,7 @@ export const useJoinRoom = () => {
     disconnectFromRoom,
     disconnectFromSignalingServer,
     roomId,
+    roomUrl,
     setIsOpen,
     setWasDismissed,
   ]);

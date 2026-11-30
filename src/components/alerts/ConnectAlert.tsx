@@ -1,4 +1,5 @@
 import { sharedRoomName } from "../../protocol/roomUiKeys";
+import { ROOM_RELOAD_MINUTES } from "../../protocol/roomReload";
 import { RoomConnectionChoice } from "../RoomConnectionChoice";
 import { useState } from "react";
 
@@ -168,8 +169,9 @@ const ConnectAlert = ({
               className='mt-2'
             />
             <p className='mt-2 text-xs text-zinc-500 dark:text-zinc-400'>
-              The PIN is checked without being sent, is kept in memory only, and
-              is never part of the invitation link.
+              {sharedName
+                ? `Refresh this tab within ${ROOM_RELOAD_MINUTES} minutes of using the room to rejoin automatically. Leaving locks it immediately.`
+                : "The browser checks the PIN without sending it or adding it to the invitation link."}
             </p>
           </div>
         )}

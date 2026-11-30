@@ -106,6 +106,193 @@
   border: 2px solid var(--color-zinc-950);
   box-shadow: 6px 6px 0 var(--color-darkOrange);
 }
+.courtyard-scene {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 3 / 2;
+  background: #f6e4c3;
+}
+.courtyard-print {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.courtyard-listener {
+  position: absolute;
+  width: 15%;
+  height: auto;
+  left: 42%;
+  bottom: 23.5%;
+  transform-origin: center bottom;
+  transition: transform 500ms ease;
+}
+.courtyard[data-frame="2"] .courtyard-listener,
+.courtyard[data-frame="3"] .courtyard-listener {
+  transform: translateY(-6%) rotate(-5deg);
+}
+.courtyard-speech,
+.courtyard-bytes,
+.courtyard-thought {
+  position: absolute;
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% -50%;
+  color: #17130e;
+  transition: opacity 180ms ease;
+}
+.courtyard-speech {
+  padding: 0.28em 0.64em;
+  background: #fff6e0;
+  border: 2px solid #211b13;
+  border-radius: 55% / 68%;
+  box-shadow: 2px 2px 0 #211b13;
+  font-weight: 750;
+  font-size: clamp(0.78rem, 1.3vw, 1.04rem);
+}
+.courtyard-speech::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 25%;
+  width: 0.53em;
+  height: 0.53em;
+  background: inherit;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: skew(-20deg) rotate(32deg);
+}
+.courtyard-sender {
+  left: 34%;
+  top: 22%;
+}
+.courtyard-recipient {
+  left: 66%;
+  top: 18%;
+}
+.courtyard-recipient::after {
+  left: 70%;
+  transform: skew(20deg) rotate(55deg);
+}
+.courtyard[data-frame="0"] .courtyard-sender,
+.courtyard[data-frame="3"] .courtyard-recipient,
+.courtyard:is([data-frame="2"], [data-frame="3"]) .courtyard-thought {
+  opacity: 1;
+}
+.courtyard-bytes,
+.courtyard-thought {
+  padding: 0.34em 0.5em;
+  border: 1px solid #f9e7c5;
+  background: #221b14;
+  color: #fff3d9;
+  font:
+    650 clamp(0.6rem, 1vw, 0.77rem)/1.2 ui-monospace,
+    monospace;
+  letter-spacing: 0.02em;
+}
+.courtyard-bytes {
+  left: 48%;
+  top: 60%;
+  box-shadow: 2px 2px 0 #e75b26;
+}
+.courtyard-thought {
+  left: 49%;
+  top: 83%;
+}
+.courtyard-thought::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  border: 0.35em solid transparent;
+  border-bottom-color: #221b14;
+}
+.courtyard:is([data-frame="1"], [data-frame="2"]) .courtyard-bytes {
+  opacity: 1;
+  animation: courtyard-cross 4.8s ease-in-out both;
+}
+.courtyard[data-moving="false"] .courtyard-bytes {
+  animation-play-state: paused;
+}
+@keyframes courtyard-cross {
+  0% {
+    left: 31%;
+    top: 43%;
+  }
+  45%,
+  64% {
+    left: 49%;
+    top: 59%;
+  }
+  100% {
+    left: 69%;
+    top: 39%;
+  }
+}
+.courtyard figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-height: 3rem;
+  padding-inline: 0.75rem 0.25rem;
+  border-top: 2px solid var(--site-ink);
+  background: var(--site-paper);
+  color: var(--site-ink);
+  font-size: 0.88rem;
+  line-height: 1.25;
+  font-weight: 650;
+}
+.courtyard-control {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  cursor: pointer;
+}
+.courtyard-control svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.invite-reveal-trigger {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.invite-reveal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+.invite-reveal label,
+.invite-reveal p {
+  flex-basis: 100%;
+}
+.invite-reveal input {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid currentColor;
+  padding: 0.5rem;
+}
+.courtyard-control:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .courtyard * {
+    animation: none !important;
+    transition: none;
+  }
+}
+@media (scripting: none) {
+  .courtyard-control {
+    display: none;
+  }
+}
 .home-wire-demo figure {
   margin: 1rem auto;
 }
@@ -259,6 +446,34 @@
   background: var(--site-paper);
   color: var(--site-ink);
   border-color: var(--color-darkOrange);
+}
+.room-transcript {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  isolation: isolate;
+}
+.room-watermark {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(65%, 18rem);
+  height: min(74%, 19rem);
+  object-fit: contain;
+  opacity: 0.075;
+  pointer-events: none;
+  user-select: none;
+}
+.room-transcript[data-empty="true"] .room-watermark {
+  opacity: 0.21;
+}
+@media (prefers-color-scheme: dark) {
+  .room-watermark {
+    opacity: 0.14;
+  }
+  .room-transcript[data-empty="true"] .room-watermark {
+    opacity: 0.3;
+  }
 }
 .chat-composer {
   --composer-ink: var(--color-zinc-950);

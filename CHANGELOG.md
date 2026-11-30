@@ -2,6 +2,8 @@
 
 ## November 30, 2026
 
+Refresh an active room in the same tab within 15 minutes of local activity to reconnect. Leaving ends this access immediately. The room watermark scales to the conversation area below the invitation. The homepage courtyard now illustrates an actual SDK ciphertext sample with a third cat observing the wire. [Room protocol](https://p2party.com/protocol/#joining-a-room)
+
 On phones, the room menu now sits beside the p2party logo and Account. The next row holds the room name, status, connection choice and Leave. Open the room menu for people, invitations or the site’s other pages.
 
 The composer gives each line of a draft the full field width. Send stays in the bottom-right corner with attachment, voice and relay controls on the left. A long draft scrolls inside the field, and Shift+Enter adds a line. Voice recording supports pointer and keyboard activation.
