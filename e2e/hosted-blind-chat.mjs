@@ -1,7 +1,7 @@
 // With a public APP_URL this consumes one sponsored two-seat reservation.
 // The optional loopback TLS fixture also exercises checkout without spending a public unit.
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const loopback = process.env.BLIND_HOSTED_LOOPBACK_PORT;
@@ -15,11 +15,24 @@ if (
 const rules = pilot.stores
   .map((s) => "MAP " + new URL(s).hostname + ":443 127.0.0.1:" + loopback)
   .join(",");
-const browser = await chromium.launch({
-  args: loopback ? ["--host-resolver-rules=" + rules, "--no-proxy-server"] : [],
-});
-async function visitor(width) {
-  const context = await browser.newContext({
+const engines = { chromium, firefox, webkit };
+const hostEngine = process.env.BROWSER ?? "chromium";
+const guestEngine = process.env.BLIND_GUEST_BROWSER ?? hostEngine;
+assert(engines[hostEngine] && engines[guestEngine]);
+if (loopback && [hostEngine, guestEngine].some((name) => name !== "chromium"))
+  throw Error("The local hosted fixture uses Chromium's hostname mapping.");
+const browsers = new Map();
+async function visitor(width, name) {
+  if (!browsers.has(name))
+    browsers.set(
+      name,
+      await engines[name].launch({
+        args: loopback
+          ? ["--host-resolver-rules=" + rules, "--no-proxy-server"]
+          : [],
+      }),
+    );
+  const context = await browsers.get(name).newContext({
     viewport: { width, height: 844 },
     ignoreHTTPSErrors: Boolean(loopback),
   });
@@ -66,8 +79,8 @@ async function visitor(width) {
   };
 }
 try {
-  const host = await visitor(1024),
-    guest = await visitor(390);
+  const host = await visitor(1024, hostEngine),
+    guest = await visitor(390, guestEngine);
   await host.page.goto(app);
   await host.page
     .getByRole("button", { name: "Create a room", exact: true })
@@ -217,6 +230,8 @@ try {
     JSON.stringify({
       stores: 2,
       peers: 2,
+      hostEngine,
+      guestEngine,
       joinDelay,
       setupMs,
       authenticatedMs,
@@ -263,7 +278,12 @@ try {
     const pay = host.view.getByRole("link", {
       name: "Review payment in wallet",
     });
-    await pay.waitFor();
+    try {
+      await pay.waitFor();
+    } catch (cause) {
+      const feedback = await host.view.getByRole("status").allTextContents();
+      throw Error("Local wallet checkout: " + feedback.join(" "), { cause });
+    }
     const walletPromise = host.context.waitForEvent("page");
     await pay.click();
     const wallet = await walletPromise;
@@ -293,5 +313,5 @@ try {
     );
   }
 } finally {
-  await browser.close();
+  await Promise.all([...browsers.values()].map((browser) => browser.close()));
 }
