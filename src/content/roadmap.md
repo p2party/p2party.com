@@ -47,6 +47,8 @@ Before a monetary launch, define the holder-privacy guarantee, evaluate a confid
 
 ## After the height-four upgrade
 
+**Bulk payouts.** Target one atomic payment to 1,024 ordinary recipients. In the native study, 4,096 recipients received funds through 273 individually verified transfers. Before a new format is activated, benchmark a single large state write set, rollback on one invalid output, fees, checkpoint growth and wallet recovery across independent validators. [Payout sizes and limits](/protocol/#paying-a-thousand-recipients)
+
 **The next consensus integration is native v2 replay.** Reproduce Hazel’s historical receipts, output IDs and state roots under each supported rule in a multi-validator run. Then measure sustained offered and finalized load on separately administered hosts, with both public signature suites, contested inputs, a partition and a returning validator. A four-process loopback baseline already measured 125 wallet-verified payments on the earlier wire. [Results and limits](/protocol/#what-hazel-still-needs)
 
 **The next wallet integration is offline acceptance for a known payee.** A local shop accepted a quorum-funded payment with all validators stopped. To bring it to Hazel, the wallet needs authenticated one-use invoices, a pinned funding committee, a durable credit journal and safe recovery across devices. A separate research track covers paying a previously unknown shop with both devices offline. [What the shop could verify](/blog/paying-with-both-wallets-offline/)

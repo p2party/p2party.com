@@ -86,6 +86,8 @@ Settlement, expiry and refund must have one deterministic order. Hazel’s curre
 
 Sui’s programmable transaction blocks illustrate how bounded commands can compose atomically across objects. State channels illustrate cumulative off-chain agreement and later on-chain settlement. Both inform the design. An execution engine for third-party contracts would additionally need deterministic metering, bytecode verification, storage limits, upgrades, simulation and events. An EVM would make sense if executing existing Solidity contracts became a product requirement. [Sui, _Programmable Transaction Blocks_](https://docs.sui.io/develop/transactions/ptbs/prog-txn-blocks) · [Ethereum, _State channels_](https://ethereum.org/en/developers/docs/scaling/state-channels/) · [Blackshear et al., _Sui Lutris_ (2024)](https://arxiv.org/abs/2310.18042v5)
 
+For a cooperative settling thousands of relay invoices, each receiving output is much smaller than a separate spending signature. The first proposed bulk operation targets 1,024 atomic credits under a byte budget. Larger campaigns could publish a funded distribution with independently claimable amounts. Try the same service model with direct payouts and claims, and compare who pays the transaction fee, when wallets see the credit and what receipt data must stay available. [Measured payout and consolidation sizes](/protocol/#paying-a-thousand-recipients)
+
 ## Supply and operator funding
 
 Hazel began with 128 valueless units. That allocation is a test fixture and gives no entitlement to future mainnet units. This proposal leaves mainnet supply, distribution, issuance, fee levels and validator selection open. The ticker is **P2PARTY**. The coin uses the same cat icon as the site.
