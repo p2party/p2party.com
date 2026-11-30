@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 1 · You can wait for your guest
+
+On p2party.com, a WebKit guest waited 65 seconds for a Firefox host. Their shared minute started when both were ready, and both received a message within 8.49 seconds of the host’s click. The test used two browsers on one network. The page now shows progress through discovery, direct connection and encryption, and offers a retry if the route fails. [Start a blind chat](/blind-chat/) · [Reproduce the public test](https://github.com/p2party/p2party.com/blob/2118e27/e2e/hosted-blind-chat.mjs)
+
 ## November 30 · A second validator checks Hazel
 
 The explorer now reads validator 2’s independently replayed copy by default. Open **Network details and validators** to compare the same receipt on validator 1. Wallet developers can submit signed payments to either RPC. Validator 2 checks the ordered payment locally before acknowledging it. Both nodes share one operator and one machine. [Hazel explorer](/explorer/testnet/) · [How Hazel checks payments](/protocol/)

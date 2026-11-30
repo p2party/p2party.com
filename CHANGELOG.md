@@ -2,7 +2,7 @@
 
 ## Blind-chat invitations can be opened at different times
 
-Hosts and guests can choose Connect in either order. Both have three minutes to arrive, and their shared minute begins when both are ready. The browser reports whether it is checking the invitation, opening the direct route or authenticating the channel. Encrypted exchanges passed in Chromium, Firefox and WebKit with delayed joins. [Open a blind chat](https://p2party.com/blind-chat/) · [Protocol and browser verification](https://p2party.com/protocol/#blind-rendezvous)
+Hosts and guests can choose Connect in either order. Both have three minutes to arrive, and their shared minute begins when both are ready. The browser reports whether it is checking the invitation, opening the direct route or authenticating the channel. On the public site a WebKit guest waited 65 seconds for a Firefox host. Both received verified messages 8.49 seconds after the host clicked Connect. The browsers shared one network. Local Chromium tests also passed. [Open a blind chat](https://p2party.com/blind-chat/) · [Protocol and browser verification](https://p2party.com/protocol/#blind-rendezvous)
 
 ## Hazel validator reads · 30 November 2026
 
