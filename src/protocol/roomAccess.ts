@@ -1,3 +1,6 @@
+import { sharedRoomName } from "./roomUiKeys";
+import { namedRoomLink } from "../lib/namedRoomLink";
+import type { SpokenInvite } from "./namedRoom";
 import p2party from "./sdk";
 import { INVITE_ORIGIN } from "../lib/inviteOrigin";
 
@@ -7,6 +10,13 @@ import {
   type RoomPqMode,
   type RoomPolicyV1,
 } from "./v4";
+
+const spokenInvites = new Map<string, SpokenInvite>();
+export const rememberSpokenInvite = (room: string, invite: SpokenInvite) => {
+  spokenInvites.set(canonicalRoomKey(room), { ...invite });
+};
+export const getSpokenInvite = (room: string) =>
+  spokenInvites.get(canonicalRoomKey(room));
 
 const transientPins = new Map<string, Uint8Array>();
 const transientPolicies = new Map<string, RoomPolicyV1>();
@@ -21,6 +31,7 @@ export const rememberRoomAccess = (
   pin?: Uint8Array,
 ): void => {
   const roomKey = canonicalRoomKey(roomUrl);
+  spokenInvites.delete(roomKey);
   transientPolicies.set(roomKey, copyPolicy(policy));
 
   const previous = transientPins.get(roomKey);
@@ -64,12 +75,14 @@ export const getTransientRoomPolicy = (
  */
 export const forgetRoomPin = (roomUrl: string): void => {
   const roomKey = canonicalRoomKey(roomUrl);
+  spokenInvites.delete(roomKey);
   transientPins.get(roomKey)?.fill(0);
   transientPins.delete(roomKey);
 };
 
 export const forgetRoomAccess = (roomUrl: string): void => {
   const roomKey = canonicalRoomKey(roomUrl);
+  spokenInvites.delete(roomKey);
   transientPins.get(roomKey)?.fill(0);
   transientPins.delete(roomKey);
   transientPolicies.delete(roomKey);
@@ -79,6 +92,7 @@ export const clearTransientRoomAccess = (): void => {
   for (const pin of transientPins.values()) pin.fill(0);
   transientPins.clear();
   transientPolicies.clear();
+  spokenInvites.clear();
 };
 
 /**
@@ -316,7 +330,12 @@ export const roomInvitePath = (
 export const absoluteRoomInviteUrl = (
   roomUrl: string,
   policy: RoomPolicyV1,
-): string => new URL(roomInvitePath(roomUrl, policy), INVITE_ORIGIN).toString();
+): string => {
+  const named = getSpokenInvite(roomUrl)?.name ?? sharedRoomName(roomUrl);
+  return named
+    ? namedRoomLink(named)
+    : new URL(roomInvitePath(roomUrl, policy), INVITE_ORIGIN).toString();
+};
 
 export type RoomInviteResolution =
   /**

@@ -1,3 +1,5 @@
+import { NamedRoomInvitation } from "../room/NamedRoomInvitation";
+import { sharedRoomName } from "../../protocol/roomUiKeys";
 import { RoomInviteWords } from "../room/RoomInviteWords";
 import { useEffect, useRef, useState } from "react";
 
@@ -13,6 +15,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { RoomPolicyV1 } from "p2party";
 
 export interface QRCodeAlertProps {
+  room?: string;
   inviteUrl: string;
   roomPolicy: RoomPolicyV1;
   isOpen: boolean;
@@ -47,6 +50,7 @@ export const ShareRoomWords = ({
 );
 
 const QRCodeAlert = ({
+  room,
   inviteUrl,
   roomPolicy,
   isOpen,
@@ -156,6 +160,20 @@ const QRCodeAlert = ({
     else close();
   };
 
+  if (room && sharedRoomName(room))
+    return (
+      <Alert open={isOpen} onClose={handleOpenChange} size='lg'>
+        <AlertTitle>Share this room</AlertTitle>
+        <AlertBody>
+          <NamedRoomInvitation key={room} room={room} />
+        </AlertBody>
+        <AlertActions>
+          <Button plain onClick={close}>
+            Close
+          </Button>
+        </AlertActions>
+      </Alert>
+    );
   return (
     <Alert open={isOpen} onClose={handleOpenChange} size='lg'>
       <AlertTitle>Share this room</AlertTitle>

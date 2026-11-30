@@ -1,5 +1,8 @@
 "use client";
 
+import { NamedRoomInvitation } from "../components/room/NamedRoomInvitation";
+import { sharedRoomName } from "../protocol/roomUiKeys";
+
 import {
   useState,
   useEffect,
@@ -804,11 +807,15 @@ const ChatPage = () => {
 
         {inviteUrl.length > 0 && (
           <div className='max-h-[75%] min-h-0 shrink-0 overflow-y-auto overscroll-contain'>
-            <InvitePanel
-              inviteUrl={inviteUrl}
-              pinRequired={roomPolicy.authMode === "pin"}
-              canShare={typeof navigator.share === "function"}
-            />
+            {roomUrl && sharedRoomName(roomUrl) ? (
+              <NamedRoomInvitation key={roomUrl} room={roomUrl} />
+            ) : (
+              <InvitePanel
+                inviteUrl={inviteUrl}
+                pinRequired={roomPolicy.authMode === "pin"}
+                canShare={typeof navigator.share === "function"}
+              />
+            )}
           </div>
         )}
 

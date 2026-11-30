@@ -27,11 +27,11 @@ const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
 const roomSteps = [
   {
     title: "Name your room",
-    body: "Choose Create a room and give it a name, such as Friday book club. Later, type that name on this device to return.",
+    body: "Pick two words, such as Friday Poker, or let your browser choose a name. It also gives you a four-word PIN.",
   },
   {
     title: "Invite someone",
-    body: "Send the private link or show its QR code. In a standard room you can also share 24 invite words. Anyone with the invitation can join.",
+    body: "Give your guest the room name and four PIN words privately. They can type both on p2party.com from any device.",
   },
   {
     title: "Talk and send files",

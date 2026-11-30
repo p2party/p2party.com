@@ -2,6 +2,10 @@
 
 ## November 30, 2026
 
+Every new room now uses a two-word name and a browser-generated four-word PIN. QR codes and links prefill the name and guests still enter the PIN. Older invitations continue to open from the compatibility reader. The website and SDK browser examples use the same creation path. [Room guide](https://p2party.com/protocol/#joining-a-room)
+
+The local committee improved from 30.83 to 65.25 wallet-verified payments/s under paired 64-payment bursts. [Results and limits](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
+
 Add a one-time TURN choice at the composer for text, attachments and voice notes. The composer restores the usual room connection after delivery and keeps the draft if a relay cannot reach everyone. SDK 0.15.4 enforces the route during recovery.
 
 Enter a saved room by name or paste an invitation on the homepage. Rooms also accept 24 invite words for the standard settings. Room creation leads with a name and keeps privacy options together. Connection settings explain automatic and relay-only routes. The navbar spans the screen and shares the room sidebar’s color. [Enter a room](/rooms/)

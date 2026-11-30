@@ -110,7 +110,7 @@ const open = async (label, url) => {
 
 const received = (page) =>
   page.waitForFunction(
-    () => document.body.textContent.includes("hello"),
+    () => document.getElementById("received").textContent.includes("hello"),
     null,
     {
       timeout: 60_000,
@@ -119,15 +119,21 @@ const received = (page) =>
 
 try {
   const first = await open("A", address);
-  await first.waitForFunction(() => location.hash.length > 1, null, {
-    timeout: 30_000,
-  });
-  const invite = new URL(first.url()).hash;
-  const second = await open("B", address + invite);
+  await first.getByRole("button", { name: "Create room" }).click();
+  await first.waitForFunction(() =>
+    document.getElementById("invitation").textContent.includes(" / "),
+  );
+  const [name, words] = (await first.locator("#invitation").innerText()).split(
+    " / ",
+  );
+  const second = await open("B", address);
+  await second.getByLabel("Room name").fill(name);
+  await second.getByLabel("Four-word PIN").fill(words);
+  await second.getByRole("button", { name: "Join", exact: true }).click();
   await Promise.all([received(first), received(second)]);
   report.messages = {
-    A: await first.evaluate(() => document.body.textContent),
-    B: await second.evaluate(() => document.body.textContent),
+    A: await first.locator("#received").innerText(),
+    B: await second.locator("#received").innerText(),
   };
   assert.deepEqual(report.errors, [], "page errors");
   assert.deepEqual(report.unexpected, [], "requests that left the machine");

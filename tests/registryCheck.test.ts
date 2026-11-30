@@ -32,8 +32,13 @@ describe("what the hosted service makes of a registry version", () => {
   });
 
   test("a newer release is not judged by this site's table", () => {
-    expect(registryVerdict("0.16.0")).toEqual({ kind: "newer" });
-    expect(registryVerdict("1.0.0")).toEqual({ kind: "newer" });
+    const [major, minor] = releases.sdk.version.split(".").map(Number);
+    expect(registryVerdict([major, minor! + 1, 0].join("."))).toEqual({
+      kind: "newer",
+    });
+    expect(registryVerdict([major! + 1, 0, 0].join("."))).toEqual({
+      kind: "newer",
+    });
   });
 
   test("versions compare by number, not by text", () => {

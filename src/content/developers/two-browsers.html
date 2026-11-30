@@ -2,18 +2,44 @@
 <meta charset="utf-8" />
 <title>p2party in two browsers</title>
 <script
-  src="https://cdn.p2party.com/@0.15.4/p2party.min.js"
-  integrity="sha384-IfaWZtducAFshd+FwFnxvNgki/9RyRzqj/BMP9hsg6DcXT5BQ9aHRBcajNfd7pqe"
+  src="https://cdn.p2party.com/@0.16.0/p2party.min.js"
+  integrity="sha384-JTXfNN1k51aM7dViyXSrNqeHvCldle2Y7N4IpnRoSzBZr1kXXoeU4nNfFpI/YRwa"
   crossorigin="anonymous"
 ></script>
+<button id="create">Create room</button>
+<form id="join">
+  <label>Room name <input id="roomName" required /></label>
+  <label
+    >Four-word PIN
+    <input id="words" type="password" required autocomplete="off" /></label
+  ><button>Join</button>
+</form>
+<p id="invitation"></p>
+<output id="received"></output>
 <script type="module">
-  // Open this page, then open its new address in a second browser.
-  const invite = location.hash.slice(1) || p2party.generateRoomInvite();
-  location.hash = invite;
-  // ?server=wss://… joins through your own signaling server instead of ours.
-  const server = new URLSearchParams(location.search).get("server");
-  const room = await p2party.joinRoom(invite, server ?? undefined);
-  p2party.onMessage(room.id, ({ message }) => document.body.append(message));
-  await p2party.waitForPeers(room.id);
-  await p2party.sendMessage("hello", "main", room.id).done;
+  const byId = (id) => document.getElementById(id);
+  const server =
+    new URLSearchParams(location.search).get("server") ?? undefined;
+  async function meet(credentials) {
+    const room = await p2party.joinNamedRoom(credentials, server);
+    p2party.onMessage(room.id, ({ message }) =>
+      byId("received").append(message),
+    );
+    await p2party.waitForPeers(room.id);
+    await p2party.sendMessage("hello", "main", room.id).done;
+  }
+  byId("create").onclick = async () => {
+    const invite = await p2party.createNamedRoom();
+    byId("invitation").textContent = invite.name + " / " + invite.words;
+    await meet(invite);
+  };
+  byId("join").onsubmit = async (event) => {
+    event.preventDefault();
+    const credentials = await p2party.deriveNamedRoom(
+      byId("roomName").value,
+      byId("words").value,
+    );
+    byId("words").value = "";
+    await meet(credentials);
+  };
 </script>

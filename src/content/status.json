@@ -21,17 +21,17 @@
     "id": "room-pin",
     "state": "live",
     "topic": "rooms",
-    "title": "Room PINs",
-    "description": "A room can require a PIN. Each side proves it knows the PIN without sending it.",
-    "evidence": "https://github.com/p2party/p2party-js#pin-rooms",
-    "evidenceLabel": "How PIN rooms work"
+    "title": "Room name and four-word PIN",
+    "description": "Every new room has a two-word name and four generated PIN words. A guest can enter them on any device. A link or QR code shares just the name.",
+    "evidence": "/protocol/#joining-a-room",
+    "evidenceLabel": "How room invitations work"
   },
   {
     "id": "cover-schedule",
     "state": "live",
     "topic": "rooms",
     "title": "A fixed sending rhythm",
-    "description": "A room can be created to send on a fixed schedule whether or not anyone is typing. Its effect on real networks has not been measured.",
+    "description": "Existing scheduled rooms send on a fixed cadence. New named rooms deliver immediately. The privacy effect across real networks still needs measurement.",
     "evidence": "/protocol/#what-others-can-observe",
     "evidenceLabel": "What others can observe"
   },
@@ -130,9 +130,9 @@
     "state": "tested-locally",
     "topic": "ledger",
     "title": "Several validators agreeing",
-    "description": "Four local processes, weighted by the units bonded to them, agreed on the ledger after two transfers.",
-    "evidence": "/whitepaper/#decisions-before-mainnet",
-    "evidenceLabel": "Evidence and open decisions"
+    "description": "Four validators on one machine reached 65.25 wallet-verified payments/s in 64-payment bursts. Sustained wide-area throughput is still unmeasured.",
+    "evidence": "/protocol/#how-many-payments-can-the-network-settle",
+    "evidenceLabel": "Throughput and receipt latency"
   },
   {
     "id": "network-measurements",

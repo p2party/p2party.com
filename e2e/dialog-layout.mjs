@@ -530,21 +530,10 @@ try {
                         }),
                       )),
                     });
-                  await actual
-                    .getByText("Room privacy settings", { exact: true })
-                    .click();
-                  await actual
-                    .getByRole("button", { name: "Edit protocol settings" })
-                    .click();
-                  await actual
-                    .getByRole("switch", {
-                      name: "Require a room PIN",
-                      exact: true,
-                    })
-                    .click();
-                  await actual
-                    .getByRole("radio", { name: /Scheduled/ })
-                    .click();
+                  await expect(
+                    actual.getByLabel("Two-word room name"),
+                  ).toBeVisible();
+                  await expect(actual.getByRole("switch")).toHaveCount(0);
                 }
                 if (name === "Identity backup") {
                   const begin = actual.getByRole("button", {

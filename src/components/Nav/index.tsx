@@ -1,3 +1,4 @@
+import { sharedRoomName } from "../../protocol/roomUiKeys";
 import { useState } from "react";
 import {
   ChartBarSquareIcon,
@@ -80,8 +81,13 @@ const NavBar = ({ roomUrl }: NavBarProps) => {
               setIsOpen={setShowBlacklist}
             />
 
-            <Share inviteUrl={inviteUrl} setShowQRCode={setShowQRCode} />
+            <Share
+              named={!!sharedRoomName(roomUrl)}
+              inviteUrl={inviteUrl}
+              setShowQRCode={setShowQRCode}
+            />
             <QRCodeAlert
+              room={roomUrl}
               inviteUrl={inviteUrl}
               roomPolicy={roomPolicy}
               isOpen={showQRCode}

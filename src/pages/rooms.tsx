@@ -71,8 +71,9 @@ const RoomsPage = () => {
         <header className='pt-8 pb-6 sm:pt-12'>
           <h1 className='site-title'>Your rooms</h1>
           <p className='mt-3 text-base leading-relaxed text-zinc-600 dark:text-zinc-300'>
-            Rooms you join are saved in this browser. Keep a copy of the invite
-            link to reopen a room on another device.
+            Rooms you join are saved in this browser. Keep the room name and its
+            four PIN words to reopen it on another device. If you joined by
+            invitation link, keep that link.
           </p>
         </header>
 

@@ -26,7 +26,7 @@ The `integrity` value is a hash of this release’s file. The browser refuses to
 
 ## Send a message between two browsers
 
-The file below is the whole example. Open it in one browser: its address gains a room invitation after the `#`. Open that full address in a second browser. Each browser then shows the other’s “hello”.
+The file below is the whole example. Create a room in the first browser. In a second browser enter its two-word name and four PIN words and choose **Join**. Each browser then shows the other’s “hello”.
 
 Our automated check opens this exact file in two separate headless Chromium browsers, against a signaling server running on the same machine, and passes when each browser receives the other’s message. The signaling server introduces browsers to each other; it does not carry their messages. Without `?server=`, the example uses ours. [The check](https://github.com/p2party/p2party.com/blob/master/e2e/developers-example.mjs)
 

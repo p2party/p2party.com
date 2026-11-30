@@ -18,7 +18,7 @@ export function RoomName({ roomUrl }: { roomUrl: string }) {
             setEditing(true);
           }}
         >
-          Rename
+          Name on this device
         </button>
       </div>
     );

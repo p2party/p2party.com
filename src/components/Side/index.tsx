@@ -1,3 +1,4 @@
+import { sharedRoomName } from "../../protocol/roomUiKeys";
 import { useState } from "react";
 
 import {
@@ -95,11 +96,14 @@ const SideBar = () => {
               <QrCodeIcon className='size-9 lg:size-7' />
               <span className='min-w-0'>
                 <span className='block truncate text-sm/5 font-medium text-zinc-100'>
-                  Show room QR code
+                  {sharedRoomName(roomUrl)
+                    ? "Share room name and PIN"
+                    : "Show room QR code"}
                 </span>
               </span>
             </span>
             <QRCodeAlert
+              room={roomUrl}
               inviteUrl={inviteUrl}
               roomPolicy={roomPolicy}
               isOpen={showQRCode}

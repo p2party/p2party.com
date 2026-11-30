@@ -88,10 +88,14 @@ const PrivacyPage = () => {
             <strong>One row per room:</strong> the room identifier and the
             identities that belong to it. With signaling v5, your browser
             computes the identifier by hashing the invitation capability with
-            SHA-512. It sends that identifier whenever you join or leave. An
-            acknowledged room leave removes that membership. Closing the tab can
-            leave you listed. The server also expires inactive identities and
-            their memberships as described in section 7.
+            SHA-512. For a new room, your browser derives the capability from
+            its shared two-word name and four secret words. The signaling
+            service receives the locator. Someone who knows the room name and
+            sees this locator can test guesses offline, paying the Argon2id cost
+            for each guess. Your browser sends the identifier when you join or
+            leave. An acknowledged room leave removes that membership. Closing
+            the tab can leave you listed. The server also expires inactive
+            identities and their memberships as described in section 7.
           </li>
           <li>
             <strong>Short-lived routing rows:</strong> a signal addressed to a
@@ -195,6 +199,12 @@ const PrivacyPage = () => {
           history, received file data and prepared pending sends. This data
           stays on your device. It is never uploaded, and you can clear it at
           any time through your browser settings.
+        </Para>
+        <Para>
+          A name-only link or QR code fills in the room name. The four PIN words
+          are entered on the device and held in the tab for sharing. The browser
+          saves the name and its local reference. After a reload it asks for the
+          PIN words again.
         </Para>
         <Para>
           Once you join a room, its invitation link leaves the address bar, the

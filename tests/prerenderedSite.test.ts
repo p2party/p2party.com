@@ -920,7 +920,9 @@ describe("/developers/ shows what works today", () => {
 
   test("the example on the page is the file the check runs", () => {
     expect(codeBlocks).toContain(example.trimEnd());
-    expect(example.split("\n").filter(Boolean).length).toBeLessThanOrEqual(20);
+    expect(example).toContain("p2party.createNamedRoom()");
+    expect(example).toContain("p2party.deriveNamedRoom(");
+    expect(example).not.toContain("generateRoomInvite");
     expect(example).toContain(`src="${releases.sdk.cdn}"`);
     expect(example).toContain(`integrity="${releases.sdk.integrity}"`);
   });

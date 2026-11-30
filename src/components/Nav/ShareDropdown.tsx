@@ -16,11 +16,12 @@ import {
 import type { FC, Dispatch, SetStateAction } from "react";
 
 export interface ShareProps {
+  named?: boolean;
   inviteUrl: string;
   setShowQRCode: Dispatch<SetStateAction<boolean>>;
 }
 
-const Share: FC<ShareProps> = ({ inviteUrl, setShowQRCode }) => {
+const Share: FC<ShareProps> = ({ named, inviteUrl, setShowQRCode }) => {
   const shareData: ShareData = {
     title: "P2Party room invitation",
     text: "Join this protocol-v4 room. If it uses a PIN, send the PIN separately.",
@@ -36,7 +37,7 @@ const Share: FC<ShareProps> = ({ inviteUrl, setShowQRCode }) => {
   };
 
   // @ts-expect-error navigator.share may not be defined
-  if (navigator.share) {
+  if (navigator.share && !named) {
     return (
       <Dropdown>
         <DropdownButton

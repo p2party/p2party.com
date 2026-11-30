@@ -32,6 +32,7 @@ const ROOM_UI_TAG_HEX_LENGTH = 32;
 
 export const CONNECT_DIALOG_OPEN = "alertIsOpenInRoom";
 export const CONNECT_DIALOG_DISMISSED = "pressedCancelButtonInRoom";
+export const SHARED_ROOM_NAME = "p2party.shared-room-name.";
 export const ROOM_NAME = "p2party.room-name.";
 
 /** Every per-room key starts with one of these, whatever build wrote it. */
@@ -39,6 +40,7 @@ export const ROOM_UI_KEY_PREFIXES = [
   CONNECT_DIALOG_OPEN,
   CONNECT_DIALOG_DISMISSED,
   ROOM_NAME,
+  SHARED_ROOM_NAME,
 ] as const;
 
 export type RoomUiKeyPrefix = (typeof ROOM_UI_KEY_PREFIXES)[number];

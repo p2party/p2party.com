@@ -1,3 +1,4 @@
+import { nameFromRoomLink } from "../lib/namedRoomLink";
 import p2party from "./sdk";
 import { roomDisplayName } from "./roomUiKeys";
 import { resolveRoomInvite } from "./roomAccess";
@@ -16,6 +17,15 @@ export async function roomEntryPath(value: string, origin: string) {
     );
   if (/^(?:https?:|\/|#)/iu.test(entry)) {
     const url = new URL(entry.startsWith("#") ? "/r/" + entry : entry, origin);
+    if (
+      [origin, "https://p2party.com"].includes(url.origin) &&
+      !url.username &&
+      !url.password &&
+      ["/rooms", "/rooms/"].includes(url.pathname) &&
+      !url.search &&
+      nameFromRoomLink(url.hash)
+    )
+      return "/rooms/" + url.hash;
     const invitation = resolveRoomInvite("/r/", url.hash, url.search);
     if (
       ![origin, "https://p2party.com"].includes(url.origin) ||
@@ -53,7 +63,7 @@ export async function roomEntryPath(value: string, origin: string) {
       );
     }
     throw Error(
-      "That name isn’t saved in this browser. Ask someone in the room for its invitation link or 24 invite words.",
+      "That name isn’t saved here. Enter the shared room name and four PIN words above, or ask for the invitation link.",
     );
   }
   let capability: Uint8Array | undefined;

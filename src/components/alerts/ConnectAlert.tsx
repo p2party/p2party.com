@@ -1,3 +1,4 @@
+import { sharedRoomName } from "../../protocol/roomUiKeys";
 import { RoomConnectionChoice } from "../RoomConnectionChoice";
 import { useState } from "react";
 
@@ -49,14 +50,16 @@ export const JoinRoomWords = ({
   serverUrl,
   acknowledged,
   roomPolicy,
+  pinLoaded = false,
 }: {
   serverUrl: string;
   acknowledged: boolean;
+  pinLoaded?: boolean;
   roomPolicy: RoomPolicyV1;
 }) => (
   <>
     {!acknowledged && <ServerNotice serverUrl={serverUrl} />}
-    {acknowledged && roomPolicy.authMode === "pin" && (
+    {acknowledged && !pinLoaded && roomPolicy.authMode === "pin" && (
       <p className='text-sm text-zinc-700 dark:text-zinc-300'>
         This room needs the PIN from the person who invited you.
       </p>
@@ -79,6 +82,7 @@ const ConnectAlert = ({
   const [error, setError] = useState("");
   const [isConnecting, setIsConnecting] = useState(false);
   const pinRequired = roomPolicy.authMode === "pin";
+  const sharedName = sharedRoomName(roomUrl);
   const pinIsLoaded = hasTransientRoomPin(roomUrl);
 
   const handleConnectNow = async () => {
@@ -90,9 +94,17 @@ const ConnectAlert = ({
     setIsConnecting(true);
     setError("");
     const pinBytes =
-      pinRequired && pin.length > 0 ? new TextEncoder().encode(pin) : undefined;
+      pinRequired && !sharedName && pin.length > 0
+        ? new TextEncoder().encode(pin)
+        : undefined;
     try {
-      if (pinBytes) rememberRoomAccess(roomUrl, roomPolicy, pinBytes);
+      if (sharedName && !pinIsLoaded) {
+        const { openNamedRoom } = await import("../../protocol/namedRoom");
+        await openNamedRoom(
+          { create: false, name: sharedName, words: pin },
+          roomUrl,
+        );
+      } else if (pinBytes) rememberRoomAccess(roomUrl, roomPolicy, pinBytes);
       else if (!pinRequired) rememberRoomAccess(roomUrl, roomPolicy);
       // Pressing Connect is the answer to the notice above it.
       await connect(roomUrl);
@@ -109,6 +121,8 @@ const ConnectAlert = ({
   };
 
   const handleCancelConnect = () => {
+    setPin("");
+    setError("");
     setIsOpen(false);
     setPressedCancel(true);
   };
@@ -122,17 +136,21 @@ const ConnectAlert = ({
   return (
     <Alert open={isOpen} onClose={handleClose} size='sm' className='lg:ml-64'>
       <AlertTitle>
-        {acknowledged && pinRequired ? "Enter the room PIN" : "Join this room"}
+        {acknowledged && pinRequired && !pinIsLoaded
+          ? "Enter the room PIN"
+          : "Join this room"}
       </AlertTitle>
       <AlertBody>
         <RoomConnectionChoice />
-        {pinRequired && (
+        {pinRequired && !pinIsLoaded && (
           <div className='mb-4 rounded-xl border border-orange-300/70 bg-orange-50/70 p-3 dark:border-orange-800/70 dark:bg-orange-950/25'>
             <label
               htmlFor='join-room-pin'
               className='text-sm font-semibold text-zinc-950 dark:text-white'
             >
-              Room PIN
+              {sharedName
+                ? "Four-word PIN for " + sharedName.replace("-", " ")
+                : "Room PIN"}
             </label>
             <Input
               id='join-room-pin'
@@ -145,7 +163,7 @@ const ConnectAlert = ({
                 setError("");
               }}
               placeholder={
-                pinIsLoaded ? "PIN already loaded in memory" : "Shared secret"
+                sharedName ? "Four words, in order" : "Shared secret"
               }
               className='mt-2'
             />
@@ -159,6 +177,7 @@ const ConnectAlert = ({
         <JoinRoomWords
           serverUrl={signalingServerUrl}
           acknowledged={acknowledged}
+          pinLoaded={pinIsLoaded}
           roomPolicy={roomPolicy}
         />
 

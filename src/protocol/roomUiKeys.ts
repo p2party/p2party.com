@@ -3,6 +3,7 @@ import {
   CONNECT_DIALOG_DISMISSED,
   CONNECT_DIALOG_OPEN,
   ROOM_NAME,
+  SHARED_ROOM_NAME,
   ROOM_UI_KEY_PREFIXES,
   forgetRoomAddresses,
   forgetRoomDeliveries,
@@ -92,6 +93,28 @@ export function saveRoomName(roomUrl: string, name: string) {
   const label = name.trim().replace(/\s+/gu, " ").slice(0, 64);
   if (tag && label)
     localStorage.setItem(taggedRoomUiKey(ROOM_NAME, tag), label);
+}
+
+export function sharedRoomName(room: string): string | undefined {
+  const tag = tryRoomUiTag(room);
+  try {
+    return tag
+      ? (localStorage.getItem(taggedRoomUiKey(SHARED_ROOM_NAME, tag)) ??
+          undefined)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveSharedRoomName(room: string, name: string) {
+  const tag = roomUiTag(room);
+  localStorage.setItem(taggedRoomUiKey(SHARED_ROOM_NAME, tag), name);
+}
+
+export function hasRoomNickname(room: string) {
+  const tag = roomUiTag(room);
+  return !!localStorage.getItem(taggedRoomUiKey(ROOM_NAME, tag));
 }
 
 export const connectDialogOpenKey = (roomUrl: string | undefined): string =>

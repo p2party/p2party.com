@@ -22,6 +22,7 @@
 // aborted, so no profile can reach a production service. INVITE_ORIGIN is
 // the origin the copied link must name: https://p2party.com, unless the site
 // was built with VITE_INVITE_ORIGIN.
+import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -194,24 +195,27 @@ const browser = await chromium.launch({
 const A = await profile(browser, "A", { width: 1280, height: 800 });
 const B = await profile(browser, "B", { width: 390, height: 844 });
 try {
-  // 1. A makes a room: one dialog, then the room, alone, with its link.
-  await A.page.goto(`${app}/`, { waitUntil: "networkidle" });
+  // Open a previously issued link via the compatibility reader. The named
+  // creation flow has separate two-browser coverage in named-room.mjs.
+  await A.page.goto(app, { waitUntil: "networkidle" });
   await A.page
-    .getByRole("button", { name: "Create a room", exact: true })
+    .getByText("Open a saved room or older invitation", { exact: true })
     .click();
-  check(
-    "privacy settings start collapsed",
-    !(await A.page.locator(".room-options").evaluate((node) => node.open)),
-  );
-  await A.page.getByLabel("Room name on this device").fill("Friday book club");
+  const oldLink =
+    inviteOrigin + "/r/#v1." + randomBytes(32).toString("base64url");
+  await A.page.getByLabel("Saved name or older invitation").fill(oldLink);
   await A.page
-    .getByRole("button", { name: "Create room", exact: true })
+    .getByRole("button", { name: "Open invitation", exact: true })
     .click();
-  await until(A.page, bodyHas, "Your room is ready", "A's room is ready");
-  check(
-    "the creator is not asked a second time",
-    (await A.page.getByRole("dialog").count()) === 0,
-  );
+  await A.page.getByRole("button", { name: "Connect", exact: true }).click();
+  await until(A.page, bodyHas, "Your room is ready", "existing room is ready");
+  await A.page
+    .getByRole("button", { name: "Name on this device", exact: true })
+    .click();
+  await A.page
+    .getByLabel("Name on this device", { exact: true })
+    .fill("Friday book club");
+  await A.page.getByRole("button", { name: "Save name", exact: true }).click();
   const address = A.page.url();
   check(
     "the creator's address is local from the start",
@@ -242,9 +246,14 @@ try {
     const words = await A.page.locator(".invite-phrase").innerText();
     assert.equal(words.trim().split(/\s+/u).length, 24);
     await B.page.goto(app, { waitUntil: "networkidle" });
-    const form = B.page.getByRole("form", { name: "Enter a room" });
+    await B.page
+      .getByText("Open a saved room or older invitation", { exact: true })
+      .click();
+    const form = B.page.locator(".room-entry details form");
     await form.getByRole("textbox").fill(words);
-    await form.getByRole("button", { name: "Enter room", exact: true }).click();
+    await form
+      .getByRole("button", { name: "Open invitation", exact: true })
+      .click();
   } else {
     await B.page.goto(app + copied.slice(new URL(copied).origin.length), {
       waitUntil: "networkidle",
@@ -481,9 +490,14 @@ try {
     !(await A.page.locator("main li").innerText()).includes("No message "),
   );
   if (relayCheck) {
-    const form = A.page.getByRole("form", { name: "Enter a room" });
+    await A.page
+      .getByText("Open a saved room or older invitation", { exact: true })
+      .click();
+    const form = A.page.locator(".room-entry details form");
     await form.getByRole("textbox").fill("friday book club");
-    await form.getByRole("button", { name: "Enter room", exact: true }).click();
+    await form
+      .getByRole("button", { name: "Open invitation", exact: true })
+      .click();
     await A.page.waitForURL(address);
     await A.page.goBack();
   }
@@ -534,7 +548,12 @@ try {
   await A.page
     .getByRole("button", { name: "Create room", exact: true })
     .click();
-  await until(A.page, bodyHas, "Your room is ready", "A's second room");
+  await until(
+    A.page,
+    bodyHas,
+    "Invite someone to your room",
+    "A's second room",
+  );
   check(
     "the second room gets its own local address",
     A.page.url() !== address && /#local\./u.test(A.page.url()),
