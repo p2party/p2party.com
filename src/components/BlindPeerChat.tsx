@@ -34,7 +34,7 @@ export default function BlindPeerChat() {
   const [guest, setGuest] = useState(false);
   const [status, setStatus] = useState("");
   const [phase, setPhase] = useState<
-    "idle" | "checking" | "waiting" | "connected"
+    "idle" | "checking" | "waiting" | "connected" | "expired"
   >("idle");
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
@@ -78,6 +78,7 @@ export default function BlindPeerChat() {
     setMessages([]);
     setDraft("");
     setCopied(false);
+    setExpires(0);
   }
   useEffect(() => {
     const read = () => {
@@ -115,6 +116,19 @@ export default function BlindPeerChat() {
       closeSession();
     };
   }, []);
+  // The host can disconnect just before our own pass expires. Keep the expiry
+  // action available even after the WebRTC receive loop has finished.
+  useEffect(() => {
+    if (!invite?.guestPass || phase !== "idle" || !expires) return;
+    const timeout = window.setTimeout(
+      () => {
+        setPhase("expired");
+        setStatus("The minute is over. Create a fresh link to chat again.");
+      },
+      Math.max(0, expires - Date.now()),
+    );
+    return () => clearTimeout(timeout);
+  }, [invite, phase, expires]);
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (active.current) return;
@@ -187,9 +201,9 @@ export default function BlindPeerChat() {
     active.current = controller;
     setPhase("waiting");
     setMessages([]);
-    setStatus("Waiting for your peer to connect to the same stores…");
+    setStatus("Waiting for the other person to choose Connect to peer…");
     endTime.current = Date.now() + lifetimeMs;
-    setExpires(endTime.current);
+    if (!invite.guestPass) setExpires(endTime.current);
     const expire = () => {
       if (active.current !== controller) return;
       const left = endTime.current - Date.now();
@@ -198,10 +212,15 @@ export default function BlindPeerChat() {
         return;
       }
       closeSession();
-      setPhase("idle");
+      setPhase(invite.guestPass ? "expired" : "idle");
       setSending(false);
-      setStatus("The session time ended.");
+      setStatus(
+        invite.guestPass
+          ? "The minute is over. Create a fresh link to chat again."
+          : "The session time ended.",
+      );
     };
+    let timedOut = false;
     let timeout = window.setTimeout(expire, lifetimeMs);
     try {
       const [sdk, wasm] = await Promise.all([
@@ -271,22 +290,30 @@ export default function BlindPeerChat() {
     } catch (error) {
       if (controller.signal.aborted) return;
       const message = error instanceof Error ? error.message : "";
+      timedOut =
+        !!invite.guestPass &&
+        (Date.now() >= endTime.current ||
+          message.includes("invitation's time has ended"));
       setStatus(
-        message.includes("cannot verify the live connection certificate")
-          ? "This browser cannot check the live certificate. Open your invitation in Chromium."
-          : message.includes("introduction pass") ||
-              message.includes("invitation's time") ||
-              message.includes("retired")
-            ? message
-            : !peer.current
-              ? "Could not connect. Open the same invitation on both devices and check that the stores are online."
-              : "The connection closed. Reconnect with the same invitation to try again.",
+        timedOut
+          ? "This link has expired. Create a fresh link to chat again."
+          : message.includes("cannot verify the live connection certificate")
+            ? "This browser cannot check the live certificate. Open your invitation in Chromium."
+            : message.includes("introduction pass") ||
+                message.includes("invitation's time") ||
+                message.includes("retired")
+              ? message
+              : !peer.current
+                ? "Could not connect. Open the same invitation on both devices and check that the stores are online."
+                : invite.guestPass
+                  ? "The other browser disconnected. You can reconnect together while both minutes are active."
+                  : "The connection closed. Reconnect with the same invitation to try again.",
       );
     } finally {
       clearTimeout(timeout);
       if (active.current === controller) {
         closeSession();
-        setPhase("idle");
+        setPhase(timedOut ? "expired" : "idle");
         setSending(false);
       }
     }
@@ -322,99 +349,100 @@ export default function BlindPeerChat() {
       <h2 id='blind-chat-heading' className='site-section-title'>
         {phase === "connected"
           ? "Conversation"
-          : !invite
-            ? "Invite one person"
-            : guest
-              ? "Join the conversation"
-              : "Your private invitation"}
+          : phase === "expired"
+            ? "This chat has ended"
+            : !invite
+              ? "Invite someone"
+              : guest
+                ? "Join the conversation"
+                : "Your private invitation"}
       </h2>
       {!invite ? (
         <>
-          <HostedIntroduction onReady={hostedReady} />
-          <details className='blind-custom'>
-            <summary>Use your own stores</summary>
-            <p>
-              Enter two participating operators’ HTTPS addresses. Your guest
-              only needs the link.
-            </p>
-            <form onSubmit={create} className='blind-store-form'>
-              <label>
-                First store
-                <input
-                  type='url'
-                  autoComplete='off'
-                  spellCheck={false}
-                  disabled={!hydrated || phase === "checking"}
-                  name='a'
-                  placeholder='https://…'
-                  required
-                  maxLength={400}
-                />
-              </label>
-              <label>
-                Second store
-                <input
-                  type='url'
-                  autoComplete='off'
-                  spellCheck={false}
-                  disabled={!hydrated || phase === "checking"}
-                  name='b'
-                  placeholder='https://…'
-                  required
-                  maxLength={400}
-                />
-              </label>
-              <button
-                type='submit'
-                className='ex-button'
-                disabled={!hydrated || phase === "checking"}
-              >
-                {phase === "checking"
-                  ? "Checking stores…"
-                  : "Create with these stores"}
-              </button>
-            </form>
-          </details>
-          <noscript>
-            Enable JavaScript to create or open a blind-chat invitation.
-          </noscript>
-          <p className='blind-privacy-note'>
-            Share the invitation privately. Anyone who has it can try to join.
-          </p>
-          <div className='blind-alternatives'>
-            <a className='blind-secondary' href={BLIND_DEMO_PATH}>
-              Try the demo on this device <span aria-hidden='true'>→</span>
-            </a>
-            <details>
-              <summary>Which devices run the stores?</summary>
+          <HostedIntroduction
+            onReady={hostedReady}
+            customPending={phase === "checking"}
+          >
+            <details className='blind-custom' name='blind-setup-option'>
+              <summary>Use your own servers</summary>
               <p>
-                The default pair runs on p2party’s Hazel validator host. Each
-                store has its own identity and database. Your phone or laptop
-                joins as a chat client. For group chat,{" "}
-                <a href='/rooms/'>use a named room</a>.
+                If you already run two compatible rendezvous stores, enter their
+                HTTPS addresses. Your guest still joins with one link.{" "}
+                <a href='https://github.com/p2party/p2party-js/blob/aaa74c2138b2a477d894335577c251947f485051/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'>
+                  Store setup guide
+                </a>
               </p>
-              <a href='https://github.com/p2party/p2party-js/blob/aaa74c2138b2a477d894335577c251947f485051/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'>
-                Set up a store on your server
-              </a>
+              <form onSubmit={create} className='blind-store-form'>
+                <label>
+                  First store
+                  <input
+                    type='url'
+                    autoComplete='off'
+                    spellCheck={false}
+                    disabled={!hydrated || phase === "checking"}
+                    name='a'
+                    placeholder='https://…'
+                    required
+                    maxLength={400}
+                  />
+                </label>
+                <label>
+                  Second store
+                  <input
+                    type='url'
+                    autoComplete='off'
+                    spellCheck={false}
+                    disabled={!hydrated || phase === "checking"}
+                    name='b'
+                    placeholder='https://…'
+                    required
+                    maxLength={400}
+                  />
+                </label>
+                <button
+                  type='submit'
+                  className='ex-button'
+                  disabled={!hydrated || phase === "checking"}
+                >
+                  {phase === "checking"
+                    ? "Checking stores…"
+                    : "Verify servers and create link"}
+                </button>
+              </form>
             </details>
-          </div>
+            <noscript>
+              Enable JavaScript to create or open a blind-chat invitation.
+            </noscript>
+            <div className='blind-alternatives'>
+              <p className='blind-privacy-note'>
+                p2party runs both default servers. The operator can see both IP
+                addresses and connection times.{" "}
+                <a href='/protocol/#blind-rendezvous'>
+                  How blind discovery works
+                </a>
+              </p>
+              <a className='blind-secondary' href={BLIND_DEMO_PATH}>
+                Try the demo on this device <span aria-hidden='true'>→</span>
+              </a>
+            </div>
+          </HostedIntroduction>
         </>
       ) : (
         <>
-          {phase !== "connected" && (
+          {phase !== "connected" && phase !== "expired" && (
             <>
               {guest ? (
                 <p>
-                  Your invitation includes both stores. Open it in Chrome or
-                  another Chromium browser and choose{" "}
-                  <strong>Connect to peer</strong> while your host is online.
+                  Your host sent you a private chat link. Open it in desktop
+                  Chrome or Edge and choose <strong>Connect to peer</strong> at
+                  the same time as your host. You can join without a wallet.
                 </p>
               ) : (
                 <>
                   <p>
-                    Send this link privately to one person. When you’re both
-                    online, each of you chooses <strong>Connect to peer</strong>{" "}
-                    in a Chromium browser.
+                    Keep this tab open and send the link privately to your
+                    guest. When you’re both online, each of you chooses{" "}
+                    <strong>Connect to peer</strong> in a Chromium browser.
                   </p>
                   <div className='blind-copy'>
                     <label>
@@ -448,12 +476,12 @@ export default function BlindPeerChat() {
                   <strong>{blindChatMBPerMinute(invite)} MB per minute</strong>.
                   Keep this tab open.{" "}
                   {invite.guestPass
-                    ? "Connect within three minutes of creating the invitation. Each person has one minute from connecting."
+                    ? "Both people must start within three minutes of link creation. The chat ends one minute after the first person starts, including time spent waiting."
                     : "You can extend the first minute."}
                 </p>
                 <p>
-                  Your peer, the two stores and the STUN service that finds a
-                  route can see your IP.
+                  A direct connection is required. Your peer and the servers
+                  that help you connect can see your IP address.
                 </p>
                 <p className='blind-hosts'>
                   Stores <bdi>{invite.origins[0]}</bdi> ·{" "}
@@ -520,16 +548,20 @@ export default function BlindPeerChat() {
             )}
             <button
               type='button'
-              className='ex-text-button'
+              className={phase === "expired" ? "ex-button" : "ex-text-button"}
               onClick={() => {
                 closeSession();
                 forget();
                 setPhase("idle");
                 setSending(false);
-                setStatus("Chat closed.");
+                setStatus(phase === "expired" ? "" : "Chat closed.");
               }}
             >
-              {phase === "idle" ? "Discard invitation" : "End chat"}
+              {phase === "expired"
+                ? "Start a new chat"
+                : phase === "idle"
+                  ? "Discard invitation"
+                  : "End chat"}
             </button>
           </div>
         </>

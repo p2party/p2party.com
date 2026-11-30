@@ -1,5 +1,6 @@
 // Run against the built local preview. The RPC fixture only exposes an empty testnet.
 import assert from "node:assert/strict";
+import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 import { chromium } from "playwright";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5840");
@@ -51,6 +52,8 @@ try {
     });
     await route.fulfill({ json: result });
   };
+  for (const host of pilot.stores)
+    await context.route(host + "/rpc", rpcFixture);
   await context.route("https://signaling.p2party.com/rpc", rpcFixture);
   await page.goto(origin.origin + "/explorer");
   await page.getByRole("heading", { name: "Ledger explorer" }).waitFor();
@@ -65,6 +68,18 @@ try {
   await page
     .getByText("No transfers have been recorded in this range.")
     .waitFor();
+  await page
+    .getByText("Network details and validators", { exact: true })
+    .click();
+  const ordering = page.waitForRequest(
+    (request) =>
+      request.url() === pilot.stores[0] + "/rpc" && request.method() === "POST",
+  );
+  await page.getByLabel("Read from").selectOption(pilot.stores[0] + "/rpc");
+  await ordering;
+  await page
+    .getByText("Network details and validators", { exact: true })
+    .click();
   await page.getByLabel("Find a receipt").fill("1");
   await page.getByRole("button", { name: "Look up" }).click();
   await page.getByRole("heading", { name: "Receipt not found" }).waitFor();
@@ -140,6 +155,8 @@ try {
   const secondContext = await browser.newContext({
     viewport: { width: 360, height: 780 },
   });
+  for (const host of pilot.stores)
+    await secondContext.route(host + "/rpc", rpcFixture);
   await secondContext.route("https://signaling.p2party.com/rpc", rpcFixture);
   const secondPage = await secondContext.newPage();
   secondPage.on("pageerror", (error) => errors.push(error.message));

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useHydrated } from "../hooks/useHydrated";
 import {
   checkoutKey,
@@ -13,7 +13,11 @@ import { loadSessionWasmBinary } from "../protocol/wasm";
 
 export function HostedIntroduction({
   onReady,
+  customPending,
+  children,
 }: {
+  children: ReactNode;
+  customPending: boolean;
   onReady: (host: string, guest: string) => void;
 }) {
   const hydrated = useHydrated();
@@ -24,6 +28,7 @@ export function HostedIntroduction({
   const [recovery, setRecovery] = useState("");
   const controller = useRef<AbortController | null>(null);
   const sponsored = useRef("");
+  const pendingPayment = useRef("");
   const verified = useRef(false);
   useEffect(() => {
     const read = () => {
@@ -52,7 +57,9 @@ export function HostedIntroduction({
     try {
       const cap = price === 0 ? 0 : Number(max);
       if (!Number.isSafeInteger(cap) || cap < price)
-        throw Error("Your maximum is below the quoted price.");
+        throw Error(
+          "This option costs 1 test P2PARTY. Set your limit to at least 1 or create a free link.",
+        );
       if (!verified.current) {
         const [sdk, wasm] = await Promise.all([
           import("../../vendor/blind-rendezvous/trial.mjs"),
@@ -76,15 +83,14 @@ export function HostedIntroduction({
         sponsored.current ||= checkoutKey();
         key = sponsored.current;
       } else {
-        key = recovery || checkoutKey();
-        setRecovery(key);
+        key = recovery || (pendingPayment.current ||= checkoutKey());
       }
       const result = await reserveHosted(key, price, cap, c.signal);
       c.signal.throwIfAborted();
       if (result.host && result.guest) onReady(result.host, result.guest);
       else if (result.paymentRequest) {
+        setRecovery(key);
         setInvoice(result.paymentRequest);
-        setFeedback("Waiting for Hazel to confirm your payment.");
       }
     } catch (e) {
       if (!c.signal.aborted)
@@ -131,29 +137,34 @@ export function HostedIntroduction({
       {!invoice && !recovery && (
         <>
           <p className='blind-setup-intro'>
-            Invite one person using p2party’s two hosted stores. Your one-minute
-            introduction is sponsored. Both of you need a Chromium browser and a
-            direct connection.
+            When your guest is ready, create a link and send it privately. Keep
+            this tab open. Use a Chromium browser such as desktop Chrome or
+            Edge.
           </p>
           <button
             className='ex-button'
-            disabled={!hydrated || busy}
+            disabled={!hydrated || busy || customPending}
             onClick={() => void ready(0)}
           >
-            {busy ? "Checking stores…" : "Create private invitation"}
+            {busy ? "Checking stores…" : "Create free invite link"}
           </button>
           <p className='blind-privacy-note'>
-            Your charge is zero. One operator runs both stores and can see
-            connection addresses and timing.
+            Free for both of you. Neither person needs a wallet.
           </p>
-          <details className='blind-paid'>
-            <summary>Pay for a minute on Hazel</summary>
+          <p className='blind-session-limit'>
+            Both choose <strong>Connect to peer</strong> within three minutes.
+            The chat closes one minute after the first person starts, including
+            time spent waiting.
+          </p>
+          <details className='blind-paid' name='blind-setup-option'>
+            <summary>Try paying with test P2PARTY</summary>
             <p>
-              One test P2PARTY buys one minute per person. Share the link and
-              connect together. Your guest needs no wallet.
+              To try the wallet checkout, pay p2party, the server operator,
+              <strong> 1 test P2PARTY total</strong>. That covers both people
+              for the same one-minute chat. Only you approve a payment.
             </p>
             <label>
-              Maximum total charge (test P2PARTY)
+              Your spending limit (test P2PARTY)
               <input
                 type='number'
                 min='0'
@@ -163,25 +174,26 @@ export function HostedIntroduction({
               />
             </label>
             <button
-              className='ex-text-button'
-              disabled={!hydrated || busy}
+              className='ex-button'
+              disabled={!hydrated || busy || customPending}
               onClick={() => void ready(pilot.price)}
             >
-              Review one-unit payment
+              Continue to checkout
             </button>
           </details>
+          <div inert={busy}>{children}</div>
         </>
       )}
       {recovery && (
         <div className='blind-paid'>
-          <h3>Your Hazel checkout</h3>
+          <h3>Your payment request</h3>
           {invoice && (
             <>
               <p>
-                Pay exactly <strong>1 test P2PARTY</strong> for this two-person
-                introduction. The wallet shows the transfer for you to approve.
-                Save the private checkout link before paying. If the stores are
-                full, you can claim your unused reservation later.
+                Save your checkout link, then open your wallet to review
+                <strong> 1 test P2PARTY</strong>. Return here after approving it
+                to get the invite link. If the hosted servers are full, your
+                saved checkout lets you claim the unused chat later.
               </p>
               <a
                 className='ex-button'
@@ -192,7 +204,7 @@ export function HostedIntroduction({
                   encodeURIComponent(JSON.stringify(invoice))
                 }
               >
-                Open Hazel wallet
+                Review payment in wallet
               </a>
             </>
           )}
@@ -232,6 +244,7 @@ export function HostedIntroduction({
             disabled={busy}
             onClick={() => {
               setRecovery("");
+              pendingPayment.current = "";
               setInvoice(undefined);
               setFeedback("");
             }}

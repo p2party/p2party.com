@@ -1,4 +1,5 @@
 // Run against the built local preview. Never connects a room or contacts production.
+import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
@@ -85,7 +86,8 @@ try {
       });
     }
     if (
-      url.href === "https://signaling.p2party.com/rpc" &&
+      (url.href === "https://signaling.p2party.com/rpc" ||
+        pilot.stores.some((origin) => url.href === origin + "/rpc")) &&
       route.request().method() === "POST"
     ) {
       const request = route.request().postDataJSON();

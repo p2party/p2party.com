@@ -21,10 +21,9 @@ export default function BlindChatPage({ demo = false }: { demo?: boolean }) {
             "Watch two peers find each other on this device. You can try it on your own."
           ) : (
             <>
-              Chat with one other person. Two servers called{" "}
-              <a href='/protocol/#blind-rendezvous'>rendezvous stores</a> help
-              your browsers find each other without sharing a room name. Your
-              messages travel directly between you.
+              Two browsers use a private link to find each other without giving
+              a server their room name. Once connected, your encrypted messages
+              travel directly between you.
             </>
           )}
         </p>

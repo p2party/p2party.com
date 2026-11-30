@@ -17,7 +17,7 @@ In the whitepaper’s words: “Hazel began with 128 valueless units. That alloc
 ## What you cannot do
 
 - Use it in a room: rooms do not use the ledger at all.
-- Rely on more than one operator. Hazel has a single validator, which decides the order of transfers.
+- Rely on more than one operator. One operator runs both Hazel validators and determines the order of transfers.
 
 ## What is undecided
 

@@ -196,12 +196,12 @@ try {
   await host.view.waitFor();
   assert.equal(new URL(host.page.url()).pathname, "/blind-chat/");
   assert.equal(await host.view.getByRole("combobox").count(), 0);
-  await host.view.getByText("Use your own stores", { exact: true }).click();
+  await host.view.getByText("Use your own servers", { exact: true }).click();
   await host.view.getByLabel("First store").fill(a);
   await host.view.getByLabel("Second store").fill(b);
   assert.deepEqual(host.requests, []);
   await host.view
-    .getByRole("button", { name: "Create with these stores" })
+    .getByRole("button", { name: "Verify servers and create link" })
     .click();
   function checkDiscoveryRequests() {
     assert.deepEqual(host.requests.map((r) => r.origin).sort(), [a, b].sort());

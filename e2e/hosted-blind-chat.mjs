@@ -78,7 +78,7 @@ try {
   assert.equal(host.requests.length, 0);
   const before = performance.now();
   await host.view
-    .getByRole("button", { name: "Create private invitation", exact: true })
+    .getByRole("button", { name: "Create free invite link", exact: true })
     .click();
   const invitation = host.view.getByLabel("Private invitation");
   try {
@@ -161,9 +161,30 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
-    await v.view
-      .getByRole("button", { name: /End chat|Discard invitation/ })
-      .click();
+  }
+  if (loopback && process.env.BLIND_VERIFY_EXPIRY === "1") {
+    await Promise.all(
+      [host, guest].map(async (v) => {
+        const again = v.view.getByRole("button", { name: "Start a new chat" });
+        await again.waitFor({ timeout: 68000 });
+        assert.equal(
+          await v.view.getByRole("button", { name: "Connect to peer" }).count(),
+          0,
+        );
+        await again.click();
+        await v.view
+          .getByRole("button", { name: "Create free invite link" })
+          .waitFor();
+      }),
+    );
+    console.log(
+      "Both hosted passes expired and both browsers offered a fresh chat.",
+    );
+  } else {
+    for (const v of [host, guest])
+      await v.view
+        .getByRole("button", { name: /End chat|Discard invitation/ })
+        .click();
   }
   const timings = [...host.timings, ...guest.timings],
     http = {};
@@ -193,23 +214,41 @@ try {
   );
   if (loopback) {
     await host.view
-      .getByText("Pay for a minute on Hazel", { exact: true })
+      .getByText("Try paying with test P2PARTY", { exact: true })
       .click();
-    const max = host.view.getByLabel("Maximum total charge");
+    const payment = host.view.getByRole("button", {
+      name: "Continue to checkout",
+    });
+    assert(await payment.isVisible());
+    await host.view.getByText("Use your own servers", { exact: true }).click();
+    assert.equal(await payment.isVisible(), false);
+    assert(
+      await host.view
+        .getByRole("button", { name: "Verify servers and create link" })
+        .isVisible(),
+    );
+    await host.view
+      .getByText("Try paying with test P2PARTY", { exact: true })
+      .click();
+    const max = host.view.getByLabel("Your spending limit");
     const initial = host.requests.length;
     await max.fill("0");
     await host.view
-      .getByRole("button", { name: "Review one-unit payment" })
+      .getByRole("button", { name: "Continue to checkout" })
       .click();
     await host.view
-      .getByText("Your maximum is below the quoted price.")
+      .getByText(
+        "This option costs 1 test P2PARTY. Set your limit to at least 1 or create a free link.",
+      )
       .waitFor();
     assert.equal(host.requests.length, initial);
     await max.fill("1");
     await host.view
-      .getByRole("button", { name: "Review one-unit payment" })
+      .getByRole("button", { name: "Continue to checkout" })
       .click();
-    const pay = host.view.getByRole("link", { name: "Open Hazel wallet" });
+    const pay = host.view.getByRole("link", {
+      name: "Review payment in wallet",
+    });
     await pay.waitFor();
     const walletPromise = host.context.waitForEvent("page");
     await pay.click();

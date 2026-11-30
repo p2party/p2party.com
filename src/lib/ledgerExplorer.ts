@@ -1,5 +1,7 @@
 import { publicReceipt } from "../../public/wallet/snapshot/receipt.mjs";
-export const TESTNET_RPC = "https://signaling.p2party.com/rpc";
+import pilot from "../../vendor/rendezvous-pilot.json";
+export const ORDERING_RPC = new URL("/rpc", pilot.stores[0]).href;
+export const TESTNET_RPC = new URL("/rpc", pilot.stores[1]).href;
 export const TESTNET_CHAIN_ID =
   "0x09a0ffa8e6af6aeb11d26671c6c76648965d60509cc3b7a1a4b454b6ec73c760";
 const RPC_CHAIN_ID = 0x50325054n;
@@ -105,7 +107,11 @@ function quantity(value: unknown, maximum = MAX_HEIGHT): bigint {
 
 // The server accepts up to eight calls per batch. Reorder by ID because a
 // conforming JSON-RPC server can return them in any order.
-async function read(calls: Call[], signal?: AbortSignal): Promise<unknown[]> {
+async function read(
+  calls: Call[],
+  signal?: AbortSignal,
+  endpoint = TESTNET_RPC,
+): Promise<unknown[]> {
   const timeout = AbortSignal.timeout(12_000);
   // A request the caller cancelled is rethrown as it is: the caller asked for
   // it to stop and shows nothing. Every other failure is put into words.
@@ -117,7 +123,7 @@ async function read(calls: Call[], signal?: AbortSignal): Promise<unknown[]> {
             ? "The validator did not answer within 12 seconds."
             : UNREACHABLE,
         );
-  const response = await fetch(TESTNET_RPC, {
+  const response = await fetch(endpoint, {
     method: "POST",
     credentials: "omit",
     headers: { "Content-Type": "application/json" },
@@ -250,13 +256,14 @@ export async function lookupTestnetBalance(
 export async function loadExplorerOverview(
   signal?: AbortSignal,
   startHeight?: bigint,
+  endpoint = TESTNET_RPC,
 ): Promise<ExplorerOverview> {
   if (
     startHeight !== undefined &&
     (startHeight < 0n || startHeight > MAX_HEIGHT)
   )
     throw new LedgerReadError("Invalid page height.");
-  const [tip, network] = await read(identityCalls, signal);
+  const [tip, network] = await read(identityCalls, signal, endpoint);
   const height = checkedHead(tip, network);
   const start = startHeight ?? height;
   if (start > height)
@@ -271,6 +278,7 @@ export async function loadExplorerOverview(
     ? await read(
         heights.map((h) => ["demos_getTransferByHeight", [heightHex(h)]]),
         signal,
+        endpoint,
       )
     : [];
   const receipts = await Promise.all(
@@ -288,6 +296,7 @@ export async function loadExplorerOverview(
 export async function lookupExplorerReceipt(
   query: string,
   signal?: AbortSignal,
+  endpoint = TESTNET_RPC,
 ): Promise<ExplorerReceipt | "genesis" | null> {
   const text = query.trim().toLowerCase();
   const byId = MOVE_ID.test(text);
@@ -310,6 +319,7 @@ export async function lookupExplorerReceipt(
       [method, [typeof key === "bigint" ? heightHex(key) : key]],
     ],
     signal,
+    endpoint,
   );
   const height = checkedHead(tip, network);
   if (value === null) {

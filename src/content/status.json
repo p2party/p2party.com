@@ -85,7 +85,7 @@
     "state": "live",
     "topic": "ledger",
     "title": "P2PARTY Hazel",
-    "description": "A public test ledger with one validator. Its 128 units have no monetary value.",
+    "description": "Two validators keep separate copies of the test ledger under one operator. Its 128 units are for testing.",
     "evidence": "/explorer/testnet/",
     "evidenceLabel": "Browse the receipts"
   },

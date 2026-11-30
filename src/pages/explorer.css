@@ -280,6 +280,14 @@ a.ex-button:hover {
   color: var(--site-muted);
   font-size: 0.8rem;
 }
+.ex-fields select {
+  max-width: 100%;
+  padding: 0.35rem 0.5rem;
+  font: inherit;
+  color: inherit;
+  background: var(--color-base-100, Canvas);
+  border: 1px solid currentColor;
+}
 .ex-fields {
   display: grid;
   grid-template-columns: minmax(7rem, 0.32fr) minmax(0, 1fr);

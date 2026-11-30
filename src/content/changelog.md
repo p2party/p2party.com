@@ -4,15 +4,21 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## November 30 · A second validator checks Hazel
+
+The explorer now reads validator 2’s independently replayed copy by default. Open **Network details and validators** to compare the same receipt on validator 1. Wallet developers can submit signed payments to either RPC. Validator 2 checks the ordered payment locally before acknowledging it. Both nodes share one operator and one machine. [Hazel explorer](/explorer/testnet/) · [How Hazel checks payments](/protocol/)
+
 ## November 30 · Create a blind chat with one link
 
-Choose **Create a room → Try blind chat → Create private invitation**. Hazel sponsors a one-minute introduction for you and a guest. To support the operator, you can instead approve one test P2PARTY in your wallet. Your guest needs only the link. Both store addresses belong to one operator, who can observe both ends of a booking.
+Choose **Create a room → Try blind chat → Create free invite link**. This creates a free one-minute chat for you and your guest. Start together because waiting uses the minute. To support the operator, you can instead approve one test P2PARTY in your wallet. Your guest needs only the link. Both store addresses belong to one operator, who can observe both ends of a booking.
 
 Two browsers on one machine used the public stores. Creating the invitation took 0.84 seconds. From **Connect**, they authenticated in 3.83 seconds and exchanged verified messages in both directions in 3.98 seconds. The 500 ms schedule uses about 34 MB per connected browser-minute. [Open blind chat](/blind-chat/) · [Protocol, measurements and privacy](/protocol/#blind-rendezvous)
 
+In the published-site check, both messages arrived **3.45 seconds** after Connect. The browsers completed 348 scheduled store requests with a median of 92 ms and p95 of 170 ms. Hazel’s 0.8.1 RPC release also uses the shared precomputed table of valid transfer sizes. [Release measurements and conditions](https://github.com/p2party/p2party-server/tree/master/deploy/rendezvous)
+
 ## November 30 · Smaller blind-chat downloads and faster payment verification
 
-Open **Create a room → Try blind chat** to invite someone. The host can use the sponsored Hazel pair in one click or enter an independent pair under **Use your own stores**. The guest opens the private invitation. The browser finds the matching signed settings automatically. The handshake code examples stay in the developer lab.
+Open **Create a room → Try blind chat** to invite someone. The host can use the sponsored Hazel pair in one click or enter an independent pair under **Use your own servers**. The guest opens the private invitation. The browser finds the matching signed settings automatically. The handshake code examples stay in the developer lab.
 
 The compact blind-chat profile uses 89.8% fewer carrier bytes per public scan and carries large offers across fixed slots. The on-device demonstration and participant-store chat both support it. [Try with a peer](/blind-chat/) · [Read the measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/)
 

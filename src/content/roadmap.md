@@ -8,7 +8,7 @@ Each capability below links to what shows it.
 
 The web client uses SDK **{{sdk.version}}**, signaling server **{{signaling.server}}** with signaling **v{{signaling.protocol}}**, and encrypted peer protocol **v{{sdk.messageProtocol}}**. Emscripten 7.0.1 reproduced the previous release’s cryptography WebAssembly module byte for byte. The browser repairs missing peer connections after a signaling outage and reports which room leaves the server acknowledged during a purge. Direct and forced-relay browser transfers both passed on the public service. [SDK release]({{sdk.release}}) · [Room recovery](/blog/room-history-and-purge/) · [Protocol guide](/protocol/)
 
-**Hazel** has one public validator. Its first three receipts record a grant and two spends of the same valueless unit through ethers and viem. At height 4 wallets can use those units directly, including after an offline restore. [Wallet help](/wallet/help/#upgrading-an-existing-unit) · [Verify the first three transfers](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md#verify-the-first-public-transfers)
+**Hazel** has two public RPC endpoints with separate ledger databases. Validator 1 orders transfers. Validator 2 verifies them from genesis on the same operator’s machine. The explorer can read from either node. Its first three receipts record a grant and two spends of the same valueless unit through ethers and viem. At height 4 wallets can use those units directly, including after an offline restore. [Wallet help](/wallet/help/#upgrading-an-existing-unit) · [Verify the first three transfers](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md#verify-the-first-public-transfers)
 
 ## Tested locally
 

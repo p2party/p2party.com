@@ -11,6 +11,7 @@ import {
   lookupExplorerReceipt,
   TESTNET_CHAIN_ID,
   TESTNET_RPC,
+  ORDERING_RPC,
 } from "../lib/ledgerExplorer";
 import type { ExplorerOverview, ExplorerReceipt } from "../lib/ledgerExplorer";
 
@@ -35,8 +36,8 @@ function NetworkDirectory() {
           Hazel <span aria-hidden='true'>↗</span>
         </h2>
         <p>
-          Look up native transfers and follow receipts on the public validator.
-          Test units have no monetary value.
+          Look up native transfers and follow receipts on either Hazel
+          validator. Test units have no monetary value.
         </p>
         <span className='ex-action'>
           Browse testnet <span aria-hidden='true'>→</span>
@@ -196,13 +197,21 @@ function ReceiptData({ receipt }: { receipt: ExplorerReceipt }) {
   );
 }
 
-function ReceiptLookup({ query, retry }: { query: string; retry: () => void }) {
+function ReceiptLookup({
+  query,
+  retry,
+  endpoint,
+}: {
+  query: string;
+  retry: () => void;
+  endpoint: string;
+}) {
   const [result, setResult] = useState<
     Pending<ExplorerReceipt | "genesis" | null>
   >({ state: "loading" });
   useEffect(() => {
     const controller = new AbortController();
-    void lookupExplorerReceipt(query, controller.signal)
+    void lookupExplorerReceipt(query, controller.signal, endpoint)
       .then((data) => {
         if (!controller.signal.aborted) setResult({ state: "loaded", data });
       })
@@ -211,7 +220,7 @@ function ReceiptLookup({ query, retry }: { query: string; retry: () => void }) {
           setResult({ state: "error", message: explorerFailureText(error) });
       });
     return () => controller.abort();
-  }, [query]);
+  }, [query, endpoint]);
   return (
     <section
       className='ex-panel'
@@ -315,7 +324,15 @@ function ReceiptList({ data, from }: { data: ExplorerOverview; from: string }) {
   );
 }
 
-function Overview({ from, retry }: { from: string; retry: () => void }) {
+function Overview({
+  from,
+  retry,
+  endpoint,
+}: {
+  from: string;
+  retry: () => void;
+  endpoint: string;
+}) {
   const [result, setResult] = useState<Pending<ExplorerOverview>>({
     state: "loading",
   });
@@ -329,6 +346,7 @@ function Overview({ from, retry }: { from: string; retry: () => void }) {
       return loadExplorerOverview(
         controller.signal,
         from ? BigInt(from) : undefined,
+        endpoint,
       );
     };
     void load()
@@ -340,7 +358,7 @@ function Overview({ from, retry }: { from: string; retry: () => void }) {
           setResult({ state: "error", message: explorerFailureText(error) });
       });
     return () => controller.abort();
-  }, [from]);
+  }, [from, endpoint]);
   return (
     <section
       className='ex-panel'
@@ -354,7 +372,9 @@ function Overview({ from, retry }: { from: string; retry: () => void }) {
               result.state === "loaded" ? "ex-dot" : "ex-dot ex-dot-muted"
             }
           />{" "}
-          Hazel validator
+          {endpoint === TESTNET_RPC
+            ? "Validator 2 · verified replica"
+            : "Validator 1 · ordering node"}
         </span>
         <button type='button' onClick={retry} className='ex-text-button'>
           Refresh
@@ -383,6 +403,7 @@ function Testnet() {
   const hydrated = useHydrated();
   const query = hydrated ? (search.get("receipt") ?? "").trim() : "";
   const from = hydrated ? (search.get("from") ?? "") : "";
+  const [endpoint, setEndpoint] = useState(TESTNET_RPC);
   const [revision, setRevision] = useState(0);
   const retry = () => setRevision((v) => v + 1);
   return (
@@ -399,7 +420,8 @@ function Testnet() {
       ) : query ? (
         <>
           <ReceiptLookup
-            key={`${query}:${revision}`}
+            key={`${query}:${revision}:${endpoint}`}
+            endpoint={endpoint}
             query={query}
             retry={retry}
           />
@@ -408,10 +430,15 @@ function Testnet() {
           </Link>
         </>
       ) : (
-        <Overview key={`${from}:${revision}`} from={from} retry={retry} />
+        <Overview
+          key={`${from}:${revision}:${endpoint}`}
+          endpoint={endpoint}
+          from={from}
+          retry={retry}
+        />
       )}
       <details className='ex-network-info'>
-        <summary>Network details</summary>
+        <summary>Network details and validators</summary>
         <dl className='ex-fields'>
           <dt>Currency symbol</dt>
           <dd>P2PARTY (test units)</dd>
@@ -419,9 +446,30 @@ function Testnet() {
           <dd>
             <code>{TESTNET_CHAIN_ID}</code>
           </dd>
-          <dt>Public RPC</dt>
+          <dt>
+            <label htmlFor='explorer-validator'>Read from</label>
+          </dt>
           <dd>
-            <code>{TESTNET_RPC}</code>
+            <select
+              id='explorer-validator'
+              value={endpoint}
+              onChange={(event) =>
+                setEndpoint(
+                  event.target.value === ORDERING_RPC
+                    ? ORDERING_RPC
+                    : TESTNET_RPC,
+                )
+              }
+            >
+              <option value={TESTNET_RPC}>
+                Validator 2 · verified replica
+              </option>
+              <option value={ORDERING_RPC}>Validator 1 · ordering node</option>
+            </select>
+          </dd>
+          <dt>Selected RPC</dt>
+          <dd>
+            <code>{endpoint}</code>
           </dd>
           <dt>Genesis</dt>
           <dd>
@@ -434,8 +482,9 @@ function Testnet() {
           </dd>
         </dl>
         <p>
-          One validator orders testnet transfers. Its receipt records acceptance
-          by that validator.{" "}
+          Validator 1 orders each transfer. Validator 2 verifies the signed
+          bytes in a separate database. Both run on the same host under one
+          operator.{" "}
           <Link
             className='ex-text-button'
             href='/wallet/help/#check-a-public-balance'
@@ -487,7 +536,7 @@ export default function Explorer({ page }: { page: Page }) {
             {page === "overview"
               ? "Explore the P2PARTY networks and follow native transfers from one unit to the next."
               : page === "testnet"
-                ? "Read native P2PARTY transfers from the public validator. Testnet units have no monetary value."
+                ? "Read native P2PARTY transfers from either Hazel validator. Testnet units have no monetary value."
                 : "Launch status and public network data for P2PARTY."}{" "}
             <Link
               href='/token/'

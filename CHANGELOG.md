@@ -1,5 +1,9 @@
 # Web client changelog
 
+## Hazel validator reads · 30 November 2026
+
+The explorer reads the second validator’s separately replayed database by default. Its network details let visitors check the same receipt against either public RPC. The protocol guide, roadmap and token page explain the shared ordering authority. [Explore Hazel](https://p2party.com/explorer/testnet/)
+
 ## Hosted blind-chat introductions on Hazel
 
 A host can create a sponsored invitation, share a link and connect directly to a guest. An optional one-unit checkout opens the existing Hazel wallet for explicit approval. The hosted stores use the compact carrier, signed settings and fragmented WebRTC offers. They share one operator. [User guide](https://p2party.com/blind-chat/) · [Economics and privacy](https://p2party.com/whitepaper/)
