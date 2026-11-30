@@ -88,8 +88,12 @@ const HomePage = () => {
             Privacy that <span>fights back.</span>
           </h1>
           <p className='home-hero-intro'>
-            Chat and send files straight from your browser, for free and without
-            an account.
+            Open a free room without an account. Chat and{" "}
+            <a href='/protocol/#how-file-transfers-resume'>
+              send files peer to peer
+            </a>
+            . If you lose the connection mid-transfer, you can pick up where you
+            left off.
           </p>
           <div className='home-actions'>
             <button
@@ -124,6 +128,30 @@ const HomePage = () => {
               Your rooms ({roomCount > 99 ? "99+" : String(roomCount)})
             </Link>
           )}
+          <dl className='home-protocols'>
+            <div>
+              <dt>
+                <a href='/protocol/#how-browsers-agree-on-keys'>
+                  Hybrid post-quantum handshake
+                </a>
+              </dt>
+              <dd>
+                Each pair of browsers combines X25519 and ML-KEM to agree on its
+                keys.
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <a href='/protocol/#blind-rendezvous'>
+                  Blind rendezvous prototype
+                </a>
+              </dt>
+              <dd>
+                In local trials, two browsers found each other in encrypted
+                batches from two stores.
+              </dd>
+            </div>
+          </dl>
         </div>
         <CourtyardMessage />
       </section>
@@ -140,13 +168,14 @@ const HomePage = () => {
           <h2 id='home-goals'>What we’re building</h2>
           <ul>
             <li>
-              <strong>Private rooms anyone can open.</strong> Share one invite
-              to bring people together. Messages and files stay encrypted
-              between participants.
+              <strong>A fresh key for each message.</strong> Each pair of
+              browsers advances its own Double Ratchet as the conversation moves
+              between them.
             </li>
             <li>
-              <strong>Connections that recover.</strong> Peers can resume a
-              prepared file transfer after a browser reloads.
+              <strong>Files you can verify.</strong> The recipient checks each
+              chunk against the file’s Merkle root and the sender can retry
+              missing chunks.
             </li>
             <li>
               <strong>Tools anyone can build with.</strong> Use the open-source

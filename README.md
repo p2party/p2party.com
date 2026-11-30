@@ -2,8 +2,8 @@
 
 Create and join a room on the homepage or Rooms page with a two-word name and four generated PIN words. Visitors can choose automatic WebRTC routing or a TURN-only connection on their device. The protocol page publishes measured stake-backed payout and receipt performance. [Rooms](https://p2party.com/rooms/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
 
-A browser client for encrypted peer-to-peer messaging and file sharing.
-Open a room, share its invitation, and communicate over a WebRTC mesh.
+A browser client for peer-to-peer messaging and resumable file transfers.
+Public rooms combine X25519 and ML-KEM for key exchange, use a Double Ratchet for messages and verify file chunks against a Merkle root. Blind rendezvous has a separate two-store prototype. [Room handshake](https://p2party.com/protocol/#how-browsers-agree-on-keys) · [Transfer recovery](https://p2party.com/protocol/#how-file-transfers-resume) · [Blind rendezvous experiment](https://p2party.com/protocol/#blind-rendezvous)
 Built with React, Vite, and TypeScript, with Capacitor projects for Android
 and iOS. Licensed under [AGPL-3.0-only](LICENSE.md).
 

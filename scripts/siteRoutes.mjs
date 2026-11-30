@@ -32,7 +32,7 @@ const STATIC_ROUTES = [
   {
     path: "/",
     description:
-      "End-to-end encrypted messaging and file transfer straight between browsers. No accounts, no cloud storage, no server that can read your messages.",
+      "Chat and send resumable files peer to peer with a hybrid post-quantum handshake. Open a free browser room or explore the blind rendezvous prototype.",
   },
   {
     path: "/privacy-policy",

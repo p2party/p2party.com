@@ -24,9 +24,13 @@ Signaling server **{{signaling.server}}** speaks **signaling v{{signaling.protoc
 
 **Relay one message.** Select **Relay once** beside Send, then send a text, attach files, or record a voice note. The browser reconnects through TURN when needed, sends to the people on the channel when you pressed Send, and restores the room connection after delivery. A failed connection leaves your draft in place. A partially delivered transfer keeps its relay requirement on retry. A previous direct connection may already have shown your IP address to a peer. To keep it private from the start, open **Connection** before joining and select **Relay only**. These are operator-provided TURN relays. The paid volunteer routes are still being tested separately. [W3C, _WebRTC 1.0_, §4.2.3, 2025](https://www.w3.org/TR/webrtc/#dom-rtcicetransportpolicy-relay) · [IETF RFC 8656, _TURN_, 2020](https://www.rfc-editor.org/rfc/rfc8656)
 
-Each pair of browsers combines an X25519 three-DH exchange with the room’s selected ML-KEM suite. Ed25519 identity signatures bind the exchange to the peers. A Double Ratchet derives fresh message keys, and periodic ML-KEM exchanges refresh the session. Room identity authentication still depends on Ed25519. [Review of the November discrete-log and LWE papers](/blog/ai-math-and-p2party-keys/)
+## How browsers agree on keys
+
+Each pair of browsers combines an X25519 three-DH exchange with the room’s selected ML-KEM suite. ML-KEM supplies the post-quantum part of the key exchange. Ed25519 identity signatures bind the exchange to the peers. A Double Ratchet derives fresh message keys, and periodic ML-KEM exchanges refresh the session. Room identity authentication still depends on Ed25519. [A. Langley, M. Hamburg and S. Turner, _Elliptic Curves for Security_, RFC 7748 (2016)](https://www.rfc-editor.org/rfc/rfc7748) · [NIST, _Module-Lattice-Based Key-Encapsulation Mechanism Standard_, FIPS 203 (2024)](https://doi.org/10.6028/NIST.FIPS.203) · [Review of the November discrete-log and LWE papers](/blog/ai-math-and-p2party-keys/)
 
 The browser keeps live session keys in memory and negotiates new ones after a reload. [Run the handshake in your browser](/session-lab/)
+
+## How file transfers resume
 
 Text and files travel over WebRTC, directly or through a TURN relay. Each encrypted cell is 65,490 bytes. Recipients verify chunks against the message’s Merkle root before reassembling them. A prepared file can resume after a reload. On the public service, two browser pairs recovered a stored message and verified every byte of a 32 KiB file, one pair over a direct connection and the other over forced TURN. The 16 MiB and 64 MiB recovery runs used local infrastructure. [Transfer results](/blog/rooms-after-signaling-v5/)
 
@@ -37,6 +41,14 @@ In a later local Chromium test, a receiver recovered a 64 MiB file after five dr
 A fixed cell size hides the length of an individual chunk. An observer can still count cells and measure the interval between them. Rooms can select a fixed sending rhythm. Its wide-area privacy properties and the peer protocol’s independent cryptographic review remain open.
 
 The signaling service introduces peers and records room memberships. Device purges report which leaves the service acknowledged. The public server expires an offline identity and its memberships after 90 days without authentication. A recovery phrase restores an identity on another browser. The original device keeps its saved messages and files. [Room recovery and purge](/blog/room-history-and-purge/) · [Privacy policy](/privacy-policy/)
+
+## Blind rendezvous
+
+In the two-store prototype, browsers publish encrypted introductions and fetch batches on a schedule. Each browser recognizes its peer’s introduction locally and uses it to open a WebRTC connection. This tests whether people can find one another without giving a store a room directory. Public rooms currently use signaling v5, which can group devices by room.
+
+**Why public rooms still use signaling.** The released SDK routes Create, Join and reconnect through signaling v5. The prototype runs a separate browser client and store service. Its admission policy currently lets any holder of the room capability participate, and its store allocation controls are experimental. Both stores also see their clients’ network addresses and request times. Moving the public room flow requires integrating PIN-authenticated named rooms with this transport and measuring what timing reveals across networks. [SDK v0.17.0](https://github.com/p2party/p2party-js/tree/v0.17.0#readme) · [Prototype design and implementation limits](https://github.com/p2party/p2party-js/blob/4c6b9e8ddb03ebdd523e11fdacccb9f97b540e63/docs/blind-rendezvous-two-store-prototype.md)
+
+**What it costs.** Two Chromium browsers exchanged and verified data in all 24 local trials. With ordinary store reads, the slower browser took 22–24 seconds from announcing its presence to verifying its peer’s message. With an 800 ms delay on reads, changing the slot order saved about eight seconds. In a separate pilot with a one-second window, one participating browser downloaded about 4.98 GB per hour, including startup traffic. This is the cost of that experimental schedule. [Two-store experiment and raw timings](https://github.com/p2party/p2party-js/blob/4c6b9e8ddb03ebdd523e11fdacccb9f97b540e63/docs/rendezvous-latency-2026-09/slot-order-study.md) · [Field notes and bandwidth measurements](/blog/after-the-desync-fixes/#blind-rendezvous-has-runnable-prototypes)
 
 ## The public testnet
 

@@ -704,31 +704,41 @@ describe("the landing page says what p2party is before anything else", () => {
   )!;
   const inMain = elements(main);
 
-  test("one plain sentence, then distinct create and join actions", () => {
-    const sentence = inMain.find(
-      (element) =>
-        element.tagName === "p" &&
-        text(element).startsWith(
-          "Chat and send files straight from your browser",
-        ),
-    );
-    expect(text(sentence!).replace(/\s+/gu, " ")).toBe(
-      "Chat and send files straight from your browser, for free and without an account.",
-    );
-    // The first thing a visitor can act on is the room, not the wallet.
-    const actions = inMain.filter(
-      (element) =>
-        element.tagName === "button" ||
-        (element.tagName === "a" && attribute(element, "href") !== undefined),
-    );
-    expect(text(actions[0]).trim()).toBe("Create a room");
-    expect(text(actions[1]).trim()).toBe("Join a room");
-    expect(attribute(actions[1], "aria-expanded")).toBe("false");
-    expect(inMain.indexOf(sentence!)).toBeLessThan(inMain.indexOf(actions[0]));
-    const wallet = actions.findIndex((element) =>
-      /wallet/iu.test(text(element)),
-    );
-    expect(wallet).toBeGreaterThan(0);
+  test("the hero opens rooms and links each protocol claim to its evidence", () => {
+    const hero = inMain.find(
+      (element) => attribute(element, "aria-labelledby") === "home-title",
+    )!;
+    const content = elements(hero);
+    const intro = content.find((element) => element.tagName === "p")!;
+    expect(text(intro)).toContain("free room without an account");
+    expect(text(intro)).toContain("send files peer to peer");
+    const buttons = content.filter((element) => element.tagName === "button");
+    expect(buttons.slice(0, 2).map((button) => text(button).trim())).toEqual([
+      "Create a room",
+      "Join a room",
+    ]);
+    expect(attribute(buttons[1], "aria-expanded")).toBe("false");
+    expect(content.indexOf(intro)).toBeLessThan(content.indexOf(buttons[0]));
+    expect(
+      inMain.findIndex(
+        (element) => element.tagName === "a" && /wallet/iu.test(text(element)),
+      ),
+    ).toBeGreaterThan(inMain.indexOf(buttons[1]));
+    const links = content.filter((element) => element.tagName === "a");
+    expect(links.map((element) => attribute(element, "href"))).toEqual([
+      "/protocol/#how-file-transfers-resume",
+      "/protocol/#how-browsers-agree-on-keys",
+      "/protocol/#blind-rendezvous",
+    ]);
+    expect(text(links[2])).toContain("prototype");
+    expect(text(hero)).toContain("In local trials");
+    const headings = elements(
+      parse(site.read("protocol/index.html")) as unknown as Element,
+    )
+      .filter((element) => element.tagName === "h2")
+      .map((element) => attribute(element, "id"));
+    for (const link of links)
+      expect(headings).toContain(attribute(link, "href")!.split("#")[1]);
   });
 
   test("rooms, the proposed economy and community voting each have a short list", () => {

@@ -2,7 +2,7 @@
 
 ## November 30, 2026
 
-Refresh an active room in the same tab within 15 minutes of local activity to reconnect. Leaving ends this access immediately. The room watermark scales to the conversation area below the invitation. The homepage courtyard now illustrates an actual SDK ciphertext sample with a third cat observing the wire. [Room protocol](https://p2party.com/protocol/#joining-a-room)
+Refresh an active room in the same tab within 15 minutes of local activity to reconnect. Leaving ends this access immediately. The room watermark scales to the conversation area below the invitation. The homepage courtyard illustrates an actual SDK ciphertext sample with a third cat observing the wire. The hero links to peer-to-peer transfer recovery, hybrid key exchange and the two-store blind rendezvous prototype. [Room protocol](https://p2party.com/protocol/#joining-a-room) · [Blind rendezvous](https://p2party.com/protocol/#blind-rendezvous)
 
 On phones, the room menu now sits beside the p2party logo and Account. The next row holds the room name, status, connection choice and Leave. Open the room menu for people, invitations or the site’s other pages.
 

@@ -6,6 +6,8 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## 30 November 2026
 
+The homepage links directly to the hybrid post-quantum handshake, peer-to-peer file recovery and the two-store blind rendezvous experiment. The protocol guide explains how browsers find each other in the prototype and what public signaling sees today. [Room protocols](/protocol/#how-browsers-agree-on-keys) · [Blind rendezvous](/protocol/#blind-rendezvous)
+
 **Refresh an open room.** You can refresh the same tab within 15 minutes of your last activity and reconnect automatically. Leaving, opening a fresh tab or returning after the grace period requires the four PIN words. [How room access works](/protocol/#joining-a-room)
 
 The homepage courtyard follows a real SDK message from plaintext to ciphertext and back. The cat on the roof sees the encrypted bytes. In the chat itself, the cat now fits inside the available message area as invitations, notices or the keyboard change its height. [See the courtyard](/)

@@ -239,17 +239,30 @@ try {
       // No click: creating production signaling state is outside this fixture.
     }
     if (pathname === "/") {
-      // What p2party is, and the button that starts a room, are on the first
-      // screen of a phone and of a laptop.
+      // Check that visitors can open a room and see what its protocols do
+      // on the first screen, with the discovery experiment identified as such.
       for (const [width, height] of [
+        [320, 700],
         [390, 844],
         [1280, 800],
       ]) {
         await page.setViewportSize({ width, height });
         await page.evaluate(() => window.scrollTo(0, 0));
         for (const target of [
-          page.getByText("p2party is free, private chat", { exact: false }),
+          page.getByRole("link", {
+            name: "send files peer to peer",
+            exact: true,
+          }),
+          page.getByRole("link", {
+            name: "Hybrid post-quantum handshake",
+            exact: true,
+          }),
+          page.getByRole("link", {
+            name: "Blind rendezvous prototype",
+            exact: true,
+          }),
           page.getByRole("button", { name: "Create a room", exact: true }),
+          page.getByRole("button", { name: "Join a room", exact: true }),
         ]) {
           const box = await target.first().boundingBox();
           assert(

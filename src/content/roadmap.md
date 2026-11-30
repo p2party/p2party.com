@@ -12,6 +12,8 @@ The web client uses SDK **{{sdk.version}}**, signaling server **{{signaling.serv
 
 ## Tested locally
 
+**Bringing blind rendezvous into rooms.** The next milestone is to open a named room and join it from a second device using its four-word PIN through the two stores. Check that a wrong PIN is rejected, a refresh and a store outage recover, and the browser never sends the room locator to signaling on that path. Measure time to the first verified message and bytes per idle hour on separate networks. [Current transport, admission and measured costs](/protocol/#blind-rendezvous)
+
 **Payment throughput.** Four local validators reached 185.23 wallet-verified payments/s with 256 independent signatures and 1.007 s p95 receipt time. Next we need sustained arrivals on a growing ledger across independent networks. The largest waits in this run were for fresh executed state and peer synchronization. Partitioned execution must reproduce the serial state root. [Component timings, experiments and research](https://github.com/p2party/p2party-server/blob/30fca89e1d4c958252a7099fdedc5aee76908592/tools/ordering/component-timings.md)
 
 The ordering validator now indexes certificate height as the journal grows. At 4,096 checkpoints the latest-certificate lookup took 0.017 ms, down from 14.083 ms. [Experiment and raw observations](https://github.com/p2party/p2party-server/blob/11b4a55a4ad208cfe2f1338d89f7c44fe5807034/tools/ordering/component-timings.md#looking-up-the-latest-execution-certificate)
