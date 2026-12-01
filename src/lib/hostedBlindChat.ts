@@ -20,6 +20,7 @@ class HostedServiceError extends Error {
     readonly status: number,
     message: string,
     readonly retryAfter: number,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -67,6 +68,7 @@ async function call(
         ? result.error
         : "The operator is unavailable.",
       Number(response.headers.get("retry-after")) || 0,
+      typeof result.code === "string" ? result.code : undefined,
     );
   return result;
 }
@@ -101,6 +103,24 @@ export async function waitingSeats(key: string, signal: AbortSignal) {
     if (!waitSeconds) await waitForService(1800, signal);
   }
 }
+export function dailyAllowanceReset(error: unknown) {
+  if (
+    !(error instanceof HostedServiceError) ||
+    error.status !== 429 ||
+    (error.code !== "daily_allowance" &&
+      error.message !==
+        "Today's introduction allowance has been used. Try again after midnight UTC.")
+  )
+    return;
+  if (
+    Number.isSafeInteger(error.retryAfter) &&
+    error.retryAfter > 0 &&
+    error.retryAfter <= 86400
+  )
+    return Date.now() + error.retryAfter * 1000;
+  // Older gateways advertise midnight UTC in the response without Retry-After.
+  return new Date(Date.now()).setUTCHours(24, 0, 0, 0);
+}
 /** Queue only sponsored joins that are waiting for an active seat to expire. */
 export async function reserveSponsored(
   key: string,
@@ -115,6 +135,7 @@ export async function reserveSponsored(
       if (
         !(error instanceof HostedServiceError) ||
         error.status !== 429 ||
+        dailyAllowanceReset(error) !== undefined ||
         (error.retryAfter <= 0 &&
           error.message !==
             "All introductions are in use. Try again when a place opens.")

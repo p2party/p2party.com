@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import {
   groupEntryLink,
   protectGroupEntry,
@@ -11,8 +11,81 @@ import {
   readGroupEntry,
 } from "../src/lib/groupIntroduction";
 import { checkoutKey } from "../src/lib/hostedBlindChat";
+import { groupOpenings } from "../src/lib/groupOpenings";
 import { encodePrivateFields } from "../src/lib/privateInviteFields";
 import { BLIND_GROUP_INVITE_PREFIX } from "../src/lib/privateGroupInviteRoute";
+
+test("a guest waits across the UTC reset and claims the new window without another visit", async () => {
+  const now = Date.now.bind(Date);
+  const start = now();
+  const midnight = Date.UTC(2026, 11, 2);
+  const time = spyOn(Date, "now").mockImplementation(
+    () => midnight - 500 + now() - start,
+  );
+  const guest = checkoutKey();
+  const keys: string[] = [];
+  const request = spyOn(globalThis, "fetch").mockImplementation(
+    async (_url, init) => {
+      keys.push(new Headers(init?.headers).get("authorization")!);
+      if (keys.length === 1)
+        return Response.json(
+          { code: "daily_allowance" },
+          { status: 429, headers: { "retry-after": "1" } },
+        );
+      return Response.json({
+        price: 0,
+        participants: { host: checkoutKey(), guest },
+      });
+    },
+  );
+  try {
+    const openings = await groupOpenings({
+      key: checkoutKey(),
+      secret: checkoutKey(),
+    });
+    const waits: (number | undefined)[] = [];
+    const { opening } = await openings.claim(
+      AbortSignal.timeout(3000),
+      (until) => waits.push(until),
+    );
+    expect(waits).toHaveLength(1);
+    expect(waits[0]).toBeGreaterThanOrEqual(midnight);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).not.toBe(keys[1]);
+    expect(opening.guestSeat).toBe(guest);
+  } finally {
+    request.mockRestore();
+    time.mockRestore();
+  }
+});
+
+test("closing the tab cancels an overnight wait without reserving any more seats", async () => {
+  const controller = new AbortController();
+  const request = spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json(
+      {
+        error:
+          "Today's introduction allowance has been used. Try again after midnight UTC.",
+      },
+      { status: 429 },
+    ),
+  );
+  try {
+    const openings = await groupOpenings({
+      key: checkoutKey(),
+      secret: checkoutKey(),
+    });
+    await expect(
+      openings.claim(controller.signal, (until) => {
+        expect(new Date(until!).getUTCHours()).toBe(0);
+        controller.abort(new Error("Guest closed the tab"));
+      }),
+    ).rejects.toThrow("Guest closed the tab");
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    request.mockRestore();
+  }
+});
 
 test("a sponsored, reserved or custom introduction pins the same group and coordinator", () => {
   const group = newGroupEntry("a".repeat(32), "c".repeat(64), false);

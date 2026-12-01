@@ -408,8 +408,12 @@ export async function enterGroup(options: Meet) {
   const { groupOpenings } = await import("./groupOpenings");
   const openings = await groupOpenings(options.entry);
   options.onStep?.("Finding the group’s current host…");
-  const { opening, claim } = await openings.claim(options.signal, () =>
-    options.onStep?.("Waiting for a free introduction…"),
+  const { opening, claim } = await openings.claim(options.signal, (reset) =>
+    options.onStep?.(
+      reset === undefined
+        ? "Waiting for a free introduction…"
+        : `All of today’s free introductions have been claimed. Keep this tab open. It will try again at ${new Date(reset).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}.`,
+    ),
   );
   options.onStep?.("Waiting for an online group host…");
   try {

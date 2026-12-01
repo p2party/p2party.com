@@ -1,11 +1,13 @@
 import { blindSecretBytes } from "./blindChatInvite";
 import {
   checkoutKey,
+  dailyAllowanceReset,
   encodePass,
   groupOpeningStatus,
   openingOccupied,
   pilot,
   reserveSponsored,
+  waitForService,
 } from "./hostedBlindChat";
 import type { GroupEntry } from "./groupIntroduction";
 
@@ -73,7 +75,7 @@ export async function groupOpenings(entry: Pick<GroupEntry, "key" | "secret">) {
   };
   const cursors = new Map<number, number>();
   return {
-    async claim(signal: AbortSignal, waiting?: () => void) {
+    async claim(signal: AbortSignal, waiting?: (until?: number) => void) {
       const claim = checkoutKey();
       let window = Math.floor(Date.now() / windowMs),
         position = 0;
@@ -102,6 +104,13 @@ export async function groupOpenings(entry: Pick<GroupEntry, "key" | "secret">) {
         } catch (e) {
           signal.throwIfAborted();
           if (boundary.aborted) continue;
+          const reset = dailyAllowanceReset(e);
+          if (reset !== undefined) {
+            waiting?.(reset);
+            await waitForService(Math.max(1, reset - Date.now()), signal);
+            position = 0;
+            continue;
+          }
           if (!openingOccupied(e)) throw e;
           if (position >= 3)
             position = await nextAvailable(window, position, signal);

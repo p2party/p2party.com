@@ -120,14 +120,14 @@ try {
     await guest.goto(origin + "/" + url.hash);
     return guest;
   };
-  const waitRoster = async (count) => {
+  const waitRoster = async (count, timeout = 85000) => {
     for (const p of pages)
       await p.waitForFunction(
         (n) =>
           document.querySelectorAll('ul[aria-label="Group members"] li')
             .length === n,
         count,
-        { timeout: 85000 },
+        { timeout },
       );
   };
   const enterLink = async (count, url) => {
@@ -143,8 +143,24 @@ try {
   const simultaneous =
     process.env.GROUP_SIMULTANEOUS === "1" && startingMembers === 3;
   if (simultaneous) {
-    [guest] = await Promise.all([openLink(original), openLink(original)]);
-    await waitRoster(3);
+    const arrivals = await Promise.all([
+      openLink(original),
+      openLink(original),
+    ]);
+    [guest] = arrivals;
+    if (process.env.GROUP_WAIT_FOR_RESET === "1") {
+      for (const page of arrivals)
+        await page
+          .getByRole("status")
+          .filter({ hasText: "today’s free introductions have been claimed" })
+          .waitFor();
+      console.log(
+        JSON.stringify({ guestsWaitingForDailyReset: arrivals.length }),
+      );
+      const now = new Date();
+      const reset = new Date(now).setUTCHours(24, 0, 0, 0);
+      await waitRoster(3, reset - now.getTime() + 85000);
+    } else await waitRoster(3);
   } else {
     guest = await join(2);
     if (startingMembers === 3) await join(3);
