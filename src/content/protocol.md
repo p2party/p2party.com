@@ -50,6 +50,14 @@ A fixed cell size hides the length of an individual chunk. An observer can still
 
 The signaling service introduces peers and records room memberships. Device purges report which leaves the service acknowledged. The public server expires an offline identity and its memberships after 90 days without authentication. A recovery phrase restores an identity on another browser. The original device keeps its saved messages and files. [Room recovery and purge](/blog/room-history-and-purge/) · [Privacy policy](/privacy-policy/)
 
+## Private groups
+
+One host invites two guests through a private channel. All three are members and can send authenticated text. The host can start from **Create a room → Other ways to connect → Host a private group**, or from **Connection** inside an existing named room. Neither guest needs to register with the signaling server. A standalone host can also participate without a signaling connection.
+
+The host first connects separately to each guest. If both guests allow a direct link, their browsers use the host to exchange encrypted connection details. Once verified, that link lets the guests continue after the host leaves. If the guests stay connected through the host, the host must remain online. The host receives its own copy of every group message while it is a member. Every direct neighbour may see the other’s IP address.
+
+To join without a website request, open a saved copy of the group client on each device and paste the invitations there. Optional STUN lets a browser learn its public address and port. TURN-only networks need another mode. [Download the standalone client](/downloads/private-group.html) · [How to join and what each service sees](/blog/can-browsers-help-peers-reconnect/#three-people-can-also-share-the-conversation) · [M. Petit-Huguenin et al., _STUN_, RFC 8489 (2020)](https://www.rfc-editor.org/rfc/rfc8489.html)
+
 ## Blind rendezvous
 
 **Joining.** From **Create a room → Other ways to connect**, choose **Try blind chat** and send a free invitation privately to one person. Both people choose **Connect to peer** within three minutes of booking. The second person's click starts a one-minute introduction. Once connected, both can keep chatting as long as their tabs and direct link stay open. If the link drops after the minute ends, they need a new invitation. The optional Hazel checkout pays for the same introduction for both people. For three-person text chat without the stores, choose **Host a private group**. [Open blind chat](/blind-chat/) · [Private groups](/protocol/#private-groups)
@@ -71,14 +79,6 @@ In a local test with the release settings, four pairs exchanged messages in both
 **Volunteer introductions.** A volunteer can now introduce two people through their own browser with a time and byte limit. Open **Account → Volunteer introductions** from the page or room you are using. The newcomers read a private offer on the ordinary homepage or in the offline reader, return a reply to the volunteer and exchange fresh contact codes directly. The resulting chat uses no signaling-room registration. The volunteer sees adjacent addresses and timing. An ordinary named room still uses its existing membership service. [Try the settings](/#volunteer-preferences) · [What the three browsers exchange](/blog/can-browsers-help-peers-reconnect/)
 
 **How to grow.** The SDK planner can select a bounded number of neighbours per client or a full mesh for a small group. In a full mesh, ten people need 45 pair connections. Additional pairs of stores can serve different cohorts, groups of browsers that share a public batch. An invitation must direct its participants to the same cohort without registering the room name with a server. [SDK design, §4.10](https://github.com/p2party/p2party-js/blob/master/spec/spec-architecture-l2-blind-rendezvous.md#410-local-connection-planner-and-sparse-default) · [Roadmap](/roadmap/)
-
-### Private groups
-
-One host invites two guests through a private channel. All three are members and can send authenticated text. The host can start from **Create a room → Other ways to connect → Host a private group**, or from **Connection** inside an existing named room. Neither guest needs to register with the signaling server. A standalone host can also participate without a signaling connection.
-
-The host first connects separately to each guest. If both guests allow a direct link, their browsers use the host to exchange encrypted connection details. Once verified, that link lets the guests continue after the host leaves. If the guests stay connected through the host, the host must remain online. The host receives its own copy of every group message while it is a member. Every direct neighbour may see the other’s IP address.
-
-To join without a website request, open a saved copy of the group client on each device and paste the invitations there. Optional STUN lets a browser learn its public address and port. TURN-only networks need another mode. [Download the standalone client](/downloads/private-group.html) · [How to join and what each service sees](/blog/can-browsers-help-peers-reconnect/#three-people-can-also-share-the-conversation) · [M. Petit-Huguenin et al., _STUN_, RFC 8489 (2020)](https://www.rfc-editor.org/rfc/rfc8489.html)
 
 ### What changed on the public stores
 

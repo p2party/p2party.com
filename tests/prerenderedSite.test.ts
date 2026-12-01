@@ -1437,10 +1437,15 @@ describe("/changelog/ lists releases with a live status line on top", () => {
   });
 });
 
-test("published upgrade links land on the matching guide headings", () => {
+test("published guide links land on the matching headings", () => {
   for (const [route, id] of [
     ["/wallet/help", "upgrading-an-existing-unit"],
     ["/protocol", "testnet-1-upgrade-at-height-4"],
+    ["/protocol", "private-groups"],
+    [
+      "/blog/can-browsers-help-peers-reconnect",
+      "three-people-can-also-share-the-conversation",
+    ],
     ["/developers", "sign-an-upgraded-testnet-1-payment"],
   ] as const)
     expect(site.read(routeFile(route))).toContain(`id="${id}"`);
