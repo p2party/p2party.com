@@ -1,0 +1,176 @@
+import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
+import {
+  decodePrivateFields,
+  encodePrivateFields,
+} from "./privateInviteFields";
+import { ROLLING_GROUP_INVITE_PREFIX } from "./privateGroupInviteRoute";
+import { rollingMember, validRollingRoomId } from "./rollingGroupRecords";
+import { isKey } from "./rollingGroupKeys";
+import { fingerprint } from "./volunteerChannels";
+import { VOLUNTEER_MAX_SDP } from "./volunteerLimits";
+import type {
+  DynamicGroupAnswer,
+  DynamicGroupContact,
+  DynamicGroupInvite,
+} from "./dynamicGroupTransport";
+
+const linkPrefix = PUBLIC_ORIGIN + "/#";
+const replyPrefix = "p2party-private-group-reply-v2.";
+const maxCode = 4 * Math.ceil((2 * VOLUNTEER_MAX_SDP + 1024) / 3);
+
+function packContact(member: DynamicGroupContact): (string | null)[] {
+  const card = rollingMember(member);
+  return [
+    card.identity,
+    card.fingerprint,
+    card.name ? encodeURIComponent(card.name) : null,
+  ];
+}
+function unpackContact(value: unknown): DynamicGroupContact {
+  if (!Array.isArray(value) || value.length !== 3)
+    throw Error("Incomplete group contact.");
+  const [identity, fingerprint, encoded] = value;
+  if (encoded !== null && (typeof encoded !== "string" || encoded.length > 384))
+    throw Error("Invalid group member name.");
+  return rollingMember({
+    identity,
+    fingerprint,
+    ...(encoded === null ? {} : { name: decodeURIComponent(encoded) }),
+  });
+}
+function checkSdp(
+  card: DynamicGroupContact,
+  description: DynamicGroupInvite["description"],
+  kind: "offer" | "answer",
+) {
+  if (
+    fingerprint(description, kind) !== card.fingerprint ||
+    !/^[\t\n\r\x20-\x7e]+$/u.test(description.sdp)
+  )
+    throw Error("The group contact and connection certificate do not match.");
+}
+function rawInvite(input: string): string {
+  if (input.length > maxCode + 100) throw Error("This invitation is too long.");
+  const code = input.trim();
+  if (code.startsWith(linkPrefix)) return code.slice(linkPrefix.length);
+  return code.startsWith("#") ? code.slice(1) : code;
+}
+export function isRollingInvite(input: string): boolean {
+  return rawInvite(input).startsWith(ROLLING_GROUP_INVITE_PREFIX);
+}
+function validateInvite(invite: DynamicGroupInvite): DynamicGroupInvite {
+  if (
+    invite.version !== 2 ||
+    !validRollingRoomId(invite.groupId) ||
+    !validRollingRoomId(invite.id) ||
+    !isKey(invite.anchor) ||
+    !isKey(invite.head) ||
+    !Number.isSafeInteger(invite.expiresAt) ||
+    invite.expiresAt <= 0 ||
+    invite.expiresAt > 8_640_000_000_000_000
+  )
+    throw Error("Invalid invitation details.");
+  checkSdp(invite.coordinator, invite.description, "offer");
+  return invite;
+}
+export function rollingInviteLink(value: DynamicGroupInvite): string {
+  const invite = validateInvite(value);
+  return (
+    linkPrefix +
+    encodePrivateFields(ROLLING_GROUP_INVITE_PREFIX, [
+      invite.groupId,
+      invite.id,
+      invite.anchor,
+      invite.head,
+      invite.expiresAt,
+      packContact(invite.coordinator),
+      invite.description.sdp,
+    ])
+  );
+}
+export function readRollingInvite(input: string): DynamicGroupInvite {
+  const fields = decodePrivateFields(
+    rawInvite(input),
+    ROLLING_GROUP_INVITE_PREFIX,
+    maxCode,
+  );
+  const [groupId, id, anchor, head, expiresAt, contact, sdp] = fields;
+  if (
+    fields.length !== 7 ||
+    !validRollingRoomId(groupId) ||
+    !validRollingRoomId(id) ||
+    typeof anchor !== "string" ||
+    typeof head !== "string" ||
+    typeof expiresAt !== "number" ||
+    typeof sdp !== "string"
+  )
+    throw Error("This is not a complete group invitation.");
+  return validateInvite({
+    version: 2,
+    groupId,
+    id,
+    anchor,
+    head,
+    expiresAt,
+    coordinator: unpackContact(contact),
+    description: { type: "offer", sdp },
+  });
+}
+function validateReply(
+  answer: DynamicGroupAnswer,
+  invite: DynamicGroupInvite,
+  now: number,
+) {
+  if (
+    now >= invite.expiresAt ||
+    answer.version !== 2 ||
+    answer.id !== invite.id ||
+    answer.groupId !== invite.groupId ||
+    answer.member.identity === invite.coordinator.identity ||
+    answer.member.fingerprint === invite.coordinator.fingerprint
+  )
+    throw Error("This reply does not match the current invitation.");
+  checkSdp(answer.member, answer.description, "answer");
+}
+export function rollingReplyText(
+  answer: DynamicGroupAnswer,
+  invite: DynamicGroupInvite,
+  now = Date.now(),
+): string {
+  validateReply(answer, invite, now);
+  return encodePrivateFields(replyPrefix, [
+    answer.groupId,
+    answer.id,
+    invite.anchor,
+    invite.head,
+    packContact(answer.member),
+    answer.description.sdp,
+  ]);
+}
+export function readRollingReply(
+  input: string,
+  invite: DynamicGroupInvite,
+  now = Date.now(),
+): DynamicGroupAnswer {
+  if (input.length > maxCode + 100) throw Error("This reply is too long.");
+  const fields = decodePrivateFields(input.trim(), replyPrefix, maxCode);
+  const [groupId, id, anchor, head, contact, sdp] = fields;
+  if (
+    fields.length !== 6 ||
+    groupId !== invite.groupId ||
+    id !== invite.id ||
+    anchor !== invite.anchor ||
+    head !== invite.head ||
+    typeof sdp !== "string"
+  )
+    throw Error("This reply belongs to a different invitation.");
+  const answer: DynamicGroupAnswer = {
+    version: 2,
+    groupId: invite.groupId,
+    id: invite.id,
+    member: unpackContact(contact),
+    description: { type: "answer", sdp },
+  };
+  validateReply(answer, invite, now);
+  return answer;
+}

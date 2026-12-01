@@ -1,4 +1,15 @@
 export const DEFAULT_STUN_URLS = ["stun:stun.p2party.com:3478"];
+
+export function namedRoomIceConfig(
+  configuredUrls: string[],
+  requireRelay: boolean,
+): RTCConfiguration {
+  // Signaling adds the operator's current TURN credentials to this configuration.
+  const urls = requireRelay
+    ? configuredUrls.filter((url) => /^turns?:/i.test(url.trim()))
+    : configuredUrls;
+  return { iceServers: urls.length ? [{ urls }] : [] };
+}
 const key = "p2party.room-connection.v1";
 let tabPreference: boolean | undefined;
 export function relayOnly(): boolean {

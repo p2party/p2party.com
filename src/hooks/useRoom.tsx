@@ -2,7 +2,11 @@ import { useHydrated } from "./useHydrated";
 import { useMemo, useState, useCallback } from "react";
 import { shallowEqual, useSelector } from "react-redux";
 import { useLocalStorage } from "usehooks-ts";
-import { relayOnly, DEFAULT_STUN_URLS } from "../lib/roomConnection";
+import {
+  relayOnly,
+  DEFAULT_STUN_URLS,
+  namedRoomIceConfig,
+} from "../lib/roomConnection";
 
 import p2party from "../protocol/sdk";
 import { localNetwork } from "../protocol/localNetwork";
@@ -173,10 +177,7 @@ export const useRoom = ({
       if (roomInviteProblem)
         throw new Error(inviteProblemMessage(roomInviteProblem));
       const canonicalRoomUrl = p2party.normalizeRoomCapability(roomUrl);
-      const rtcConfig: RTCConfiguration = {
-        iceServers: stunServerUrls.length > 0 ? [{ urls: stunServerUrls }] : [],
-        iceTransportPolicy: "all" as RTCIceTransportPolicy,
-      };
+      const rtcConfig = namedRoomIceConfig(stunServerUrls, requireRelay);
       const policy =
         getTransientRoomPolicy(canonicalRoomUrl) ??
         roomView.policy ??

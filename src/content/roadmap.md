@@ -12,7 +12,7 @@ The web client uses SDK **{{sdk.version}}**, signaling server **{{signaling.serv
 
 **Blind chat.** A private link connects two browsers through the hosted stores. The hosted pilot admits four simultaneous introductions. Connected peers can keep chatting after their introduction ends, even as the next people use those seats. A wallet can pay for the same service on Hazel. Next we will measure direct connections from cellular to home broadband, including failed attempts, and compare actual egress between independently operated stores. [Try blind chat](/blind-chat/) · [Protocol, privacy and measurements](/protocol/#blind-rendezvous)
 
-**Private groups without a central roster.** Three people can share text by exchanging private invitations and contact codes. Guests that establish a direct connection can keep chatting after the host leaves. Next, measure success and failure across residential and cellular networks, test larger groups and bring file transfer and reconnect support into this mode. [How to join and who can observe the group](/protocol/#private-groups)
+**Private groups without a central roster.** Two to eight participants can exchange signed group text through their coordinator or allow direct guest links. A connected quorum can replace the founder. Next, measure successful joins and coordinator changes across cellular and residential networks. Add file delivery and safe re-entry after a lost tab, and test a sparse design before raising the direct-mesh limit. [Privacy choices, membership votes and measurements](/protocol/#private-groups)
 
 ## Tested locally
 

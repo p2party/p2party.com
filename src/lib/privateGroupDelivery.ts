@@ -1,6 +1,7 @@
 // One pending send per member. The receive window covers delayed copies
 // crossing the relayed and direct routes without growing with chat history.
-const width = 64n,
+export const PRIVATE_GROUP_RECEIVE_WIDTH = 64n;
+const width = PRIVATE_GROUP_RECEIVE_WIDTH,
   mask = (1n << width) - 1n;
 export class PrivateGroupReceiveWindow {
   private highest = 0n;

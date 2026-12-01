@@ -133,15 +133,19 @@ export function until<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 // An inbox has one reader and holds at most four full records while the SDK is
 // decrypting or the other endpoint is finishing the handshake.
 export class Inbox {
+  constructor(
+    private maxRecords = 8,
+    private maxBytes = MAX_BUFFERED,
+  ) {}
   private readonly queue: Uint8Array[] = [];
   private wake = deferred<void>();
   push(record: Uint8Array) {
     if (
-      this.queue.length >= 8 ||
+      this.queue.length >= this.maxRecords ||
       this.queue.reduce(
         (sum, item) => sum + item.byteLength,
         record.byteLength,
-      ) > MAX_BUFFERED
+      ) > this.maxBytes
     )
       throw new Error("Peer exceeded the receive buffer.");
     this.queue.push(record);
@@ -256,6 +260,27 @@ export class VolunteerLink {
     )
       throw new Error("The peer connection reached its buffer limit.");
     dc.send(bytes);
+  }
+  async writable(bytes: number, signal: AbortSignal) {
+    const dc = this.channel;
+    if (!dc || dc.readyState !== "open" || bytes > MAX_BUFFERED)
+      throw new Error("The data channel is unavailable.");
+    if (dc.bufferedAmount + bytes <= MAX_BUFFERED) return;
+    dc.bufferedAmountLowThreshold = Math.floor(MAX_BUFFERED / 2);
+    const drained = deferred<void>();
+    const check = () => {
+      if (dc.bufferedAmount + bytes <= MAX_BUFFERED) drained.resolve();
+    };
+    dc.addEventListener("bufferedamountlow", check);
+    try {
+      check();
+      await until(
+        drained.promise,
+        AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+      );
+    } finally {
+      dc.removeEventListener("bufferedamountlow", check);
+    }
   }
   async local(
     type: "offer" | "answer",

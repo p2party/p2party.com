@@ -1,0 +1,261 @@
+import { VOLUNTEER_MAX_TEXT_BYTES } from "./volunteerLimits";
+import {
+  PrivateGroupReceiveWindow,
+  PRIVATE_GROUP_RECEIVE_WIDTH,
+} from "./privateGroupDelivery";
+import { exact, type RollingView } from "./rollingGroupRecords";
+import {
+  assertRollingView,
+  observeRollingView,
+  rollingContext as contextOf,
+  rollingContextFields as contextFields,
+  rollingEpochKeys as contextKeys,
+  checkRollingContext as matchContext,
+  requireRollingMember as member,
+  type RollingEpochContext as Context,
+} from "./rollingGroupMembership";
+import {
+  isKey,
+  isSignature,
+  rollingBytes,
+  rollingHash,
+  verifyRollingSignature,
+  type RollingSigner,
+} from "./rollingGroupKeys";
+
+export type RollingText = Context &
+  Readonly<{
+    from: string;
+    n: string;
+    text: string;
+    id: string;
+    signature: string;
+  }>;
+export type RollingReceipt = Context &
+  Readonly<{
+    from: string;
+    to: string;
+    n: string;
+    id: string;
+    signature: string;
+  }>;
+const encoder = new TextEncoder();
+const maxSequence = (1n << 64n) - 1n;
+const checkedTexts = new WeakMap<RollingText, string>();
+
+function sequence(n: unknown): string {
+  if (
+    typeof n !== "string" ||
+    !n.length ||
+    n.length > 20 ||
+    !/^[1-9][0-9]*$/u.test(n) ||
+    BigInt(n) > maxSequence
+  )
+    throw Error("Invalid group delivery sequence.");
+  return n;
+}
+function messageText(body: unknown): string {
+  if (
+    typeof body !== "string" ||
+    !body.length ||
+    body.length > VOLUNTEER_MAX_TEXT_BYTES ||
+    !body.isWellFormed() ||
+    encoder.encode(body).length > VOLUNTEER_MAX_TEXT_BYTES
+  )
+    throw Error("Invalid group message text.");
+  return body;
+}
+function distinct(author: string, recipient: string) {
+  if (author === recipient)
+    throw Error("A sender cannot acknowledge its own group broadcast.");
+}
+function textId(view: RollingView, from: string, n: string, text: string) {
+  // Every certified member except the origin is a recipient. Sorting room keys
+  // makes the audience explicit even if the transport visits peers in another order.
+  const audience = view.members
+    .map((m) => m.identity)
+    .filter((id) => id !== from)
+    .sort();
+  if (!audience.length)
+    throw Error("This broadcast needs another certified member.");
+  return rollingHash("broadcast-content", [
+    ...contextFields(view),
+    from,
+    n,
+    audience,
+    text,
+  ]);
+}
+function remember(text: RollingText): RollingText {
+  const frozen = Object.freeze(text);
+  checkedTexts.set(frozen, text.head);
+  return frozen;
+}
+
+/** Sign one immutable message for the complete certified room. An encrypted
+ * coordinator hop sees the same text it receives as an intended participant. */
+export async function signRollingText(
+  view: RollingView,
+  signer: RollingSigner,
+  n: string,
+  body: string,
+): Promise<RollingText> {
+  const c = contextOf(view),
+    from = member(view, signer.identity),
+    seq = sequence(n),
+    text = messageText(body);
+  const id = await textId(view, from, seq, text);
+  observeRollingView(signer, view);
+  const signature = await signer.sign(
+    rollingBytes("broadcast-signature", [id]),
+  );
+  return remember({ ...c, from, n: seq, text, id, signature });
+}
+export async function verifyRollingText(
+  view: RollingView,
+  value: unknown,
+  recipientIdentity?: string,
+): Promise<RollingText> {
+  const raw = exact(value, [
+    ...contextKeys,
+    "from",
+    "n",
+    "text",
+    "id",
+    "signature",
+  ]);
+  const c = matchContext(view, raw),
+    from = member(view, raw.from),
+    n = sequence(raw.n),
+    text = messageText(raw.text);
+  if (recipientIdentity !== undefined)
+    distinct(from, member(view, recipientIdentity));
+  const { id, signature } = raw;
+  if (
+    !isKey(id) ||
+    !isSignature(signature) ||
+    id !== (await textId(view, from, n, text))
+  )
+    throw Error("The message does not match the signed room broadcast.");
+  await verifyRollingSignature(
+    from,
+    rollingBytes("broadcast-signature", [id]),
+    signature,
+  );
+  return remember({ ...c, from, n, text, id, signature });
+}
+function requireChecked(view: RollingView, text: RollingText) {
+  assertRollingView(view);
+  if (checkedTexts.get(text) !== view.head)
+    throw Error("Use the verified original message in its certified epoch.");
+}
+function receiptFields(
+  c: Context,
+  from: string,
+  to: string,
+  n: string,
+  id: string,
+) {
+  return [...contextFields(c), from, to, n, id];
+}
+export async function signRollingReceipt(
+  view: RollingView,
+  signer: RollingSigner,
+  text: RollingText,
+): Promise<RollingReceipt> {
+  requireChecked(view, text);
+  const c = contextOf(view),
+    from = member(view, signer.identity),
+    to = text.from;
+  distinct(to, from);
+  observeRollingView(signer, view);
+  const signature = await signer.sign(
+    rollingBytes(
+      "recipient-receipt",
+      receiptFields(c, from, to, text.n, text.id),
+    ),
+  );
+  return Object.freeze({ ...c, from, to, n: text.n, id: text.id, signature });
+}
+/** An intermediary may authenticate a receipt for forwarding. A sender uses
+ * verifyRollingReceipt to match the exact outstanding message and recipient. */
+export async function inspectRollingReceipt(
+  view: RollingView,
+  value: unknown,
+): Promise<RollingReceipt> {
+  const raw = exact(value, [
+    ...contextKeys,
+    "from",
+    "to",
+    "n",
+    "id",
+    "signature",
+  ]);
+  const c = matchContext(view, raw),
+    from = member(view, raw.from),
+    to = member(view, raw.to),
+    n = sequence(raw.n);
+  distinct(to, from);
+  const { id, signature } = raw;
+  if (!isKey(id) || !isSignature(signature))
+    throw Error("Invalid group recipient receipt.");
+  await verifyRollingSignature(
+    from,
+    rollingBytes("recipient-receipt", receiptFields(c, from, to, n, id)),
+    signature,
+  );
+  return Object.freeze({ ...c, from, to, n, id, signature });
+}
+export async function verifyRollingReceipt(
+  view: RollingView,
+  value: unknown,
+  original: RollingText,
+  expectedRecipient: string,
+): Promise<RollingReceipt> {
+  requireChecked(view, original);
+  const r = await inspectRollingReceipt(view, value);
+  if (
+    r.from !== expectedRecipient ||
+    r.to !== original.from ||
+    r.n !== original.n ||
+    r.id !== original.id
+  )
+    throw Error(
+      "The receipt is for a different message or intended recipient.",
+    );
+  return r;
+}
+
+/** One instance per room sender. Retried text can change route and keep its id.
+ * A second, differently signed message using that sequence earns no receipt. */
+export class RollingTextWindow {
+  private readonly received = new PrivateGroupReceiveWindow();
+  private readonly digests = new Map<bigint, string>();
+  private highest = 0n;
+  private author?: string;
+  private anchor?: string;
+  accept(text: RollingText): "new" | "duplicate" | "stale" {
+    if (!checkedTexts.has(text))
+      throw Error("Verify the group message before recording it.");
+    if (
+      this.author !== undefined &&
+      (this.author !== text.from || this.anchor !== text.anchor)
+    )
+      throw Error("Use a separate receive window for each room sender.");
+    this.author = text.from;
+    this.anchor = text.anchor;
+    const n = BigInt(text.n),
+      result = this.received.accept(n);
+    if (result === "duplicate" && this.digests.get(n) !== text.id)
+      throw Error("The sender reused a sequence for different content.");
+    if (result === "new") {
+      if (n > this.highest) {
+        this.highest = n;
+        for (const seq of this.digests.keys())
+          if (n - seq >= PRIVATE_GROUP_RECEIVE_WIDTH) this.digests.delete(seq);
+      }
+      this.digests.set(n, text.id);
+    }
+    return result;
+  }
+}

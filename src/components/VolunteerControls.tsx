@@ -126,9 +126,9 @@ export function NetworkChoice({
         Ask p2party’s STUN service for my public address
       </label>
       <p className='vol-note'>
-        This can help across home networks. STUN sees your address and
-        connection time. With this off, your browser uses only addresses it
-        already has. Some networks require a relay and cannot connect here.
+        This lookup helps other devices reach this browser across networks. The
+        service sees your address and the time. Each person chooses for their
+        own device. Some networks require a relay and cannot connect here.
       </p>
     </details>
   );

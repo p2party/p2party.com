@@ -90,8 +90,8 @@ export function RoomConnectionChoice({
             Host a private group
           </button>
           <p>
-            Invite two guests to a separate conversation. Their browsers do not
-            join this room’s signaling roster.
+            Start a separate text group. Its members find each other through
+            private invitations and keep their own member list.
           </p>
         </div>
       )}

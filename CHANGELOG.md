@@ -2,6 +2,8 @@
 
 ## 1 December 2026 · Volunteer signaling and group discovery
 
+Private groups now admit two to eight people incrementally. Each browser authenticates its direct sessions and verifies signed membership changes. The coordinator can carry a signed group message and return each guest’s own signed receipt when the guests have no direct link. When the coordinator leaves, a reachable majority including the designated successor can authorize the next invitation. The saved client and the website share this implementation. [Protocol](https://p2party.com/protocol/#private-groups) · [Admission, chat and coordinator replacement test](e2e/rolling-private-group.mjs)
+
 Three-person private groups exchange invitations and replies out of band. Guests can exchange signaling through the host, verify a direct connection and continue after the host leaves. The downloadable client embeds the application and its pinned WebAssembly module. [Protocol](https://p2party.com/protocol/#private-groups) · [Browser integration test](e2e/private-group.mjs)
 
 Account and room settings now let a volunteer introduce two people. A private invitation opens inside the ordinary homepage and can be inspected with a saved offline reader. The protocol and roadmap also record a three-member blind discovery trial and a selected-contact message exchange. The whitepaper describes what a future capped fee would buy. [Field note](https://p2party.com/blog/can-browsers-help-peers-reconnect/) · [Group experiment](https://p2party.com/protocol/#blind-rendezvous)

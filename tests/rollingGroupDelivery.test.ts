@@ -1,0 +1,270 @@
+import { describe, expect, test } from "bun:test";
+import { group, member, randomHex, register } from "./support/rollingGroup";
+import {
+  signRollingText,
+  verifyRollingText,
+  signRollingReceipt,
+  inspectRollingReceipt,
+  verifyRollingReceipt,
+  RollingTextWindow,
+} from "../src/lib/rollingGroupDelivery";
+import {
+  applyRollingCertificate,
+  certifyRollingChange,
+  rollingDeparture,
+  rollingHandoff,
+  signRollingLeave,
+  verifyRollingLeave,
+} from "../src/lib/rollingGroupMembership";
+
+describe("signed texts and recipient receipts for a certified roster", () => {
+  test("a forwarded broadcast retains its author and each recipient signs for itself", async () => {
+    const {
+      view,
+      devices: [host, a, b],
+    } = await group(3);
+    const sent = await signRollingText(
+      view,
+      a.signer,
+      "1",
+      "Hello to the room 👋",
+    );
+    const onHost = await verifyRollingText(
+      view,
+      structuredClone(sent),
+      host.card.identity,
+    );
+    const onLeaf = await verifyRollingText(
+      view,
+      structuredClone(onHost),
+      b.card.identity,
+    );
+    expect(onHost).toEqual(sent);
+    expect(onLeaf.from).toBe(a.card.identity);
+    const hostReceipt = await signRollingReceipt(view, host.signer, onHost);
+    const leafReceipt = await signRollingReceipt(view, b.signer, onLeaf);
+    expect(
+      await inspectRollingReceipt(view, structuredClone(leafReceipt)),
+    ).toEqual(leafReceipt);
+    expect(
+      await verifyRollingReceipt(view, hostReceipt, sent, host.card.identity),
+    ).toEqual(hostReceipt);
+    expect(
+      await verifyRollingReceipt(view, leafReceipt, sent, b.card.identity),
+    ).toEqual(leafReceipt);
+    await expect(
+      verifyRollingReceipt(view, hostReceipt, sent, b.card.identity),
+    ).rejects.toThrow("different message or intended recipient");
+    await expect(
+      verifyRollingReceipt(
+        view,
+        { ...hostReceipt, from: b.card.identity },
+        sent,
+        b.card.identity,
+      ),
+    ).rejects.toThrow("signature");
+    await expect(signRollingReceipt(view, a.signer, sent)).rejects.toThrow(
+      "own group broadcast",
+    );
+    const next = await signRollingText(view, a.signer, "2", sent.text);
+    await expect(
+      verifyRollingReceipt(view, leafReceipt, next, b.card.identity),
+    ).rejects.toThrow("different message");
+    await expect(
+      verifyRollingReceipt(
+        view,
+        leafReceipt,
+        structuredClone(sent),
+        b.card.identity,
+      ),
+    ).rejects.toThrow("verified original");
+  });
+
+  test("body, author, audience, sequence, room and epoch are inseparable", async () => {
+    const {
+        view,
+        chain,
+        devices: [h, a, b],
+      } = await group(3),
+      other = await group(2),
+      late = await member("Late");
+    const text = await signRollingText(view, a.signer, "9", "café");
+    const receipt = await signRollingReceipt(
+      view,
+      b.signer,
+      await verifyRollingText(view, text, b.card.identity),
+    );
+    const leave = await signRollingLeave(view, a.signer);
+    for (const tampered of [
+      { ...text, text: "cafe\u0301" },
+      { ...text, from: h.card.identity },
+      { ...text, n: "10" },
+      { ...text, signature: leave.signature },
+      { ...text, roomId: other.view.roomId },
+      { ...text, head: randomHex(32) },
+      { ...text, epoch: text.epoch + 1 },
+      { ...text, audience: [b.card.identity] },
+    ])
+      await expect(
+        verifyRollingText(view, tampered, b.card.identity),
+      ).rejects.toThrow();
+    await expect(verifyRollingText(other.view, text)).rejects.toThrow(
+      "room or epoch",
+    );
+    await expect(inspectRollingReceipt(other.view, receipt)).rejects.toThrow(
+      "room or epoch",
+    );
+    await expect(
+      inspectRollingReceipt(view, { ...receipt, to: h.card.identity }),
+    ).rejects.toThrow("signature");
+    await expect(
+      inspectRollingReceipt(view, { ...receipt, id: randomHex(32) }),
+    ).rejects.toThrow("signature");
+    const updated = await register(chain, view, [h, a, b], late);
+    await expect(
+      verifyRollingText(updated, text, late.card.identity),
+    ).rejects.toThrow("room or epoch");
+    await expect(inspectRollingReceipt(updated, receipt)).rejects.toThrow(
+      "room or epoch",
+    );
+    await expect(
+      signRollingReceipt(updated, late.signer, text),
+    ).rejects.toThrow("verified original");
+    await expect(verifyRollingLeave(updated, leave)).rejects.toThrow(
+      "room or epoch",
+    );
+  });
+
+  test("the same signed message can arrive on both paths, while reusing its sequence for different content earns no receipt", async () => {
+    const {
+        view,
+        devices: [h, a, b],
+      } = await group(3),
+      window = new RollingTextWindow();
+    const msg = async (n: string, t: string) =>
+      verifyRollingText(
+        view,
+        await signRollingText(view, a.signer, n, t),
+        b.card.identity,
+      );
+    const original = await msg("3", "Original"),
+      copy = await verifyRollingText(
+        view,
+        structuredClone(original),
+        b.card.identity,
+      );
+    expect(window.accept(original)).toBe("new");
+    expect(window.accept(copy)).toBe("duplicate");
+    expect(await signRollingReceipt(view, b.signer, original)).toEqual(
+      await signRollingReceipt(view, b.signer, copy),
+    );
+    const conflict = await msg("3", "Different");
+    expect(() => window.accept(conflict)).toThrow("reused a sequence");
+    expect(window.accept(await msg("2", "Out of order"))).toBe("new");
+    expect(window.accept(await msg("67", "Later"))).toBe("new");
+    expect(window.accept(copy)).toBe("stale");
+    expect(() => window.accept(structuredClone(copy))).toThrow("Verify");
+    const another = await signRollingText(
+      view,
+      h.signer,
+      "1",
+      "Different origin",
+    );
+    expect(() => window.accept(another)).toThrow("separate receive window");
+  });
+
+  test("invalid text, sequence, outsiders, and unverified inputs fail before display or acknowledgment", async () => {
+    const {
+        view,
+        devices: [h, a],
+      } = await group(2),
+      outsider = await member("Not in room");
+    const first = await signRollingText(view, h.signer, "1", "Hi");
+    await expect(
+      signRollingText(view, outsider.signer, "1", "Fake"),
+    ).rejects.toThrow("uncertified");
+    await expect(
+      verifyRollingText(view, first, outsider.card.identity),
+    ).rejects.toThrow("uncertified");
+    await expect(
+      signRollingReceipt(view, outsider.signer, first),
+    ).rejects.toThrow("uncertified");
+    await expect(
+      signRollingReceipt(view, a.signer, structuredClone(first)),
+    ).rejects.toThrow("verified original");
+    for (const n of ["", "0", "01", "-1", "1e3", "18446744073709551616"])
+      await expect(signRollingText(view, h.signer, n, "Hi")).rejects.toThrow(
+        "sequence",
+      );
+    for (const text of ["", "\ud800", "🙂".repeat(1025)])
+      await expect(signRollingText(view, h.signer, "1", text)).rejects.toThrow(
+        "message text",
+      );
+    expect(
+      (
+        await signRollingText(
+          view,
+          h.signer,
+          "18446744073709551615",
+          "🙂".repeat(1024),
+        )
+      ).n,
+    ).toBe("18446744073709551615");
+  });
+
+  test("a forwarded self-withdrawal lets surviving members vote, but a coordinator cannot announce another person's departure", async () => {
+    const {
+      view,
+      devices: [h, a, b],
+    } = await group(3);
+    const voluntary = await signRollingLeave(view, a.signer),
+      hostLeave = await signRollingLeave(view, h.signer);
+    expect(await verifyRollingLeave(view, structuredClone(voluntary))).toEqual(
+      voluntary,
+    );
+    const p = rollingDeparture(view, a.card.identity);
+    await expect(
+      b.voter.vote(view, p, {
+        signedLeave: { ...hostLeave, from: a.card.identity },
+      }),
+    ).rejects.toThrow("signature");
+    await expect(
+      b.voter.vote(view, p, { signedLeave: hostLeave }),
+    ).rejects.toThrow("disconnect");
+    const supports = await Promise.all(
+      [h, b].map((m) => m.voter.vote(view, p, { signedLeave: voluntary })),
+    );
+    await expect(certifyRollingChange(view, p, [supports[0]])).rejects.toThrow(
+      "majorities",
+    );
+    const remaining = await applyRollingCertificate(
+      view,
+      await certifyRollingChange(view, p, supports),
+    );
+    expect(remaining.members.map((m) => m.identity)).toEqual([
+      h.card.identity,
+      b.card.identity,
+    ]);
+    await expect(verifyRollingLeave(remaining, hostLeave)).rejects.toThrow(
+      "room or epoch",
+    );
+    const second = await group(3);
+    const change = rollingHandoff(second.view),
+      evidence = await signRollingLeave(second.view, second.host.signer);
+    const votes = await Promise.all(
+      second.devices
+        .slice(1)
+        .map((d) =>
+          d.voter.vote(second.view, change, { signedLeave: evidence }),
+        ),
+    );
+    expect(
+      (
+        await applyRollingCertificate(
+          second.view,
+          await certifyRollingChange(second.view, change, votes),
+        )
+      ).host,
+    ).toBe(change.successor);
+  });
+});

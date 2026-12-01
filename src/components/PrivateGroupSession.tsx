@@ -27,9 +27,9 @@ import {
   PastePrivateCode,
 } from "./VolunteerControls";
 import PrivateGroupConversation, {
-  GROUP_HISTORY_LIMIT,
   type GroupMessage,
 } from "./PrivateGroupConversation";
+import { GROUP_HISTORY_LIMIT } from "./PrivateGroupMessages";
 
 type Session = Awaited<ReturnType<typeof createPrivateGroup>>;
 type Phase =
@@ -60,7 +60,7 @@ export default function PrivateGroupSession({
   const [phase, setPhase] = useState<Phase>("review");
   const [name, setName] = useState("");
   const [stun, setStun] = useState(false);
-  const [directGuests, setDirectGuests] = useState(true);
+  const [directGuests, setDirectGuests] = useState(false);
   const [topology, setTopology] = useState<PrivateGroupTopology>("hosted");
   const [needsDirect, setNeedsDirect] = useState(false);
   const [allowDirectOnce, setAllowDirectOnce] = useState(false);

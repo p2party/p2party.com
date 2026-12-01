@@ -317,16 +317,19 @@ const PrivacyPage = () => {
           3.10 Private groups
         </h3>
         <Para>
-          A host can invite two guests without creating signaling registrations
-          for the group. A host already in a named room keeps their existing
-          registration. The host participates in the conversation and can read
-          each group message. The guests may also allow a direct connection to
-          each other. Each directly connected peer can see the other's network
-          address. Opening an invitation on the website reveals an ordinary
-          visit. After you choose to join, requests for the group software can
-          reveal its use. Opening a previously saved group client lets you
-          participate without visiting the site. A STUN service receives your
-          address and request time only if you enable its lookup.
+          Members keep the signed group roster on their devices. The coordinator
+          can forward group traffic and, as a group member, can read group
+          messages. Each guest connects to the coordinator. Other guest
+          connections need consent from both sides. A direct peer may see your
+          network address. When the coordinator accepts a reply, the invited
+          guest receives the signed roster history, including past members’
+          group keys and display names. The private group creates no signaling
+          registration. A person already in a named room keeps their named
+          registration. Opening an invitation on the website reveals an ordinary
+          visit. Choosing to join loads the group software and can reveal its
+          use. Opening a previously saved group client lets you participate
+          without visiting the site. A STUN service receives your address and
+          request time only if you enable its lookup.
         </Para>
 
         {/* 4 */}

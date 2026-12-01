@@ -30,8 +30,8 @@ export default function SavedGroup() {
       <main className='mx-auto w-full max-w-2xl px-6 py-12'>
         <h1 className='text-4xl font-black tracking-tight'>Private group</h1>
         <p className='my-5'>
-          Invite two people, or paste the invitation someone sent you. All three
-          of you can use a copy of this file without visiting p2party.com.
+          Start a group or paste the invitation someone sent you. Everyone can
+          use a copy of this file without visiting p2party.com.
         </p>
         <div className='flex flex-wrap items-center gap-5'>
           <button
@@ -50,8 +50,9 @@ export default function SavedGroup() {
           </button>
         </div>
         <p className='vol-note mt-5'>
-          Share invitations and replies privately. Your browser can ask a STUN
-          server for its public address if you choose that option.
+          Your p2party.com connection settings belong to that website. Choose
+          who can learn your network address when you start or join here. Share
+          invitations and replies privately.
         </p>
       </main>
       {dialog === "host" && (

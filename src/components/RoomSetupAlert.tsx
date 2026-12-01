@@ -80,7 +80,8 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
         Create a room
       </AlertTitle>
       <AlertDescription>
-        Your browser will generate four PIN words to share with your guests.
+        For chat, files and voice, share the room name and four PIN words. The
+        signaling server helps returning members find each other.
       </AlertDescription>
       <form onSubmit={create}>
         <AlertBody className='space-y-4'>
@@ -98,9 +99,7 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
               autoComplete='off'
               spellCheck={false}
             />
-            <Description>
-              Use the suggested name or enter two words of your own.
-            </Description>
+            <Description>You can edit the suggested name.</Description>
           </Field>
           <RoomConnectionChoice />
           {!acknowledged && <ServerNotice serverUrl={server} />}
@@ -122,13 +121,8 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
           </Button>
         </AlertActions>
       </form>
-      <details className='room-alternatives'>
-        <summary>Other ways to connect</summary>
-        <div>
-          <a href={BLIND_CHAT_PATH}>Try blind chat</a>
-          <p>Meet one person through two rendezvous stores.</p>
-        </div>
-        <div>
+      <div className='room-alternatives'>
+        <div className='room-peer-option'>
           <button
             type='button'
             disabled={creating}
@@ -140,11 +134,21 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
             Host a private group
           </button>
           <p>
-            Invite two people without registering the group with a signaling
-            server.
+            Text only. Your browsers keep the member list and invite new people
+            directly.
           </p>
         </div>
-      </details>
+        <details>
+          <summary>Other ways to connect</summary>
+          <div>
+            <a href={BLIND_CHAT_PATH}>Try blind chat</a>
+            <p>
+              Invite one person with a single link. Two stores introduce your
+              browsers.
+            </p>
+          </div>
+        </details>
+      </div>
     </Alert>
   );
 }

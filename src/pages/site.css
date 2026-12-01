@@ -1750,8 +1750,13 @@
   cursor: pointer;
   font-weight: 650;
 }
-.room-alternatives div {
+.room-alternatives details,
+.room-alternatives details div {
   margin-top: 0.8rem;
+}
+.room-peer-option p {
+  margin-top: 0.2rem;
+  line-height: 1.4;
 }
 .room-alternatives a,
 .room-alternatives button {
