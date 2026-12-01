@@ -234,11 +234,7 @@ export const useRoom = ({
   );
 
   const sendMessage = useCallback(
-    (
-      message: string | File,
-      channel: string,
-      relayRecipients?: readonly string[],
-    ): MessageTransferHandle => {
+    (message: string | File, channel: string): MessageTransferHandle => {
       if (!roomView.id) throw new Error("No room was selected");
 
       return protocolV4.sendMessage(
@@ -247,10 +243,6 @@ export const useRoom = ({
         roomView.id,
         Math.min(99, Math.max(1, percentageFilledChunk)) / 100,
         chunks,
-        undefined,
-        undefined,
-        undefined,
-        relayRecipients ? { relayRecipients } : undefined,
       );
     },
     [chunks, percentageFilledChunk, roomView.id],

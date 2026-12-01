@@ -70,8 +70,8 @@ export function RoomConnectionChoice({
       {reconnect && (
         <div>
           <p>
-            Changing the preference applies to your next connection. Reconnect
-            to use it in this room now.
+            Reconnect if this room has stopped receiving messages after a
+            network change.
           </p>
           <button
             type='button'

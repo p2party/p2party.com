@@ -122,7 +122,9 @@ try {
     ).toBeVisible();
     const connection = heading.locator(".room-connection > summary");
     await connection.click();
-    await expect(heading.getByRole("radio").first()).toBeVisible();
+    await expect(
+      heading.getByRole("group", { name: "Peer connections" }),
+    ).toBeVisible();
     await connection.click();
   }
   await a.getByRole("button", { name: "Open room menu" }).click();
