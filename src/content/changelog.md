@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 1 · Open a link to join a private group
+
+Choose **Host a private group** and send the link. The guest’s browser uses blind rendezvous and returns its signed reply automatically. The same group supports text, files, voice and coordinator handoff. A same-tab refresh can restore the conversation. Hosted links recover automatically when a previously connected member is reachable. Hosts can choose peer-only recovery before inviting anyone. Messages, files and voice use direct peer connections. P2party’s servers handle discovery and handshakes. [Joining and returning](/protocol/#private-groups)
+
 ## December 1 · Files and voice in private groups
 
 In **Host a private group**, drop a file into the conversation, choose the paperclip, or record a voice message with the microphone. A file can reach another guest directly or through the coordinator. Recipients can download it once their browsers verify all its bytes. Keep the group open until the send finishes. [Private groups](/protocol/#private-groups)
@@ -12,7 +16,7 @@ Chromium, Firefox and WebKit shared a file and voice note with the default addre
 
 ## December 1 · One Join button and automatic host handoff in private groups
 
-Choose **Create a room → Host a private group → Start group** and send the invitation. Your guest chooses **Join group** and returns a private reply. The browsers set up delivery paths and backup connections. A prepared group can keep chatting and admit someone new when the coordinator goes away. You can restrict address sharing under **Privacy settings**. [Joining and host handoff](/protocol/#private-groups)
+With the private exchange option, share the offer. Your guest chooses **Join group** and returns a private reply. The browsers set up delivery paths and backup connections. A prepared group can keep chatting and admit someone new when the coordinator goes away. You can restrict address sharing under **Privacy settings**. [Joining and host handoff](/protocol/#private-groups)
 
 In a named room, **Copy invite** now fills in the room name for your guest. They enter the four PIN words or paste the complete invitation. **Enter room** connects them after showing which server will introduce them. [Joining a room](/protocol/#joining-a-room)
 
@@ -92,9 +96,9 @@ The homepage courtyard follows a real SDK message from plaintext to ciphertext a
 
 **More space to chat on phones.** The menu beside the p2party logo opens people, invitations and site navigation. The room name and status share one row with Connection and Leave. [Open Rooms](/rooms/)
 
-Messages now have the full width of the composer. Use Shift+Enter for a new line. Send stays in the bottom-right corner as the draft grows. Attachments, voice and **Relay once** sit on the left.
+Messages now have the full width of the composer. Use Shift+Enter for a new line. Send stays in the bottom-right corner as the draft grows. Attachments, voice and **Relay once** sat on the left in this earlier release.
 
-If the room has no TURN service configured, requesting a relay for one message keeps the draft and the existing connection. You can turn off **Relay once** to send over the usual route.
+That release offered a one-message TURN option. The current web client uses peer connections for room content.
 
 **Opening and sharing a room.** Choose **Create a room** on the homepage to get a suggested name, or choose **Join a room** to enter a friend’s words. **Copy invite** copies everything a guest needs. Open **More sharing options** for the name link, QR code or a check word when reading aloud. On the protocol page, each topic now takes you straight to its chart. [Homepage](/) · [Walk through the protocol](/protocol/#walkthrough)
 

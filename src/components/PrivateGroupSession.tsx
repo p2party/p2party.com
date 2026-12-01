@@ -14,7 +14,7 @@ import {
   type GroupContact,
   type GroupInvite,
 } from "../lib/privateGroupInvite";
-import { relayOnly } from "../lib/roomConnection";
+import { requiresDirectConsent } from "../lib/roomConnection";
 import type {
   createPrivateGroup,
   PrivateGroupGuestSeat,
@@ -143,7 +143,7 @@ export default function PrivateGroupSession({
   };
   const begin = async () => {
     if (starting.current || phase !== "review") return;
-    if (!offline && !allowDirectOnce && relayOnly()) {
+    if (!offline && !allowDirectOnce && requiresDirectConsent()) {
       setNeedsDirect(true);
       setNotice(
         "Your room settings require a relay. To join, allow a direct connection for this group.",
@@ -217,7 +217,7 @@ export default function PrivateGroupSession({
               reason,
             );
           const next = stun
-            ? "A network that requires a relay can use a named room with Relay only."
+            ? "Try another network that permits direct WebRTC connections."
             : "If you’re on different networks, you can start again with the optional STUN lookup enabled on each device.";
           finish(
             generation,

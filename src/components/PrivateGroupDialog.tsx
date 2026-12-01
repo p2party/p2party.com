@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { readGroupInvite, type GroupInvite } from "../lib/privateGroupInvite";
+import { BLIND_GROUP_INVITE_PREFIX } from "../lib/privateGroupInviteRoute";
+import { readGroupEntry, type GroupEntry } from "../lib/groupIntroduction";
+import type { GroupHandoff } from "../lib/groupReload";
 import {
   isRollingInvite,
   isRetiredRollingInvite,
@@ -101,10 +104,14 @@ export function PrivateGroupHostDialog({
   onDismiss,
   namedRoom = false,
   offline = false,
+  configure = offline,
+  handoff,
 }: {
   onDismiss: () => void;
   namedRoom?: boolean;
   offline?: boolean;
+  configure?: boolean;
+  handoff?: GroupHandoff;
 }) {
   return (
     <GroupPanel onDismiss={onDismiss}>
@@ -112,6 +119,8 @@ export function PrivateGroupHostDialog({
         <RollingPrivateGroup
           namedRoom={namedRoom}
           offline={offline}
+          startOnOpen={!configure}
+          handoff={handoff}
           setActive={setActive}
           leaveAction={leaveAction}
         />
@@ -156,8 +165,15 @@ function GuestEntry({
   leaveAction: PrivateGroupLeaveRef;
 }) {
   type Invitation =
-    { v1: GroupInvite } | { rolling: DynamicGroupInvite } | "retired";
+    | { v1: GroupInvite }
+    | { rolling: DynamicGroupInvite }
+    | { blind: GroupEntry }
+    | "retired";
   const read = (input: string): Invitation => {
+    if (input.startsWith("#" + BLIND_GROUP_INVITE_PREFIX)) {
+      if (offline) throw Error("Hosted invitations open on p2party.com.");
+      return { blind: readGroupEntry(input) };
+    }
     if (isRetiredRollingInvite(input)) return "retired";
     return isRollingInvite(input)
       ? { rolling: readRollingInvite(input) }
@@ -172,6 +188,15 @@ function GuestEntry({
     }
   });
   if (offer === "retired") return <RetiredInvitation />;
+  if (offer && "blind" in offer)
+    return (
+      <RollingPrivateGroup
+        entry={offer.blind}
+        startOnOpen={offer.blind.service?.kind !== "custom"}
+        setActive={setActive}
+        leaveAction={leaveAction}
+      />
+    );
   if (offer && "rolling" in offer) {
     return (
       <RollingPrivateGroup

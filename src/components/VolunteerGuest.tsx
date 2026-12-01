@@ -15,7 +15,7 @@ import {
 } from "../lib/volunteerInvite";
 import { VOLUNTEER_MAX_TEXT_BYTES } from "../lib/volunteerLimits";
 import type { createVolunteerEndpoint } from "../lib/volunteerTransport";
-import { relayOnly } from "../lib/roomConnection";
+import { requiresDirectConsent } from "../lib/roomConnection";
 import {
   CopyPrivateCode,
   NetworkChoice,
@@ -85,9 +85,9 @@ export default function VolunteerGuest({
   const prepare = async () => {
     if (step !== "review" || volunteerInviteStatus(offer) !== "available")
       return;
-    if (relayOnly()) {
+    if (requiresDirectConsent()) {
       setNotice(
-        "Your room settings require a relay. Change Connection to Automatic to make a direct connection.",
+        "Your room settings require a relay. Allow direct connections in room settings to make a direct connection.",
       );
       return;
     }
@@ -129,7 +129,7 @@ export default function VolunteerGuest({
                 ? "This introduction has expired. Ask the volunteer for a fresh invitation."
                 : reason.includes("direct connection") ||
                     reason.includes("reach")
-                  ? "The browsers could not reach each other directly. Across different networks, try a fresh invitation with the optional STUN address check. A named room can use a relay."
+                  ? "The browsers could not reach each other directly. Across different networks, try a fresh invitation with the optional STUN address check. Try another network if direct connections are blocked."
                   : "The connection closed. Make sure both people exchanged their contact codes directly and kept their tabs open.",
             );
           }

@@ -40,7 +40,7 @@ const roomSteps = [
   },
   {
     title: "Talk and send files",
-    body: "When both browsers are online, pick a file or send a message. Choose Relay only in Connection if you want to keep your IP address private from peers.",
+    body: "When both browsers are online, pick a file or send a message. Your devices carry the conversation. Servers help you find each other.",
   },
 ];
 
@@ -159,8 +159,8 @@ const HomePage = () => {
               className='home-feature-description'
               id='home-private-group-summary'
             >
-              Chat, send files and record voice messages. The member list stays
-              on your devices.
+              Invite by link to chat, send files and record voice. The member
+              list stays on your devices.
             </span>
             <ArrowUpRightIcon aria-hidden='true' />
           </button>

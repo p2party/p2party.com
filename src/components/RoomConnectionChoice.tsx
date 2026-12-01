@@ -1,52 +1,69 @@
-import { useId, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { openPrivateGroupHost } from "../lib/openPrivateGroup";
 import {
   onRoomConnection,
-  relayOnly,
-  selectRelayOnly,
+  requiresDirectConsent,
+  allowDirectConnections,
+  inviterOnlyPreference,
+  selectInviterOnly,
 } from "../lib/roomConnection";
 
 export function RoomConnectionChoice({
   reconnect,
   privateGroup = false,
 }: { reconnect?: () => Promise<void>; privateGroup?: boolean } = {}) {
-  const name = useId();
   const [working, setWorking] = useState(false),
     [feedback, setFeedback] = useState("");
-  const relay = useSyncExternalStore(onRoomConnection, relayOnly, () => false);
+  const needsConsent = useSyncExternalStore(
+    onRoomConnection,
+    requiresDirectConsent,
+    () => false,
+  );
+  const inviterOnly = useSyncExternalStore(
+    onRoomConnection,
+    inviterOnlyPreference,
+    () => false,
+  );
   return (
     <details className='room-connection'>
       <summary>
         Connection{" "}
-        <strong className={relay ? undefined : "room-default-connection"}>
-          {relay ? "Relay only" : "Automatic"}
+        <strong
+          className={needsConsent ? undefined : "room-default-connection"}
+        >
+          {needsConsent ? "Permission needed" : "Peer to peer"}
         </strong>
       </summary>
       <fieldset>
-        <legend>How this browser connects on its next room connection</legend>
+        <legend>Peer connections</legend>
+        <p>
+          Messages, files and voice travel between browsers. A connected peer
+          can see your network address.
+        </p>
+        {needsConsent && (
+          <div>
+            <p>
+              This browser previously required a server relay. Allow direct
+              connections to join rooms on this device.
+            </p>
+            <button
+              type='button'
+              className='room-advanced'
+              onClick={allowDirectConnections}
+            >
+              Allow direct connections
+            </button>
+          </div>
+        )}
         <label>
           <input
-            type='radio'
-            name={name}
-            checked={!relay}
-            onChange={() => selectRelayOnly(false)}
+            type='checkbox'
+            checked={inviterOnly}
+            onChange={(event) => selectInviterOnly(event.target.checked)}
           />
           <span>
-            <b>Automatic</b> Connect directly when possible. Peers may see your
-            IP address. An encrypted relay helps when a direct connection fails.
-          </span>
-        </label>
-        <label>
-          <input
-            type='radio'
-            name={name}
-            checked={relay}
-            onChange={() => selectRelayOnly(true)}
-          />
-          <span>
-            <b>Relay only</b> Keep your IP address out of the connection details
-            shared with peers. The relay sees your IP and carries encrypted
-            traffic. A relay must be available to connect.
+            In private groups, connect only to my inviter. Other members send
+            through them.
           </span>
         </label>
       </fieldset>
@@ -88,6 +105,13 @@ export function RoomConnectionChoice({
             onClick={() => openPrivateGroupHost(true)}
           >
             Host a private group
+          </button>
+          <button
+            type='button'
+            className='room-advanced'
+            onClick={() => openPrivateGroupHost(true, true)}
+          >
+            Private group settings
           </button>
           <p>
             Invite people privately to chat, send files and record voice

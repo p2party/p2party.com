@@ -248,7 +248,7 @@ export const stories: Story[] = [
       {
         title: "Send encrypted cells",
         detail:
-          "A ratchet advances the message keys. Alice splits and encrypts the message into fixed-size cells. This example takes a direct path. A TURN relay can forward ciphertext when a direct path is unavailable.",
+          "A ratchet advances the message keys. Alice splits and encrypts the message into fixed-size cells. Her browser sends those cells to Bob over their authenticated connection.",
         value: "65,490 bytes per encrypted cell",
         nodes: peers,
         edges: peerEdges,

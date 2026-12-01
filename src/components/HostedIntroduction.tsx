@@ -13,12 +13,14 @@ import profiles from "../../vendor/blind-rendezvous/profiles.json";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 
 export function HostedIntroduction({
+  advancedOnly = false,
   onReady,
   onStatus: setFeedback,
   customPending,
   conditions,
   children,
 }: {
+  advancedOnly?: boolean;
   onStatus: (message: string) => void;
   children: ReactNode;
   conditions: ReactNode;
@@ -26,6 +28,7 @@ export function HostedIntroduction({
   onReady: (host: string, guest: string) => void;
 }) {
   const hydrated = useHydrated();
+  const bookingPrefix = advancedOnly ? "#group-booking=" : "#booking=";
   const [busy, setBusy] = useState(false),
     [max, setMax] = useState(String(pilot.price));
   const [invoice, setInvoice] = useState<PaidRequest>();
@@ -37,9 +40,9 @@ export function HostedIntroduction({
   useEffect(() => {
     const read = () => {
       const h = location.hash;
-      if (!h.startsWith("#booking=")) return;
+      if (!h.startsWith(bookingPrefix)) return;
       history.replaceState(history.state, "", location.pathname);
-      const key = h.slice(9);
+      const key = h.slice(bookingPrefix.length);
       if (passPattern.test(key)) {
         setRecovery(key);
         setFeedback("Open your saved checkout to check its payment.");
@@ -51,7 +54,7 @@ export function HostedIntroduction({
       window.removeEventListener("hashchange", read);
       controller.current?.abort();
     };
-  }, [setFeedback]);
+  }, [setFeedback, bookingPrefix]);
   const ready = async (price: number) => {
     if (controller.current) return;
     const c = new AbortController();
@@ -146,18 +149,22 @@ export function HostedIntroduction({
     <div>
       {!invoice && !recovery && (
         <>
-          <p className='blind-setup-intro'>
-            Send a private link to one person. You can both join for free
-            without a wallet.
-          </p>
-          <button
-            className='ex-button'
-            disabled={!hydrated || busy || customPending}
-            onClick={() => void ready(0)}
-          >
-            {busy ? "Preparing invitation…" : "Create free invite link"}
-          </button>
-          {conditions}
+          {!advancedOnly && (
+            <>
+              <p className='blind-setup-intro'>
+                Send a private link to one person. You can both join for free
+                without a wallet.
+              </p>
+              <button
+                className='ex-button'
+                disabled={!hydrated || busy || customPending}
+                onClick={() => void ready(0)}
+              >
+                {busy ? "Preparing invitation…" : "Create free invite link"}
+              </button>
+              {conditions}
+            </>
+          )}
           <details className='blind-paid' name='blind-setup-option'>
             <summary>Try paying with test P2PARTY</summary>
             <p>
@@ -213,14 +220,14 @@ export function HostedIntroduction({
           )}
           <p>
             <a
-              href={"#booking=" + recovery}
+              href={bookingPrefix + recovery}
               onClick={(e) => {
                 e.preventDefault();
                 void navigator.clipboard
                   .writeText(
                     location.origin +
                       location.pathname +
-                      "#booking=" +
+                      bookingPrefix +
                       recovery,
                   )
                   .then(

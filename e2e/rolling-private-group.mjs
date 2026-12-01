@@ -9,6 +9,7 @@ import {
   assertV5Frames,
   button,
   copy,
+  downloadHash,
   deliver,
   groupBrowser,
   openGroup,
@@ -213,19 +214,7 @@ async function attachments(group) {
   const picture = await readFile(
     new URL("../public/icon-192.png", import.meta.url),
   );
-  const downloadHash = async (person, name) => {
-    const action = button(person.page, "Download " + name);
-    await action.waitFor({ timeout: 90_000 });
-    const [download] = await Promise.all([
-      person.page.waitForEvent("download"),
-      action.click(),
-    ]);
-    assert.equal(download.suggestedFilename(), name);
-    const hash = createHash("sha256");
-    for await (const chunk of await download.createReadStream())
-      hash.update(chunk);
-    return hash.digest("hex");
-  };
+
   const guest = recipients.at(-1).page;
   await guest.evaluate(() => {
     if (typeof window.showSaveFilePicker !== "function") return;
@@ -262,7 +251,7 @@ async function attachments(group) {
     ]);
   const expected = createHash("sha256").update(bytes).digest("hex");
   for (const digest of await Promise.all(
-    group.map((person) => downloadHash(person, filename)),
+    group.map((person) => downloadHash(person.page, filename)),
   ))
     assert.equal(digest, expected);
 
@@ -321,7 +310,7 @@ async function attachments(group) {
   await target.getByText("Drop to send", { exact: true }).waitFor();
   assert.equal(await drag("drop"), false);
   for (const hash of await Promise.all(
-    recipients.map((person) => downloadHash(person, "group-drop.txt")),
+    recipients.map((person) => downloadHash(person.page, "group-drop.txt")),
   ))
     assert.equal(hash, createHash("sha256").update(dropped).digest("hex"));
 
@@ -352,7 +341,7 @@ async function attachments(group) {
   await voice.waitFor({ timeout: 45_000 });
   const voiceName = (await voice.getAttribute("aria-label")).slice(5);
   const hashes = await Promise.all(
-    group.map((person) => downloadHash(person, voiceName)),
+    group.map((person) => downloadHash(person.page, voiceName)),
   );
   assert.equal(new Set(hashes).size, 1);
   for (const { page } of recipients) {

@@ -1,4 +1,8 @@
 import { describe, expect, setSystemTime, test } from "bun:test";
+import {
+  voteCheckpoint,
+  restoreVoteCheckpoint,
+} from "../src/lib/rollingGroupContext";
 import { HistorySuffix, historyPage } from "../src/lib/dynamicGroupHistory";
 import { GROUP_VOTES_PER_PAGE } from "../src/lib/dynamicGroupWire";
 import {
@@ -40,6 +44,31 @@ const vote = (d: Device, view: RollingView, p: RollingProposal) =>
   d.voter.vote(view, p, { hostDisconnected: true });
 
 describe("room-scoped membership certificates", () => {
+  test("a restored voter retains its locked choice at the certified head", async () => {
+    const { view, devices } = await group(3);
+    const voter = devices[1],
+      proposal = rollingHandoff(view, voter.card.identity);
+    const signed = await vote(voter, view, proposal);
+    const saved = voteCheckpoint(voter.signer, view)!;
+    expect(saved.proposal).toBe(signed.proposal);
+    expect(() =>
+      restoreVoteCheckpoint(voter.signer, view, {
+        ...saved,
+        parent: randomHex(32),
+      }),
+    ).toThrow("saved membership vote");
+    expect(() =>
+      restoreVoteCheckpoint(voter.signer, view, {
+        ...saved,
+        proposal: randomHex(32),
+      }),
+    ).toThrow("Conflicting");
+    restoreVoteCheckpoint(voter.signer, view, structuredClone(saved));
+    expect((await vote(voter, view, proposal)).proposal).toBe(signed.proposal);
+    await expect(
+      vote(voter, view, rollingHandoff(view, devices[2].card.identity)),
+    ).rejects.toThrow();
+  });
   test("native signatures use the room SDK key, with a pinned genesis and immutable verified roster", async () => {
     const { host, chain, view } = await group(1);
     expect(

@@ -137,24 +137,14 @@ const PrivacyPage = () => {
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
-          3.3 TURN Relay
+          3.3 Peer connections
         </h3>
         <Para>
-          When two peers cannot establish a direct connection (e.g., both are
-          behind symmetric NATs), data may be relayed through our TURN
-          (Traversal Using Relays around NAT) server. Relayed traffic is
-          encrypted twice over — by WebRTC&rsquo;s own DTLS transport, and
-          inside that by p2party&rsquo;s per-message keys — so the relay cannot
-          read it. As a deployment commitment rather than a property of the
-          protocol, we configure the relay to keep no traffic logs and to retain
-          no traffic data after the session ends.
-        </Para>
-        <Para>
-          A relay is a transport, not a privacy proxy. While an allocation is
-          open, the relay necessarily handles your IP address, the times you
-          connect, and the volume of bytes passing through. In signaling v5 the
-          relay username contains an expiry time and an opaque tag. The relay
-          can link allocations that use the same tag until it rotates.
+          Your browser sends messages, files and voice over WebRTC to connected
+          peers. Those peers can see your network address. In a private group a
+          participating member can forward group traffic. If your network
+          prevents a direct connection to any eligible peer, delivery waits
+          until one is reachable.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -174,17 +164,16 @@ const PrivacyPage = () => {
           handshake, every message is sealed with ChaCha20-Poly1305 under its
           own key from a per-peer Double Ratchet, and split into fixed-size
           65,490-byte cells that are padded to full whatever the payload was.
-          Our servers do not store the content of your communications, and a
-          relay or a network observer cannot read it. Each browser gets the
-          other&rsquo;s identity key through the signaling service, so a
-          dishonest operator of that service could give two people keys of its
-          own and read what they send. Comparing safety numbers in the
-          app&rsquo;s Verify identity dialog shows whether this happened in the
-          session in which you compare. It cannot undo what was read before, and
-          the app does not warn you about an unfamiliar key by default. To
-          restrict later connections to saved keys, enable &ldquo;Connect only
-          with known peers&rdquo; in that room after saving the verified
-          contact.
+          Your peers store the conversation on their devices. A network observer
+          cannot read its content. Each browser gets the other&rsquo;s identity
+          key through the signaling service, so a dishonest operator of that
+          service could give two people keys of its own and read what they send.
+          Comparing safety numbers in the app&rsquo;s Verify identity dialog
+          shows whether this happened in the session in which you compare. It
+          cannot undo what was read before, and the app does not warn you about
+          an unfamiliar key by default. To restrict later connections to saved
+          keys, enable &ldquo;Connect only with known peers&rdquo; in that room
+          after saving the verified contact.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -326,12 +315,17 @@ const PrivacyPage = () => {
           admitted, a guest receives the signed roster history, including past
           members’ group keys and display names. The private group creates no
           signaling registration. A host in a named room keeps their named
-          registration. Opening an invitation on the website reveals an ordinary
-          visit. Choosing to join loads the group software and can reveal its
-          use. The website can ask the STUN service for a reachable address when
-          needed. This reveals the requesting address and time. You can turn off
-          the lookup before joining. The saved client starts with lookup off and
-          can run without visiting the website.
+          registration. Opening a hosted link starts a blind introduction. The
+          booking gateway can associate the two check-ins. The stores see IP
+          addresses and timing. A private exchange uses the offer and reply
+          supplied by participants. The saved client starts with internet lookup
+          off. A same-tab refresh can restore membership and local messages for
+          15 minutes after activity. Hosted private links enable automatic
+          recovery. Two previously connected members can use the stores again to
+          restore a lost connection. You can turn it off in private group
+          settings. Messages and resumable file parts are kept in browser
+          storage. Leaving clears the local copy. Expired records are removed
+          when group storage next opens.
         </Para>
 
         {/* 4 */}
@@ -339,9 +333,9 @@ const PrivacyPage = () => {
           4. Legal Basis for Processing (Art. 6 GDPR)
         </SectionHeading>
         <Para>
-          Where we process personal data (IP addresses during STUN/TURN
-          sessions, and the identity public keys and room membership held by the
-          signaling server), the legal basis is:
+          Where we process personal data (IP addresses during STUN lookups, and
+          the identity public keys and room membership held by the signaling
+          server), the legal basis is:
         </Para>
         <Ul>
           <li>
@@ -381,7 +375,7 @@ const PrivacyPage = () => {
         {/* 6 */}
         <SectionHeading>6. International Data Transfers</SectionHeading>
         <Para>
-          Hetzner Online GmbH hosts the signaling, STUN and TURN services in the
+          Hetzner Online GmbH hosts the signaling and STUN services in the
           European Union. The website uses Cloudflare for delivery and Amazon S3
           for static files. Cloudflare processes website requests, including
           connection addresses, at its edge. The location of the signaling
@@ -419,13 +413,9 @@ const PrivacyPage = () => {
             <strong>STUN data:</strong> not stored at all (stateless protocol).
           </li>
           <li>
-            <strong>TURN relay data:</strong> processed in real-time only;
-            destroyed when the relay allocation expires.
-          </li>
-          <li>
-            <strong>Communication content:</strong> the signaling server never
-            receives messages or files. A TURN relay can carry their encrypted
-            bytes when direct connectivity fails; it cannot decrypt them.
+            <strong>Communication content.</strong> Messages and files travel
+            over encrypted peer connections. The hosted stores carry
+            introduction records.
           </li>
           <li>
             <strong>Browser-local data:</strong> identities, saved rooms,
@@ -503,19 +493,18 @@ const PrivacyPage = () => {
             is inside it.
           </li>
           <li>
-            A deployment commitment, not a protocol property: we configure our
-            signaling and TURN servers to accept only TLS-protected connections.
+            Browsers reach the signaling service and blind stores using TLS.
             STUN itself is a stateless UDP protocol and is not encrypted; it
             reflects your public address back to you and carries nothing else.
           </li>
           <li>
-            A TURN relay forwards encrypted data. A dishonest signaling operator
-            could substitute identity keys as described in section 3.4. The
-            signaling database holds the records described in section 3.1.
+            A dishonest signaling operator could substitute identity keys as
+            described in section 3.4. The signaling database holds the records
+            described in section 3.1.
           </li>
           <li>
-            The signaling and relay hosts run on Hetzner in the EU. Static web
-            content is delivered through Cloudflare.
+            The signaling and address discovery hosts run on Hetzner in the EU.
+            Static web content is delivered through Cloudflare.
           </li>
         </Ul>
         <Para>
@@ -557,11 +546,9 @@ const PrivacyPage = () => {
           </li>
           <li>
             All user-generated content (messages, files) is end-to-end encrypted
-            with ChaCha20-Poly1305 and travels directly between browsers. Our
-            signaling server never carries it; a TURN relay carries it only when
-            a direct connection is unavailable. The relay sees encrypted data.
-            Section 3.4 explains how a signaling operator could impersonate a
-            peer.
+            with ChaCha20-Poly1305 and travels directly between browsers. The
+            servers help participants exchange connection details. Section 3.4
+            explains how a signaling operator could impersonate a peer.
           </li>
           <li>
             Peer identities are pseudonymous. They are cryptographic public
@@ -576,8 +563,8 @@ const PrivacyPage = () => {
             (last octet masked) and retained for no more than 30 days.
           </li>
           <li>
-            Signaling and relay infrastructure is hosted in the European Union.
-            Website delivery is described in section 6.
+            Signaling and address discovery infrastructure is hosted in the
+            European Union. Website delivery is described in section 6.
           </li>
         </Ul>
         <Para>

@@ -13,6 +13,13 @@ export type BlindChatInvite = {
   secret: Uint8Array;
   guestPass?: string;
 };
+export function blindSecretBytes(key: string) {
+  if (!passPattern.test(key)) throw Error("Incomplete introduction secret.");
+  return Uint8Array.from(
+    atob(key.replaceAll("-", "+").replaceAll("_", "/") + "="),
+    (value) => value.charCodeAt(0),
+  );
+}
 export function blindChatMBPerMinute(
   invite: Pick<BlindChatInvite, "origins" | "windowMs">,
 ): number {
@@ -89,10 +96,7 @@ export function readBlindInvite(hash: string): BlindChatInvite {
   const key = values.get("k") ?? "";
   if (values.size !== (hosted ? 2 : 4) || !/^[A-Za-z0-9_-]{43}$/u.test(key))
     throw Error("Incomplete blind chat invitation.");
-  const bytes = Uint8Array.from(
-    atob(key.replaceAll("-", "+").replaceAll("_", "/") + "="),
-    (value) => value.charCodeAt(0),
-  );
+  const bytes = blindSecretBytes(key);
   if (hosted) {
     const guestPass = values.get("p") ?? "";
     if (!passPattern.test(guestPass)) throw Error("Invalid invitation pass.");

@@ -29,8 +29,6 @@ for (const url of [new URL(app), new URL(signaling)])
     "Only a local stack is allowed",
   );
 
-// Set to "available" with a local TURN service or "unavailable" without one.
-const relayCheck = process.env.RELAY_CHECK;
 const report = { app, signaling, inviteOrigin, checks: [], passed: false };
 const log = (...args) =>
   console.log(new Date().toISOString().slice(11, 19), ...args);
@@ -62,44 +60,16 @@ const profile = async (browser, tag, viewport) => {
       localStorage.setItem("stunServerUrls", JSON.stringify([]));
     }
   }, signaling);
-  if (relayCheck)
-    await context.addInitScript(() => {
-      window.messageRoutes = [];
-      window.observedPeers = new Set();
-      // Observe native sends on per-message channels. Store only candidate types.
-      const createChannel = RTCPeerConnection.prototype.createDataChannel;
-      RTCPeerConnection.prototype.createDataChannel = function (...args) {
-        const channel = createChannel.apply(this, args);
-        if (channel.label.length < 64) return channel;
-        const pc = this;
-        window.observedPeers.add(pc);
-        const send = channel.send.bind(channel);
-        channel.send = (data) => {
-          const policy = pc.getConfiguration().iceTransportPolicy;
-          const pair =
-            pc.sctp?.transport?.iceTransport?.getSelectedCandidatePair?.();
-          if (pair?.local?.type)
-            window.messageRoutes.push({ policy, type: pair.local.type });
-          else
-            void pc.getStats().then((stats) => {
-              for (const row of stats.values()) {
-                if (row.type !== "transport" || !row.selectedCandidatePairId)
-                  continue;
-                const local = stats.get(
-                  stats.get(row.selectedCandidatePairId)?.localCandidateId,
-                );
-                if (local)
-                  window.messageRoutes.push({
-                    policy,
-                    type: local.candidateType,
-                  });
-              }
-            });
-          return send(data);
-        };
-        return channel;
-      };
-    });
+  await context.addInitScript(() => {
+    window.observedPeers = [];
+    const Native = RTCPeerConnection;
+    window.RTCPeerConnection = class extends Native {
+      constructor(config) {
+        super(config);
+        window.observedPeers.push(this);
+      }
+    };
+  });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(`${tag}: ${error.message}`));
@@ -229,11 +199,6 @@ try {
   await B.page.goto(app + copied.slice(new URL(copied).origin.length), {
     waitUntil: "networkidle",
   });
-  if (process.env.ROOM_START_RELAY_PEER === "1") {
-    const preferred = B.page.getByRole("dialog").locator(".room-connection");
-    await preferred.locator("summary").click();
-    await preferred.getByRole("radio", { name: /Relay only/ }).check();
-  }
   await B.page.getByRole("button", { name: "Connect", exact: true }).click();
   await until(A.page, authenticated, capability, "A authenticates B");
   await until(B.page, authenticated, capability, "B authenticates A");
@@ -273,19 +238,7 @@ try {
       layout,
     );
   }
-  if (process.env.ROOM_START_RELAY_PEER === "1") {
-    const relayed = await B.page.evaluate((capability) => {
-      const sdk = window.p2party;
-      const room = sdk
-        .roomSelector(sdk.store.getState())
-        .find((r) => r.url === capability);
-      return sdk.channelRecipients(room.id, "main", true).length;
-    }, capability);
-    check(
-      "the join dialog establishes the peer's persistent relay-only route",
-      relayed === 1,
-    );
-  }
+
   // 4. Where the invitation is now. The capability is checked in both of the
   //    spellings an address can carry: hex, and the link's base64url.
   for (const p of [A, B]) {
@@ -321,124 +274,31 @@ try {
   await fileShown(A, "from-b.txt");
   check("a text and a file each way", true);
 
-  if (relayCheck) {
-    const route = A.page.getByRole("button", { name: "Relay once" });
-    await route.click();
-    check(
-      "one-time route is selected",
-      (await route.getAttribute("aria-pressed")) === "true",
-    );
-    await A.page.evaluate(() => {
-      window.messageRoutes = [];
-    });
-    await sendText(A, "once through TURN");
-    if (relayCheck === "available") {
-      await until(
-        B.page,
-        bodyHas,
-        "once through TURN",
-        "relayed text arrived",
-        35000,
-      );
-      await until(
-        A.page,
-        () =>
-          document
-            .querySelector(".composer-route button")
-            ?.getAttribute("aria-pressed") === "false" &&
-          !document.querySelector(".composer-route button")?.disabled,
-        null,
-        "route reset after confirmation",
-        35000,
-      );
-      const used = await A.page.evaluate(() => window.messageRoutes);
-      check(
-        "every observed message send used relay-only ICE and a native relay candidate",
-        used.length &&
-          used.every(
-            ({ policy, type }) => policy === "relay" && type === "relay",
-          ),
-      );
-    } else {
-      await until(
-        A.page,
-        bodyHas,
-        "Your message was not sent",
-        "unavailable TURN keeps the draft",
-        45000,
-      );
-      await until(
-        A.page,
-        () => !document.querySelector(".composer-route button")?.disabled,
-        null,
-        "room restored",
-      );
-      check(
-        "no message channel transmitted when TURN was unavailable",
-        !(await A.page.evaluate(() => window.messageRoutes.length)),
-      );
-      if (
-        await A.page.evaluate(() =>
-          document.body.innerText.includes("This room has no TURN relay."),
-        )
-      ) {
-        check(
-          "requesting an unconfigured relay leaves the authenticated connection open",
-          (await A.page.evaluate(authenticated, capability)) === 1 &&
-            (await B.page.evaluate(authenticated, capability)) === 1,
-        );
+  for (const { page, tag } of [A, B]) {
+    const types = await page.evaluate(async () => {
+      const result = [];
+      for (const pc of window.observedPeers.filter(
+        (peer) => peer.connectionState === "connected",
+      )) {
+        const stats = await pc.getStats();
+        for (const stat of stats.values()) {
+          if (stat.type !== "transport" || !stat.selectedCandidatePairId)
+            continue;
+          const pair = stats.get(stat.selectedCandidatePairId);
+          result.push(
+            stats.get(pair.localCandidateId)?.candidateType,
+            stats.get(pair.remoteCandidateId)?.candidateType,
+          );
+        }
       }
-      check(
-        "relay failure keeps the exact draft",
-        (await A.page.locator("textarea").inputValue()) === "once through TURN",
-      );
-      check(
-        "the other browser received nothing",
-        !(await B.page.evaluate(bodyHas, "once through TURN")),
-      );
-      await route.click();
-    }
-    await A.page.evaluate(() => {
-      window.messageRoutes = [];
+      return result;
     });
-    await sendText(A, "ordinary route again");
-    await until(
-      B.page,
-      bodyHas,
-      "ordinary route again",
-      "normal delivery resumes",
-    );
-    const normal = await A.page.evaluate(() => window.messageRoutes);
     check(
-      "next ordinary send follows the room's automatic policy",
-      normal.length && normal.every(({ policy }) => policy === "all"),
+      tag + " sent messages and files on a direct path",
+      types.length > 0 &&
+        types.every((type) => ["host", "srflx", "prflx"].includes(type)),
+      types,
     );
-    if (relayCheck === "available") {
-      await route.click();
-      await A.page.evaluate(() => {
-        window.messageRoutes = [];
-      });
-      await sendFile(A, "relayed-attachment.txt");
-      await fileShown(B, "relayed-attachment.txt");
-      await until(
-        A.page,
-        () =>
-          document
-            .querySelector(".composer-route")
-            ?.textContent.includes("Delivered through TURN.") &&
-          !document.querySelector(".composer-route button")?.disabled,
-        null,
-        "attachment relay receipt",
-      );
-      const fileRoutes = await A.page.evaluate(() => window.messageRoutes);
-      check(
-        "attachment used only a TURN candidate",
-        fileRoutes.length > 0 &&
-          fileRoutes.every(
-            ({ policy, type }) => policy === "relay" && type === "relay",
-          ),
-      );
-    }
   }
 
   // 6. A reloads and carries on.
@@ -612,10 +472,7 @@ try {
     recursive: true,
   });
   writeFileSync(
-    new URL(
-      `../logs/newcomer-room/result${relayCheck ? "-" + relayCheck : ""}.json`,
-      import.meta.url,
-    ),
+    new URL(`../logs/newcomer-room/result.json`, import.meta.url),
     JSON.stringify(report, null, 2),
   );
   await browser.close();

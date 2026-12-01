@@ -139,9 +139,10 @@ const SettingsAlert: FC<SettingsAlertProps> = ({ isOpen, setIsOpen }) => {
           <Divider className='my-3' />
 
           <Headless.Field className='flex flex-col gap-2'>
-            <Label>ICE Servers (STUN/TURN)</Label>
+            <Label>STUN servers</Label>
             <Description>
-              For NAT traversal. Applies on next connection.
+              Used to look up this device’s reachable address for the next
+              connection.
             </Description>
             <div className='space-y-2'>
               {stunServerUrls.map((url, i) => (
@@ -180,11 +181,12 @@ const SettingsAlert: FC<SettingsAlertProps> = ({ isOpen, setIsOpen }) => {
                 <Button
                   outline
                   onClick={() => {
-                    if (newStunUrl.trim().length > 0) {
+                    if (/^stuns?:[^\s]+$/i.test(newStunUrl.trim())) {
                       setStunServerUrls([...stunServerUrls, newStunUrl.trim()]);
                       setNewStunUrl("");
                     }
                   }}
+                  disabled={!/^stuns?:[^\s]+$/i.test(newStunUrl.trim())}
                   title='Add server'
                 >
                   <PlusIcon className='size-4' />

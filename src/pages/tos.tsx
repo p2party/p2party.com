@@ -36,9 +36,10 @@ const TOSPage = () => {
           p2party provides a browser-based, peer-to-peer (P2P) communication
           platform that enables real-time text messaging and file sharing over
           WebRTC data channels. Peers discover each other through a lightweight
-          signaling server; NAT traversal is assisted by STUN and TURN servers.
-          Hetzner Online GmbH hosts the signaling, STUN and TURN services in the
-          European Union. Cloudflare and Amazon S3 deliver the static website.
+          signaling server. STUN helps browsers find a reachable network
+          address. Hetzner Online GmbH hosts the signaling and STUN services in
+          the European Union. Cloudflare and Amazon S3 deliver the static
+          website.
         </Para>
         <Para>
           The Service does not require user registration, accounts, email
@@ -132,9 +133,9 @@ const TOSPage = () => {
           no logs.
         </Para>
         <Para>
-          <strong>TURN Relay:</strong> relays end-to-end encrypted traffic when
-          direct connections are not possible. No traffic payload is decrypted,
-          logged, or stored.
+          <strong>Room traffic.</strong> Text, files and voice use peer
+          connections. A network that blocks those connections can prevent
+          delivery.
         </Para>
 
         {/* 6 */}

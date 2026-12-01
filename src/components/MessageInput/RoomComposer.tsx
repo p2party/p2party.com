@@ -7,10 +7,7 @@ import {
   memo,
 } from "react";
 
-import {
-  ArrowsRightLeftIcon,
-  PaperAirplaneIcon,
-} from "@heroicons/react/24/solid";
+import { PaperAirplaneIcon } from "@heroicons/react/24/solid";
 
 import FileButton, { type AttachmentControlProps } from "./FileButton";
 import MicrophoneButton from "./MicrophoneButton";
@@ -24,10 +21,6 @@ export interface RoomComposerProps {
   onSend: (message: string) => boolean | Promise<boolean>;
   maxLength?: number;
   transferring?: boolean;
-  relayNext?: boolean;
-  onRelayChange?: (selected: boolean) => void;
-  relayStatus?: string;
-  relayReceipt?: string;
 }
 
 /** Why the box is disabled, in a few words. */
@@ -39,10 +32,6 @@ const RoomComposer = ({
   onSend,
   maxLength,
   transferring,
-  relayNext = false,
-  onRelayChange,
-  relayStatus,
-  relayReceipt,
 }: RoomComposerProps) => {
   const hint = useId();
   const [newMessage, setNewMessage] = useState("");
@@ -57,8 +46,8 @@ const RoomComposer = ({
   });
 
   const sending = useRef(false);
-  const canSend = hasRecipients && !relayStatus;
-  const waiting = !hasRecipients && !relayStatus;
+  const canSend = hasRecipients;
+  const waiting = !hasRecipients;
 
   // The room shell already accounts for the keyboard. Once the draft reaches
   // its share of that space, only the text scrolls.
@@ -129,7 +118,7 @@ const RoomComposer = ({
     [handleSend],
   );
 
-  const showTools = !waiting || !!newMessage || !!relayReceipt;
+  const showTools = !waiting || !!newMessage;
   return (
     <div ref={inputBarRef} className='chat-composer' data-waiting={waiting}>
       <div className='composer-frame'>
@@ -158,20 +147,6 @@ const RoomComposer = ({
               />
             </>
           )}
-          {onRelayChange && (!waiting || !!relayReceipt) && (
-            <div className='composer-route'>
-              <button
-                type='button'
-                aria-label='Relay once'
-                title='Use TURN for this message only'
-                aria-pressed={relayNext}
-                disabled={!canSend}
-                onClick={() => onRelayChange(!relayNext)}
-              >
-                <ArrowsRightLeftIcon aria-hidden='true' /> Relay once
-              </button>
-            </div>
-          )}
           <button
             type='button'
             className='composer-send'
@@ -185,11 +160,6 @@ const RoomComposer = ({
           </button>
         </div>
       </div>
-      <p className='composer-feedback' role='status'>
-        {relayStatus ||
-          relayReceipt ||
-          (relayNext ? "This send will use TURN." : "")}
-      </p>
       <p id={hint} className='sr-only'>
         {waiting
           ? COMPOSER_WAITING

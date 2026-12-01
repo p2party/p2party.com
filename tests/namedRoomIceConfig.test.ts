@@ -1,14 +1,34 @@
+import { directIceConfiguration } from "p2party/session";
 import { expect, test } from "bun:test";
 import {
   DEFAULT_STUN_URLS,
-  namedRoomIceConfig,
+  roomIceConfig,
+  roomConfiguration,
 } from "../src/lib/roomConnection";
 
-test("relay-only connections omit standalone STUN lookups and preserve configured TURN services", () => {
-  const turn = ["turn:relay.example:3478", "turns:relay.example:443"];
-  const all = [...DEFAULT_STUN_URLS, ...turn];
-  expect(namedRoomIceConfig(all, false).iceServers).toEqual([{ urls: all }]);
-  expect(namedRoomIceConfig(all, true).iceServers).toEqual([{ urls: turn }]);
-  expect(namedRoomIceConfig(DEFAULT_STUN_URLS, true).iceServers).toEqual([]);
-  expect(namedRoomIceConfig([], false).iceServers).toEqual([]);
+test("rooms ignore saved relay endpoints and retain STUN lookups", () => {
+  expect(
+    directIceConfiguration(
+      roomIceConfig([...DEFAULT_STUN_URLS, "turns:old.example:443"]),
+    ).iceServers,
+  ).toEqual([{ urls: DEFAULT_STUN_URLS }]);
+  expect(
+    directIceConfiguration(roomIceConfig(["turn:old.example:3478"])).iceServers,
+  ).toEqual([]);
+});
+
+test("discovery and recovery are independent choices on the same direct transport", () => {
+  expect(roomConfiguration("named")).toEqual({
+    discovery: "named",
+    directOnly: true,
+  });
+  expect(roomConfiguration("blind").recovery).toBe("blind");
+  expect(roomConfiguration("exchange").recovery).toBe("peers");
+  expect(
+    roomConfiguration("exchange", { recovery: "blind", inviterOnly: true }),
+  ).toMatchObject({
+    directOnly: true,
+    recovery: "blind",
+    inviterOnly: true,
+  });
 });

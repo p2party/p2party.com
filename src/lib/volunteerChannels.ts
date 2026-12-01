@@ -1,3 +1,4 @@
+import { hasRelayCandidate } from "p2party/session";
 import type { P2PartySession } from "p2party/session";
 import { DEFAULT_STUN_URLS } from "./roomConnection";
 import {
@@ -321,6 +322,8 @@ export class VolunteerLink {
     pinned?: string,
   ) {
     const actual = fingerprint(description, type);
+    if (hasRelayCandidate(description.sdp))
+      throw Error("This invitation requires a direct WebRTC connection.");
     if (pinned && actual !== pinned)
       throw new Error("The direct certificate differs from your contact card.");
     await until(this.pc.setRemoteDescription(description), signal);

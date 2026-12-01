@@ -12,8 +12,6 @@ import {
   useMemo,
 } from "react";
 
-import p2party from "../protocol/sdk";
-import { relayOnly } from "../lib/roomConnection";
 import { useRoomInvite } from "../hooks/useRoomInvite";
 import { useRoom } from "../hooks/useRoom";
 import HandshakeStatusBanner from "../components/custom/HandshakeStatusBanner";
@@ -163,20 +161,7 @@ const ChatPage = () => {
   const readerScrollIntentUntilRef = useRef(0);
   const layoutCorrectionUntilRef = useRef(0);
   const readingAnchorRef = useRef<MessageReadingAnchor | null>(null);
-  const [relayNext, setRelayNext] = useState(false);
-  const [relayStatus, setRelayStatus] = useState("");
-  const [relayReceipt, setRelayReceipt] = useState("");
-  const relayOperation = useRef<AbortController | undefined>(undefined);
-  useEffect(
-    () => () => {
-      relayOperation.current?.abort();
-    },
-    [],
-  );
   const leaveRoom = useCallback(() => {
-    relayOperation.current?.abort();
-    relayOperation.current = undefined;
-    setRelayStatus("");
     void leave().catch((error: unknown) => {
       console.error("Could not leave the room cleanly", error);
     });
@@ -382,12 +367,11 @@ const ChatPage = () => {
     (
       payload: string | File,
       channel: string,
-      recipients?: readonly string[],
     ): MessageTransferHandle | undefined => {
       setSendError("");
       let handle: MessageTransferHandle;
       try {
-        handle = sendMessage(payload, channel, recipients);
+        handle = sendMessage(payload, channel);
       } catch (error) {
         setSendError(errorText(error));
         return undefined;
@@ -450,140 +434,12 @@ const ChatPage = () => {
 
   const sendFromComposer = useCallback(
     async (payloads: (string | File)[], channel: string): Promise<boolean> => {
-      if (!payloads.length || relayOperation.current) return false;
-      setRelayReceipt("");
-      if (!relayNext)
-        return payloads
-          .map((data) => startTransfer(data, channel))
-          .every(Boolean);
-      if (!roomId || !roomUrl) return false;
-      const operation = new AbortController();
-      relayOperation.current = operation;
-      const active = () => !operation.signal.aborted;
-      let switched = false;
-      try {
-        setSendError("");
-        const recipients = p2party.channelRecipients(roomId, channel);
-        if (!recipients.length)
-          throw new Error(
-            "Wait for someone to connect before sending through a relay.",
-          );
-        const ready = () => {
-          const relayed = new Set(
-            p2party.channelRecipients(roomId, channel, true),
-          );
-          return recipients.every((key) => relayed.has(key));
-        };
-        if (!ready()) {
-          const room = p2party
-            .roomSelector(p2party.store.getState())
-            .find((r) => r.id === roomId);
-          const hasTurnServer = room?.rtcConfig.iceServers?.some(({ urls }) =>
-            (Array.isArray(urls) ? urls : [urls]).some((url) =>
-              /^turns?:/iu.test(url),
-            ),
-          );
-          if (!hasTurnServer)
-            throw new Error(
-              "This room has no TURN relay. Your message was not sent.",
-            );
-          const ownKey = p2party.keyPairSelector(
-            p2party.store.getState(),
-          ).publicKey;
-          const receiving = room?.messages.some(
-            (message) =>
-              message.fromPeerPublicKey !== ownKey &&
-              message.savedSize < message.totalSize,
-          );
-          if (
-            receiving ||
-            liveHandles.current.size ||
-            (await p2party.listPendingMessages(roomId)).length
-          )
-            throw new Error(
-              "Finish or cancel the current transfers before switching this room to a relay.",
-            );
-          if (!active()) return false;
-          setRelayStatus("Connecting through TURN…");
-          switched = true;
-          await disconnectFromRoom(roomId, false);
-          if (!active()) return false;
-          await connectRoom(roomUrl, true);
-          const deadline = Date.now() + 20000;
-          while (active() && !ready() && Date.now() < deadline)
-            await new Promise<void>((resolve) => setTimeout(resolve, 100));
-          if (!active()) return false;
-          if (!ready())
-            throw new Error(
-              "Could not reach everyone through TURN. Your message was not sent. You can try again.",
-            );
-        }
-        if (!active()) return false;
-        setRelayStatus("Sending through TURN…");
-        const handles = payloads.map((data) =>
-          startTransfer(data, channel, recipients),
-        );
-        const results = await Promise.allSettled(
-          handles.map((handle) => handle?.done),
-        );
-        const delivered = results.every(
-          (r) =>
-            r.status === "fulfilled" &&
-            r.value &&
-            r.value.outcomes.filter((peer) => peer.status === "delivered")
-              .length === recipients.length,
-        );
-        const submitted =
-          results.some((r) =>
-            r.status === "fulfilled"
-              ? Boolean(r.value)
-              : Boolean(deliveryResultFrom(r.reason)),
-          ) ||
-          (await p2party.listPendingMessages(roomId)).some((row) =>
-            handles.some((handle) => handle?.transferId === row.transferId),
-          );
-        if (active()) {
-          if (submitted) setRelayNext(false);
-          if (delivered) {
-            setRelayReceipt("Delivered through TURN.");
-          } else
-            setSendError(
-              submitted
-                ? "Delivery was incomplete. Check the transfer below before retrying. Remaining recipients can only receive it through TURN."
-                : "Relay delivery failed. Check pending transfers before trying again.",
-            );
-        }
-        return submitted;
-      } catch (error) {
-        if (active()) setSendError(errorText(error));
-        return false;
-      } finally {
-        if (switched && active()) {
-          try {
-            setRelayStatus("Returning to the room connection…");
-            await disconnectFromRoom(roomId, false);
-            if (active()) await connectRoom(roomUrl, relayOnly());
-          } catch {
-            if (active())
-              setSendError(
-                "Open Connection and reconnect to resume using this room.",
-              );
-          }
-        }
-        if (active()) {
-          relayOperation.current = undefined;
-          setRelayStatus("");
-        }
-      }
+      return (
+        payloads.length > 0 &&
+        payloads.map((data) => startTransfer(data, channel)).every(Boolean)
+      );
     },
-    [
-      relayNext,
-      roomId,
-      roomUrl,
-      startTransfer,
-      disconnectFromRoom,
-      connectRoom,
-    ],
+    [startTransfer],
   );
 
   const handleFiles = useCallback(
@@ -680,9 +536,7 @@ const ChatPage = () => {
                   signalingServerConnectionState.isVerified,
                 )}
                 reconnect={
-                  !relayStatus &&
-                  roomId &&
-                  signalingServerConnectionState.isConnected
+                  roomId && signalingServerConnectionState.isConnected
                     ? async () => {
                         await disconnectFromRoom(roomId, false);
                         await connectRoom(roomUrl);
@@ -861,13 +715,6 @@ const ChatPage = () => {
         <MessageInput
           handleFiles={handleFiles}
           onSend={(message, channel) => sendFromComposer([message], channel)}
-          relayNext={relayNext}
-          onRelayChange={(selected) => {
-            setRelayNext(selected);
-            setRelayReceipt("");
-          }}
-          relayStatus={relayStatus}
-          relayReceipt={relayReceipt}
         />
       </div>
     </RoomFileDrop>

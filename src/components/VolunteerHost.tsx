@@ -13,7 +13,7 @@ import type {
   createVolunteerRelay,
   VolunteerRole,
 } from "../lib/volunteerTransport";
-import { relayOnly } from "../lib/roomConnection";
+import { requiresDirectConsent } from "../lib/roomConnection";
 import { volunteeringAllowed } from "../lib/volunteerPreference";
 import {
   CopyPrivateCode,
@@ -58,9 +58,9 @@ export default function VolunteerHost() {
 
   const begin = async () => {
     if (busy || handle.current || !volunteeringAllowed()) return;
-    if (relayOnly()) {
+    if (requiresDirectConsent()) {
       setNotice(
-        "Your room settings require a relay. Change Connection to Automatic to offer a direct introduction.",
+        "Your room settings require a relay. Allow direct connections in room settings to offer a direct introduction.",
       );
       return;
     }
@@ -103,7 +103,7 @@ export default function VolunteerHost() {
             setFinished(true);
             setNotice(
               reason.includes("20 seconds")
-                ? "One person could not reach you directly. For different networks, try a fresh invitation with the optional STUN address check, or use a room with a relay."
+                ? "One person could not reach you directly. For different networks, try a fresh invitation with the optional STUN address check."
                 : reason.includes("limit")
                   ? "Your forwarding limit was reached. This introduction has stopped."
                   : reason.includes("expired")

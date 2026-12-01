@@ -1,4 +1,15 @@
-import type { RoomFileProgress } from "p2party/session";
+import type {
+  GeneratedSessionIdentity,
+  RoomFileProgress,
+} from "p2party/session";
+import {
+  restoreVoteCheckpoint,
+  voteCheckpoint,
+  type VoteCheckpoint,
+} from "./rollingGroupContext";
+import type { GroupEntry } from "./groupIntroduction";
+import type { GroupReload } from "./groupReload";
+import { PRIVATE_GROUP_RECEIVE_WIDTH } from "./privateGroupDelivery";
 import { GroupElection } from "./dynamicGroupElection";
 import { GroupLossChecks } from "./dynamicGroupFailure";
 import { loadSessionWasmBinary } from "../protocol/wasm";
@@ -9,6 +20,7 @@ import {
   deferred,
   fingerprint,
   hex,
+  until,
   type VolunteerDescription,
 } from "./volunteerChannels";
 import { HistorySuffix, historyPage } from "./dynamicGroupHistory";
@@ -22,6 +34,7 @@ import {
   RollingTextWindow,
   signRollingText,
   verifyRollingText,
+  verifiedFileDigest,
   signRollingReceipt,
   inspectRollingReceipt,
   verifyRollingReceipt,
@@ -105,14 +118,44 @@ export type DynamicGroupOptions = {
   allowDirect?: boolean;
   name?: string;
   useStun?: boolean | "auto";
+  recovery?: boolean;
+  restored?: {
+    state: GroupCheckpoint;
+    certificate: RTCCertificate;
+    identity: GeneratedSessionIdentity;
+  };
+  storage?: (
+    identity: GeneratedSessionIdentity,
+    certificate: RTCCertificate,
+  ) => Promise<GroupReload | undefined>;
   onState?: (state: DynamicGroupState) => void;
   onMessage?: (m: { from: string; text: string }) => void;
-  onFile?: (from: string, progress: RoomFileProgress | null) => void;
+  onFile?: (
+    from: string,
+    progress: RoomFileProgress | null,
+    transferId?: string,
+  ) => void | Promise<void>;
   onError?: (text: string) => void;
+};
+export type GroupCheckpoint = {
+  groupId: string;
+  contact: RollingMember;
+  chain: RollingChain;
+  vote?: VoteCheckpoint;
+  sequence: string;
+  received: [string, string][];
+  recoveryLinks: [string, GroupEntry][];
 };
 export type DynamicGroup = {
   contact: RollingMember;
-  createInvite(): Promise<DynamicGroupInvite>;
+  groupId: string;
+  createInvite(returningMember?: string): Promise<DynamicGroupInvite>;
+  checkpoint(): GroupCheckpoint | undefined;
+  reconnect(): void;
+  resumeFile(
+    signal: AbortSignal,
+    confirmed: (bytes: number) => void,
+  ): Promise<File | undefined>;
   answerInvite(
     invite: DynamicGroupInvite,
     trustedCoordinator: RollingMember,
@@ -141,7 +184,10 @@ const same = (a: RollingMember, b: RollingMember) =>
   a.fingerprint === b.fingerprint &&
   (a.name ?? "") === (b.name ?? "");
 const encoder = new TextEncoder();
+const retryDelay = (initial: number, attempts: number) =>
+  Math.min(30_000, initial * 2 ** Math.min(attempts, 7));
 type Sponsor = {
+  target?: string;
   id: string;
   expiresAt: number;
   edge: DynamicGroupLink;
@@ -177,27 +223,41 @@ export async function createDynamicGroup(
   const [sdk, wasmBinary, certificate] = await Promise.all([
     import("p2party/session"),
     loadSessionWasmBinary(),
-    RTCPeerConnection.generateCertificate(algorithm),
+    options.restored?.certificate ??
+      RTCPeerConnection.generateCertificate(algorithm),
   ]);
   const [pin, identity] = await Promise.all([
     certificatePin(certificate),
-    sdk.generateSessionIdentity({ wasmBinary }),
+    options.restored?.identity ?? sdk.generateSessionIdentity({ wasmBinary }),
   ]);
   const contact = rollingMember({
     identity: hex(identity.ed25519PublicKey),
     fingerprint: pin,
-    ...(options.name ? { name: options.name } : {}),
+    name: options.restored?.state.contact.name ?? options.name,
   });
   const self = contact.identity,
     signer = await createRollingSigner(identity),
     voter = createRollingVoter(signer);
-  let chain: RollingChain | undefined = options.founder
-    ? await createRollingGenesis(groupId, contact, signer)
-    : undefined;
+  const saved = options.restored?.state;
+  let chain: RollingChain | undefined =
+    saved?.chain ??
+    (options.founder
+      ? await createRollingGenesis(groupId, contact, signer)
+      : undefined);
   let view: RollingView | undefined = chain
     ? await verifyRollingChain(chain)
     : undefined;
-  if (view) observeRollingView(signer, view);
+  if (view) {
+    if (
+      saved &&
+      (view.roomId !== groupId ||
+        !same(saved.contact, contact) ||
+        !view.members.some((m) => same(m, contact)))
+    )
+      throw Error("The saved identity is outside the certified group.");
+    restoreVoteCheckpoint(signer, view, saved?.vote);
+  }
+  const storage = await options.storage?.(identity, certificate);
   let sponsor: Sponsor | undefined,
     guestInvite: DynamicGroupInvite | undefined,
     poll: Poll | undefined;
@@ -217,24 +277,36 @@ export async function createDynamicGroup(
     joinFailed = false,
     sending = false,
     sendingFile = false,
-    sequence = 0n,
+    sequence = BigInt(saved?.sequence ?? "0"),
     electionTries = 0,
     unavailableElection = false;
   const edges = new Map<string, DynamicGroupLink>(),
     attempts = new Map<string, Attempt>(),
     retryCounts = new Map<string, number>();
   const retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  const received = new Map<string, RollingTextWindow>(),
+  const received = new Map<string, RollingTextWindow>(
+      saved?.received.map(([id, n]) => [id, new RollingTextWindow(BigInt(n))]),
+    ),
     consents = new Map<string, DirectConsent>();
   const viaCoordinator = new Set<string>();
+  const recoveryLinks = new Map<string, GroupEntry>(saved?.recoveryLinks);
+  const preparedRecovery = new WeakMap<DynamicGroupLink, GroupEntry | true>();
+  const recovering = new Map<string, AbortController>();
+  const waitUntil = new Map<string, number>();
+  const recoveryGrace = 75_000;
   const filePeers = new Set<string>();
   const cancelledFiles = new Map<string, string>();
+  const signingReceipts = new Map<string, Set<string>>();
   let directoryTimer: ReturnType<typeof setTimeout> | undefined;
   let tipTimer: ReturnType<typeof setTimeout> | undefined;
   type ReceiptWait = ReturnType<typeof deferred<boolean>>;
   const pending = new Map<
     string,
-    { text: RollingText; members: Map<string, ReceiptWait> }
+    {
+      text: RollingText;
+      members: Map<string, ReceiptWait>;
+      confirmed?: (id: string) => void;
+    }
   >();
   type Codec = Awaited<ReturnType<typeof sdk.createRoomFileCodec>>;
   let codec: Promise<Codec> | undefined;
@@ -244,16 +316,18 @@ export async function createDynamicGroup(
       throw cause;
     }));
   let epoch = new AbortController();
-  const readers = new Map<
-    string,
-    {
-      id: string;
-      write: ReturnType<Codec["receiver"]>;
-      timer?: ReturnType<typeof setTimeout>;
-    }
-  >();
+  const lifetime = new AbortController();
+  let connectivity = deferred<void>();
+  type Incoming = {
+    id: string;
+    count: number;
+    digest: string;
+    complete: boolean;
+  };
+  type Reader = Incoming & { write: ReturnType<Codec["receiver"]> };
+  const readers = new Map<string, Reader>();
+  const fileWrites = new Map<string, Promise<void>>();
   function forgetFile(from: string) {
-    clearTimeout(readers.get(from)?.timer);
     if (readers.delete(from)) options.onFile?.(from, null);
   }
   function stopDeliveries() {
@@ -263,8 +337,11 @@ export async function createDynamicGroup(
       ),
     );
     epoch = new AbortController();
-    cancelledFiles.clear();
-    for (const from of readers.keys()) forgetFile(from);
+    for (const from of readers.keys())
+      if (closed || !localMember() || !member(from)) forgetFile(from);
+    for (const from of cancelledFiles.keys())
+      if (closed || !localMember() || !member(from))
+        cancelledFiles.delete(from);
     for (const { members } of pending.values())
       for (const wait of members.values()) wait.resolve(false);
   }
@@ -398,7 +475,8 @@ export async function createDynamicGroup(
       epoch: view?.epoch ?? 0,
       canInvite:
         !leaveToken &&
-        phase === "ready" &&
+        !closed &&
+        connected.length + 1 >= rollingMajority(members.length) &&
         view?.host === self &&
         !sponsor &&
         !poll,
@@ -409,6 +487,8 @@ export async function createDynamicGroup(
       encoded = JSON.stringify(state);
     if (encoded !== previousStatus) {
       previousStatus = encoded;
+      connectivity.resolve();
+      connectivity = deferred<void>();
       options.onState?.(state);
     }
   }
@@ -429,6 +509,18 @@ export async function createDynamicGroup(
       edge.peer?.identity ??
       [...edges].find(([, existing]) => existing === edge)?.[0];
     if (id && edges.get(id) === edge) {
+      if (
+        !closed &&
+        !leaveToken &&
+        !redundant.has(edge) &&
+        verifiedLinks.has(edge) &&
+        recoveryLinks.has(id) &&
+        member(id) &&
+        !signedLeaves.has(id)
+      ) {
+        waitUntil.set(id, Date.now() + recoveryGrace);
+        queueMicrotask(() => recover(id, false));
+      }
       if (
         verifiedLinks.has(edge) &&
         !redundant.has(edge) &&
@@ -496,9 +588,16 @@ export async function createDynamicGroup(
           removalTries = 0;
           unavailableElection = false;
           lost.delete(remote.identity);
+          waitUntil.delete(remote.identity);
           clearAttempt(remote.identity);
           retryCounts.delete(remote.identity);
-          if (sponsor?.edge === edge && view && chain) {
+          if (
+            sponsor?.edge === edge &&
+            sponsor.target === remote.identity &&
+            member(remote.identity)
+          )
+            finishInvite(true);
+          if (sponsor?.edge === edge && !sponsor.target && view && chain) {
             const grant = await authorizeRollingJoin(view, remote, signer);
             await edge.send({
               kind: "welcome",
@@ -515,6 +614,7 @@ export async function createDynamicGroup(
             });
           }
           if (view && localMember()) void announceOptions();
+          void prepareRecovery(edge);
           void prepareStandby();
           changed();
           scheduleDirectory();
@@ -574,6 +674,81 @@ export async function createDynamicGroup(
     const edge = edges.get(id);
     if (!edge?.ready) throw new Error("The requested member is offline.");
     return edge.send(frame);
+  }
+  async function prepareRecovery(edge: DynamicGroupLink, requested = false) {
+    const id = edge.peer?.identity;
+    if (
+      !options.recovery ||
+      !id ||
+      !member(id) ||
+      !localMember() ||
+      !edge.ready ||
+      (!requested && preparedRecovery.has(edge))
+    )
+      return;
+    if (!requested || self > id) {
+      preparedRecovery.set(edge, true);
+      // Either side may install the membership first. The offer prompts an
+      // already admitted peer to repeat its consent after both have the roster.
+      const kind = self > id ? "recovery-request" : "recovery-offer";
+      await edge.send({ kind }).catch(() => preparedRecovery.delete(edge));
+      return;
+    }
+    try {
+      const { newGroupEntry } = await import("./groupIntroduction");
+      const current = preparedRecovery.get(edge);
+      const entry =
+        current && current !== true
+          ? current
+          : newGroupEntry(groupId, self, true);
+      preparedRecovery.set(edge, entry);
+      if (closed || edges.get(id) !== edge || !member(id)) return;
+      await edge.send({
+        kind: "recovery-contact",
+        key: entry.key,
+        secret: entry.secret,
+      });
+      recoveryLinks.set(id, entry);
+    } catch {
+      preparedRecovery.delete(edge);
+    }
+  }
+  async function recover(id: string, returning: boolean) {
+    const seed = recoveryLinks.get(id);
+    if (
+      !seed ||
+      !options.recovery ||
+      closed ||
+      leaveToken ||
+      online(id) ||
+      !member(id) ||
+      !localMember() ||
+      recovering.has(id)
+    )
+      return;
+    const controller = new AbortController();
+    recovering.set(id, controller);
+    const entry = { ...seed, expires: Date.now() + recoveryGrace };
+    return import("./groupIntroduction")
+      .then(({ meetGroup }) =>
+        meetGroup({
+          group: api,
+          entry,
+          host: self === entry.coordinator,
+          signal: controller.signal,
+          reserve: returning,
+          reconnect: id,
+        }),
+      )
+      .then(() => online(id))
+      .catch(() => false)
+      .finally(() => {
+        if (recovering.get(id) === controller) recovering.delete(id);
+        if (!online(id)) {
+          scheduleElection();
+          scheduleRemoval();
+        }
+      });
   }
   function permitted(a: string, b: string) {
     return (
@@ -707,7 +882,7 @@ export async function createDynamicGroup(
       edges.has(id) ||
       retryTimers.has(id) ||
       self >= id ||
-      (retryCounts.get(id) ?? 0) >= 3
+      !bridge(id)
     )
       return;
     const n = retryCounts.get(id) ?? 0;
@@ -718,7 +893,7 @@ export async function createDynamicGroup(
           retryTimers.delete(id);
           void repair(id);
         },
-        300 * 2 ** n,
+        retryDelay(300, n),
       ),
     );
   }
@@ -942,6 +1117,9 @@ export async function createDynamicGroup(
     }
     for (const before of previous.members)
       if (!member(before.identity)) {
+        recoveryLinks.delete(before.identity);
+        recovering.get(before.identity)?.abort();
+        waitUntil.delete(before.identity);
         lost.delete(before.identity);
         if (!outgoingRetirement.has(before.identity))
           edges
@@ -960,6 +1138,7 @@ export async function createDynamicGroup(
     }
     retryCounts.clear();
     changed();
+    for (const edge of edges.values()) void prepareRecovery(edge);
     void announceOptions();
     void prepareStandby();
     reconcile();
@@ -1143,13 +1322,13 @@ export async function createDynamicGroup(
     // Send to the candidate before existing peers may introduce their links.
     if (candidate && edges.get(candidate)?.ready)
       await route(candidate, commit).catch(() => {});
-    await Promise.allSettled(
+    if (candidate && candidate === sponsor?.edge.peer?.identity)
+      finishInvite(true);
+    void Promise.allSettled(
       [...edges]
         .filter(([id, e]) => e.ready && id !== candidate && !!member(id))
         .map(([, e]) => e.send(commit)),
     );
-    if (candidate && candidate === sponsor?.edge.peer?.identity)
-      finishInvite(true);
     changed();
   }
   async function begin(proposal: RollingProposal) {
@@ -1196,7 +1375,9 @@ export async function createDynamicGroup(
           : undefined;
     if (explicit) return { signedLeave: explicit };
     if (p.type === "handoff")
-      return !online(view.host) ? { hostDisconnected: true } : undefined;
+      return !online(view.host) && (waitUntil.get(view.host) ?? 0) <= Date.now()
+        ? { hostDisconnected: true }
+        : undefined;
     if (p.type === "remove")
       return observedLoss(p.departed)
         ? { disconnectedMember: p.departed }
@@ -1205,7 +1386,12 @@ export async function createDynamicGroup(
   }
   function observedLoss(id: string) {
     const at = lost.get(id);
-    return at !== undefined && !online(id) && Date.now() - at >= removalGrace;
+    return (
+      at !== undefined &&
+      !online(id) &&
+      Date.now() - at >= removalGrace &&
+      (waitUntil.get(id) ?? 0) <= Date.now()
+    );
   }
   function scheduleRemoval() {
     if (
@@ -1213,8 +1399,7 @@ export async function createDynamicGroup(
       closed ||
       !view ||
       view.host !== self ||
-      removalTimer !== undefined ||
-      removalTries >= 8
+      removalTimer !== undefined
     )
       return;
     const candidates = [...lost.keys()]
@@ -1226,8 +1411,9 @@ export async function createDynamicGroup(
     if (!candidates.includes(id) || (poll && poll.proposal.type !== "remove"))
       return;
     const wait = Math.max(
+      (waitUntil.get(id) ?? 0) - Date.now(),
       removalGrace - (Date.now() - lost.get(id)!),
-      removalTries ? 900 : 50,
+      removalTries ? retryDelay(450, removalTries) : 50,
     );
     removalTimer = setTimeout(() => {
       removalTimer = undefined;
@@ -1294,11 +1480,7 @@ export async function createDynamicGroup(
         await task;
       } finally {
         if (!closed && view === v && !online(v.host)) {
-          if (++electionTries < 8) scheduleElection(900);
-          else {
-            unavailableElection = true;
-            changed();
-          }
+          scheduleElection(retryDelay(450, ++electionTries));
         }
       }
     };
@@ -1313,10 +1495,13 @@ export async function createDynamicGroup(
       electionTimer !== undefined
     )
       return;
-    electionTimer = setTimeout(() => {
-      electionTimer = undefined;
-      maybeElect();
-    }, delay);
+    electionTimer = setTimeout(
+      () => {
+        electionTimer = undefined;
+        maybeElect();
+      },
+      Math.max(delay, (waitUntil.get(view.host) ?? 0) - Date.now()),
+    );
   }
   async function receive(edge: DynamicGroupLink, f: DynamicFrame) {
     if (closed || !edge.peer || edges.get(edge.peer.identity) !== edge) return;
@@ -1373,6 +1558,32 @@ export async function createDynamicGroup(
       return;
     }
     if (!view || !member(from)) return;
+    if (f.kind === "recovery-request" || f.kind === "recovery-offer") {
+      if ((f.kind === "recovery-request") === self < from)
+        await prepareRecovery(edge, true);
+      return;
+    }
+    if (f.kind === "recovery-contact") {
+      if (
+        options.recovery &&
+        localMember() &&
+        from < self &&
+        typeof f.key === "string" &&
+        typeof f.secret === "string" &&
+        /^[A-Za-z0-9_-]{43}$/.test(f.key) &&
+        /^[A-Za-z0-9_-]{43}$/.test(f.secret) &&
+        f.key !== f.secret
+      )
+        recoveryLinks.set(from, {
+          groupId,
+          coordinator: from,
+          key: f.key,
+          secret: f.secret,
+          expires: 0,
+          recovery: true,
+        });
+      return;
+    }
 
     if (
       f.kind === "leave" &&
@@ -1545,6 +1756,71 @@ export async function createDynamicGroup(
       ? view.host
       : undefined;
   }
+  async function applyFile(
+    from: string,
+    id: string,
+    digest: string,
+    bytes: Uint8Array<ArrayBuffer>,
+  ) {
+    const signal = lifetime.signal;
+    const check = () => {
+      signal.throwIfAborted();
+      if (!member(from) || !localMember()) throw Error("File sender left.");
+    };
+    check();
+    if (!bytes.length) {
+      cancelledFiles.set(from, id);
+      if (readers.get(from)?.id === id) {
+        forgetFile(from);
+        await storage?.drop("incoming", from);
+      }
+      return;
+    }
+    if (cancelledFiles.get(from) === id) throw Error("Cancelled file.");
+    let reader = readers.get(from);
+    if (reader?.id !== id) {
+      const state = await storage?.get<Incoming>(["incoming", from, "state"]);
+      const codec = await files(),
+        write = codec.receiver();
+      reader = { id, count: 0, complete: false, digest: "", write };
+      if (state?.id === id) {
+        Object.assign(reader, state);
+        if (!state.complete)
+          for (let part = 0; part < state.count; part++) {
+            check();
+            const bytes = await storage!.get<Uint8Array<ArrayBuffer>>([
+              "incoming",
+              from,
+              "writes",
+              part,
+            ]);
+            if (!bytes) throw Error("The browser lost a saved file part.");
+            await write(bytes, signal);
+          }
+      } else if (state) await storage!.drop("incoming", from);
+      check();
+      readers.set(from, reader);
+    }
+    if (reader.digest === digest) return;
+    if (reader.complete) throw Error("This file is already complete.");
+    const progress = await reader.write(bytes, signal);
+    check();
+    const state: Incoming = {
+      id,
+      count: reader.count + 1,
+      digest,
+      complete: !!progress.file,
+    };
+    await options.onFile?.(from, progress, from + "/" + id);
+    if (storage) {
+      await storage.putAll([
+        [["incoming", from, "state"], state],
+        [["incoming", from, "writes", reader.count], bytes],
+      ]);
+      if (state.complete) await storage.drop("incoming", from, "writes");
+    }
+    Object.assign(reader, state);
+  }
   async function onText(source: string, f: DynamicFrame) {
     const v = view;
     if (!v || f.head !== v.head || !localMember()) return;
@@ -1556,7 +1832,7 @@ export async function createDynamicGroup(
       return;
     const w = received.get(signed.from) ?? new RollingTextWindow();
     received.set(signed.from, w);
-    const signal = epoch.signal;
+    const signal = bytes ? lifetime.signal : epoch.signal;
     let applied: boolean;
     try {
       applied = await w.deliver(signed, async () => {
@@ -1565,32 +1841,24 @@ export async function createDynamicGroup(
           options.onMessage?.({ from: signed.from, text: signed.text });
           return;
         }
-        // An authenticated empty write stops an unfinished file. Remember its
-        // ID so a delayed retry via another edge cannot reopen it.
-        if (!bytes.length) {
-          cancelledFiles.set(signed.from, signed.text);
-          if (readers.get(signed.from)?.id === signed.text)
-            forgetFile(signed.from);
-          return;
+        const previous = fileWrites.get(signed.from) ?? Promise.resolve();
+        const task = previous
+          .catch(() => {})
+          .then(() =>
+            applyFile(
+              signed.from,
+              signed.text,
+              verifiedFileDigest(signed)!,
+              bytes,
+            ),
+          );
+        fileWrites.set(signed.from, task);
+        try {
+          await task;
+        } finally {
+          if (fileWrites.get(signed.from) === task)
+            fileWrites.delete(signed.from);
         }
-        if (cancelledFiles.get(signed.from) === signed.text)
-          throw Error("Cancelled file.");
-        const fileCodec = await files();
-        signal.throwIfAborted();
-        let reader = readers.get(signed.from);
-        if (reader?.id !== signed.text) {
-          forgetFile(signed.from);
-          reader = { id: signed.text, write: fileCodec.receiver() };
-          readers.set(signed.from, reader);
-        }
-        clearTimeout(reader.timer);
-        const progress = await reader.write(bytes, signal);
-        signal.throwIfAborted();
-        if (readers.get(signed.from) !== reader)
-          throw Error("File transfer superseded.");
-        if (progress.file) readers.delete(signed.from);
-        else reader.timer = setTimeout(() => forgetFile(signed.from), 120_000);
-        options.onFile?.(signed.from, progress);
       });
     } catch {
       if (bytes && view === v && readers.get(signed.from)?.id === signed.text)
@@ -1621,20 +1889,31 @@ export async function createDynamicGroup(
       );
     }
     if (closed || view !== v) return;
-    let receipt: RollingReceipt;
-    try {
-      receipt = await signRollingReceipt(v, signer, signed);
-    } catch (e) {
-      if (closed || view !== v) return;
-      throw e;
-    }
-    const to = pathTo(signed.from);
-    if (!closed && view === v && to)
-      void route(to, {
-        kind: "group-receipt",
-        head: v.head,
-        payload: receipt,
-      }).catch(() => {});
+    // A slow signature must not block reading the next membership certificate
+    // on this edge. Limit outstanding work to the existing replay window per sender.
+    const queued = signingReceipts.get(signed.from) ?? new Set<string>();
+    if (
+      queued.has(signed.id) ||
+      queued.size >= Number(PRIVATE_GROUP_RECEIVE_WIDTH)
+    )
+      return;
+    signingReceipts.set(signed.from, queued);
+    queued.add(signed.id);
+    void signRollingReceipt(v, signer, signed)
+      .then((receipt) => {
+        const to = pathTo(signed.from);
+        if (!closed && view === v && to)
+          return route(to, {
+            kind: "group-receipt",
+            head: v.head,
+            payload: receipt,
+          });
+      })
+      .catch(() => {})
+      .finally(() => {
+        queued.delete(signed.id);
+        if (!queued.size) signingReceipts.delete(signed.from);
+      });
   }
   async function onReceipt(source: string, f: DynamicFrame) {
     const v = view;
@@ -1649,6 +1928,7 @@ export async function createDynamicGroup(
       await verifyRollingReceipt(v, raw, record.text, raw.from);
       if (view === v) {
         record.members.delete(raw.from);
+        record.confirmed?.(raw.from);
         wait.resolve(true);
       }
       return;
@@ -1668,13 +1948,15 @@ export async function createDynamicGroup(
     targets: string[],
     bytes?: Uint8Array<ArrayBuffer>,
     throughHost = false,
+    audience?: ReadonlySet<string>,
   ) {
     const direct: string[] = [],
       relayed: string[] = [];
     for (const id of targets) {
-      if (id !== v.host && v.host !== self && (throughHost || !online(id)))
-        relayed.push(id);
-      else direct.push(id);
+      if (id !== v.host && v.host !== self && (throughHost || !online(id))) {
+        if (!audience || audience.has(v.host)) relayed.push(id);
+        else if (online(id)) direct.push(id);
+      } else direct.push(id);
     }
     if (relayed.length && !direct.includes(v.host)) direct.push(v.host);
     await Promise.allSettled(
@@ -1696,11 +1978,16 @@ export async function createDynamicGroup(
       throw Error("Wait for the other group members to become reachable.");
     return { view, targets: state.reachable };
   }
+  class UnconfirmedDelivery extends Error {}
   async function broadcast(
     room: ReturnType<typeof recipients>,
     text: string,
     signal: AbortSignal,
     bytes?: Uint8Array<ArrayBuffer>,
+    fileDelivery?: {
+      audience: ReadonlySet<string>;
+      confirmed?: (id: string) => void;
+    },
   ) {
     signal.throwIfAborted();
     const signed = await signRollingText(
@@ -1718,31 +2005,42 @@ export async function createDynamicGroup(
     const stop = () => {
       for (const wait of members.values()) wait.resolve(false);
     };
-    pending.set(signed.id, { text: signed, members });
+    pending.set(signed.id, {
+      text: signed,
+      members,
+      confirmed: fileDelivery?.confirmed,
+    });
     signal.addEventListener("abort", stop, { once: true });
     let retry: ReturnType<typeof setTimeout> | undefined;
-    const timer = setTimeout(stop, bytes?.length ? 90_000 : 10_000);
+    const timer = setTimeout(stop, 10_000);
     try {
-      void dispatchBroadcast(room.view, signed, room.targets, bytes).then(
-        () => {
-          if (!pending.has(signed.id) || !members.size || signal.aborted)
-            return;
-          retry = setTimeout(() => {
-            if (members.size && !signal.aborted)
-              void dispatchBroadcast(
-                room.view,
-                signed,
-                [...members.keys()],
-                bytes,
-                true,
-              );
-          }, 2500);
-        },
-      );
+      void dispatchBroadcast(
+        room.view,
+        signed,
+        room.targets,
+        bytes,
+        false,
+        fileDelivery?.audience,
+      ).then(() => {
+        if (!pending.has(signed.id) || !members.size || signal.aborted) return;
+        retry = setTimeout(() => {
+          if (members.size && !signal.aborted)
+            void dispatchBroadcast(
+              room.view,
+              signed,
+              [...members.keys()],
+              bytes,
+              true,
+              fileDelivery?.audience,
+            );
+        }, 2500);
+      });
       const confirmed = await all;
       signal.throwIfAborted();
       if (confirmed.some((ok) => !ok))
-        throw Error("Delivery was not confirmed by every member.");
+        throw new UnconfirmedDelivery(
+          "Delivery was not confirmed by every member.",
+        );
     } finally {
       clearTimeout(timer);
       clearTimeout(retry);
@@ -1750,9 +2048,152 @@ export async function createDynamicGroup(
       signal.removeEventListener("abort", stop);
     }
   }
+  // Keep the intended recipients fixed at the moment the user presses Send.
+  // New members never receive a suffix, even if they later become coordinator.
+  // A fresh epoch signature can acknowledge the same already-stored SDK write.
+  async function sendFilePart(
+    audience: ReadonlySet<string>,
+    transferId: string,
+    bytes: Uint8Array<ArrayBuffer>,
+    signal: AbortSignal,
+  ) {
+    const waiting = new Set(audience);
+    const active = signal;
+    while (waiting.size) {
+      active.throwIfAborted();
+      const current = view;
+      if (!current || !localMember())
+        throw Error("Your group membership ended.");
+      for (const id of waiting) if (!member(id)) waiting.delete(id);
+      if (!waiting.size) {
+        if (![...audience].some((id) => member(id)))
+          throw Error("Everyone you were sending to has left.");
+        return;
+      }
+      const changed = connectivity.promise;
+      const targets = [...waiting].filter((id) => {
+        const path = pathTo(id);
+        return path !== undefined && audience.has(path);
+      });
+      if (!targets.length) {
+        await until(changed, active);
+        continue;
+      }
+      const attempt = AbortSignal.any([active, epoch.signal]);
+      try {
+        await broadcast(
+          { view: current, targets },
+          transferId,
+          attempt,
+          bytes,
+          {
+            audience,
+            confirmed: (id) => waiting.delete(id),
+          },
+        );
+      } catch (error) {
+        active.throwIfAborted();
+        if (!attempt.aborted && !(error instanceof UnconfirmedDelivery))
+          throw error;
+        // A directory announcement can briefly point at the connection that just
+        // closed. Wait for a route update, then retry with a fresh sequence so a
+        // restored receive window can authenticate the already persisted write.
+        if (view === current) {
+          let pause: ReturnType<typeof setTimeout> | undefined;
+          try {
+            await until(
+              Promise.race([
+                changed,
+                new Promise<void>((resolve) => {
+                  pause = setTimeout(resolve, 750);
+                }),
+              ]),
+              active,
+            );
+          } finally {
+            clearTimeout(pause);
+          }
+        }
+      }
+    }
+  }
+  type Outgoing = {
+    id: string;
+    file: File;
+    audience: string[];
+    prepared: boolean;
+    count: number;
+    next: number;
+  };
+  async function deliverFile(
+    job: Outgoing,
+    signal: AbortSignal,
+    confirmed: (bytes: number) => void,
+  ) {
+    if (sendingFile) throw Error("Wait for the current attachment to finish.");
+    sendingFile = true;
+    const active = AbortSignal.any([signal, lifetime.signal]),
+      audience = new Set(job.audience);
+    try {
+      if (!job.prepared) {
+        const codec = await files();
+        if (storage) await storage.put(["outgoing", "state"], job);
+        job.count = 0;
+        for await (const part of codec.encode(job.file, active)) {
+          if (storage)
+            await storage.put(["outgoing", "parts", job.count], part);
+          else {
+            await sendFilePart(audience, job.id, part.bytes, active);
+            confirmed(part.sentSize);
+          }
+          job.count++;
+        }
+        job.prepared = true;
+        if (storage) await storage.put(["outgoing", "state"], job);
+      }
+      if (storage) {
+        while (job.next < job.count) {
+          active.throwIfAborted();
+          const part = await storage.get<{
+            bytes: Uint8Array<ArrayBuffer>;
+            sentSize: number;
+          }>(["outgoing", "parts", job.next]);
+          if (!part)
+            throw Error("The browser lost the prepared file. Select it again.");
+          await sendFilePart(audience, job.id, part.bytes, active);
+          job.next++;
+          await storage.put(["outgoing", "state"], job);
+          confirmed(part.sentSize);
+        }
+        await storage.drop("outgoing");
+      }
+    } catch (cause) {
+      if (!closed) {
+        await storage?.drop("outgoing");
+        if (view && localMember()) {
+          const targets = job.audience.filter(
+            (id) => member(id) && audience.has(pathTo(id) ?? ""),
+          );
+          if (targets.length)
+            void broadcast(
+              { view, targets },
+              job.id,
+              epoch.signal,
+              new Uint8Array(),
+              { audience },
+            ).catch(() => {});
+        }
+      }
+      throw cause;
+    } finally {
+      sendingFile = false;
+    }
+  }
   function close() {
     if (closed) return;
     closed = true;
+    lifetime.abort(Error("The group closed."));
+    for (const controller of recovering.values()) controller.abort();
     lossChecks.reset();
     election.reset();
     clearTimeout(admissionTimer);
@@ -1775,11 +2216,62 @@ export async function createDynamicGroup(
   }
   changed();
   void announceOptions();
-  return {
+  const api: DynamicGroup = {
     contact,
-    async createInvite() {
+    groupId,
+    checkpoint() {
+      if (closed || leaveToken || !view || !chain || !localMember()) return;
+      return {
+        groupId,
+        contact,
+        chain,
+        vote: voteCheckpoint(signer, view),
+        sequence: String(sequence),
+        received: [...received].map(([id, w]) => [id, w.checkpoint()]),
+        recoveryLinks: [...recoveryLinks],
+      };
+    },
+    async resumeFile(signal, confirmed) {
+      const job = await storage?.get<Outgoing>(["outgoing", "state"]);
+      if (!job) return;
+      await deliverFile(job, signal, confirmed);
+      return job.file;
+    },
+    reconnect() {
+      if (!options.recovery || !view) return;
+      // Re-establish one verified route first, then use ordinary peer signaling
+      // for mesh repair. A continuing member only checks for a returning peer.
+      const preferred = view.host;
+      const candidates = [...recoveryLinks.keys()]
+        .filter((id) => member(id))
+        .sort((a, b) => Number(b === preferred) - Number(a === preferred));
+      void (async () => {
+        for (const candidate of candidates) {
+          if (closed || leaveToken || snapshot().connected.length) return;
+          if (await recover(candidate, true)) return;
+        }
+        if (
+          !closed &&
+          !snapshot().connected.length &&
+          (view?.members.length ?? 0) > 1
+        )
+          error(
+            "No current member could be reached. Keep another member’s tab open to reconnect.",
+          );
+      })();
+    },
+    async createInvite(target) {
       live();
-      if (!view || !snapshot().canInvite)
+      if (
+        !view ||
+        (target
+          ? !localMember() ||
+            !member(target) ||
+            online(target) ||
+            sponsor ||
+            leaveToken
+          : !snapshot().canInvite)
+      )
         throw new Error(
           "Only the available certified coordinator can invite another member.",
         );
@@ -1788,6 +2280,7 @@ export async function createDynamicGroup(
         edge = make(true, view.anchor),
         head = view.head;
       const active: Sponsor = {
+        target,
         id,
         expiresAt,
         edge,
@@ -1826,9 +2319,19 @@ export async function createDynamicGroup(
     },
     async answerInvite(invite, trusted) {
       live();
-      if (view || guestInvite)
-        throw new Error("This browser already started a group.");
       const issuer = rollingMember(trusted);
+      if (
+        guestInvite ||
+        (view &&
+          (!localMember() ||
+            view.anchor !== invite.anchor ||
+            !member(issuer.identity) ||
+            !same(member(issuer.identity)!, issuer) ||
+            online(issuer.identity)))
+      )
+        throw new Error(
+          "This invitation cannot reconnect the certified member.",
+        );
       if (
         invite.version !== ROLLING_VERSION ||
         invite.groupId !== groupId ||
@@ -1844,15 +2347,16 @@ export async function createDynamicGroup(
         );
       const expiresAt = deadline(invite.expiresAt),
         edge = make(false, invite.anchor);
-      guestInvite = { ...invite };
+      if (!view) guestInvite = { ...invite };
       edges.set(issuer.identity, edge);
       changed();
-      admissionTimer = setTimeout(() => {
-        if (!localMember()) {
-          edge.close("The invitation expired.");
-          error("This invitation expired.");
-        }
-      }, expiresAt - Date.now());
+      if (!view)
+        admissionTimer = setTimeout(() => {
+          if (!localMember()) {
+            edge.close("The invitation expired.");
+            error("This invitation expired.");
+          }
+        }, expiresAt - Date.now());
       try {
         await edge.accept(issuer, invite.description, "offer");
         const description = await edge.description("answer");
@@ -1886,8 +2390,13 @@ export async function createDynamicGroup(
         Date.now() >= active.expiresAt ||
         active.head !== view.head ||
         !same(rollingMember(reply.member), m) ||
-        member(m.identity) ||
-        view.members.some((p) => p.fingerprint === m.fingerprint) ||
+        (active.target
+          ? active.target !== m.identity ||
+            !member(m.identity) ||
+            !same(member(m.identity)!, m) ||
+            online(m.identity)
+          : member(m.identity) ||
+            view.members.some((p) => p.fingerprint === m.fingerprint)) ||
         fingerprint(reply.description, "answer") !== m.fingerprint
       )
         throw new Error(
@@ -1975,30 +2484,18 @@ export async function createDynamicGroup(
         throw Error(
           "An older browser in this group needs to reopen the updated site before receiving files.",
         );
-      const transfer = AbortSignal.any([epoch.signal, signal]);
-      let started = false;
-      const id = newDynamicGroupId();
-      sendingFile = true;
-      try {
-        const fileCodec = await files();
-        for await (const { bytes, sentSize } of fileCodec.encode(
+      await deliverFile(
+        {
+          id: newDynamicGroupId(),
           file,
-          transfer,
-        )) {
-          started = true;
-          await broadcast(room, id, transfer, bytes);
-          confirmed(sentSize);
-        }
-        transfer.throwIfAborted();
-      } catch (cause) {
-        if (started && !closed && room.view === view)
-          void broadcast(room, id, epoch.signal, new Uint8Array()).catch(
-            () => {},
-          );
-        throw cause;
-      } finally {
-        sendingFile = false;
-      }
+          audience: room.targets,
+          prepared: false,
+          count: 0,
+          next: 0,
+        },
+        signal,
+        confirmed,
+      );
     },
     leave() {
       if (closed) return Promise.resolve();
@@ -2050,4 +2547,5 @@ export async function createDynamicGroup(
     },
     close,
   };
+  return api;
 }

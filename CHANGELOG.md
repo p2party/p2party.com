@@ -1,5 +1,11 @@
 # Web client changelog
 
+## December 1 · Blind introductions for private groups
+
+- Share one link from the homepage. The established blind chat connector introduces each guest and the private group's existing certificates admit them.
+- Restore a certified member and chat history on a same-tab refresh. Hosted links enable automatic blind recovery, with a peer-only option in settings. Prepared attachments retain their original recipients across roster changes.
+- Use direct peer connections for messages, voice and attachments. Honor prior relay-only preferences by requesting permission before exposing an address to a peer. [Connection choices](https://p2party.com/protocol/#private-groups)
+
 ## Private-group attachments
 
 - Use the existing room composer to send files and voice messages over the group's authenticated direct or coordinator-forwarded connections. Recipients verify the SDK's standard file cells and content hash before acknowledging completion. Membership changes stop an active transfer. [Private groups](https://p2party.com/protocol/#private-groups)

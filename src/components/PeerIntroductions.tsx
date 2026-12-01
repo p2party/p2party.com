@@ -1,7 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { PRIVATE_GROUP_HOST_EVENT } from "../lib/openPrivateGroup";
-import { isPrivateGroupInviteFragment } from "../lib/privateGroupInviteRoute";
+import {
+  GROUP_HANDOFF_KEY,
+  isPrivateGroupInviteFragment,
+} from "../lib/privateGroupInviteRoute";
+import type { GroupHandoff } from "../lib/groupReload";
 
 import {
   isVolunteerInviteFragment,
@@ -19,7 +23,13 @@ const GroupGuest = lazy(async () => ({
   default: (await loadGroup()).PrivateGroupGuestDialog,
 }));
 type GroupRequest =
-  { host: true; namedRoom: boolean } | { host: false; fragment: string };
+  | {
+      host: true;
+      namedRoom: boolean;
+      configure: boolean;
+      handoff?: GroupHandoff;
+    }
+  | { host: false; fragment: string };
 
 export default function PeerIntroductions() {
   const { pathname, key } = useLocation();
@@ -27,18 +37,39 @@ export default function PeerIntroductions() {
   const [group, setGroup] = useState<GroupRequest | null>(null);
   useEffect(() => {
     // Reviewing either private fragment gives the website the same asset
-    // requests as an ordinary visit. No RTC connection starts on review.
+    // requests as an ordinary visit. Only a hosted join link starts discovery.
     if (pathname === "/") void Promise.allSettled([loadDialog(), loadGroup()]);
   }, [pathname]);
   useEffect(() => {
     const show = () => setRequest({});
     const host = (event: Event) => {
-      const { namedRoom } = (event as CustomEvent<{ namedRoom: boolean }>)
-        .detail;
-      setGroup({ host: true, namedRoom });
+      const { namedRoom, configure } = (
+        event as CustomEvent<{ namedRoom: boolean; configure: boolean }>
+      ).detail;
+      setGroup({ host: true, namedRoom, configure });
     };
     const readLocation = () => {
       const { pathname, search, hash } = window.location;
+      try {
+        if (hash) sessionStorage.removeItem(GROUP_HANDOFF_KEY);
+        else if (sessionStorage.getItem(GROUP_HANDOFF_KEY))
+          void import("../lib/groupReload").then(({ takeGroupHandoff }) => {
+            const handoff = takeGroupHandoff();
+            if (handoff)
+              setGroup({
+                host: true,
+                namedRoom: handoff.namedRoom,
+                configure: false,
+                handoff,
+              });
+          });
+      } catch {
+        /* Tab storage can be disabled. */
+      }
+      if (hash.startsWith("#group-booking=")) {
+        setGroup({ host: true, namedRoom: false, configure: true });
+        return;
+      }
       if (isPrivateGroupInviteFragment(hash)) {
         setGroup({ host: false, fragment: hash });
       } else if (
@@ -68,6 +99,8 @@ export default function PeerIntroductions() {
         (group.host ? (
           <GroupHost
             namedRoom={group.namedRoom}
+            configure={group.configure}
+            handoff={group.handoff}
             onDismiss={() => setGroup(null)}
           />
         ) : (

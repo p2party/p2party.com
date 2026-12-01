@@ -1,5 +1,5 @@
 {
-  "source": "https://github.com/p2party/p2party-js/tree/f223e3efc299e2cadede06286a7c9c853198024a/examples/browser-rendezvous",
-  "sha256": "75945906a22441cf6165034cef59a104ccc0ce2e95fcb8ec62abc8c8bcdd0e70",
+  "source": "https://github.com/p2party/p2party-js/tree/7e20446bb6a297494aa2a593b975a443f9a45319/examples/browser-rendezvous",
+  "sha256": "5f795e9f23da0438798b19970bc90ec3a1c2eeafd23b6246b215213326b66901",
   "profilesSha256": "39f786b90a85c506f7190fdd33113f5fe4a769538eb93d36214c5eccfb4d5358"
 }

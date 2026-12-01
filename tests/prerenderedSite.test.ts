@@ -1107,7 +1107,7 @@ describe("/security/ says how to report and what is protected", () => {
       "A quantum computer later: message content",
       "A quantum computer later: who you are talking to",
       "The signaling operator",
-      "The relay (TURN) operator",
+      "The STUN operator",
       "A room member",
     ]);
     for (const row of rows) {
@@ -1209,12 +1209,12 @@ describe("/security/ says how to report and what is protected", () => {
       });
   });
 
-  test("what an honest operator, a relay and an observer cannot do stays said", () => {
+  test("the privacy guide explains content protection and the signaling operator", () => {
     const { contentRow, operatorRow } = conditionTexts();
     expect(securityRow("Message and file content").protection).toBe("Partly");
     expect(securityRow("The signaling operator").protection).toBe("Partly");
     expect(contentRow).toContain(
-      "the relay and anyone watching the network cannot read them",
+      "anyone watching the network cannot read them",
     );
     expect(contentRow).toContain(
       "could swap in its own keys and read what you send",
@@ -1226,7 +1226,7 @@ describe("/security/ says how to report and what is protected", () => {
       "If it only watches, it cannot read messages",
     );
     expect(conditionTexts()["policy 3.4"]).toContain(
-      "a relay or a network observer cannot read it",
+      "A network observer cannot read its content",
     );
     expect(conditionTexts()["policy 3.4"]).not.toContain(
       "have the ability to decrypt",
@@ -1296,14 +1296,10 @@ describe("/self-hosting/ follows the server's own documents", () => {
           .slice(0, 1)
           .map((code) => text(code)),
       );
-    for (const name of [
-      "DATABASE_URL",
-      "PORT",
-      "SIGNALING_HOST",
-      "COTURN_SECRET",
-      "COTURN_URLS",
-    ])
+    for (const name of ["DATABASE_URL", "PORT", "SIGNALING_HOST"])
       expect(names).toContain(name);
+    expect(names).not.toContain("COTURN_SECRET");
+    expect(names).not.toContain("COTURN_URLS");
   });
 
   test("how to point the web client at another server, and the sources", () => {

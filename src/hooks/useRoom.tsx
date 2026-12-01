@@ -3,9 +3,10 @@ import { useMemo, useState, useCallback } from "react";
 import { shallowEqual, useSelector } from "react-redux";
 import { useLocalStorage } from "usehooks-ts";
 import {
-  relayOnly,
+  requiresDirectConsent,
   DEFAULT_STUN_URLS,
-  namedRoomIceConfig,
+  roomIceConfig,
+  roomConfiguration,
 } from "../lib/roomConnection";
 
 import p2party from "../protocol/sdk";
@@ -165,11 +166,16 @@ export const useRoom = ({
   }, [roomInvite, policyConflict, roomPolicy]);
 
   const connectToRoom = useCallback(
-    async (roomUrl: string, requireRelay = relayOnly()) => {
+    async (roomUrl: string) => {
+      if (requiresDirectConsent())
+        throw Error(
+          "Open Connection and allow direct connections before joining.",
+        );
       if (roomInviteProblem)
         throw new Error(inviteProblemMessage(roomInviteProblem));
       const canonicalRoomUrl = p2party.normalizeRoomCapability(roomUrl);
-      const rtcConfig = namedRoomIceConfig(stunServerUrls, requireRelay);
+      const config = roomConfiguration("named");
+      const rtcConfig = roomIceConfig(stunServerUrls);
       const policy =
         getTransientRoomPolicy(canonicalRoomUrl) ??
         roomView.policy ??
@@ -192,7 +198,7 @@ export const useRoom = ({
           canonicalRoomUrl,
           signalingServerUrl,
           rtcConfig,
-          { policy, pin, relayOnly: requireRelay },
+          { policy, pin, directOnly: config.directOnly },
         );
       } catch (cause) {
         // The library fail-closes on a persisted pre-v4 room policy (it will

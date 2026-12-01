@@ -14,6 +14,29 @@ export function checkoutKey() {
     .replaceAll("/", "_")
     .replace(/=+$/, "");
 }
+class HostedServiceError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly retryAfter: number,
+  ) {
+    super(message);
+  }
+}
+function waitForService(delay: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", cancel);
+      resolve();
+    }, delay);
+    signal.addEventListener("abort", cancel, { once: true });
+  });
+}
 async function call(
   path: string,
   key: string,
@@ -37,10 +60,12 @@ async function call(
   });
   const result = await response.json();
   if (!response.ok)
-    throw new Error(
+    throw new HostedServiceError(
+      response.status,
       typeof result.error === "string"
         ? result.error
         : "The operator is unavailable.",
+      Number(response.headers.get("retry-after")) || 0,
     );
   return result;
 }
@@ -51,6 +76,52 @@ export interface PaidRequest {
   genesis: string;
   weight: "0x1";
   recipient: { suite: number; commitment: string };
+}
+export async function waitingSeats(key: string, signal: AbortSignal) {
+  let waitSeconds: number | undefined;
+  for (;;) {
+    const result = await call("pending", key, signal, undefined, waitSeconds);
+    if (
+      typeof result.host === "string" &&
+      passPattern.test(result.host) &&
+      typeof result.guest === "string" &&
+      passPattern.test(result.guest) &&
+      result.host !== result.guest
+    )
+      return { host: result.host as string, guest: result.guest as string };
+    if (result.waiting !== true)
+      throw Error("The service returned an invalid reservation.");
+    waitSeconds =
+      Number.isSafeInteger(result.waitSeconds) &&
+      result.waitSeconds > 0 &&
+      result.waitSeconds <= 6
+        ? result.waitSeconds
+        : undefined;
+    if (!waitSeconds) await waitForService(1800, signal);
+  }
+}
+/** Queue only sponsored joins that are waiting for an active seat to expire. */
+export async function reserveSponsored(
+  key: string,
+  signal: AbortSignal,
+  onWaiting?: () => void,
+) {
+  for (;;) {
+    try {
+      return await reserveHosted(key, 0, 0, signal);
+    } catch (error) {
+      if (
+        !(error instanceof HostedServiceError) ||
+        error.status !== 429 ||
+        (error.retryAfter <= 0 &&
+          error.message !==
+            "All introductions are in use. Try again when a place opens.")
+      )
+        throw error;
+      onWaiting?.();
+      await waitForService(Math.min(error.retryAfter || 5, 60) * 1000, signal);
+    }
+  }
 }
 export async function reserveHosted(
   key: string,
@@ -104,18 +175,7 @@ export async function activateHosted(key: string, signal: AbortSignal) {
       result = await call("meet", key, signal, undefined, wait);
       continue;
     }
-    await new Promise<void>((resolve, reject) => {
-      signal.throwIfAborted();
-      const cancel = () => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      };
-      const timer = setTimeout(() => {
-        signal.removeEventListener("abort", cancel);
-        resolve();
-      }, 1000);
-      signal.addEventListener("abort", cancel, { once: true });
-    });
+    await waitForService(1000, signal);
     result = await call("meet", key, signal);
   }
   if (

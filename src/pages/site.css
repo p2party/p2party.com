@@ -540,7 +540,7 @@
   ) {
   display: none;
 }
-.composer-tools :where(.composer-tool, .composer-send, .composer-route button) {
+.composer-tools :where(.composer-tool, .composer-send) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -565,16 +565,6 @@
 }
 .composer-tools button:hover:enabled {
   background-color: var(--composer-subtle);
-}
-.composer-route button {
-  gap: 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 650;
-}
-.composer-tools .composer-route button[aria-pressed="true"] {
-  color: var(--composer-ink);
-  box-shadow: inset 0 -3px var(--color-darkOrange);
-  background: var(--composer-subtle);
 }
 .composer-tools .composer-send {
   margin-inline-start: auto;
@@ -608,12 +598,6 @@
 .composer-tools .composer-microphone[aria-pressed="true"] {
   color: white;
   background: var(--color-red-700);
-}
-.composer-feedback:not(:empty) {
-  max-width: 58rem;
-  margin: 0.25rem auto 0;
-  color: var(--composer-muted);
-  font-size: 0.8rem;
 }
 .chat-composer[data-waiting="true"] .composer-frame {
   border-color: var(--composer-edge);

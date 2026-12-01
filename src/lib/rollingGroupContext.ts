@@ -26,6 +26,38 @@ type LocalJournal = {
   seen?: { epoch: number; head: string };
   lock?: LockedVote;
 };
+export type VoteCheckpoint = Omit<LockedVote, "result">;
+export function voteCheckpoint(
+  signer: RollingSigner,
+  view: RollingView,
+): VoteCheckpoint | undefined {
+  const lock = currentJournal(signer, view).lock;
+  if (!lock || lock.epoch <= view.epoch) return;
+  return {
+    epoch: lock.epoch,
+    parent: lock.parent,
+    proposal: lock.proposal,
+    at: lock.at,
+  };
+}
+export function restoreVoteCheckpoint(
+  signer: RollingSigner,
+  view: RollingView,
+  lock?: VoteCheckpoint,
+) {
+  const journal = currentJournal(signer, view);
+  if (!lock) return;
+  if (
+    lock.epoch !== view.epoch + 1 ||
+    lock.parent !== view.head ||
+    !isKey(lock.proposal) ||
+    !Number.isSafeInteger(lock.at)
+  )
+    throw Error("Invalid saved membership vote.");
+  if (journal.lock && journal.lock.proposal !== lock.proposal)
+    throw Error("Conflicting saved membership vote.");
+  journal.lock = { ...lock };
+}
 // Only locally used room identities enter this map. Keep one public vote
 // reservation per identity for the tab's lifetime, even across signer wrappers.
 const localJournals = new Map<string, LocalJournal>();

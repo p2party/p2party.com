@@ -8,7 +8,7 @@ type Entry = { id: string; expires: number; credential: string };
 type Restored = { tag: string; expires: number; pin: Uint8Array };
 
 export const roomReloadDeadline = () => Date.now() + lifetime;
-const fresh = (expires: number) =>
+export const freshRoomReload = (expires: number) =>
   Number.isSafeInteger(expires) &&
   expires > Date.now() &&
   expires <= roomReloadDeadline();
@@ -26,17 +26,17 @@ function localAddress() {
 }
 
 // Both APIs expose the navigation kind without reading the original invite URL.
-function isReload() {
+export function isDocumentReload() {
   const kind = window.navigation?.activation?.navigationType;
   if (kind) return kind === "reload";
-  const legacy = performance.navigation;
-  return legacy?.type === 1;
+  return performance.navigation?.type === 1;
 }
 
 /** A visit to any other address consumes an abandoned handoff too. */
 export function discardUnrelatedRoomReload() {
   try {
-    if (!isReload() || !localAddress()) sessionStorage.removeItem(storageKey);
+    if (!isDocumentReload() || !localAddress())
+      sessionStorage.removeItem(storageKey);
   } catch {
     // Private browsing can disable tab storage.
   }
@@ -48,13 +48,13 @@ export function takeRoomReload(): Restored | undefined {
     const stored = sessionStorage.getItem(storageKey);
     if (!stored) return;
     sessionStorage.removeItem(storageKey);
-    if (!isReload() || stored.length > 256) return;
+    if (!isDocumentReload() || stored.length > 256) return;
     const here = localAddress();
     const entry = JSON.parse(stored) as Entry | null;
     if (
       !here ||
       entry?.id !== here.id ||
-      !fresh(entry.expires) ||
+      !freshRoomReload(entry.expires) ||
       typeof entry.credential !== "string" ||
       !/^[A-Za-z0-9+/]{43}=$/u.test(entry.credential)
     )
@@ -70,7 +70,8 @@ export function takeRoomReload(): Restored | undefined {
 export function saveRoomReload(tag: string, pin: Uint8Array, expires: number) {
   try {
     const here = localAddress();
-    if (here?.tag !== tag || pin.length !== 32 || !fresh(expires)) return;
+    if (here?.tag !== tag || pin.length !== 32 || !freshRoomReload(expires))
+      return;
     const entry: Entry = {
       id: here.id,
       expires,

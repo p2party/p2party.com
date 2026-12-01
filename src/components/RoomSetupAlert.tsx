@@ -1,4 +1,3 @@
-import { BLIND_CHAT_PATH } from "../lib/blindChatRoute";
 import { openPrivateGroupHost } from "../lib/openPrivateGroup";
 import sdk from "../protocol/sdk";
 import { RoomConnectionChoice } from "./RoomConnectionChoice";
@@ -133,16 +132,25 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
           </button>
           <p>
             Chat and share files or voice messages with a member list kept on
-            your devices. Guests send you a reply to join.
+            your devices. Guests join by opening your link.
           </p>
         </div>
         <details>
           <summary>Other ways to connect</summary>
           <div>
-            <a href={BLIND_CHAT_PATH}>Try blind chat</a>
+            <button
+              type='button'
+              disabled={creating}
+              onClick={() => {
+                close();
+                openPrivateGroupHost(false, true);
+              }}
+            >
+              Private group settings
+            </button>
             <p>
-              Invite one person with a single link. Two stores introduce your
-              browsers.
+              Choose who introduces guests, how to reconnect or whether to use
+              your own servers.
             </p>
           </div>
         </details>

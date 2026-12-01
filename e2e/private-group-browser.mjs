@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { chromium, firefox, webkit } from "playwright";
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
@@ -195,6 +195,20 @@ async function participant(browser, origin, signaling, role, publicSmoke) {
   return { context, page, evidence };
 }
 
+export async function downloadHash(page, name) {
+  const action = button(page, "Download " + name);
+  await action.waitFor({ timeout: 90_000 });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    action.click(),
+  ]);
+  assert.equal(download.suggestedFilename(), name);
+  const hash = createHash("sha256");
+  for await (const chunk of await download.createReadStream())
+    hash.update(chunk);
+  return hash.digest("hex");
+}
+
 async function copy(page, name) {
   await page.evaluate(() => {
     window.__groupClipboard = "";
@@ -329,11 +343,23 @@ async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
     const connection = host.page.locator("details.room-connection");
     if (!(await connection.evaluate((d) => d.open)))
       await connection.locator("summary").click();
-    await button(connection, "Host a private group").click();
+    await button(connection, "Private group settings").click();
   } else {
     const setup = offline ? host.page : host.page.getByRole("dialog");
-    await button(setup, "Host a private group").click();
+    if (offline) await button(setup, "Host a private group").click();
+    else {
+      await setup.getByText("Other ways to connect", { exact: true }).click();
+      await button(setup, "Private group settings").click();
+    }
     await checkpoint();
+  }
+  if (!offline) {
+    const privacy = host.page.getByText("Privacy settings", { exact: true });
+    await privacy.click();
+    await host.page
+      .getByRole("checkbox", { name: /Use blind rendezvous/ })
+      .uncheck();
+    await privacy.click();
   }
 }
 

@@ -44,6 +44,10 @@ export type RollingReceipt = Context &
 const encoder = new TextEncoder();
 const maxSequence = (1n << 64n) - 1n;
 const checkedTexts = new WeakMap<RollingText, string>();
+const fileDigests = new WeakMap<RollingText, string>();
+export const verifiedFileDigest = (text: RollingText) => fileDigests.get(text);
+const digestOf = async (bytes?: Uint8Array<ArrayBuffer>) =>
+  bytes && hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
 
 function sequence(n: unknown): string {
   if (
@@ -76,28 +80,27 @@ async function textId(
   from: string,
   n: string,
   text: string,
-  bytes?: Uint8Array<ArrayBuffer>,
+  digest?: string,
 ) {
   // The genesis-anchored head commits to the complete roster. This domain
   // selects everyone except the origin without serializing every key per text.
   if (view.members.length < 2)
     throw Error("This broadcast needs another certified member.");
   const fields = [...contextFields(view), from, n, text];
-  if (!bytes)
+  if (!digest)
     return rollingHash("broadcast-to-certified-roster-except-author", fields);
   if (!/^[a-f0-9]{32}$/.test(text))
     throw Error("Invalid group file transfer ID.");
-  fields.push(
-    hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))),
-  );
+  fields.push(digest);
   return rollingHash(
     "room-file-write-to-certified-roster-except-author",
     fields,
   );
 }
-function remember(text: RollingText): RollingText {
+function remember(text: RollingText, digest?: string): RollingText {
   const frozen = Object.freeze(text);
   checkedTexts.set(frozen, text.head);
+  if (digest) fileDigests.set(frozen, digest);
   return frozen;
 }
 
@@ -114,12 +117,13 @@ export async function signRollingText(
     from = member(view, signer.identity),
     seq = sequence(n),
     text = messageText(body);
-  const id = await textId(view, from, seq, text, bytes);
+  const digest = await digestOf(bytes);
+  const id = await textId(view, from, seq, text, digest);
   observeRollingView(signer, view);
   const signature = await signer.sign(
     rollingBytes("broadcast-signature", [id]),
   );
-  return remember({ ...c, from, n: seq, text, id, signature });
+  return remember({ ...c, from, n: seq, text, id, signature }, digest);
 }
 export async function verifyRollingText(
   view: RollingView,
@@ -142,10 +146,11 @@ export async function verifyRollingText(
   if (recipientIdentity !== undefined)
     distinct(from, member(view, recipientIdentity));
   const { id, signature } = raw;
+  const digest = await digestOf(bytes);
   if (
     !isKey(id) ||
     !isSignature(signature) ||
-    id !== (await textId(view, from, n, text, bytes))
+    id !== (await textId(view, from, n, text, digest))
   )
     throw Error("The message does not match the signed room broadcast.");
   await verifyRollingSignature(
@@ -153,7 +158,7 @@ export async function verifyRollingText(
     rollingBytes("broadcast-signature", [id]),
     signature,
   );
-  return remember({ ...c, from, n, text, id, signature });
+  return remember({ ...c, from, n, text, id, signature }, digest);
 }
 function requireChecked(view: RollingView, text: RollingText) {
   assertRollingView(view);
@@ -240,6 +245,10 @@ export async function verifyRollingReceipt(
 /** One instance per room sender. Retried text can change route and keep its id.
  * A second, differently signed message using that sequence earns no receipt. */
 export class RollingTextWindow {
+  constructor(private readonly floor = 0n) {}
+  checkpoint() {
+    return String(this.highest > this.floor ? this.highest : this.floor);
+  }
   private readonly received = new PrivateGroupReceiveWindow();
   private readonly digests = new Map<bigint, string>();
   private readonly applications = new Map<bigint, Promise<void>>();
@@ -267,7 +276,7 @@ export class RollingTextWindow {
     this.author = text.from;
     this.anchor = text.anchor;
     const n = BigInt(text.n),
-      result = this.received.accept(n);
+      result = n <= this.floor ? "stale" : this.received.accept(n);
     if (result === "duplicate" && this.digests.get(n) !== text.id)
       throw Error("The sender reused a sequence for different content.");
     if (result === "new") {
