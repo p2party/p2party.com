@@ -11,7 +11,11 @@ import {
   type RefObject,
 } from "react";
 import { onRoomConnection, relayOnly } from "../lib/roomConnection";
-import { PrivateGroupChatHistory } from "../lib/privateGroupChatHistory";
+import { displayFileName } from "../lib/roomAttachment";
+import {
+  PrivateGroupChatHistory,
+  type GroupChatMessage,
+} from "../lib/privateGroupChatHistory";
 import {
   ROLLING_TEXT_BYTES,
   rollingDisplayName,
@@ -171,6 +175,7 @@ export default function RollingPrivateGroup({
   const [guestReply, setGuestReply] = useState("");
   const [expired, setExpired] = useState(false);
   const [log] = useState(() => new PrivateGroupChatHistory());
+  const [receiving, setReceiving] = useState<Record<string, string>>({});
   const [messageCount, setMessageCount] = useState(0);
   const [olderStart, setOlderStart] = useState<number | null>(null);
   const newestStart = Math.max(0, messageCount - GROUP_HISTORY_LIMIT);
@@ -191,13 +196,20 @@ export default function RollingPrivateGroup({
   const version = useRef(0);
   const latest = useRef<ChatState | null>(null);
   const working = useRef(false);
+  const clearHistory = useCallback(() => {
+    log.clear();
+    setMessageCount(0);
+    setOlderStart(null);
+    setReceiving({});
+  }, [log]);
   const stop = useCallback(() => {
     version.current++;
     const handle = session.current;
     session.current = null;
     handle?.close();
     latest.current = null;
-  }, []);
+    clearHistory();
+  }, [clearHistory]);
   useEffect(() => {
     const leave = () => {
       stop();
@@ -225,12 +237,17 @@ export default function RollingPrivateGroup({
     );
     return () => clearTimeout(timer);
   }, [expiresAt]);
-  const append = (sender: string, text: string) => {
+  const append = (
+    sender: string,
+    text: string,
+    attachment?: GroupChatMessage["attachment"],
+  ) => {
     setMessageCount(
       log.append({
         sender: readableLabel(sender, latest.current),
         mine: sender === session.current?.contact.identity,
         text,
+        attachment,
       }),
     );
   };
@@ -283,6 +300,7 @@ export default function RollingPrivateGroup({
           latest.current = view;
           setSnapshot(view);
           if (next.phase === "closed") {
+            clearHistory();
             setStopped(true);
             setActive(false);
             setPending(null);
@@ -298,6 +316,30 @@ export default function RollingPrivateGroup({
         },
         onMessage: ({ from, text }) => {
           if (version.current === token) append(from, text);
+        },
+        onFile: (from, progress) => {
+          if (version.current !== token) return;
+          const file = progress?.file;
+          if (file) append(from, "", { file, mimeType: progress.mimeType });
+          setReceiving((previous) => {
+            if (!progress || file) {
+              if (!(from in previous)) return previous;
+              const next = { ...previous };
+              delete next[from];
+              return next;
+            }
+            return {
+              ...previous,
+              [from]:
+                "Receiving " +
+                displayFileName(progress.filename) +
+                " from " +
+                readableLabel(from, latest.current) +
+                " · " +
+                Math.floor((100 * progress.savedSize) / progress.totalSize) +
+                "%",
+            };
+          });
         },
         onError: () => {
           if (version.current === token)
@@ -425,6 +467,17 @@ export default function RollingPrivateGroup({
     if (!group || !own || !canSend) throw Error();
     await group.send(text);
     if (session.current === group) append(own.identity, text);
+  };
+  const sendFile = async (
+    file: File,
+    signal: AbortSignal,
+    confirmed: (bytes: number) => void,
+  ) => {
+    const group = session.current;
+    if (!group || !canSend) throw Error("The group is reconnecting.");
+    await group.sendFile(file, signal, confirmed);
+    if (session.current === group)
+      append(group.contact.identity, "", { file, mimeType: file.type });
   };
   if (stopped)
     return (
@@ -716,6 +769,8 @@ export default function RollingPrivateGroup({
               : undefined
           }
           send={send}
+          sendFile={sendFile}
+          receiving={Object.values(receiving)}
           maxBytes={ROLLING_TEXT_BYTES}
           canSend={canSend}
         />

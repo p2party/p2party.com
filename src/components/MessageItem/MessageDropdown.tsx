@@ -1,6 +1,5 @@
 import { deliveryKey } from "../../protocol/roomUiStorage";
 import { isLocalMessage } from "../../protocol/messageIdentity";
-import { useState } from "react";
 
 import { useSelector } from "react-redux";
 import p2party from "../../protocol/sdk";
@@ -8,9 +7,7 @@ import {
   openPeerMessageUrl,
   peerMessageUrl,
 } from "../../protocol/peerMessageUrl";
-import { openableMimeType } from "../../protocol/openableTypes";
-import { openFileInApp } from "../../protocol/nativeFiles";
-import { nativePlatform } from "../../lib/nativeShell";
+import { useRoomFileActions } from "../../lib/roomAttachment";
 
 import { FileCard, MessageBubble } from "../custom/MessageBubble";
 
@@ -73,13 +70,6 @@ const MessageDropdown = ({
 
   // Materialize the file only on user action (not on render). For a big file
   // this streams the IndexedDB chunks to a disk-backed OPFS File in the worker.
-  const [fileError, setFileError] = useState("");
-
-  const describeFailure = (error: unknown): string =>
-    error instanceof Error && error.message.length > 0
-      ? error.message
-      : "Something went wrong opening this file.";
-
   /**
    * Returns the reassembled file, or throws with a reason the user can act
    * on. readMessage yields a string (not a Blob) for a text message and for
@@ -98,96 +88,12 @@ const MessageDropdown = ({
     throw new Error("This message has no file attached.");
   };
 
-  const handleOpen = async () => {
-    setFileError("");
-    // Claim the tab inside the click, before anything is awaited. Reassembly
-    // is asynchronous and can take seconds on a large file, by which point the
-    // user gesture is spent and a pop-up blocker refuses the window.
-    //
-    // It cannot be opened with "noopener" either: that makes window.open
-    // return null on success as well as on failure, which is indistinguishable
-    // from being blocked -- so every successful open also reported "your
-    // browser blocked the new tab" while the file opened perfectly well behind
-    // the message. The opener reference is severed on the handle instead,
-    // which is what noopener would have done.
-    const tab = window.open("", "_blank");
-    if (tab) tab.opener = null;
-    try {
-      const blob = await materializeFile();
-      // Only what cannot carry script is rendered inline (see
-      // OPENABLE_MIME_TYPES); everything else is downloaded, which is inert.
-      if (openableMimeType(blob.type) === undefined) {
-        tab?.close();
-        await handleDownload();
-        return;
-      }
-      if (!tab) {
-        setFileError(
-          "Your browser blocked the new tab. Allow pop-ups for this site, or use Download.",
-        );
-        return;
-      }
-      const objectUrl = URL.createObjectURL(blob);
-      tab.location.replace(objectUrl);
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-    } catch (error) {
-      console.error(error);
-      tab?.close();
-      setFileError(describeFailure(error));
-    }
-  };
-
-  // "Save as…": let the user pick the destination (Chromium File System Access
-  // API) and STREAM the disk-backed File there — never held in RAM, ideal for
-  // large files. Falls back to the anchor download elsewhere.
-  const canSaveAs =
-    typeof window !== "undefined" && "showSaveFilePicker" in window;
-
-  const handleSaveAs = async () => {
-    setFileError("");
-    try {
-      // The picker must be invoked within the click gesture, before any await.
-      const handle = await (
-        window as unknown as {
-          showSaveFilePicker: (opts: { suggestedName?: string }) => Promise<{
-            createWritable: () => Promise<WritableStream<Uint8Array>>;
-          }>;
-        }
-      ).showSaveFilePicker({ suggestedName: msgFilename });
-      const blob = await materializeFile();
-      const writable = await handle.createWritable();
-      await blob.stream().pipeTo(writable);
-    } catch (error) {
-      // A user cancelling the picker throws AbortError — not an error.
-      if ((error as Error)?.name !== "AbortError") {
-        console.error(error);
-        setFileError(describeFailure(error));
-      }
-    }
-  };
-
-  const handleDownload = async () => {
-    setFileError("");
-    try {
-      const blob = await materializeFile();
-
-      if (nativePlatform() === "web") {
-        const objectUrl = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = objectUrl;
-        link.download = msgFilename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-      } else {
-        await openFileInApp(blob, msgFilename);
-      }
-    } catch (error) {
-      console.error(error);
-      setFileError(describeFailure(error));
-    }
-  };
+  const {
+    open,
+    download,
+    saveAs,
+    error: fileError,
+  } = useRoomFileActions(msgFilename, materializeFile);
 
   const isFile = msgCategory !== p2party.MessageCategory.Text;
 
@@ -258,35 +164,26 @@ const MessageDropdown = ({
               </DropdownItem>
             )}
 
-          {msgPercentage === 100 &&
-            msgCategory !== p2party.MessageCategory.Text &&
-            nativePlatform() === "web" && (
-              <>
-                <DropdownItem onClick={handleOpen}>
+          {msgPercentage === 100 && isFile && (
+            <>
+              {open && (
+                <DropdownItem onClick={open}>
                   <ArrowTopRightOnSquareIcon />
                   <DropdownLabel>Open file</DropdownLabel>
                 </DropdownItem>
-                <DropdownItem onClick={handleDownload}>
-                  <ArrowDownOnSquareIcon />
-                  <DropdownLabel>Download file</DropdownLabel>
-                </DropdownItem>
-                {canSaveAs && (
-                  <DropdownItem onClick={handleSaveAs}>
-                    <ArrowDownOnSquareIcon />
-                    <DropdownLabel>Save as…</DropdownLabel>
-                  </DropdownItem>
-                )}
-              </>
-            )}
-
-          {msgPercentage === 100 &&
-            msgCategory !== p2party.MessageCategory.Text &&
-            nativePlatform() !== "web" && (
-              <DropdownItem onClick={handleDownload}>
+              )}
+              <DropdownItem onClick={download}>
                 <ArrowDownOnSquareIcon />
                 <DropdownLabel>Download file</DropdownLabel>
               </DropdownItem>
-            )}
+              {saveAs && (
+                <DropdownItem onClick={saveAs}>
+                  <ArrowDownOnSquareIcon />
+                  <DropdownLabel>Save as…</DropdownLabel>
+                </DropdownItem>
+              )}
+            </>
+          )}
 
           {msgPercentage < 100 && (
             <DropdownItem

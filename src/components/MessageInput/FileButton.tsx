@@ -2,14 +2,15 @@ import { useRef } from "react";
 
 import { PaperClipIcon } from "@heroicons/react/24/solid";
 
-import { Button } from "../button";
-
-export interface MessageInputProps {
+export interface AttachmentControlProps {
   handleFiles: (files: FileList) => void;
   disabled?: boolean;
 }
 
-const FileButton = ({ handleFiles, disabled = false }: MessageInputProps) => {
+const FileButton = ({
+  handleFiles,
+  disabled = false,
+}: AttachmentControlProps) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -18,7 +19,9 @@ const FileButton = ({ handleFiles, disabled = false }: MessageInputProps) => {
   };
 
   const handleFileClick = () => {
-    fileInputRef.current?.click();
+    if (!fileInputRef.current) return;
+    fileInputRef.current.value = "";
+    fileInputRef.current.click();
   };
 
   return (
@@ -31,8 +34,8 @@ const FileButton = ({ handleFiles, disabled = false }: MessageInputProps) => {
         multiple
       />
 
-      <Button
-        plain
+      <button
+        type='button'
         onClick={handleFileClick}
         disabled={disabled}
         className='composer-tool'
@@ -40,7 +43,7 @@ const FileButton = ({ handleFiles, disabled = false }: MessageInputProps) => {
         title='Attach files'
       >
         <PaperClipIcon />
-      </Button>
+      </button>
     </>
   );
 };

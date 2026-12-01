@@ -37,10 +37,7 @@ import {
   type InviteProblem,
   type PolicyConflict,
 } from "../lib/inviteProblems";
-import {
-  DEFAULT_SIGNALING_URL,
-  SIGNALING_SERVER_KEY,
-} from "../lib/serverNotice";
+import { useConfiguredSignalingServer } from "./useServerNotice";
 
 import type { Message, Room, State } from "p2party";
 
@@ -70,10 +67,8 @@ export const useRoom = ({
   const [percentageFilledChunk] = useLocalStorage("percentageFilledChunk", 90);
   const [chunks] = useLocalStorage("chunksToSplitMessage", 1);
 
-  const [storedSignalingServerUrl, setSignalingServerUrl] = useLocalStorage(
-    SIGNALING_SERVER_KEY,
-    DEFAULT_SIGNALING_URL,
-  );
+  const [signalingServerUrl, setSignalingServerUrl] =
+    useConfiguredSignalingServer();
   const [storedStunServerUrls, setStunServerUrls] = useLocalStorage<string[]>(
     "stunServerUrls",
     DEFAULT_STUN_URLS,
@@ -83,9 +78,6 @@ export const useRoom = ({
   // saved values. The room invitation uses the same hydration boundary, so an
   // initial automatic join cannot race ahead with the default server URL.
   const hydrated = useHydrated();
-  const signalingServerUrl = hydrated
-    ? storedSignalingServerUrl
-    : DEFAULT_SIGNALING_URL;
   const stunServerUrls = hydrated ? storedStunServerUrls : DEFAULT_STUN_URLS;
 
   const keyPair = useSelector(p2party.keyPairSelector);

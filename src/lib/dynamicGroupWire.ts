@@ -1,5 +1,55 @@
 import { ROLLING_VERSION } from "./rollingGroupProtocol";
 
+export type DynamicFrame = {
+  kind: string;
+  bytes?: Uint8Array<ArrayBuffer>;
+  [key: string]: unknown;
+};
+const encoder = new TextEncoder();
+const decoder = new TextDecoder("utf-8", { fatal: true });
+// JSON control records begin with "{". File writes use a zero tag and a
+// length-prefixed copy of the same signed routing header, followed by SDK bytes.
+export function encodeGroupFrame(frame: DynamicFrame): Uint8Array<ArrayBuffer> {
+  const { bytes, ...header } = frame;
+  const json = encoder.encode(JSON.stringify(header));
+  if (frame.kind !== "group-file") {
+    if (bytes !== undefined) throw Error("Unexpected binary group data.");
+    return json;
+  }
+  if (!bytes) throw Error("Missing file data.");
+  const output = new Uint8Array(5 + json.length + bytes.length);
+  new DataView(output.buffer).setUint32(1, json.length);
+  output.set(json, 5);
+  output.set(bytes, 5 + json.length);
+  return output;
+}
+export function decodeGroupFrame(data: Uint8Array<ArrayBuffer>): DynamicFrame {
+  const binary = data[0] === 0;
+  let header = data;
+  let body: Uint8Array<ArrayBuffer> | undefined;
+  if (binary) {
+    if (data.length < 6) throw Error("Incomplete file frame.");
+    const end =
+      5 +
+      new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(1);
+    if (end > data.length) throw Error("Incomplete file frame.");
+    header = data.subarray(5, end);
+    body = data.subarray(end);
+  }
+  const frame = JSON.parse(decoder.decode(header));
+  if (
+    !frame ||
+    typeof frame !== "object" ||
+    Array.isArray(frame) ||
+    typeof frame.kind !== "string" ||
+    Object.hasOwn(frame, "bytes") ||
+    (frame.kind === "group-file") !== binary
+  )
+    throw Error("Invalid group message.");
+  if (body) frame.bytes = body;
+  return frame;
+}
+
 // Each piece is one independently authenticated SDK envelope on the ordered
 // data channel. Only the current room member count can increase the budget for
 // records about that roster. Histories use certificate/vote pages separately.
@@ -24,9 +74,9 @@ export function* groupPieces(bytes: Uint8Array) {
   }
 }
 export class GroupAssembler {
-  private buffer?: Uint8Array;
+  private buffer?: Uint8Array<ArrayBuffer>;
   private offset = 0;
-  push(piece: Uint8Array, budget: number): Uint8Array | undefined {
+  push(piece: Uint8Array, budget: number): Uint8Array<ArrayBuffer> | undefined {
     if (piece.length <= HEADER || piece.length > GROUP_PIECE_BYTES)
       throw Error("Invalid authenticated group piece.");
     const d = new DataView(piece.buffer, piece.byteOffset, piece.byteLength),

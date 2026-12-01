@@ -1,3 +1,4 @@
+import PeerIntroductions from "./components/PeerIntroductions";
 import { Route, Routes } from "react-router";
 
 import { SiteFrame } from "./components/SiteFrame";
@@ -36,50 +37,57 @@ export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
   } = pages;
 
   return (
-    <Routes>
-      <Route element={<SiteFrame />}>
-        <Route index element={<Home />} />
-        <Route path='/privacy-policy' element={<Privacy />} />
-        <Route path='/terms-of-service' element={<TOS />} />
-        <Route path='/blind-chat' element={<BlindChat />} />
-        <Route path='/blind-chat/demo' element={<BlindChat demo />} />
-        <Route path='/session-lab' element={<SessionLab />} />
-        {GUIDE_PAGES.map((page) => (
-          <Route key={page} path={`/${page}`} element={<Guide page={page} />} />
-        ))}
-        {(["overview", "testnet", "mainnet"] as const).map((page) => (
-          <Route
-            key={page}
-            path={page === "overview" ? "/explorer" : `/explorer/${page}`}
-            element={<Explorer page={page} />}
-          />
-        ))}
-        <Route path='/blog' element={<Blog />} />
-        <Route path='/blog/:slug' element={<BlogPost />} />
+    <>
+      <Routes>
+        <Route element={<SiteFrame />}>
+          <Route index element={<Home />} />
+          <Route path='/privacy-policy' element={<Privacy />} />
+          <Route path='/terms-of-service' element={<TOS />} />
+          <Route path='/blind-chat' element={<BlindChat />} />
+          <Route path='/blind-chat/demo' element={<BlindChat demo />} />
+          <Route path='/session-lab' element={<SessionLab />} />
+          {GUIDE_PAGES.map((page) => (
+            <Route
+              key={page}
+              path={`/${page}`}
+              element={<Guide page={page} />}
+            />
+          ))}
+          {(["overview", "testnet", "mainnet"] as const).map((page) => (
+            <Route
+              key={page}
+              path={page === "overview" ? "/explorer" : `/explorer/${page}`}
+              element={<Explorer page={page} />}
+            />
+          ))}
+          <Route path='/blog' element={<Blog />} />
+          <Route path='/blog/:slug' element={<BlogPost />} />
 
-        <Route path='*' element={<NotFound />} />
-      </Route>
-      <Route
-        path='rooms'
-        element={
-          <RoomProviders>
-            <ChatLayout />
-          </RoomProviders>
-        }
-      >
-        <Route index element={<Rooms />} />
-      </Route>
+          <Route path='*' element={<NotFound />} />
+        </Route>
+        <Route
+          path='rooms'
+          element={
+            <RoomProviders>
+              <ChatLayout />
+            </RoomProviders>
+          }
+        >
+          <Route index element={<Rooms />} />
+        </Route>
 
-      <Route
-        path='r'
-        element={
-          <RoomProviders>
-            <ChatLayout />
-          </RoomProviders>
-        }
-      >
-        <Route index element={<Chat />} />
-      </Route>
-    </Routes>
+        <Route
+          path='r'
+          element={
+            <RoomProviders>
+              <ChatLayout />
+            </RoomProviders>
+          }
+        >
+          <Route index element={<Chat />} />
+        </Route>
+      </Routes>
+      <PeerIntroductions />
+    </>
   );
 };

@@ -1,16 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { MicrophoneIcon, StopIcon } from "@heroicons/react/24/solid";
-import { Button } from "../button";
+import { voiceRecordingName } from "../../lib/roomAttachment";
 
-export interface MessageInputProps {
-  handleFiles: (files: FileList) => void;
-  disabled?: boolean;
-}
+import type { AttachmentControlProps } from "./FileButton";
 
 const MicrophoneButton = ({
   handleFiles,
   disabled = false,
-}: MessageInputProps) => {
+}: AttachmentControlProps) => {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
@@ -93,12 +90,7 @@ const MicrophoneButton = ({
     try {
       const type = mr.mimeType || "audio/webm";
       const blob = new Blob(chunksRef.current, { type });
-      const ext = type.includes("mp4")
-        ? "m4a"
-        : type.includes("ogg")
-          ? "ogg"
-          : "webm";
-      const file = new File([blob], `recording-${Date.now()}.${ext}`, { type });
+      const file = new File([blob], voiceRecordingName(type), { type });
       if (file.size > 0 && mounted.current) {
         handleFiles(synthFileList(file));
       }
@@ -137,8 +129,8 @@ const MicrophoneButton = ({
 
   return (
     <div className='relative shrink-0'>
-      <Button
-        plain
+      <button
+        type='button'
         disabled={disabled && !isRecording}
         onClick={toggleRecording}
         aria-pressed={isRecording}
@@ -153,7 +145,7 @@ const MicrophoneButton = ({
         ) : (
           <MicrophoneIcon aria-hidden='true' />
         )}
-      </Button>
+      </button>
       {error.length > 0 && (
         <p
           role='alert'

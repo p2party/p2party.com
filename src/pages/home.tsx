@@ -153,14 +153,14 @@ const HomePage = () => {
             aria-labelledby='home-private-group-action'
             aria-describedby='home-private-group-summary'
           >
-            <span>Group text</span>
+            <span>Peer-hosted rooms</span>
             <strong id='home-private-group-action'>Host a private group</strong>
             <span
               className='home-feature-description'
               id='home-private-group-summary'
             >
-              Keep the member list on your devices. Each guest sends you a reply
-              to join.
+              Chat, send files and record voice messages. The member list stays
+              on your devices.
             </span>
             <ArrowUpRightIcon aria-hidden='true' />
           </button>

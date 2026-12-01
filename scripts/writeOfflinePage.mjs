@@ -8,6 +8,7 @@ export async function writeOfflinePage({
   script,
   css,
   wasm = false,
+  localMedia = false,
 }) {
   if (/<\/script/i.test(script) || /<\/style/i.test(css))
     throw Error("Unexpected closing HTML element in offline client");
@@ -16,6 +17,7 @@ export async function writeOfflinePage({
   const policy = [
     "default-src 'none'",
     "connect-src 'none'",
+    ...(localMedia ? ["media-src blob:"] : []),
     "base-uri 'none'",
     "form-action 'none'",
     "script-src " + hash(script) + (wasm ? " 'wasm-unsafe-eval'" : ""),

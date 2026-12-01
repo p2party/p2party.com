@@ -5,11 +5,10 @@ import p2party from "../../protocol/sdk";
 
 import { Avatar } from "../avatar";
 import { Link } from "../link";
-import { formatBytes } from "../../utils/formatBytes";
+import { formatBytes, displayFileName } from "../../lib/roomAttachment";
 
 import type { FC } from "react";
 import { roomPreview, type LastMessageRead } from "../../lib/roomPreview";
-import { displayFileName } from "../../lib/fileName";
 
 import type { RoomStats, UniqueRoom } from "p2party";
 

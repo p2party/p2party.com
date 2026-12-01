@@ -103,7 +103,7 @@ describe("the room's icon-only controls say what they do", () => {
     expect(sender?.attributes.has("title")).toBe(true);
     const microphone = jsxControls(
       "src/components/MessageInput/MicrophoneButton.tsx",
-    ).find((control) => control.tag === "Button");
+    ).find((control) => control.tag === "button");
     expect(microphone?.attributes.get("aria-label")).toBe(
       "'Record a voice message'",
     );

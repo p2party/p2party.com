@@ -322,16 +322,16 @@ const PrivacyPage = () => {
           directly, including to prepare a successor. Direct peers may see one
           another’s network addresses. A guest can restrict address sharing to
           their inviter before joining. The coordinator can forward messages
-          and, as a group member, reads group text. Once admitted, a guest
-          receives the signed roster history, including past members’ group keys
-          and display names. The private group creates no signaling
-          registration. A host in a named room keeps their named registration.
-          Opening an invitation on the website reveals an ordinary visit.
-          Choosing to join loads the group software and can reveal its use. The
-          website can ask the STUN service for a reachable address when needed.
-          This reveals the requesting address and time. You can turn off the
-          lookup before joining. The saved client starts with lookup off and can
-          run without visiting the website.
+          and, as a group member, can read group messages and attachments. Once
+          admitted, a guest receives the signed roster history, including past
+          members’ group keys and display names. The private group creates no
+          signaling registration. A host in a named room keeps their named
+          registration. Opening an invitation on the website reveals an ordinary
+          visit. Choosing to join loads the group software and can reveal its
+          use. The website can ask the STUN service for a reachable address when
+          needed. This reveals the requesting address and time. You can turn off
+          the lookup before joining. The saved client starts with lookup off and
+          can run without visiting the website.
         </Para>
 
         {/* 4 */}

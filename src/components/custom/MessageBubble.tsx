@@ -1,4 +1,4 @@
-import { formatBytes } from "../../utils/formatBytes";
+import { formatBytes } from "../../lib/roomAttachment";
 
 import type { CSSProperties, ReactNode } from "react";
 import type { DeliverySummary, DeliveryTone } from "../../protocol/delivery";

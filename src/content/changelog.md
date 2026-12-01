@@ -4,11 +4,17 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 1 · Files and voice in private groups
+
+Choose the paperclip or microphone in **Host a private group**. A file can reach another guest directly or through the coordinator. Recipients can download it once their browsers verify all its bytes. Keep the group open until the send finishes. [Private groups](/protocol/#private-groups)
+
+Chromium, Firefox and WebKit shared a file and voice note with the default address lookup. With STUN switched off, the mixed-browser group could not connect in one local test. [Browser results and connection settings](https://github.com/p2party/p2party.com/blob/master/docs/rolling-group-membership.md#forwarding-group-messages-and-receipts)
+
 ## December 1 · One Join button and automatic host handoff in private groups
 
 Choose **Create a room → Host a private group → Start group** and send the invitation. Your guest chooses **Join group** and returns a private reply. The browsers set up delivery paths and backup connections. A prepared group can keep chatting and admit someone new when the coordinator goes away. You can restrict address sharing under **Privacy settings**. [Joining and host handoff](/protocol/#private-groups)
 
-For rooms with files and voice, **Copy invite** now fills in the room name for your guest. They enter the four PIN words or paste the complete invitation. **Enter room** connects them after showing which server will introduce them. [Joining a room](/protocol/#joining-a-room)
+In a named room, **Copy invite** now fills in the room name for your guest. They enter the four PIN words or paste the complete invitation. **Enter room** connects them after showing which server will introduce them. [Joining a room](/protocol/#joining-a-room)
 
 A room can grow beyond eight people and continue past its old membership-history budget. Newcomers verify signed changes in small pieces. [Browser checks and measured sizes](https://github.com/p2party/p2party-server/blob/master/tools/peer-signaling/private-group.md)
 

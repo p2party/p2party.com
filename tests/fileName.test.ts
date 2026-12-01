@@ -6,7 +6,7 @@ import {
   displayFileName,
   FALLBACK_FILE_NAME,
   MAX_FILE_NAME_LENGTH,
-} from "../src/lib/fileName";
+} from "../src/lib/roomAttachment";
 
 const codes = (text: string) =>
   Array.from(text, (character) =>

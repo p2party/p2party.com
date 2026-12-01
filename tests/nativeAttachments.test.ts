@@ -253,15 +253,25 @@ describe("native attachment opening", () => {
 
     // Neither the attachment path nor the room QR writes anywhere else: both
     // go through openFileInApp, which loads the plugins and calls this.
-    for (const source of [
-      read("../src/components/MessageItem/MessageDropdown.tsx"),
-      read("../src/components/alerts/QRCodeAlert.tsx"),
+    for (const [source, entry] of [
+      [
+        read("../src/components/MessageItem/MessageDropdown.tsx"),
+        "useRoomFileActions(",
+      ],
+      [
+        read("../src/components/PrivateGroupMessages.tsx"),
+        "useRoomFileActions(",
+      ],
+      [read("../src/components/alerts/QRCodeAlert.tsx"), "openFileInApp("],
     ]) {
-      expect(source).toContain("openFileInApp(");
+      expect(source).toContain(entry);
       expect(source).not.toMatch(/Directory\.(Documents|Data|External)/);
       expect(source).not.toMatch(/Filesystem\.(writeFile|appendFile)/);
     }
     const appFiles = read("../src/protocol/nativeFiles.ts");
+    expect(read("../src/lib/roomAttachment.ts")).toContain(
+      "return openFileInApp(blob, filename)",
+    );
     expect(appFiles).toContain("await openFileNatively(blob, filename, {");
     expect(appFiles).not.toMatch(/Directory\.(Documents|Data|External)/);
     expect(appFiles).not.toMatch(/Filesystem\.(writeFile|appendFile)/);
@@ -470,7 +480,10 @@ describe("native attachment opening", () => {
     expect(openableMimeType("constructor")).toBeUndefined();
 
     const dropdown = read("../src/components/MessageItem/MessageDropdown.tsx");
-    expect(dropdown).toContain("openableMimeType(");
+    expect(dropdown).toContain("useRoomFileActions(");
+    expect(read("../src/lib/roomAttachment.ts")).toContain(
+      "openableMimeType(file.type)",
+    );
     expect(dropdown).not.toMatch(/"image\/png"|"application\/pdf"/);
   });
 });

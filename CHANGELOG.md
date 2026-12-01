@@ -1,5 +1,10 @@
 # Web client changelog
 
+## Private-group attachments
+
+- Use the existing room composer to send files and voice messages over the group's authenticated direct or coordinator-forwarded connections. Recipients verify the SDK's standard file cells and content hash before acknowledging completion. Membership changes stop an active transfer. [Private groups](https://p2party.com/protocol/#private-groups)
+- Tested file delivery across Chromium, Firefox and WebKit with default address lookup, and through an inviter on the offline Chromium client. Turning off STUN prevented the mixed-browser group from forming in one local run. [Browser results](docs/rolling-group-membership.md#forwarding-group-messages-and-receipts)
+
 ## 1 December 2026 · Volunteer signaling and group discovery
 
 Named-room invites now open with the name filled in. Guests can paste the complete invitation and connect after reading the server notice on the same form. The homepage offers private groups directly and explains their reply step. [Named-room browser check](e2e/named-room.mjs)

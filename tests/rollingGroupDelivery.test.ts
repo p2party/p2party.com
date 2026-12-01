@@ -19,6 +19,52 @@ import {
 } from "../src/lib/rollingGroupMembership";
 
 describe("signed texts and recipient receipts for a certified roster", () => {
+  test("a file receipt binds the exact binary write and waits for one successful application", async () => {
+    const {
+      view,
+      devices: [sender, recipient],
+    } = await group(2);
+    const id = randomHex(16),
+      bytes = new Uint8Array([0, 9, 255]);
+    const signed = await signRollingText(view, sender.signer, "1", id, bytes);
+    await expect(
+      verifyRollingText(view, signed, recipient.card.identity),
+    ).rejects.toThrow();
+    await expect(
+      verifyRollingText(view, signed, recipient.card.identity, bytes.slice(1)),
+    ).rejects.toThrow();
+    const verified = await verifyRollingText(
+      view,
+      signed,
+      recipient.card.identity,
+      bytes,
+    );
+    const window = new RollingTextWindow();
+    let writes = 0;
+    const apply = () => {
+      writes++;
+      return Promise.resolve();
+    };
+    expect(
+      await Promise.all([
+        window.deliver(verified, apply),
+        window.deliver(verified, apply),
+      ]),
+    ).toEqual([true, true]);
+    expect(writes).toBe(1);
+    const second = await signRollingText(view, sender.signer, "2", id, bytes);
+    await expect(
+      window.deliver(second, () => {
+        throw Error("disk full");
+      }),
+    ).rejects.toThrow("disk full");
+    await expect(window.deliver(second, apply)).rejects.toThrow("disk full");
+    expect(writes).toBe(1);
+    const receipt = await signRollingReceipt(view, recipient.signer, verified);
+    await expect(
+      verifyRollingReceipt(view, receipt, second, recipient.card.identity),
+    ).rejects.toThrow();
+  });
   test("a forwarded broadcast retains its author and each recipient signs for itself", async () => {
     const {
       view,

@@ -331,7 +331,8 @@ async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
       await connection.locator("summary").click();
     await button(connection, "Host a private group").click();
   } else {
-    await button(host.page, "Host a private group").click();
+    const setup = offline ? host.page : host.page.getByRole("dialog");
+    await button(setup, "Host a private group").click();
     await checkpoint();
   }
 }
@@ -410,7 +411,7 @@ async function deliver(sender, name, recipients) {
     name: "Group conversation",
   });
   await textbox(conversation, "Message").fill(text);
-  await button(conversation, "Send").click();
+  await button(conversation, "Send message").click();
   await Promise.all(
     recipients.map(async ({ page }) => {
       const item = page

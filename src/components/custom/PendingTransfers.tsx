@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import p2party from "../../protocol/sdk";
 import { guardReceiptAfterPurge } from "../../protocol/roomUiStorage";
-import { displayFileName } from "../../lib/fileName";
+import { displayFileName } from "../../lib/roomAttachment";
 import type { SendMessageResult } from "../../protocol/v4";
 import type { PendingMessage } from "p2party";
 

@@ -1,3 +1,4 @@
+import { SELF_HOSTED_WASM_PATH } from "../../src/protocol/wasm";
 import { expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { generateSessionIdentity } from "p2party/session";
@@ -15,7 +16,7 @@ import {
 } from "../../src/lib/rollingGroupMembership";
 
 const wasmBinary = readFileSync(
-  new URL("../../public/vendor/p2party-0.17.0/libcrypto.wasm", import.meta.url),
+  new URL("../../public" + SELF_HOSTED_WASM_PATH, import.meta.url),
 );
 export const randomHex = (n: number) =>
   Buffer.from(crypto.getRandomValues(new Uint8Array(n))).toString("hex");

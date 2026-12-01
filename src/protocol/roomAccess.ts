@@ -510,6 +510,9 @@ export const resolveRoomInvite = (
 if (typeof window !== "undefined") {
   let departing: NavigationType | undefined;
   window.navigation?.addEventListener("navigate", (event) => {
+    // Saving an attachment also emits a navigation event. The room document
+    // stays open, so a download must leave its reload handoff armed.
+    if (event.downloadRequest != null) return;
     if (!event.destination.sameDocument || event.navigationType === "reload") {
       departing = event.navigationType;
       event.signal.addEventListener(

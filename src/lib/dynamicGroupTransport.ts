@@ -1,3 +1,4 @@
+import type { RoomFileProgress } from "p2party/session";
 import { GroupElection } from "./dynamicGroupElection";
 import { GroupLossChecks } from "./dynamicGroupFailure";
 import { loadSessionWasmBinary } from "../protocol/wasm";
@@ -106,6 +107,7 @@ export type DynamicGroupOptions = {
   useStun?: boolean | "auto";
   onState?: (state: DynamicGroupState) => void;
   onMessage?: (m: { from: string; text: string }) => void;
+  onFile?: (from: string, progress: RoomFileProgress | null) => void;
   onError?: (text: string) => void;
 };
 export type DynamicGroup = {
@@ -122,6 +124,11 @@ export type DynamicGroup = {
   cancelInvite(): void;
   retryLinks(): void;
   send(text: string): Promise<void>;
+  sendFile(
+    file: File,
+    signal: AbortSignal,
+    confirmed: (bytes: number) => void,
+  ): Promise<void>;
   leave(): Promise<void>;
   close(): void;
 };
@@ -209,6 +216,7 @@ export async function createDynamicGroup(
   let closed = false,
     joinFailed = false,
     sending = false,
+    sendingFile = false,
     sequence = 0n,
     electionTries = 0,
     unavailableElection = false;
@@ -219,12 +227,47 @@ export async function createDynamicGroup(
   const received = new Map<string, RollingTextWindow>(),
     consents = new Map<string, DirectConsent>();
   const viaCoordinator = new Set<string>();
+  const filePeers = new Set<string>();
+  const cancelledFiles = new Map<string, string>();
   let directoryTimer: ReturnType<typeof setTimeout> | undefined;
   let tipTimer: ReturnType<typeof setTimeout> | undefined;
+  type ReceiptWait = ReturnType<typeof deferred<boolean>>;
   const pending = new Map<
     string,
-    { text: RollingText; done: ReturnType<typeof deferred<boolean>> }
+    { text: RollingText; members: Map<string, ReceiptWait> }
   >();
+  type Codec = Awaited<ReturnType<typeof sdk.createRoomFileCodec>>;
+  let codec: Promise<Codec> | undefined;
+  const files = () =>
+    (codec ??= sdk.createRoomFileCodec({ wasmBinary }).catch((cause) => {
+      codec = undefined;
+      throw cause;
+    }));
+  let epoch = new AbortController();
+  const readers = new Map<
+    string,
+    {
+      id: string;
+      write: ReturnType<Codec["receiver"]>;
+      timer?: ReturnType<typeof setTimeout>;
+    }
+  >();
+  function forgetFile(from: string) {
+    clearTimeout(readers.get(from)?.timer);
+    if (readers.delete(from)) options.onFile?.(from, null);
+  }
+  function stopDeliveries() {
+    epoch.abort(
+      new Error(
+        "Group membership changed or the group closed. Send again to the current members.",
+      ),
+    );
+    epoch = new AbortController();
+    cancelledFiles.clear();
+    for (const from of readers.keys()) forgetFile(from);
+    for (const { members } of pending.values())
+      for (const wait of members.values()) wait.resolve(false);
+  }
   let serialized: Promise<void> = Promise.resolve(),
     previousStatus = "";
   const error = (message: string) => options.onError?.(message);
@@ -398,7 +441,8 @@ export async function createDynamicGroup(
       clearAttempt(id);
       clearSync(edge);
       if (!view || view.host === self || id === view.host || !online(view.host))
-        pending.get(id)?.done.resolve(false);
+        for (const record of pending.values())
+          record.members.get(id)?.resolve(false);
     }
     if (sponsor?.edge === edge && !sponsor.voted) finishInvite(false);
     if (closed) return;
@@ -512,7 +556,11 @@ export async function createDynamicGroup(
                 .catch(() => {});
             return Promise.resolve();
           }
-          if (data.kind === "group-text" || data.kind === "group-receipt")
+          if (
+            data.kind === "group-text" ||
+            data.kind === "group-file" ||
+            data.kind === "group-receipt"
+          )
             return receive(edge, data);
           const task = serialized.then(() => receive(edge, data));
           serialized = task.catch(() => {});
@@ -551,6 +599,9 @@ export async function createDynamicGroup(
         online: view.members
           .filter((m) => online(m.identity))
           .map((m) => m.identity),
+        filePeers: [...edges]
+          .filter(([id, edge]) => member(id) && edge.supportsRoomFiles)
+          .map(([id]) => id),
         consents: [...consents.values()],
         protected: [...protectedBackups],
       };
@@ -635,6 +686,10 @@ export async function createDynamicGroup(
     if (closed || v !== view) return;
     viaCoordinator.clear();
     for (const id of ready) viaCoordinator.add(id);
+    filePeers.clear();
+    if (Array.isArray(f.filePeers) && f.filePeers.length <= v.members.length)
+      for (const id of f.filePeers)
+        if (viaCoordinator.has(id)) filePeers.add(id);
     for (const grant of checked) consents.set(grant.from, grant);
     protectedBackups.clear();
     if (Array.isArray(f.protected) && f.protected.length <= v.members.length)
@@ -850,6 +905,7 @@ export async function createDynamicGroup(
     // once instead of copying every old certificate on each new admission.
     for (const certificate of appended) chain!.certificates.push(certificate);
     view = verified;
+    filePeers.clear();
     consents.clear();
     viaCoordinator.clear();
     signedLeaves.clear();
@@ -862,7 +918,7 @@ export async function createDynamicGroup(
     delegation = undefined;
     standbyAcknowledged = false;
     issuingDelegation = "";
-    for (const waiting of pending.values()) waiting.done.resolve(false);
+    stopDeliveries();
     poll = undefined;
     removalTries = 0;
     clearTimeout(removalTimer);
@@ -1474,7 +1530,7 @@ export async function createDynamicGroup(
       await paths(from, f);
       return;
     }
-    if (f.kind === "group-text") {
+    if (f.kind === "group-text" || f.kind === "group-file") {
       await onText(from, f);
       return;
     }
@@ -1492,15 +1548,56 @@ export async function createDynamicGroup(
   async function onText(source: string, f: DynamicFrame) {
     const v = view;
     if (!v || f.head !== v.head || !localMember()) return;
-    const signed = await verifyRollingText(v, f.payload, self);
+    const bytes = f.bytes;
+    if (bytes && bytes.length > sdk.MAX_ROOM_FILE_WRITE)
+      throw Error("Oversized room file write.");
+    const signed = await verifyRollingText(v, f.payload, self, bytes);
     if (closed || v !== view || (source !== signed.from && source !== v.host))
       return;
     const w = received.get(signed.from) ?? new RollingTextWindow();
     received.set(signed.from, w);
-    const disposition = w.accept(signed);
-    if (disposition === "stale") return;
-    if (disposition === "new")
-      options.onMessage?.({ from: signed.from, text: signed.text });
+    const signal = epoch.signal;
+    let applied: boolean;
+    try {
+      applied = await w.deliver(signed, async () => {
+        signal.throwIfAborted();
+        if (!bytes) {
+          options.onMessage?.({ from: signed.from, text: signed.text });
+          return;
+        }
+        // An authenticated empty write stops an unfinished file. Remember its
+        // ID so a delayed retry via another edge cannot reopen it.
+        if (!bytes.length) {
+          cancelledFiles.set(signed.from, signed.text);
+          if (readers.get(signed.from)?.id === signed.text)
+            forgetFile(signed.from);
+          return;
+        }
+        if (cancelledFiles.get(signed.from) === signed.text)
+          throw Error("Cancelled file.");
+        const fileCodec = await files();
+        signal.throwIfAborted();
+        let reader = readers.get(signed.from);
+        if (reader?.id !== signed.text) {
+          forgetFile(signed.from);
+          reader = { id: signed.text, write: fileCodec.receiver() };
+          readers.set(signed.from, reader);
+        }
+        clearTimeout(reader.timer);
+        const progress = await reader.write(bytes, signal);
+        signal.throwIfAborted();
+        if (readers.get(signed.from) !== reader)
+          throw Error("File transfer superseded.");
+        if (progress.file) readers.delete(signed.from);
+        else reader.timer = setTimeout(() => forgetFile(signed.from), 120_000);
+        options.onFile?.(signed.from, progress);
+      });
+    } catch {
+      if (bytes && view === v && readers.get(signed.from)?.id === signed.text)
+        forgetFile(signed.from);
+      return;
+    }
+    if (!applied || closed || view !== v) return;
     if (
       self === v.host &&
       source === signed.from &&
@@ -1519,7 +1616,7 @@ export async function createDynamicGroup(
       // traffic, including acknowledgments for simultaneously crossed sends.
       void Promise.allSettled(
         targets.map((to) =>
-          route(to, { kind: "group-text", head: v.head, payload: signed }),
+          route(to, { kind: f.kind, head: v.head, payload: signed, bytes }),
         ),
       );
     }
@@ -1545,17 +1642,14 @@ export async function createDynamicGroup(
     const raw = f.payload as RollingReceipt;
     if (!raw || !key(raw.from) || !key(raw.to)) return;
     if (raw.to === self) {
-      const wait = pending.get(raw.from);
-      if (
-        !wait ||
-        raw.id !== wait.text.id ||
-        (source !== raw.from && source !== v.host)
-      )
+      const record = pending.get(raw.id);
+      const wait = record?.members.get(raw.from);
+      if (!wait || !record || (source !== raw.from && source !== v.host))
         return;
-      await verifyRollingReceipt(v, raw, wait.text, raw.from);
+      await verifyRollingReceipt(v, raw, record.text, raw.from);
       if (view === v) {
-        pending.delete(raw.from);
-        wait.done.resolve(true);
+        record.members.delete(raw.from);
+        wait.resolve(true);
       }
       return;
     }
@@ -1568,27 +1662,93 @@ export async function createDynamicGroup(
         payload: receipt,
       }).catch(() => {});
   }
-  async function dispatchText(
+  async function dispatchBroadcast(
     v: RollingView,
     text: RollingText,
     targets: string[],
+    bytes?: Uint8Array<ArrayBuffer>,
     throughHost = false,
   ) {
-    const relayed = targets.filter(
-      (id) => id !== v.host && v.host !== self && (throughHost || !online(id)),
-    );
-    const direct = targets.filter((id) => !relayed.includes(id));
+    const direct: string[] = [],
+      relayed: string[] = [];
+    for (const id of targets) {
+      if (id !== v.host && v.host !== self && (throughHost || !online(id)))
+        relayed.push(id);
+      else direct.push(id);
+    }
     if (relayed.length && !direct.includes(v.host)) direct.push(v.host);
     await Promise.allSettled(
       direct.map((id) =>
         route(id, {
-          kind: "group-text",
+          kind: bytes ? "group-file" : "group-text",
+          bytes,
           head: v.head,
           payload: text,
           ...(id === v.host && relayed.length ? { targets: relayed } : {}),
         }),
       ),
     );
+  }
+  function recipients() {
+    live();
+    const state = snapshot();
+    if (!view || !state.canSend)
+      throw Error("Wait for the other group members to become reachable.");
+    return { view, targets: state.reachable };
+  }
+  async function broadcast(
+    room: ReturnType<typeof recipients>,
+    text: string,
+    signal: AbortSignal,
+    bytes?: Uint8Array<ArrayBuffer>,
+  ) {
+    signal.throwIfAborted();
+    const signed = await signRollingText(
+      room.view,
+      signer,
+      String(++sequence),
+      text,
+      bytes,
+    );
+    signal.throwIfAborted();
+    const members = new Map(
+      room.targets.map((id) => [id, deferred<boolean>()]),
+    );
+    const all = Promise.all([...members.values()].map((wait) => wait.promise));
+    const stop = () => {
+      for (const wait of members.values()) wait.resolve(false);
+    };
+    pending.set(signed.id, { text: signed, members });
+    signal.addEventListener("abort", stop, { once: true });
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const timer = setTimeout(stop, bytes?.length ? 90_000 : 10_000);
+    try {
+      void dispatchBroadcast(room.view, signed, room.targets, bytes).then(
+        () => {
+          if (!pending.has(signed.id) || !members.size || signal.aborted)
+            return;
+          retry = setTimeout(() => {
+            if (members.size && !signal.aborted)
+              void dispatchBroadcast(
+                room.view,
+                signed,
+                [...members.keys()],
+                bytes,
+                true,
+              );
+          }, 2500);
+        },
+      );
+      const confirmed = await all;
+      signal.throwIfAborted();
+      if (confirmed.some((ok) => !ok))
+        throw Error("Delivery was not confirmed by every member.");
+    } finally {
+      clearTimeout(timer);
+      clearTimeout(retry);
+      pending.delete(signed.id);
+      signal.removeEventListener("abort", stop);
+    }
   }
   function close() {
     if (closed) return;
@@ -1604,7 +1764,7 @@ export async function createDynamicGroup(
     for (const t of retryTimers.values()) clearTimeout(t);
     clearTimeout(trimTimer);
     for (const edge of syncing.keys()) clearSync(edge);
-    for (const wait of pending.values()) wait.done.resolve(false);
+    stopDeliveries();
     sponsor?.done.resolve(false);
     sponsor?.edge.close();
     for (const edge of edges.values()) edge.close();
@@ -1781,55 +1941,63 @@ export async function createDynamicGroup(
       changed();
     },
     async send(text) {
-      live();
-      const state = snapshot();
-      if (leaveToken || sending || !state.canSend || !view)
-        throw new Error(
-          "Wait for the other certified members to become reachable.",
-        );
+      const room = recipients();
       if (
+        sending ||
         !text ||
         text.length > ROLLING_TEXT_BYTES ||
         encoder.encode(text).length > ROLLING_TEXT_BYTES
       )
-        throw new Error("Choose a shorter nonempty text.");
-      sending = true;
-      const v = view;
-      try {
-        const signed = await signRollingText(
-          v,
-          signer,
-          String(++sequence),
-          text,
+        throw Error(
+          "Choose a shorter nonempty text and wait for the previous message.",
         );
-        live();
-        if (view !== v) throw new Error("The roster changed before delivery.");
-        const receivers = state.reachable.map((id) => {
-          const done = deferred<boolean>();
-          pending.set(id, { text: signed, done });
-          return done.promise;
-        });
-        const retry = setTimeout(() => {
-          if (view !== v || closed) return;
-          const ids = state.reachable.filter(
-            (id) => pending.get(id)?.text === signed,
-          );
-          if (ids.length) void dispatchText(v, signed, ids, true);
-        }, 2500);
-        const timer = setTimeout(() => {
-          for (const wait of pending.values()) wait.done.resolve(false);
-        }, 10_000);
-        try {
-          await dispatchText(v, signed, state.reachable);
-          if ((await Promise.all(receivers)).some((ok) => !ok))
-            throw new Error("Not every group member confirmed delivery.");
-        } finally {
-          clearTimeout(timer);
-          clearTimeout(retry);
-          pending.clear();
-        }
+      sending = true;
+      try {
+        await broadcast(room, text, epoch.signal);
       } finally {
         sending = false;
+      }
+    },
+    async sendFile(file, signal, confirmed) {
+      const room = recipients();
+      if (sendingFile)
+        throw Error("Wait for the current attachment to finish.");
+      if (
+        room.targets.some(
+          (id) =>
+            !(
+              (edges.get(id)?.supportsRoomFiles && online(id)) ||
+              (edges.get(room.view.host)?.supportsRoomFiles &&
+                filePeers.has(id))
+            ),
+        )
+      )
+        throw Error(
+          "An older browser in this group needs to reopen the updated site before receiving files.",
+        );
+      const transfer = AbortSignal.any([epoch.signal, signal]);
+      let started = false;
+      const id = newDynamicGroupId();
+      sendingFile = true;
+      try {
+        const fileCodec = await files();
+        for await (const { bytes, sentSize } of fileCodec.encode(
+          file,
+          transfer,
+        )) {
+          started = true;
+          await broadcast(room, id, transfer, bytes);
+          confirmed(sentSize);
+        }
+        transfer.throwIfAborted();
+      } catch (cause) {
+        if (started && !closed && room.view === view)
+          void broadcast(room, id, epoch.signal, new Uint8Array()).catch(
+            () => {},
+          );
+        throw cause;
+      } finally {
+        sendingFile = false;
       }
     },
     leave() {

@@ -1,11 +1,11 @@
 import { Directory } from "@capacitor/filesystem";
 
-import { OPENABLE_TYPES, openableMimeType } from "./openableTypes";
+import { OPENABLE_TYPES, openableMimeType } from "../lib/roomAttachment";
 
 import type { FilesystemPlugin } from "@capacitor/filesystem";
 import type { FileOpenerPlugin } from "@capawesome-team/capacitor-file-opener";
 
-export { OPENABLE_TYPES, openableMimeType } from "./openableTypes";
+export { OPENABLE_TYPES, openableMimeType } from "../lib/roomAttachment";
 
 export const UNOPENABLE_FILE_MESSAGE =
   "This file type cannot be opened on this device.";

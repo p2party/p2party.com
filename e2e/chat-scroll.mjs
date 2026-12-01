@@ -188,7 +188,7 @@ const report = {
 for (const file of [
   "src/pages/chat.tsx",
   "src/pages/chatScroll.ts",
-  "src/components/MessageInput/index.tsx",
+  "src/components/MessageInput/RoomComposer.tsx",
   "src/components/sidebar-layout.tsx",
   "src/hooks/useVisualViewport.ts",
 ])

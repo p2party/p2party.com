@@ -1,6 +1,89 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VOLUNTEER_MAX_TEXT_BYTES } from "../lib/volunteerLimits";
 import type { GroupChatMessage } from "../lib/privateGroupChatHistory";
+
+import RoomComposer from "./MessageInput/RoomComposer";
+import { FileCard } from "./custom/MessageBubble";
+import {
+  displayFileName,
+  openableMimeType,
+  roomAudioType,
+  useRoomFileActions,
+} from "../lib/roomAttachment";
+
+type Attachment = NonNullable<GroupChatMessage["attachment"]>;
+function GroupAttachment({
+  attachment,
+  mine,
+}: {
+  attachment: Attachment;
+  mine: boolean;
+}) {
+  const { file, mimeType } = attachment;
+  const name = displayFileName(file.name);
+  const mime = openableMimeType(mimeType);
+  const audio = roomAudioType(mime, name);
+  const { download, open, saveAs, error } = useRoomFileActions(name, () =>
+    file.slice(0, file.size, mime ?? "application/octet-stream"),
+  );
+  const player = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    const element = player.current;
+    if (!audio || !element) return;
+    const objectUrl = URL.createObjectURL(file.slice(0, file.size, audio));
+    element.src = objectUrl;
+    return () => {
+      element.removeAttribute("src");
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [audio, file]);
+  return (
+    <div className='w-fit max-w-full'>
+      <button
+        type='button'
+        className='block max-w-full text-left'
+        aria-label={"Download " + name}
+        onClick={() => void download()}
+      >
+        <FileCard
+          filename={name}
+          extension={name.includes(".") ? name.split(".").pop()! : ""}
+          size={file.size}
+          percentage={100}
+          tone={mine ? "own" : "peer"}
+          subtitle='Download'
+        />
+      </button>
+      {audio && (
+        <audio
+          aria-label={"Play " + name}
+          ref={player}
+          controls
+          preload='none'
+          className='mt-1 max-w-full'
+        />
+      )}
+      {((mime && open && !audio) || saveAs) && (
+        <details className='mt-1 text-sm'>
+          <summary className='cursor-pointer'>File options</summary>
+          <div className='flex flex-wrap gap-3'>
+            {mime && open && !audio && (
+              <button type='button' className='vol-secondary' onClick={open}>
+                Open file
+              </button>
+            )}
+            {saveAs && (
+              <button type='button' className='vol-secondary' onClick={saveAs}>
+                Save as…
+              </button>
+            )}
+          </div>
+        </details>
+      )}
+      {error && <p role='alert'>{error}</p>}
+    </div>
+  );
+}
 
 export const GROUP_HISTORY_LIMIT = 100;
 
@@ -19,15 +102,30 @@ export default function PrivateGroupMessages({
   canSend = true,
   maxBytes = VOLUNTEER_MAX_TEXT_BYTES,
   history,
+  sendFile,
+  receiving,
 }: {
   messages: readonly GroupChatMessage[];
   send: (text: string) => Promise<void>;
   canSend?: boolean;
   maxBytes?: number;
   history?: HistoryControls;
+  sendFile?: (
+    file: File,
+    signal: AbortSignal,
+    confirmed: (bytes: number) => void,
+  ) => Promise<void>;
+  receiving?: readonly string[];
 }) {
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
+  const transfer = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState("");
+  useEffect(
+    () => () => {
+      transfer.current?.abort();
+      transfer.current = null;
+    },
+    [],
+  );
   const [error, setError] = useState("");
   const list = useRef<HTMLUListElement>(null);
   const followLatest = useRef(true);
@@ -38,23 +136,60 @@ export default function PrivateGroupMessages({
     else if (followLatest.current)
       list.current.scrollTop = list.current.scrollHeight;
   }, [messages, browsing]);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (draft: string) => {
     const message = draft.trim();
-    if (busy || !canSend || !message) return;
+    if (!canSend || !message) return false;
     if (new TextEncoder().encode(message).length > maxBytes) {
       setError("This message is too long. Split it into shorter messages.");
-      return;
+      return false;
     }
-    setBusy(true);
     setError("");
     try {
       await send(message);
-      setDraft((current) => (current === draft ? "" : current));
+      return true;
     } catch {
       setError("Delivery could not be confirmed. Check the group connection.");
+      return false;
+    }
+  };
+  const sendFiles = async (selected: FileList) => {
+    if (!sendFile || transfer.current || !canSend) return;
+    const controller = new AbortController();
+    transfer.current = controller;
+    setError("");
+    let name = "";
+    try {
+      for (const file of Array.from(selected)) {
+        controller.signal.throwIfAborted();
+        name = displayFileName(file.name);
+        if (!file.size) throw Error("Empty files cannot be sent.");
+        setProgress("Preparing " + name + "…");
+        await sendFile(file, controller.signal, (bytes) =>
+          setProgress(
+            "Sending " +
+              name +
+              " · " +
+              Math.floor((100 * bytes) / file.size) +
+              "%",
+          ),
+        );
+      }
+    } catch (cause) {
+      if (transfer.current === controller)
+        setError(
+          controller.signal.aborted
+            ? "Stopped sending " + name + "."
+            : name +
+                " · " +
+                (cause instanceof Error
+                  ? cause.message
+                  : "Delivery could not be confirmed."),
+        );
     } finally {
-      setBusy(false);
+      if (transfer.current === controller) {
+        transfer.current = null;
+        setProgress("");
+      }
     }
   };
   return (
@@ -116,29 +251,41 @@ export default function PrivateGroupMessages({
               {message.sender}
               {message.mine ? " · You" : ""}
             </strong>{" "}
-            {message.text}
+            {message.attachment ? (
+              <GroupAttachment
+                attachment={message.attachment}
+                mine={message.mine}
+              />
+            ) : (
+              message.text
+            )}
           </li>
         ))}
       </ul>
-      <form className='vol-compose' onSubmit={submit}>
-        <label className='vol-field'>
-          Message
-          <textarea
-            rows={2}
-            value={draft}
-            maxLength={maxBytes}
-            disabled={!canSend}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-        </label>
-        <button
-          className='ex-button'
-          type='submit'
-          disabled={!canSend || busy || !draft.trim()}
-        >
-          Send
-        </button>
-      </form>
+      {receiving?.map((status) => (
+        <p role='status' key={status} className='vol-note'>
+          {status}
+        </p>
+      ))}
+      {progress && (
+        <p role='status' className='vol-note'>
+          {progress}{" "}
+          <button
+            type='button'
+            className='vol-secondary'
+            onClick={() => transfer.current?.abort()}
+          >
+            Cancel transfer
+          </button>
+        </p>
+      )}
+      <RoomComposer
+        hasRecipients={canSend}
+        onSend={submit}
+        maxLength={maxBytes}
+        transferring={!!progress}
+        handleFiles={sendFile ? sendFiles : undefined}
+      />
       {error && (
         <p className='vol-error' role='alert'>
           {error}

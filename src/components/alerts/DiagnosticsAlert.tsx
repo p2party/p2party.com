@@ -11,7 +11,7 @@ import { Button } from "../button";
 
 import { useRoom } from "../../hooks/useRoom";
 import { coverModeSummary, roomPqModeParameterSet } from "../../protocol/v4";
-import { displayFileName } from "../../lib/fileName";
+import { displayFileName } from "../../lib/roomAttachment";
 
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 

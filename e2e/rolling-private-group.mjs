@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -201,6 +203,144 @@ async function everyoneSends(group) {
   return total;
 }
 
+// Use the UI and the downloaded bytes at each peer. In inviter-only mode a
+// guest can only reach the other guest through the coordinator.
+async function attachments(group) {
+  const [, sender] = group;
+  const recipients = group.filter((person) => person !== sender);
+  const bytes = randomBytes(2 * 1024 * 1024 + 519);
+  const filename = "group-transfer.bin";
+  const picture = await readFile(
+    new URL("../public/icon-192.png", import.meta.url),
+  );
+  const downloadHash = async (person, name) => {
+    const action = button(person.page, "Download " + name);
+    await action.waitFor({ timeout: 90_000 });
+    const [download] = await Promise.all([
+      person.page.waitForEvent("download"),
+      action.click(),
+    ]);
+    assert.equal(download.suggestedFilename(), name);
+    const hash = createHash("sha256");
+    for await (const chunk of await download.createReadStream())
+      hash.update(chunk);
+    return hash.digest("hex");
+  };
+  const guest = recipients.at(-1).page;
+  await guest.evaluate(() => {
+    if (typeof window.showSaveFilePicker !== "function") return;
+    window.showSaveFilePicker = async ({ suggestedName }) => ({
+      async createWritable() {
+        const parts = [];
+        return new WritableStream({
+          write(bytes) {
+            parts.push(bytes);
+          },
+          async close() {
+            const digest = await crypto.subtle.digest(
+              "SHA-256",
+              await new Blob(parts).arrayBuffer(),
+            );
+            window.__savedGroupFile = {
+              suggestedName,
+              hash: new Uint8Array(digest).toHex(),
+            };
+          },
+        });
+      },
+    });
+  });
+  await sender.page
+    .locator('section[aria-label="Group conversation"] input[type="file"]')
+    .setInputFiles([
+      {
+        name: filename,
+        mimeType: "application/octet-stream",
+        buffer: bytes,
+      },
+      { name: "group-picture.png", mimeType: "image/png", buffer: picture },
+    ]);
+  const expected = createHash("sha256").update(bytes).digest("hex");
+  for (const digest of await Promise.all(
+    group.map((person) => downloadHash(person, filename)),
+  ))
+    assert.equal(digest, expected);
+
+  const card = guest
+    .getByRole("listitem")
+    .filter({ has: button(guest, "Download group-picture.png") });
+  await card.getByText("File options", { exact: true }).click();
+  const [viewer] = await Promise.all([
+    guest.waitForEvent("popup"),
+    card.getByRole("button", { name: "Open file" }).click(),
+  ]);
+  try {
+    await viewer.waitForFunction(
+      () =>
+        location.protocol === "blob:" &&
+        document.images[0]?.naturalWidth === 192 &&
+        !window.opener,
+    );
+  } finally {
+    await viewer.close();
+  }
+  if (await card.getByRole("button", { name: "Save as…" }).count()) {
+    await card.getByRole("button", { name: "Save as…" }).click();
+    await guest.waitForFunction(() => window.__savedGroupFile);
+    assert.deepEqual(await guest.evaluate(() => window.__savedGroupFile), {
+      suggestedName: "group-picture.png",
+      hash: createHash("sha256").update(picture).digest("hex"),
+    });
+  }
+
+  // The recorder and encoder run unchanged. Supply a synthetic microphone
+  // inside the browser so this smoke never asks to use a physical device.
+  await sender.page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      await context.resume();
+      const tone = context.createOscillator(),
+        output = context.createMediaStreamDestination();
+      tone.connect(output);
+      tone.start();
+      return output.stream;
+    };
+  });
+  const mic = button(sender.page, "Record a voice message");
+  await mic.click();
+  await sender.page.waitForFunction(
+    () =>
+      document
+        .querySelector('[aria-label="Record a voice message"]')
+        ?.getAttribute("aria-pressed") === "true",
+  );
+  await delay(350);
+  await mic.click();
+  const voice = sender.page.locator('audio[aria-label^="Play recording-"]');
+  await voice.waitFor({ timeout: 45_000 });
+  const voiceName = (await voice.getAttribute("aria-label")).slice(5);
+  const hashes = await Promise.all(
+    group.map((person) => downloadHash(person, voiceName)),
+  );
+  assert.equal(new Set(hashes).size, 1);
+  for (const { page } of recipients) {
+    await page.locator('audio[aria-label^="Play recording-"]').evaluate(
+      (player) =>
+        new Promise((resolve, reject) => {
+          player.onloadeddata = resolve;
+          player.onerror = () =>
+            reject(Error("Received recording did not decode"));
+          player.load();
+        }),
+    );
+  }
+  return {
+    bytes: bytes.length,
+    recipients: recipients.length,
+    recordingDecoded: true,
+  };
+}
+
 async function currentCoordinator(group) {
   const coordinator = await Promise.any(
     group.map(async (p) => {
@@ -317,6 +457,8 @@ export async function exerciseRollingGroup({
       );
     await standbyPair(live);
     const before = await everyoneSends(live);
+    const fileDelivery =
+      participantCount === 3 ? await attachments(live) : undefined;
     if (offline && participantCount === 2) {
       const { verifyPrivateGroupChatHistory } =
         await import("./private-group-chat-history.mjs");
@@ -363,6 +505,7 @@ export async function exerciseRollingGroup({
       await Promise.all(lost.map((p) => p.context.close()));
     for (const p of lost) live.splice(live.indexOf(p), 1);
     const common = {
+      fileDelivery,
       entry,
       simultaneousMembers: participantCount,
       engines,

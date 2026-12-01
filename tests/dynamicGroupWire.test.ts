@@ -2,10 +2,27 @@ import { describe, expect, it } from "bun:test";
 import {
   groupPieces,
   GroupAssembler,
+  encodeGroupFrame,
+  decodeGroupFrame,
   GROUP_PIECE_BYTES,
   needsPublicCandidate,
 } from "../src/lib/dynamicGroupWire";
 describe("incremental room transport framing", () => {
+  it("keeps ordinary JSON controls and raw SDK file bytes distinct", () => {
+    const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
+    const text = { kind: "group-text", head: "h" };
+    expect(encodeGroupFrame(text)).toEqual(json(text));
+    expect(decodeGroupFrame(json(text))).toEqual(text);
+    for (const bytes of [Uint8Array.of(0, 255, 1), new Uint8Array(0)]) {
+      const file = { kind: "group-file", head: "h", bytes };
+      expect(decodeGroupFrame(encodeGroupFrame(file))).toEqual(file);
+    }
+    expect(() => decodeGroupFrame(json({ kind: "group-file" }))).toThrow();
+    expect(() => decodeGroupFrame(json({ ...text, bytes: [1] }))).toThrow();
+    expect(() =>
+      decodeGroupFrame(Uint8Array.of(0, 255, 255, 255, 255, 1)),
+    ).toThrow();
+  });
   it("reassembles multiple authenticated pieces at the exact byte limit", () => {
     const bytes = Uint8Array.from(
       { length: 3 * GROUP_PIECE_BYTES },

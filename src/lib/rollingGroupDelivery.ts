@@ -1,3 +1,4 @@
+import { hex } from "./volunteerChannels";
 import { ROLLING_TEXT_BYTES } from "./rollingGroupProtocol";
 export { ROLLING_TEXT_BYTES } from "./rollingGroupProtocol";
 import {
@@ -70,17 +71,29 @@ function distinct(author: string, recipient: string) {
   if (author === recipient)
     throw Error("A sender cannot acknowledge its own group broadcast.");
 }
-function textId(view: RollingView, from: string, n: string, text: string) {
+async function textId(
+  view: RollingView,
+  from: string,
+  n: string,
+  text: string,
+  bytes?: Uint8Array<ArrayBuffer>,
+) {
   // The genesis-anchored head commits to the complete roster. This domain
   // selects everyone except the origin without serializing every key per text.
   if (view.members.length < 2)
     throw Error("This broadcast needs another certified member.");
-  return rollingHash("broadcast-to-certified-roster-except-author", [
-    ...contextFields(view),
-    from,
-    n,
-    text,
-  ]);
+  const fields = [...contextFields(view), from, n, text];
+  if (!bytes)
+    return rollingHash("broadcast-to-certified-roster-except-author", fields);
+  if (!/^[a-f0-9]{32}$/.test(text))
+    throw Error("Invalid group file transfer ID.");
+  fields.push(
+    hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))),
+  );
+  return rollingHash(
+    "room-file-write-to-certified-roster-except-author",
+    fields,
+  );
 }
 function remember(text: RollingText): RollingText {
   const frozen = Object.freeze(text);
@@ -95,12 +108,13 @@ export async function signRollingText(
   signer: RollingSigner,
   n: string,
   body: string,
+  bytes?: Uint8Array<ArrayBuffer>,
 ): Promise<RollingText> {
   const c = contextOf(view),
     from = member(view, signer.identity),
     seq = sequence(n),
     text = messageText(body);
-  const id = await textId(view, from, seq, text);
+  const id = await textId(view, from, seq, text, bytes);
   observeRollingView(signer, view);
   const signature = await signer.sign(
     rollingBytes("broadcast-signature", [id]),
@@ -111,6 +125,7 @@ export async function verifyRollingText(
   view: RollingView,
   value: unknown,
   recipientIdentity?: string,
+  bytes?: Uint8Array<ArrayBuffer>,
 ): Promise<RollingText> {
   const raw = exact(value, [
     ...contextKeys,
@@ -130,7 +145,7 @@ export async function verifyRollingText(
   if (
     !isKey(id) ||
     !isSignature(signature) ||
-    id !== (await textId(view, from, n, text))
+    id !== (await textId(view, from, n, text, bytes))
   )
     throw Error("The message does not match the signed room broadcast.");
   await verifyRollingSignature(
@@ -227,6 +242,17 @@ export async function verifyRollingReceipt(
 export class RollingTextWindow {
   private readonly received = new PrivateGroupReceiveWindow();
   private readonly digests = new Map<bigint, string>();
+  private readonly applications = new Map<bigint, Promise<void>>();
+  /** A retry waits for the original write, including its whole-file integrity check. */
+  async deliver(text: RollingText, apply: () => void | Promise<void>) {
+    const status = this.accept(text);
+    if (status === "stale") return false;
+    const seq = BigInt(text.n);
+    if (status === "new")
+      this.applications.set(seq, Promise.resolve().then(apply));
+    await this.applications.get(seq);
+    return true;
+  }
   private highest = 0n;
   private author?: string;
   private anchor?: string;
@@ -248,7 +274,10 @@ export class RollingTextWindow {
       if (n > this.highest) {
         this.highest = n;
         for (const seq of this.digests.keys())
-          if (n - seq >= PRIVATE_GROUP_RECEIVE_WIDTH) this.digests.delete(seq);
+          if (n - seq >= PRIVATE_GROUP_RECEIVE_WIDTH) {
+            this.digests.delete(seq);
+            this.applications.delete(seq);
+          }
       }
       this.digests.set(n, text.id);
     }

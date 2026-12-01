@@ -7,20 +7,18 @@ import {
   type FormEvent,
 } from "react";
 import { useNavigate } from "react-router";
-import { useLocalStorage } from "usehooks-ts";
 import { readCopiedRoomInvitation } from "../lib/namedRoomLink";
 import {
-  DEFAULT_SIGNALING_URL,
-  SIGNALING_SERVER_KEY,
-} from "../lib/serverNotice";
-import { useServerNotice } from "../hooks/useServerNotice";
+  useConfiguredSignalingServer,
+  useServerNotice,
+} from "../hooks/useServerNotice";
 import { ServerNotice } from "./alerts/ServerNotice";
 import { RoomConnectionChoice } from "./RoomConnectionChoice";
 
 export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
   const id = useId(),
     navigate = useNavigate();
-  const [server] = useLocalStorage(SIGNALING_SERVER_KEY, DEFAULT_SIGNALING_URL);
+  const [server] = useConfiguredSignalingServer();
   const { acknowledged, acknowledge } = useServerNotice(server);
   const [typedName, setName] = useState<string | undefined>(),
     [pin, setPin] = useState("");

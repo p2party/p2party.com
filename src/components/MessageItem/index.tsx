@@ -4,12 +4,15 @@ import { useSelector } from "react-redux";
 import p2party from "../../protocol/sdk";
 
 import { DeliveryCaption } from "../custom/MessageBubble";
-import { formatBytes, formatBytesLike } from "../../utils/formatBytes";
+import {
+  formatBytes,
+  formatBytesLike,
+  displayFileName,
+} from "../../lib/roomAttachment";
 import {
   readUnconfirmedDelivery,
   summariseDelivery,
 } from "../../protocol/delivery";
-import { displayFileName } from "../../lib/fileName";
 
 import MessageSenderDropdown from "./MessageSenderDropdown";
 import MessageDropdown from "./MessageDropdown";

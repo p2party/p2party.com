@@ -1,6 +1,7 @@
 // Two empty browser profiles. Only synthetic rooms and messages are created.
 // APP_URL defaults to loopback. Production smoke requires an explicit selection.
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { chromium, expect } from "@playwright/test";
 
 const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5840").origin;
@@ -37,6 +38,11 @@ try {
   }
   const a = await profile(false),
     b = await profile(true);
+  const pageErrors = [];
+  for (const page of [a, b])
+    page.on("pageerror", (error) =>
+      pageErrors.push(error.name + ": " + error.message.split(";")[0]),
+    );
   let guestSockets = 0;
   b.on("websocket", () => guestSockets++);
   const navigate = performance.now();
@@ -344,6 +350,26 @@ try {
     .toBe(true);
   await editor.fill("");
   await message(a, b, "Named room delivery check.", "firstMessageVisible");
+  const attachment = randomBytes(140_193);
+  const filename = "named-room-check.bin";
+  const downloadAttachment = async () => {
+    await b.getByRole("button", { name: new RegExp(filename) }).click();
+    const [download] = await Promise.all([
+      b.waitForEvent("download"),
+      b.getByRole("menuitem", { name: "Download file" }).click(),
+    ]);
+    assert.equal(download.suggestedFilename(), filename);
+    const saved = [];
+    for await (const part of await download.createReadStream())
+      saved.push(part);
+    assert.deepEqual(Buffer.concat(saved), attachment);
+  };
+  await a.locator(".chat-composer input[type=file]").setInputFiles({
+    name: filename,
+    mimeType: "application/octet-stream",
+    buffer: attachment,
+  });
+  await downloadAttachment();
   for (const page of [a, b]) {
     assert.match(page.url(), /\/r\/#local\.[A-Za-z0-9_-]{22}$/u);
     assert(
@@ -368,6 +394,7 @@ try {
   await b.reload();
   await Promise.all([connected(a), connected(b)]);
   finishStage("refreshToBothAuthenticated", reload);
+  await downloadAttachment();
   assert.equal(await b.getByLabel(/Four-word PIN for/).count(), 0);
   assert(
     await b.evaluate(
@@ -423,10 +450,11 @@ try {
   await restore.waitFor({ timeout: 30000 });
   await b.reload();
   await restore.waitFor({ timeout: 30000 });
+  assert.deepEqual(pageErrors, []);
   if (process.env.P2PARTY_ROOM_PROFILE === "1")
     console.log(JSON.stringify({ stagesMs: stages }));
   console.log(
-    "Two browsers exchanged encrypted messages, resumed after refresh, and requested the PIN in a fresh tab, after expiry and after Leave.",
+    "Two browsers exchanged encrypted messages and a file. The recipient downloaded the same bytes before and after refreshing. A fresh tab, an expired session and an explicit leave each required the PIN.",
   );
 } finally {
   await browser.close();

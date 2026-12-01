@@ -10,7 +10,6 @@ import {
   type SetStateAction,
 } from "react";
 import { useNavigate } from "react-router";
-import { useLocalStorage } from "usehooks-ts";
 import {
   Alert,
   AlertActions,
@@ -22,11 +21,10 @@ import { Button } from "./button";
 import { Description, Field, Label } from "./fieldset";
 import { Input } from "./input";
 import { ServerNotice } from "./alerts/ServerNotice";
-import { useServerNotice } from "../hooks/useServerNotice";
 import {
-  DEFAULT_SIGNALING_URL,
-  SIGNALING_SERVER_KEY,
-} from "../lib/serverNotice";
+  useConfiguredSignalingServer,
+  useServerNotice,
+} from "../hooks/useServerNotice";
 
 interface RoomSetupAlertProps {
   isOpen: boolean;
@@ -41,7 +39,7 @@ export default function RoomSetupAlert({
 
 function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   const navigate = useNavigate();
-  const [server] = useLocalStorage(SIGNALING_SERVER_KEY, DEFAULT_SIGNALING_URL);
+  const [server] = useConfiguredSignalingServer();
   const { acknowledged, acknowledge } = useServerNotice(server);
   const [name, setName] = useState(() =>
       sdk.generateNamedRoomName().replace("-", " "),
@@ -134,8 +132,8 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
             Host a private group
           </button>
           <p>
-            For live text with a member list kept on your devices. Each guest
-            sends you a reply to join.
+            Chat and share files or voice messages with a member list kept on
+            your devices. Guests send you a reply to join.
           </p>
         </div>
         <details>

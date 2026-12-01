@@ -33,7 +33,7 @@ const result = await build({
   legalComments: "none",
   target: "es2022",
   jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: { __NATIVE_BUILD__: "false", "process.env.NODE_ENV": '"production"' },
   plugins: [
     {
       name: "embedded-session-wasm",
@@ -78,4 +78,5 @@ await writeOfflinePage({
     .replace(/<\/script/gi, "<\\/script"),
   css,
   wasm: true,
+  localMedia: true,
 });

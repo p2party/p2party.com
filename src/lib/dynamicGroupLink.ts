@@ -5,6 +5,9 @@ import {
   GROUP_WINDOW,
   GROUP_WIRE_CREDIT,
   GroupAssembler,
+  encodeGroupFrame,
+  decodeGroupFrame,
+  type DynamicFrame,
   groupFrameBudget,
   groupPieces,
   needsPublicCandidate,
@@ -25,9 +28,8 @@ import {
   type VolunteerDescription,
 } from "./volunteerChannels";
 import { PRIVATE_SESSION_POLICY } from "./volunteerTransport";
-const encoder = new TextEncoder(),
-  decoder = new TextDecoder("utf-8", { fatal: true });
-export type DynamicFrame = { kind: string; [key: string]: unknown };
+const encoder = new TextEncoder();
+export type { DynamicFrame } from "./dynamicGroupWire";
 type Runtime = {
   sdk: typeof import("p2party/session");
   identity: GeneratedSessionIdentity;
@@ -55,10 +57,14 @@ export class DynamicGroupLink {
   private readonly scout?: AbortController;
   private readonly stopped = new AbortController();
   private session?: P2PartySession;
+  private acceptsFiles = false;
   private authenticating = false;
   private pending = 0;
   private queuedBytes = 0;
   private writes: Promise<void> = Promise.resolve();
+  get supportsRoomFiles() {
+    return this.acceptsFiles;
+  }
   get ready() {
     return !!this.session && !this.stopped.signal.aborted;
   }
@@ -215,6 +221,8 @@ export class DynamicGroupLink {
       void this.listen().catch(() =>
         this.close("The peer's group message could not be verified."),
       );
+      // Older v3 peers ignore unknown control records and can still exchange text.
+      await this.send({ kind: "room-file-capability", version: 1 });
       await this.callbacks.ready(this);
     } finally {
       clearTimeout(timeout);
@@ -239,21 +247,20 @@ export class DynamicGroupLink {
       this.rxSequence = (this.rxSequence + 1) >>> 0;
       this.link.send(ack);
       if (!assembled) continue;
-      const item = JSON.parse(decoder.decode(assembled));
-      if (
-        !item ||
-        typeof item !== "object" ||
-        Array.isArray(item) ||
-        typeof item.kind !== "string"
-      )
-        throw new Error("Invalid group message.");
+      const item = decodeGroupFrame(assembled);
+      if (item.kind === "room-file-capability") {
+        this.acceptsFiles = item.version === 1;
+        continue;
+      }
       await this.callbacks.frame(this, item);
     }
   }
   async send(frame: DynamicFrame) {
     if (!this.ready || this.pending >= 64)
       throw new Error("This peer is unavailable or busy.");
-    const bytes = encoder.encode(JSON.stringify(frame));
+    if (frame.bytes && !this.acceptsFiles)
+      throw Error("A member must update their room before receiving files.");
+    const bytes = encodeGroupFrame(frame);
     if (bytes.length > groupFrameBudget(this.callbacks.rosterSize()))
       throw new Error("The group record exceeds the transport limit.");
     if (this.pending && this.queuedBytes + bytes.length > 4 * 1024 * 1024)
