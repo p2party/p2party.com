@@ -740,6 +740,10 @@ try {
         const result = await page.evaluate(() => {
           const id = window.fixture.messages()[0];
           const text = window.payloads[id];
+          // Start a fresh document search. Gecko's window.find otherwise
+          // inherits the collapsed caret that the preceding End key left.
+          const selection = window.getSelection();
+          if (selection?.isCollapsed) selection.removeAllRanges();
           return { text, found: window.find(text, false, false, true) };
         });
         assert(result.found, "browser Find failed to locate older message");

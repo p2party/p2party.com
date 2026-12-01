@@ -627,6 +627,18 @@
     padding: 0.25rem 0.4rem;
   }
 }
+/* A landscape keyboard can leave just 220px for the entire room. Keep the
+ * controls beside the draft so the latest message stays in view. */
+@container (max-height: 260px) and (min-width: 32rem) {
+  .composer-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  .composer-tools {
+    padding-block: 0;
+  }
+}
 @media (prefers-color-scheme: dark) {
   .chat-composer {
     --composer-ink: var(--color-zinc-100);

@@ -56,6 +56,7 @@ import ServerUnreachable from "../components/room/ServerUnreachable";
 import { LOGO_TIGHT } from "../lib/logo";
 import MessageItem from "../components/MessageItem";
 import MessageInput from "../components/MessageInput";
+import { RoomFileDrop } from "../components/MessageInput/FileButton";
 import { RoomName } from "../components/room/RoomName";
 import { RoomConnectionChoice } from "../components/RoomConnectionChoice";
 import InvitePanel from "../components/room/InvitePanel";
@@ -142,7 +143,6 @@ const ChatPage = () => {
     connecting: connectingPeers,
     failed: failures.length > 0,
   });
-  const [isDragging, setIsDragging] = useState(false);
   const [transfers, setTransfers] = useState<TrackedTransfer[]>([]);
   const recentTransfers = useRef<TrackedTransfer[]>([]);
   const roomTag = useMemo(() => roomUrl && tryRoomUiTag(roomUrl), [roomUrl]);
@@ -377,33 +377,6 @@ const ChatPage = () => {
         : "",
     [isAloneInEmptyRoom, roomUrl, roomPolicy],
   );
-
-  const handleDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    // dragleave also fires when moving between children; ignore those.
-    if (event.currentTarget.contains(event.relatedTarget as Node | null))
-      return;
-    setIsDragging(false);
-  };
-
-  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-  };
-
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    // A drop ends the drag: without this the overlay stays up forever.
-    setIsDragging(false);
-    const files = event.dataTransfer.files;
-    if (files) {
-      handleFiles(files);
-    }
-  };
 
   const startTransfer = useCallback(
     (
@@ -689,26 +662,10 @@ const ChatPage = () => {
   // }, [newMessage]);
 
   return (
-    <div
-      onDragEnter={handleDragEnter}
-      onDragLeave={handleDragLeave}
-      onDragOver={handleDragOver}
-      onDrop={handleDrop}
+    <RoomFileDrop
+      handleFiles={handleFiles}
       className='relative flex min-h-0 flex-1 flex-col overflow-hidden lg:my-2'
     >
-      {isDragging && (
-        <div className='pointer-events-none absolute inset-0 z-[60] flex items-center justify-center bg-white/85 dark:bg-black/85'>
-          <div className='border-2 border-dashed border-orange-500 px-8 py-6 text-center'>
-            <p className='font-mono text-sm font-bold tracking-[0.15em] text-orange-700 uppercase dark:text-orange-400'>
-              Drop to send
-            </p>
-            <p className='mt-1 text-xs text-zinc-600 dark:text-zinc-400'>
-              Files go straight to your peers — never to a server.
-            </p>
-          </div>
-        </div>
-      )}
-
       <div className='relative z-10 flex min-h-0 flex-1 flex-col'>
         {roomUrl && (
           <RoomStatusBar
@@ -913,7 +870,7 @@ const ChatPage = () => {
           relayReceipt={relayReceipt}
         />
       </div>
-    </div>
+    </RoomFileDrop>
   );
 };
 

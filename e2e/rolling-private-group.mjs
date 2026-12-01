@@ -293,6 +293,38 @@ async function attachments(group) {
     });
   }
 
+  const dropped = "An attachment dropped into the group conversation.";
+  await sender.page.waitForFunction(() =>
+    document.querySelector('button[aria-label="Attach files"]:enabled'),
+  );
+  const target = sender.page.getByRole("region", {
+    name: "Group conversation",
+  });
+  const drag = (type) =>
+    target.evaluate(
+      (element, { type, text }) => {
+        const data = new DataTransfer();
+        data.items.add(
+          new File([text], "group-drop.txt", { type: "text/plain" }),
+        );
+        return element.dispatchEvent(
+          new DragEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer: data,
+          }),
+        );
+      },
+      { type, text: dropped },
+    );
+  assert.equal(await drag("dragenter"), false);
+  await target.getByText("Drop to send", { exact: true }).waitFor();
+  assert.equal(await drag("drop"), false);
+  for (const hash of await Promise.all(
+    recipients.map((person) => downloadHash(person, "group-drop.txt")),
+  ))
+    assert.equal(hash, createHash("sha256").update(dropped).digest("hex"));
+
   // The recorder and encoder run unchanged. Supply a synthetic microphone
   // inside the browser so this smoke never asks to use a physical device.
   await sender.page.evaluate(() => {

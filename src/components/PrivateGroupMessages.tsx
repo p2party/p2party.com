@@ -3,6 +3,7 @@ import { VOLUNTEER_MAX_TEXT_BYTES } from "../lib/volunteerLimits";
 import type { GroupChatMessage } from "../lib/privateGroupChatHistory";
 
 import RoomComposer from "./MessageInput/RoomComposer";
+import { RoomFileDrop } from "./MessageInput/FileButton";
 import { FileCard } from "./custom/MessageBubble";
 import {
   displayFileName,
@@ -193,7 +194,12 @@ export default function PrivateGroupMessages({
     }
   };
   return (
-    <section aria-label='Group conversation'>
+    <RoomFileDrop
+      as='section'
+      label='Group conversation'
+      className='relative'
+      handleFiles={sendFile && canSend && !progress ? sendFiles : undefined}
+    >
       {history && (
         <nav
           aria-label='Message history'
@@ -291,6 +297,6 @@ export default function PrivateGroupMessages({
           {error}
         </p>
       )}
-    </section>
+    </RoomFileDrop>
   );
 }

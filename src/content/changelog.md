@@ -6,7 +6,7 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## December 1 · Files and voice in private groups
 
-Choose the paperclip or microphone in **Host a private group**. A file can reach another guest directly or through the coordinator. Recipients can download it once their browsers verify all its bytes. Keep the group open until the send finishes. [Private groups](/protocol/#private-groups)
+In **Host a private group**, drop a file into the conversation, choose the paperclip, or record a voice message with the microphone. A file can reach another guest directly or through the coordinator. Recipients can download it once their browsers verify all its bytes. Keep the group open until the send finishes. [Private groups](/protocol/#private-groups)
 
 Chromium, Firefox and WebKit shared a file and voice note with the default address lookup. With STUN switched off, the mixed-browser group could not connect in one local test. [Browser results and connection settings](https://github.com/p2party/p2party.com/blob/master/docs/rolling-group-membership.md#forwarding-group-messages-and-receipts)
 
