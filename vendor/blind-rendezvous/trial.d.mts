@@ -37,6 +37,7 @@ export function connectBrowserPeer(options: {
     stage:
       | "discovery"
       | "identity"
+      | "exchange"
       | "route"
       | "certificate"
       | "handshake"

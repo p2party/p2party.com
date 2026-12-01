@@ -27,6 +27,10 @@ const storeProfiles = JSON.parse(
 const fixture = process.env.BLIND_FIXTURE ?? "compatible";
 assert(["compatible", "retired", "mismatch"].includes(fixture));
 const windowMs = Number(process.env.BLIND_STORE_WINDOW_MS ?? 500);
+const storeRttMs = Number(process.env.BLIND_STORE_RTT_MS ?? 0);
+assert(
+  Number.isSafeInteger(storeRttMs) && storeRttMs >= 0 && storeRttMs <= 2000,
+);
 if (!sdk) throw Error("Set P2PARTY_SDK_CHECKOUT to the matching SDK checkout.");
 const temp = await mkdtemp(join(tmpdir(), "p2party-blind-chat-"));
 const children = [],
@@ -39,7 +43,8 @@ async function startStore(index, tls) {
   const port = reserve.address().port;
   await new Promise((resolve) => reserve.close(resolve));
   const proxy = https
-    .createServer(tls, (request, response) => {
+    .createServer(tls, async (request, response) => {
+      if (storeRttMs) await sleep(storeRttMs / 2);
       const upstream = http.request(
         {
           hostname: "127.0.0.1",
@@ -48,7 +53,8 @@ async function startStore(index, tls) {
           method: request.method,
           headers: request.headers,
         },
-        (reply) => {
+        async (reply) => {
+          if (storeRttMs) await sleep(storeRttMs / 2);
           response.writeHead(reply.statusCode, reply.headers);
           reply.pipe(response);
         },
@@ -357,6 +363,7 @@ try {
         storeProfile: "compact",
         windowMs,
         applicationOrigin: app,
+        storeRttMs,
       }),
     );
   }

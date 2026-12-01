@@ -42,6 +42,42 @@ async function visitor(width, name) {
     requests = [],
     statuses = [],
     timings = [];
+  // Optional test-only diagnostics. Record state names and candidate types, never
+  // candidate addresses, SDP, certificates, or invitation material.
+  if (process.env.BLIND_RTC_DIAGNOSTICS === "1")
+    await page.addInitScript(() => {
+      window.blindRtc = [];
+      const observed = new WeakSet();
+      const proto = RTCPeerConnection.prototype;
+      const local = proto.setLocalDescription;
+      proto.setLocalDescription = function (...args) {
+        if (!observed.has(this)) {
+          observed.add(this);
+          const record = (event) => {
+            if (window.blindRtc.length < 60)
+              window.blindRtc.push([
+                Date.now(),
+                event.type,
+                this.signalingState,
+                this.iceGatheringState,
+                this.iceConnectionState,
+                this.connectionState,
+                event.candidate?.type ?? null,
+              ]);
+          };
+          for (const name of [
+            "signalingstatechange",
+            "icegatheringstatechange",
+            "iceconnectionstatechange",
+            "connectionstatechange",
+            "icecandidate",
+          ])
+            this.addEventListener(name, record);
+          record({ type: "local-description" });
+        }
+        return local.apply(this, args);
+      };
+    });
   // Only named phases cross the browser boundary. Never collect SDP, addresses,
   // invite links, bearer tokens or message contents.
   await page.addInitScript(() => {
@@ -49,7 +85,8 @@ async function visitor(width, name) {
     const phases = [
       ["Looking for the other browser", "discovery"],
       ["Found the other browser", "identity"],
-      ["Invitation verified", "route"],
+      ["Invitation verified", "exchange"],
+      ["Opening the direct connection", "route"],
       ["Direct connection open", "certificate"],
       ["Certificate verified", "handshake"],
       ["Connected. Messages", "authenticated"],
@@ -187,7 +224,22 @@ try {
         " HTTP " +
         JSON.stringify([...host.statuses, ...guest.statuses].slice(0, 8)) +
         " phases " +
-        JSON.stringify(await milestones()),
+        JSON.stringify(await milestones()) +
+        " RTC " +
+        JSON.stringify(
+          await Promise.all(
+            [host, guest].map((v) =>
+              v.page.evaluate(
+                (start) =>
+                  (window.blindRtc ?? []).map(([t, ...values]) => [
+                    t - start,
+                    ...values,
+                  ]),
+                clickedAt,
+              ),
+            ),
+          ),
+        ),
     );
   }
   const authenticatedMs = Math.round(performance.now() - start);

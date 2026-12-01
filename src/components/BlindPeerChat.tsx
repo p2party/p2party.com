@@ -337,7 +337,8 @@ export default function BlindPeerChat() {
               discovery: "Looking for the other browser’s introduction…",
               identity:
                 "Found the other browser’s introduction. Checking the invitation…",
-              route: "Invitation verified. Opening a direct connection…",
+              exchange: "Invitation verified. Exchanging connection details…",
+              route: "Opening the direct connection between your browsers…",
               certificate: "Direct connection open. Checking its certificate…",
               handshake: "Certificate verified. Setting up encryption…",
             }[stage],

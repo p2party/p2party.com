@@ -10,6 +10,8 @@ The blind-chat page now gives the host one free invitation to share. The guest o
 
 On a cold mobile Chromium visit, the new build loaded 318 KB of JavaScript for blind chat, down from 1.63 MB. The wallet welcome screen loaded 3.7 KB, down from 2.06 MB. Choosing a wallet action loads the integrity-checked signer. The downloadable wallet still includes the whole signer for offline use. The two stores can now return each verified checkpoint and all five encrypted chunks in one request. The 500 ms schedule still downloads about 34 MB per connected browser-minute. [Wallet](/wallet/) · [Protocol and privacy](/protocol/#blind-rendezvous)
 
+We traced a stalled invitation to a late connection offer. A rejected offer now uses an earlier scheduled slot, and the page distinguishes exchanging connection details from opening the direct link. A Firefox host and WebKit guest on one machine received both messages in 4.98 seconds using the public stores. [Timing study and reproduction](https://github.com/p2party/p2party-js/tree/8f2cc9aba3a7aa29c70d1590fb839b7122aa6125/examples/browser-rendezvous#late-offers-on-wide-area-links)
+
 ## December 1 · You can wait for your guest
 
 On p2party.com, a WebKit guest waited 65 seconds for a Firefox host. Their shared minute started when both were ready, and both received a message within 8.49 seconds of the host’s click. The test used two browsers on one network. The page now shows progress through discovery, direct connection and encryption, and offers a retry if the route fails. [Start a blind chat](/blind-chat/) · [Reproduce the public test](https://github.com/p2party/p2party.com/blob/2118e27/e2e/hosted-blind-chat.mjs)
