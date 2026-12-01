@@ -21,6 +21,7 @@ export function runBrowserTrial(
   },
 ): Promise<DiscoveryResult>;
 export interface BrowserPeer {
+  finishIntroduction(): void;
   send(bytes: Uint8Array): Promise<void>;
   receive(timeoutMs: number): Promise<Uint8Array>;
   stop(): Promise<unknown> | undefined;

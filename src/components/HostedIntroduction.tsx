@@ -163,8 +163,8 @@ export function HostedIntroduction({
             <p>
               Pay the servers’ operator{" "}
               <strong>{pilot.price} test P2PARTY total</strong> from your Hazel
-              wallet. The price covers both people for the same chat. Your guest
-              pays nothing.
+              wallet. The price covers the introduction for both people. Your
+              guest pays nothing.
             </p>
             <label>
               Your spending limit (test P2PARTY)

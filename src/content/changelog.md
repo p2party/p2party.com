@@ -4,13 +4,17 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 1 · Keep chatting after the introduction
+
+A blind invitation covers one minute of help finding each other. When the minute ends, connected browsers can keep exchanging messages without another booking or payment. A fresh invitation reconnects peers who lose their link after expiry. We tested four pairs starting together, then a fifth joining while the other four continued. [Room capacity and measurements](/protocol/#blind-rendezvous) · [Open blind chat](/blind-chat/)
+
 ## December 1 · Lighter pages and fewer requests to find a peer
 
 The blind-chat page now gives the host one free invitation to share. The guest opens the link and chooses **Connect to peer**. Both have three minutes to choose Connect, and the second person's click starts their shared minute. Connection progress appears in one place. The optional Hazel checkout shows the total price before opening a wallet. [Start a blind chat](/blind-chat/)
 
 On a cold mobile Chromium visit, the new build loaded 318 KB of JavaScript for blind chat, down from 1.63 MB. The wallet welcome screen loaded 3.7 KB, down from 2.06 MB. Choosing a wallet action loads the integrity-checked signer. The downloadable wallet still includes the whole signer for offline use. The two stores can now return each verified checkpoint and all five encrypted chunks in one request. The 500 ms schedule still downloads about 34 MB per connected browser-minute. [Wallet](/wallet/) · [Protocol and privacy](/protocol/#blind-rendezvous)
 
-We traced a stalled invitation to a late connection offer. A rejected offer now uses an earlier scheduled slot, and the page distinguishes exchanging connection details from opening the direct link. A Firefox host and WebKit guest on one machine received both messages in 4.98 seconds using the public stores. [Timing study and reproduction](https://github.com/p2party/p2party-js/tree/8f2cc9aba3a7aa29c70d1590fb839b7122aa6125/examples/browser-rendezvous#late-offers-on-wide-area-links)
+A Firefox host and a WebKit guest who had stalled during setup exchanged messages in 5.05 seconds on the published release. A Chromium pair made 318 store requests, down from 467, and delivery in both directions took about 4.4 seconds in each version. The page now shows when browsers exchange connection details and when they open the direct link. [Live trials and the late-write fix](/protocol/#blind-rendezvous)
 
 ## December 1 · You can wait for your guest
 

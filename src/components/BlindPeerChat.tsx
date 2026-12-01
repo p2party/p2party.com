@@ -42,20 +42,16 @@ function ConnectionTerms({
     <div className='blind-endpoints'>
       <p>
         {hosted
-          ? "You both have " +
-            pilot.startWithinSeconds / 60 +
-            " minutes to choose Connect to peer. The " +
-            pilot.seconds +
-            "-second session starts when the second person chooses Connect."
-          : "Your first minute starts when you connect. You can extend it in the chat."}
+          ? `You both have ${pilot.startWithinSeconds / 60} minutes to choose Connect to peer. The servers then help you connect for ${pilot.seconds} seconds.`
+          : `The servers help you connect for ${pilot.seconds} seconds after you choose Connect to peer.`}{" "}
+        Once connected, you can chat for as long as both tabs stay open.
       </p>
       <p>
         Each browser downloads about{" "}
         <strong>
           {blindChatMBPerMinute({ origins, windowMs })} MB per minute
         </strong>{" "}
-        from the two servers, even between messages. Uploads use additional
-        data.
+        during the introduction. Uploads use additional data.
       </p>
       <details>
         <summary>Who can see my IP address?</summary>
@@ -171,7 +167,9 @@ export default function BlindPeerChat() {
     const timeout = window.setTimeout(
       () => {
         setPhase("expired");
-        setStatus("The minute is over. Create a fresh link to chat again.");
+        setStatus(
+          "The introduction has ended. Create a fresh link to reconnect.",
+        );
       },
       Math.max(0, expires - Date.now()),
     );
@@ -260,7 +258,7 @@ export default function BlindPeerChat() {
     setMessages([]);
     setStatus(
       invite.guestPass
-        ? "Waiting for the other person to choose Connect to peer. Your minute starts when you’re both ready."
+        ? "Waiting for the other person to choose Connect to peer. The introduction starts when you’re both ready."
         : "Looking for the other browser. Keep both tabs open.",
     );
     endTime.current = 0;
@@ -274,14 +272,16 @@ export default function BlindPeerChat() {
         timeout = window.setTimeout(expire, left);
         return;
       }
-      const connected = !!peer.current;
+      if (peer.current) {
+        peer.current.finishIntroduction();
+        setStatus("Connected directly. The introduction is complete.");
+        return;
+      }
       closeSession();
       setPhase(invite.guestPass ? "expired" : "idle");
       setSending(false);
       setStatus(
-        connected
-          ? "Your minute is over. Create a fresh link to chat again."
-          : "The browsers could not connect before time ran out. Try again on another network or open a named room with a relay.",
+        "The introduction ended before your browsers connected. Create a fresh link, or use a named room with a relay.",
       );
     };
     const startTimer = (endsAt: number) => {
@@ -361,8 +361,7 @@ export default function BlindPeerChat() {
           if (!(
             error instanceof Error &&
             error.name === "PrototypeRunTimeoutError" &&
-            !controller.signal.aborted &&
-            Date.now() < endTime.current
+            !controller.signal.aborted
           ))
             throw error;
         }
@@ -376,7 +375,7 @@ export default function BlindPeerChat() {
           message.includes("invitation's time has ended"));
       setStatus(
         timedOut
-          ? "This link has expired. Create a fresh link to chat again."
+          ? "This introduction has ended. Create a fresh link to reconnect."
           : error instanceof Error && error.name === "BlindChatConnectionError"
             ? message
             : message.includes("introduction pass") ||
@@ -386,7 +385,7 @@ export default function BlindPeerChat() {
               : !peer.current
                 ? "Could not connect. Open the same invitation on both devices and check that the stores are online."
                 : invite.guestPass
-                  ? "The other browser disconnected. You can reconnect together before the minute ends."
+                  ? "The other browser disconnected. You can both reconnect while the introduction is still open."
                   : "The connection closed. Reconnect with the same invitation to try again.",
       );
     } finally {
@@ -588,23 +587,6 @@ export default function BlindPeerChat() {
                 </button>
               </form>
             </>
-          )}
-          {phase === "connected" && (
-            <p>
-              Ends at {new Date(expires).toLocaleTimeString()}.{" "}
-              {!invite.guestPass && (
-                <button
-                  type='button'
-                  className='ex-text-button'
-                  onClick={() => {
-                    endTime.current += lifetimeMs;
-                    setExpires(endTime.current);
-                  }}
-                >
-                  Add one minute
-                </button>
-              )}
-            </p>
           )}
           <div className='blind-controls'>
             {phase === "idle" && (

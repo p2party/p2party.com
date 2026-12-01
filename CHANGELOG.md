@@ -1,5 +1,9 @@
 # Web client changelog
 
+## 1 December 2026 · Direct chat continues when store access ends
+
+The one-minute booking covers blind discovery for both people. Afterwards an authenticated chat stays open while its WebRTC channel lasts. Eight local browsers started four conversations at once. A fifth pair reused the expired seats and all five conversations exchanged messages. The original four pairs made zero further store requests. [Reproduce the concurrency check](e2e/hosted-blind-chat.mjs) · [Capacity on Hazel](https://p2party.com/protocol/#blind-rendezvous)
+
 ## 1 December 2026 · Blind invitations and first-visit downloads
 
 The free invitation is the host's first action. Both people see one connection status and can tell when their shared minute begins. A free reservation makes one booking request. Each browser verifies both store signatures when it connects. Participating stores can deliver the checkpoint and all five cover chunks in one authenticated window read. The wallet welcome screen loads a 3.7 KB launcher and verifies the signer when a task needs it. The offline download includes both.

@@ -327,7 +327,6 @@ try {
       ),
       "The chat overflows the mobile viewport",
     );
-    await guest.view.getByRole("button", { name: "Add one minute" }).click();
     const bothMessagesMs = Math.round(performance.now() - start);
     for (const visitor of [host, guest]) {
       assert.deepEqual(

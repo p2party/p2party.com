@@ -139,7 +139,130 @@ async function visitor(width, name) {
     timings,
   };
 }
-try {
+async function checkConcurrentRooms(roomCount) {
+  assert(
+    loopback && ["127.0.0.1", "localhost"].includes(new URL(app).hostname),
+    "Capacity measurements require local stores and a local app",
+  );
+  assert(Number.isSafeInteger(roomCount) && roomCount >= 1 && roomCount <= 16);
+  // Start one browser before opening its isolated contexts concurrently.
+  const bookingPage = async () => {
+    const v = await visitor(900, "chromium");
+    await v.page.goto(app + "/blind-chat/");
+    return v;
+  };
+  const makeLink = (v) =>
+    v.view.getByRole("button", { name: "Create free invite link" }).click();
+  const connect = (v) =>
+    v.view.getByRole("button", { name: "Connect to peer" }).click();
+  const overflow = await bookingPage();
+  const pairs = await Promise.all(
+    Array.from({ length: roomCount }, async () => {
+      const host = await bookingPage();
+      await makeLink(host);
+      const link = await host.view
+        .getByLabel("Private invitation")
+        .inputValue();
+      const guest = await visitor(390, "chromium");
+      await guest.page.goto(link);
+      return [host, guest];
+    }),
+  );
+  const denied = overflow.page.waitForResponse((r) =>
+    r.url().endsWith("/service/reserve"),
+  );
+  await makeLink(overflow);
+  assert.equal((await denied).status(), 429);
+  await overflow.view
+    .getByText("All introductions are in use. Try again when a place opens.")
+    .waitFor();
+  const start = performance.now();
+  const authenticatedMs = await Promise.all(
+    pairs.map(async (pair) => {
+      await Promise.all(pair.map(connect));
+      await Promise.all(
+        pair.map((v) =>
+          v.view
+            .getByLabel("Message", { exact: true })
+            .waitFor({ timeout: 55000 }),
+        ),
+      );
+      return Math.round(performance.now() - start);
+    }),
+  );
+  const exchange = async (round) => {
+    await Promise.all(
+      pairs.map(async (pair, i) => {
+        for (const [from, to] of [
+          [0, 1],
+          [1, 0],
+        ]) {
+          const message = `Room ${i + 1}, peer ${from + 1}, round ${round}`;
+          await pair[from].view
+            .getByLabel("Message", { exact: true })
+            .fill(message);
+          await pair[from].view
+            .getByRole("button", { name: "Send", exact: true })
+            .click();
+          await pair[to].view
+            .getByRole("list", { name: "Conversation" })
+            .getByText("Peer " + message, { exact: true })
+            .waitFor({ timeout: 8000 });
+        }
+      }),
+    );
+  };
+  await exchange(1);
+  const firstDeliveryMs = Math.round(performance.now() - start);
+  await new Promise((resolve) =>
+    setTimeout(resolve, Math.max(0, 40000 - (performance.now() - start))),
+  );
+  await exchange(2);
+  const secondDeliveryMs = Math.round(performance.now() - start);
+  const visitors = pairs.flat();
+  await Promise.all(
+    visitors.map((v) =>
+      v.view
+        .getByText("Connected directly. The introduction is complete.")
+        .waitFor({ timeout: 30000 }),
+    ),
+  );
+  const storeRequests = () => visitors.map((v) => v.requests.length);
+  const stopped = storeRequests();
+  await makeLink(overflow);
+  const fifth = await visitor(390, "chromium");
+  await fifth.page.goto(
+    await overflow.view.getByLabel("Private invitation").inputValue(),
+  );
+  await Promise.all([overflow, fifth].map(connect));
+  await Promise.all(
+    [overflow, fifth].map((v) =>
+      v.view.getByLabel("Message", { exact: true }).waitFor({ timeout: 55000 }),
+    ),
+  );
+  pairs.push([overflow, fifth]);
+  await exchange(3);
+  assert.deepEqual(
+    storeRequests(),
+    stopped,
+    "A previously introduced browser contacted a store again",
+  );
+  console.log(
+    JSON.stringify({
+      initialRooms: roomCount,
+      participantsAtCapacity: roomCount * 2,
+      overflowStatus: 429,
+      authenticatedMs,
+      firstDeliveryMs,
+      secondDeliveryMs,
+      continuingRooms: pairs.length,
+      allRoomsDeliveredMs: Math.round(performance.now() - start),
+      additionalStoreRequestsOnOldChats: 0,
+    }),
+  );
+}
+
+async function checkPair() {
   const host = await visitor(1024, hostEngine),
     guest = await visitor(390, guestEngine);
   await host.page.goto(app);
@@ -277,30 +400,40 @@ try {
       ),
     );
   }
-  if (loopback && process.env.BLIND_VERIFY_EXPIRY === "1") {
+  if (process.env.BLIND_VERIFY_EXPIRY === "1") {
     await Promise.all(
-      [host, guest].map(async (v) => {
-        const again = v.view.getByRole("button", { name: "Start a new chat" });
-        await again.waitFor({ timeout: 68000 });
-        assert.equal(
-          await v.view.getByRole("button", { name: "Connect to peer" }).count(),
-          0,
-        );
-        await again.click();
-        await v.view
-          .getByRole("button", { name: "Create free invite link" })
-          .waitFor();
-      }),
+      [host, guest].map((v) =>
+        v.view
+          .getByText("Connected directly. The introduction is complete.")
+          .waitFor({ timeout: 68000 }),
+      ),
+    );
+    const storeRequests = [host.requests.length, guest.requests.length];
+    for (const [sender, recipient, message] of [
+      [host, guest, "Still here after the introduction"],
+      [guest, host, "So am I"],
+    ]) {
+      await sender.view.getByLabel("Message", { exact: true }).fill(message);
+      await sender.view
+        .getByRole("button", { name: "Send", exact: true })
+        .click();
+      await recipient.view
+        .getByRole("list", { name: "Conversation" })
+        .getByText(message)
+        .waitFor({ timeout: 8000 });
+    }
+    assert.deepEqual(
+      [host.requests.length, guest.requests.length],
+      storeRequests,
     );
     console.log(
-      "Both hosted passes expired and both browsers offered a fresh chat.",
+      "Both peers exchanged messages after the introduction expired with zero further store requests.",
     );
-  } else {
-    for (const v of [host, guest])
-      await v.view
-        .getByRole("button", { name: /End chat|Discard invitation/ })
-        .click();
   }
+  for (const v of [host, guest])
+    await v.view
+      .getByRole("button", { name: /End chat|Discard invitation/ })
+      .click();
   const timings = [...host.timings, ...guest.timings],
     http = {};
   for (const stage of ["descriptor", "reserve", "meet", "store"]) {
@@ -410,6 +543,12 @@ try {
       "The maximum rejected the quote at zero. Restoring a disposable wallet opened the one-unit request for review.",
     );
   }
+}
+
+try {
+  if (process.env.BLIND_CAPACITY_ROOMS)
+    await checkConcurrentRooms(Number(process.env.BLIND_CAPACITY_ROOMS));
+  else await checkPair();
 } finally {
   await Promise.all([...browsers.values()].map((browser) => browser.close()));
 }
