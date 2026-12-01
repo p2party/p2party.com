@@ -58,12 +58,16 @@ export class DynamicGroupLink {
   private readonly stopped = new AbortController();
   private session?: P2PartySession;
   private acceptsFiles = false;
+  private acceptsTransferableInvites = false;
   private authenticating = false;
   private pending = 0;
   private queuedBytes = 0;
   private writes: Promise<void> = Promise.resolve();
   get supportsRoomFiles() {
     return this.acceptsFiles;
+  }
+  get supportsTransferableInvites() {
+    return this.acceptsTransferableInvites;
   }
   get ready() {
     return !!this.session && !this.stopped.signal.aborted;
@@ -76,6 +80,7 @@ export class DynamicGroupLink {
       ready: (edge: DynamicGroupLink) => Promise<void>;
       down: (edge: DynamicGroupLink, why: string) => void;
       rosterSize: () => number;
+      disconnectGraceMs: (edge: DynamicGroupLink) => number | undefined;
     },
   ) {
     // Automatic answering uses a local-only offer to inspect candidates.
@@ -117,6 +122,7 @@ export class DynamicGroupLink {
           throw new Error("Unrecognized private group record.");
         this.inbox.push(record);
       },
+      disconnectGraceMs: () => this.callbacks.disconnectGraceMs(this),
       onFailure: (why) => (scout ? scout.abort(Error(why)) : this.close(why)),
     });
   }
@@ -222,7 +228,11 @@ export class DynamicGroupLink {
         this.close("The peer's group message could not be verified."),
       );
       // Older v3 peers ignore unknown control records and can still exchange text.
-      await this.send({ kind: "room-file-capability", version: 1 });
+      await this.send({
+        kind: "room-file-capability",
+        version: 1,
+        transferableInvitations: 1,
+      });
       await this.callbacks.ready(this);
     } finally {
       clearTimeout(timeout);
@@ -250,6 +260,7 @@ export class DynamicGroupLink {
       const item = decodeGroupFrame(assembled);
       if (item.kind === "room-file-capability") {
         this.acceptsFiles = item.version === 1;
+        this.acceptsTransferableInvites = item.transferableInvitations === 1;
         continue;
       }
       await this.callbacks.frame(this, item);

@@ -261,6 +261,24 @@ export function rollingDeparture(
     throw Error("Removal requires a current non-coordinator member.");
   return { ...at, type: "remove", departed };
 }
+export function rollingInvitation(
+  view: RollingView,
+  ticket: string | null,
+  reusable = false,
+): Extract<RollingProposal, { type: "invitation" }> {
+  if (
+    (reusable && !ticket) ||
+    (ticket !== null && !isKey(ticket)) ||
+    ticket === (view.invitation ?? null)
+  )
+    throw Error("The new invitation must change the certified commitment.");
+  return {
+    ...next(view),
+    type: "invitation",
+    ticket,
+    ...(reusable && { reusable: true as const }),
+  };
+}
 async function checkProposal(view: RollingView, p: RollingProposal) {
   context(view, p);
   if (p.type === "handoff") {
@@ -269,6 +287,10 @@ async function checkProposal(view: RollingView, p: RollingProposal) {
   }
   if (p.type === "remove") {
     rollingDeparture(view, p.departed);
+    return;
+  }
+  if (p.type === "invitation") {
+    rollingInvitation(view, p.ticket, p.reusable);
     return;
   }
   await checkGrant(view, p.grant);
@@ -392,7 +414,7 @@ export async function verifyRollingLeave(
   const proposal = proposalRecord(raw.proposal),
     { signature } = raw;
   if (
-    proposal.type === "add" ||
+    (proposal.type !== "handoff" && proposal.type !== "remove") ||
     departing(view, proposal) !== from ||
     !isSignature(signature)
   )
@@ -476,7 +498,7 @@ export function createRollingVoter(signer: RollingSigner): RollingVoter {
       await checkProposal(view, p);
       canVote(view, signer.identity);
       const id = await rollingProposalId(p);
-      if (p.type !== "add") {
+      if (p.type === "handoff" || p.type === "remove") {
         const leaveId = departing(view, p);
         if (leaveId === signer.identity) {
           if (options?.selfDeparture !== true)
@@ -561,7 +583,18 @@ function advance(view: RollingView, p: RollingProposal, head: string) {
     retiredPins = h.retiredPins,
     host = view.host,
     members: RollingMember[];
-  if (p.type === "add") members = [...view.members, p.grant.member];
+  const invitation =
+    p.type === "invitation"
+      ? p.ticket
+      : p.type === "add" && !view.reusableInvitation
+        ? undefined
+        : view.invitation;
+  const reusableInvitation =
+    p.type === "invitation" ? p.reusable : view.reusableInvitation;
+  const invitationParent =
+    p.type === "invitation" ? p.parent : view.invitationParent;
+  if (p.type === "invitation") members = [...view.members];
+  else if (p.type === "add") members = [...view.members, p.grant.member];
   else {
     const leaving = departing(view, p),
       member = h.active.get(leaving)!;
@@ -578,6 +611,11 @@ function advance(view: RollingView, p: RollingProposal, head: string) {
       anchor: view.anchor,
       host,
       members,
+      ...(invitation && {
+        invitation,
+        invitationParent,
+        ...(reusableInvitation && { reusableInvitation }),
+      }),
     },
     { retired, retiredPins },
     h.lineage,
@@ -644,14 +682,17 @@ export async function beginRollingCertificate(
       // A departing member's reserved vote counts only on the outgoing side.
       // Candidate acceptance counts only on the incoming side. A pair's host
       // delegation cannot replace the standby's exclusive vote on either side.
-      const departingVoted = p.type !== "add" && votes.has(departing(view, p));
+      const departure = p.type === "handoff" || p.type === "remove";
+      const departingVoted = departure && votes.has(departing(view, p));
       const outgoing = votes.size + (grant && !votes.has(view.host) ? 1 : 0);
       const incoming =
         votes.size + (p.type === "add" ? 1 : 0) - (departingVoted ? 1 : 0);
       if (
         outgoing < rollingMajority(view.members.length) ||
         incoming <
-          rollingMajority(view.members.length + (p.type === "add" ? 1 : -1)) ||
+          rollingMajority(
+            view.members.length + (p.type === "add" ? 1 : departure ? -1 : 0),
+          ) ||
         !votes.has(p.type === "handoff" ? p.successor : view.host)
       )
         throw Error(

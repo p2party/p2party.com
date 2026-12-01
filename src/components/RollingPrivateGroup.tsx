@@ -23,8 +23,13 @@ import {
 import { displayFileName } from "../lib/roomAttachment";
 import {
   groupEntryLink,
-  meetGroup,
+  enterGroup,
+  expiredGroupEntry,
+  reusableGroupEntry,
+  listenForGuest,
   newGroupEntry,
+  protectGroupEntry,
+  introductionContact,
   type GroupEntry,
 } from "../lib/groupIntroduction";
 import { GroupReload, type GroupHandoff } from "../lib/groupReload";
@@ -90,17 +95,23 @@ const readableLabel = (identity: string, state: ChatState | null) =>
 const GroupRoster = memo(function GroupRoster({
   state,
   ownId,
+  handoffHost,
 }: {
   state: ChatState;
   ownId: string;
+  handoffHost: string | null;
 }) {
   const { members, coordinator } = state;
   return (
     <>
       <p className='vol-note' role='status' aria-label='Group coordinator'>
-        {coordinator ? (
+        {state.phase === "electing" ? (
+          "Choosing the next host automatically…"
+        ) : coordinator ? (
           <>
-            Invitations managed by{" "}
+            {handoffHost === coordinator
+              ? "Hosting transferred automatically to "
+              : "Invitations managed by "}
             <strong>{readableLabel(coordinator, state)}</strong>
           </>
         ) : (
@@ -219,6 +230,8 @@ export default function RollingPrivateGroup({
   const [step, setStep] = useState("");
   const introduction = useRef<AbortController | null>(null);
   const isGuest = !!(offer || entry);
+  const confirmHostChange = !!entry?.authority && inviterOnly;
+  const autoStart = startOnOpen && !confirmHostChange;
   const choiceId = useId();
   const [allowDirectOnce, setAllowDirectOnce] = useState(false);
   const needsDirectConsent = useSyncExternalStore(
@@ -229,6 +242,7 @@ export default function RollingPrivateGroup({
   const [starting, setStarting] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [notice, setNotice] = useState("");
+  const [handoffHost, setHandoffHost] = useState<string | null>(null);
   const [own, setOwn] = useState<DynamicGroupContact | null>(null);
   const [snapshot, setSnapshot] = useState<ChatState | null>(null);
   const [pending, setPending] = useState<DynamicGroupInvite | null>(null);
@@ -353,6 +367,123 @@ export default function RollingPrivateGroup({
         ),
       );
   };
+  const hostListener = useCallback(
+    (
+      group: Session,
+      card: GroupEntry,
+      hostSeat: string | undefined,
+      token: number,
+    ) => {
+      introduction.current?.abort();
+      const controller = new AbortController();
+      introduction.current = controller;
+      setStep("");
+      void listenForGuest({
+        group,
+        entry: card,
+        host: true,
+        hostSeat,
+
+        signal: controller.signal,
+        onStep: (message) => {
+          if (!controller.signal.aborted) setStep(message);
+        },
+      })
+        .then(() => {
+          if (!controller.signal.aborted) {
+            setInvitation(null);
+            setStep("");
+          }
+        })
+        .catch((cause) => {
+          if (
+            !controller.signal.aborted &&
+            introduction.current === controller &&
+            version.current === token
+          ) {
+            try {
+              group.cancelInvite();
+            } catch {
+              /* A certified change finishes on the group channel. */
+            }
+            setInvitation(null);
+            setStep("");
+            setNotice(
+              cause instanceof Error
+                ? cause.message
+                : "The introduction could not be completed.",
+            );
+          }
+        });
+    },
+    [],
+  );
+  const listeningFor = useRef<string | undefined>(undefined);
+  const [unusableTicket, setUnusableTicket] = useState<string>();
+  const currentTicket = snapshot?.invitation,
+    contactReady = snapshot?.invitationReady;
+  const isCoordinator = !!own && own.identity === snapshot?.coordinator;
+  const admissionQuorum = snapshot?.admissionQuorum;
+  useEffect(() => {
+    const group = session.current,
+      ticket = currentTicket;
+    if (!group || !ticket || !isCoordinator || !admissionQuorum) {
+      if (listeningFor.current) {
+        introduction.current?.abort();
+        setInvitation(null);
+        setStep("");
+      }
+      listeningFor.current = undefined;
+      return;
+    }
+    const backup = group.activeIntroduction();
+    if (!backup || !contactReady) return;
+    const service = backup.entry.service;
+    const accepted = config.service;
+    const allowed =
+      discovery === "blind" &&
+      !offline &&
+      (service?.kind === "custom"
+        ? accepted?.kind === "custom" &&
+          service.windowMs === accepted.windowMs &&
+          service.origins.every((origin, i) => origin === accepted.origins[i])
+        : accepted?.kind !== "custom");
+    const expire = () => {
+      if (group.activeIntroduction()?.entry.key !== backup.entry.key) return;
+      setUnusableTicket(ticket);
+      setInvitation(null);
+      setStep("");
+    };
+    if (!allowed || expiredGroupEntry(backup.entry)) {
+      expire();
+      return;
+    }
+    if (listeningFor.current !== ticket) {
+      listeningFor.current = ticket;
+      if (reusableGroupEntry(backup.entry)) setInvitation(backup.entry);
+      hostListener(
+        group,
+        backup.entry,
+        backup.contact.hostSeat,
+        version.current,
+      );
+    }
+    if (reusableGroupEntry(backup.entry)) return;
+    const timer = setTimeout(
+      expire,
+      Math.max(1, backup.entry.expires - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [
+    currentTicket,
+    contactReady,
+    isCoordinator,
+    admissionQuorum,
+    config.service,
+    discovery,
+    offline,
+    hostListener,
+  ]);
   const prepareInvite = async (group: Session, token: number) => {
     setPending(null);
     setExpired(false);
@@ -360,11 +491,8 @@ export default function RollingPrivateGroup({
     setNotice("");
     try {
       if (discovery === "blind") {
-        introduction.current?.abort();
-        const controller = new AbortController();
-        introduction.current = controller;
         const service = getService.current;
-        const card = newGroupEntry(
+        let card = newGroupEntry(
           group.groupId,
           group.contact.identity,
           recovery,
@@ -375,41 +503,25 @@ export default function RollingPrivateGroup({
           // Each checkout covers exactly this pair. Subsequent links use the free service.
           getService.current = undefined;
         }
-        setInvitation(card);
-        setStep("");
-        void meetGroup({
-          group,
-          entry: card,
-          host: true,
-          hostSeat: service?.kind === "reserved" ? service.host : undefined,
-
-          signal: controller.signal,
-          onStep: (message) => {
-            if (!controller.signal.aborted) setStep(message);
-          },
-        })
-          .then(() => {
-            if (!controller.signal.aborted) {
-              setInvitation(null);
-              setStep("");
-            }
-          })
-          .catch((cause) => {
-            if (!controller.signal.aborted && version.current === token) {
-              try {
-                group.cancelInvite();
-              } catch {
-                /* A certified change finishes on the group channel. */
-              }
-              setInvitation(null);
-              setStep("");
-              setNotice(
-                cause instanceof Error
-                  ? cause.message
-                  : "The introduction could not be completed.",
-              );
-            }
-          });
+        const hostSeat =
+          service?.kind === "reserved" ? service.host : undefined;
+        const origin = group.invitationOrigin();
+        if (
+          origin &&
+          (!card.service || (latest.current?.members.length ?? 0) > 1)
+        ) {
+          card = await protectGroupEntry(
+            card,
+            origin.anchor,
+            origin.head,
+            hostSeat,
+            !card.service,
+          );
+          await group.setIntroduction(introductionContact(card, hostSeat));
+        } else {
+          hostListener(group, card, hostSeat, token);
+        }
+        if (version.current === token) setInvitation(card);
         return;
       }
       const card = await group.createInvite();
@@ -437,7 +549,7 @@ export default function RollingPrivateGroup({
     }
     if (
       (offer && rollingInviteExpired(offer)) ||
-      (entry && entry.expires <= Date.now())
+      (entry && expiredGroupEntry(entry))
     ) {
       setExpired(true);
       setStopped(true);
@@ -506,6 +618,13 @@ export default function RollingPrivateGroup({
         onState: (next) => {
           if (version.current !== token) return;
           const previous = latest.current;
+          if (
+            previous?.coordinator &&
+            next.coordinator &&
+            previous.coordinator !== next.coordinator &&
+            previous.names.has(session.current?.contact.identity ?? "")
+          )
+            setHandoffHost(next.coordinator);
           const sameRoster =
             previous?.epoch === next.epoch &&
             previous.members.length === next.members.length;
@@ -611,7 +730,7 @@ export default function RollingPrivateGroup({
       } else if (entry) {
         const controller = new AbortController();
         introduction.current = controller;
-        await meetGroup({
+        await enterGroup({
           group,
           entry,
           host: false,
@@ -648,7 +767,7 @@ export default function RollingPrivateGroup({
     void begin();
   });
   useEffect(() => {
-    if (!startOnOpen || needsDirectConsent) return;
+    if (!autoStart || needsDirectConsent) return;
     let active = true;
     queueMicrotask(() => {
       if (active) startHost();
@@ -656,7 +775,7 @@ export default function RollingPrivateGroup({
     return () => {
       active = false;
     };
-  }, [startOnOpen, needsDirectConsent]);
+  }, [autoStart, needsDirectConsent]);
   const invite = async () => {
     const group = session.current;
     if (!group || working.current || !latest.current?.canInvite) return;
@@ -691,11 +810,17 @@ export default function RollingPrivateGroup({
     working.current = true;
     setBusy(true);
     setNotice("");
+    const revokingLink = latest.current?.reusableInvitation;
     try {
-      await group.cancelInvite();
+      group.cancelInvite();
+      if (latest.current?.invitation) await group.setIntroduction(null);
       introduction.current?.abort();
       setInvitation(null);
       setStep("");
+      if (revokingLink && version.current === token)
+        setNotice(
+          "Group link revoked. Everyone already here can keep chatting.",
+        );
       if (version.current === token) {
         setPending(null);
         setExpired(false);
@@ -714,6 +839,11 @@ export default function RollingPrivateGroup({
   };
   const members = snapshot?.members ?? [];
   const coordinator = snapshot?.coordinator;
+  const reusableLink = !!invitation && reusableGroupEntry(invitation);
+  const compactLink = reusableLink && members.length > 1;
+  const InvitationPanel = compactLink ? "details" : "section";
+  const openTicket =
+    currentTicket && contactReady && currentTicket !== unusableTicket;
   const canSend = admitted && snapshot?.canSend === true;
   const joined = Boolean(
     admitted &&
@@ -746,10 +876,10 @@ export default function RollingPrivateGroup({
         <p role='status'>{notice || "You have left this private group."}</p>
       </section>
     );
-  if (!own && !starting && (!startOnOpen || needsPermission))
+  if (!own && !starting && (!autoStart || needsPermission))
     return (
       <section className='vol-card'>
-        <h3>{offer ? "Join a private group" : "Start a private group"}</h3>
+        <h3>{isGuest ? "Join a private group" : "Start a private group"}</h3>
         {offer ? (
           <p>
             <strong>{label(offer.coordinator)}</strong> invited you to chat.
@@ -757,8 +887,10 @@ export default function RollingPrivateGroup({
             where you got this link. The invitation expires at{" "}
             {clockTime(offer.expiresAt)}.
           </p>
+        ) : entry ? (
+          <p>Join the private group using the invitation you received.</p>
         ) : (
-          <p>Share a link to bring one person into the group.</p>
+          <p>Share a link with the people you want in the group.</p>
         )}
         {namedRoom && (
           <p className='vol-note'>
@@ -785,9 +917,11 @@ export default function RollingPrivateGroup({
               />
             </label>
             <p id={choiceId} className='vol-note'>
-              {offer && inviterOnly
-                ? "Only the person who invited you can see your network address within this group."
-                : "The people your browser connects to can see your network address."}{" "}
+              {confirmHostChange
+                ? "You usually connect only to your inviter. Joining with this link lets the group's elected host see your network address."
+                : offer && inviterOnly
+                  ? "Only the person who invited you can see your network address within this group."
+                  : "The people your browser connects to can see your network address."}{" "}
               {networkHelp
                 ? "If needed, p2party helps your browser find its internet address."
                 : "Your browser will use the addresses it can find on this device."}
@@ -954,7 +1088,7 @@ export default function RollingPrivateGroup({
         </p>
       </section>
     );
-  if (!own || !joined)
+  if (!own || !joined || (starting && entry && reusableGroupEntry(entry)))
     return (
       <section className='vol-card'>
         <h3>
@@ -999,7 +1133,11 @@ export default function RollingPrivateGroup({
           ? "Your group is ready"
           : members.length + " group members"}
       </h3>
-      <GroupRoster state={snapshot!} ownId={own.identity} />
+      <GroupRoster
+        handoffHost={handoffHost}
+        state={snapshot!}
+        ownId={own.identity}
+      />
       {resumedBytes !== null && (
         <p role='status'>
           Resuming your attachment · {resumedBytes.toLocaleString()} bytes
@@ -1013,16 +1151,14 @@ export default function RollingPrivateGroup({
           </button>
         </p>
       )}
-      {snapshot!.phase === "electing" && (
-        <p role='status'>
-          The group is choosing who will manage invitations next.
-        </p>
-      )}
+
       {snapshot!.phase === "unavailable" && (
         <>
           <p role='status'>
             {!snapshot!.reachable.length && !snapshot!.standbyReady
-              ? "You’ve lost your only connection to the group. If no one reconnects, ask another member for a fresh invitation."
+              ? snapshot!.reusableInvitation
+                ? "You’ve lost your connection to the group. Keep this tab open to reconnect, or open the same group link when a host is online."
+                : "You’ve lost your only connection to the group. If no one reconnects, ask another member for a fresh invitation."
               : "Waiting to reconnect with the group. Your browser will try again automatically."}
           </p>
           <button
@@ -1034,9 +1170,25 @@ export default function RollingPrivateGroup({
           </button>
         </>
       )}
+      {openTicket && coordinator === own.identity && !invitation && !busy && (
+        <div className='vol-step'>
+          <p role='status'>
+            An invitation is already open. Its guest can join using the link
+            they received.
+          </p>
+          <button
+            type='button'
+            className='vol-secondary'
+            onClick={() => void cancel()}
+          >
+            Cancel invitation
+          </button>
+        </div>
+      )}
       {!pending && busy && <p role='status'>Preparing invitation…</p>}
       {!pending &&
         !invitation &&
+        !openTicket &&
         !busy &&
         snapshot!.canInvite &&
         coordinator === own.identity && (
@@ -1046,16 +1198,42 @@ export default function RollingPrivateGroup({
             disabled={busy}
             onClick={() => void invite()}
           >
-            Invite someone
+            {discovery === "blind" && !config.service
+              ? "Create new group link"
+              : "Invite someone"}
           </button>
         )}
       {invitation && (
-        <section className='vol-step'>
-          <h3>Invite one person</h3>
-          <p>
-            Share this link privately. The first person to open it can join. It
-            expires at {clockTime(invitation.expires)}.
-          </p>
+        <InvitationPanel className={compactLink ? "vol-options" : "vol-step"}>
+          {compactLink ? (
+            <summary>Group link</summary>
+          ) : (
+            <h3>{reusableLink ? "Group invitation" : "Invite one person"}</h3>
+          )}
+          {reusableLink ? (
+            <p>
+              Share this link with everyone you want in the group. Anyone with
+              it can join until you revoke it.
+            </p>
+          ) : (
+            <p>
+              Share this link privately. The first person to open it can join.
+              It expires at {clockTime(invitation.expires)}.
+            </p>
+          )}
+          {invitation.authority ? (
+            <p className='vol-note'>
+              {snapshot?.standbyReady
+                ? "A backup is ready to accept this link if the host leaves."
+                : members.length === 1
+                  ? "Keep this tab open until another member joins."
+                  : "This host can accept the link now. The group is waiting for a backup connection."}
+            </p>
+          ) : (
+            <p className='vol-note'>
+              Keep this tab open until your guest joins.
+            </p>
+          )}
           <CopyPrivateCode
             value={groupEntryLink(invitation)}
             label='Copy invitation'
@@ -1067,9 +1245,9 @@ export default function RollingPrivateGroup({
             disabled={busy}
             onClick={() => void cancel()}
           >
-            Cancel invitation
+            {reusableLink ? "Revoke group link" : "Cancel invitation"}
           </button>
-        </section>
+        </InvitationPanel>
       )}
       {pending && (
         <section className='vol-step'>

@@ -2,11 +2,13 @@ import { connectBlindPeer } from "./blindConnection";
 import { blindSecretBytes, makeBlindInvite } from "./blindChatInvite";
 import {
   checkoutKey,
+  finishGroupOpening,
   hostedStores,
   passPattern,
   pilot,
   reserveSponsored,
   waitingSeats,
+  waitForService,
 } from "./hostedBlindChat";
 import {
   decodePrivateFields,
@@ -14,7 +16,14 @@ import {
 } from "./privateInviteFields";
 import { BLIND_GROUP_INVITE_PREFIX } from "./privateGroupInviteRoute";
 import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
-import { isKey } from "./rollingGroupKeys";
+import {
+  createRollingSigner,
+  isKey,
+  rollingBytes,
+  rollingHash,
+  verifyRollingSignature,
+} from "./rollingGroupKeys";
+import { hex, unhex } from "./volunteerChannels";
 import { validRollingRoomId } from "./rollingGroupRecords";
 import { VOLUNTEER_INTRO_MS } from "./volunteerLimits";
 import {
@@ -26,6 +35,8 @@ import {
 import type { BlindService } from "./roomConnection";
 import type { DynamicGroup, DynamicGroupInvite } from "./dynamicGroupTransport";
 
+import type { GroupOpening } from "./groupOpenings";
+
 export type GroupEntry = {
   groupId: string;
   coordinator: string;
@@ -33,10 +44,22 @@ export type GroupEntry = {
   secret: string;
   expires: number;
   recovery: boolean;
+  authority?: {
+    anchor: string;
+    parent: string;
+    verifier: string;
+    seed?: string;
+    hostSeatHash?: string;
+  };
   service?:
     | Extract<BlindService, { kind: "custom" }>
     | { kind: "reserved"; guest: string };
 };
+// Zero is the wire value for a revocable group link without a time expiry.
+export const reusableGroupEntry = (entry: GroupEntry) =>
+  entry.expires === 0 && !!entry.authority;
+export const expiredGroupEntry = (entry: GroupEntry) =>
+  !reusableGroupEntry(entry) && entry.expires <= Date.now();
 export const newGroupEntry = (
   groupId: string,
   coordinator: string,
@@ -66,11 +89,24 @@ export function groupEntryLink(e: GroupEntry) {
               ? ["custom", ...e.service.origins, e.service.windowMs]
               : ["reserved", e.service.guest],
           ]
+        : e.authority
+          ? [null]
+          : []),
+      ...(e.authority
+        ? [
+            [
+              e.authority.anchor,
+              e.authority.parent,
+              e.authority.verifier,
+              e.authority.seed ?? null,
+              e.authority.hostSeatHash ?? null,
+            ],
+          ]
         : []),
     ])
   );
 }
-export function readGroupEntry(hash: string): GroupEntry {
+export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
   const [
     groupId,
     coordinator,
@@ -79,6 +115,7 @@ export function readGroupEntry(hash: string): GroupEntry {
     expires,
     recovery,
     service,
+    authority,
     ...extra
   ] = decodePrivateFields(
     hash.replace(/^#/u, ""),
@@ -95,7 +132,8 @@ export function readGroupEntry(hash: string): GroupEntry {
     key === secret ||
     !Number.isSafeInteger(expires) ||
     typeof expires !== "number" ||
-    expires <= 0 ||
+    expires < 0 ||
+    (expires === 0 && (!authority || service !== null)) ||
     typeof recovery !== "boolean" ||
     extra.length
   )
@@ -108,7 +146,29 @@ export function readGroupEntry(hash: string): GroupEntry {
     expires,
     recovery,
   };
-  if (service === undefined) return entry;
+  if (authority !== undefined) {
+    if (!Array.isArray(authority) || authority.length !== 5)
+      throw Error("Invalid invitation authority.");
+    const [anchor, parent, verifier, seed, hostSeatHash] = authority;
+    if (
+      !isKey(anchor) ||
+      !isKey(parent) ||
+      !isKey(verifier) ||
+      (hostCopy && expires !== 0
+        ? seed !== null
+        : typeof seed !== "string" || !passPattern.test(seed)) ||
+      (hostSeatHash !== null && !isKey(hostSeatHash))
+    )
+      throw Error("Invalid invitation authority.");
+    entry.authority = {
+      anchor,
+      parent,
+      verifier,
+      ...(seed ? { seed } : {}),
+      ...(hostSeatHash ? { hostSeatHash } : {}),
+    };
+  }
+  if (service === undefined || (authority && service === null)) return entry;
   if (!Array.isArray(service)) throw Error("Invalid introduction service.");
   if (
     service.length === 2 &&
@@ -135,20 +195,238 @@ export function readGroupEntry(hash: string): GroupEntry {
   return entry;
 }
 
+/** Admitted members can pass on a reusable group link. For a one-person
+ * introduction the backup receives only the guest verification key. */
+export type GroupIntroductionContact = { link: string; hostSeat?: string };
+export async function protectGroupEntry(
+  entry: GroupEntry,
+  anchor: string,
+  parent: string,
+  hostSeat?: string,
+  reusable = false,
+) {
+  const keys = (await crypto.subtle.generateKey("Ed25519", true, [
+    "sign",
+    "verify",
+  ])) as CryptoKeyPair;
+  const [jwk, raw] = await Promise.all([
+    crypto.subtle.exportKey("jwk", keys.privateKey),
+    crypto.subtle.exportKey("raw", keys.publicKey),
+  ]);
+  if (!jwk.d || !isKey(anchor))
+    throw Error("Could not create an invitation credential.");
+  return {
+    ...entry,
+    expires: reusable ? 0 : entry.expires,
+    authority: {
+      anchor,
+      parent,
+      verifier: hex(new Uint8Array(raw)),
+      seed: jwk.d,
+      ...(hostSeat
+        ? {
+            hostSeatHash: await rollingHash("invitation-host-seat", [hostSeat]),
+          }
+        : {}),
+    },
+  };
+}
+export function introductionContact(
+  entry: GroupEntry,
+  hostSeat?: string,
+): GroupIntroductionContact {
+  if (!entry.authority) throw Error("Missing group invitation authority.");
+  if (reusableGroupEntry(entry)) return { link: groupEntryLink(entry) };
+  const { anchor, parent, verifier, hostSeatHash } = entry.authority;
+  return {
+    link: groupEntryLink({
+      ...entry,
+      authority: { anchor, parent, verifier, hostSeatHash },
+    }),
+    ...(hostSeat ? { hostSeat } : {}),
+  };
+}
+export const introductionCommitment = (contact: GroupIntroductionContact) =>
+  rollingHash("blind-invitation", [contact.link]);
+export async function readIntroductionContact(
+  raw: unknown,
+  roomId: string,
+  anchor: string,
+  ticket: string,
+  parent: string,
+) {
+  if (
+    !raw ||
+    typeof raw !== "object" ||
+    !("link" in raw) ||
+    typeof raw.link !== "string" ||
+    raw.link.length > 3000
+  )
+    throw Error("Invalid group introduction contact.");
+  const url = new URL(raw.link);
+  const entry = readGroupEntry(url.hash, true);
+  const hostSeat = "hostSeat" in raw ? raw.hostSeat : undefined;
+  if (
+    !entry.authority ||
+    entry.groupId !== roomId ||
+    entry.authority.anchor !== anchor ||
+    entry.authority.parent !== parent ||
+    expiredGroupEntry(entry) ||
+    // Allow modest clock differences at issuance. The signed expiry still
+    // governs every attempt, and each store visit has its own time limit.
+    entry.expires - Date.now() > VOLUNTEER_INTRO_MS + 30_000 ||
+    (entry.service?.kind === "reserved"
+      ? typeof hostSeat !== "string" ||
+        !passPattern.test(hostSeat) ||
+        entry.authority.hostSeatHash !==
+          (await rollingHash("invitation-host-seat", [hostSeat]))
+      : hostSeat !== undefined || entry.authority.hostSeatHash !== undefined)
+  )
+    throw Error("Invalid group introduction contact.");
+  const contact = introductionContact(
+    entry,
+    typeof hostSeat === "string" ? hostSeat : undefined,
+  );
+  if (
+    contact.link !== raw.link ||
+    (await introductionCommitment(contact)) !== ticket
+  )
+    throw Error("The contact does not match the certified invitation.");
+  return { contact, entry };
+}
+const guestProofBytes = (ticket: string, reply: string) =>
+  rollingBytes("blind-invitation-reply", [ticket, reply]);
+export async function signGuestReply(
+  entry: GroupEntry,
+  ticket: string,
+  reply: string,
+) {
+  const a = entry.authority;
+  if (!a?.seed)
+    throw Error("Open the full invitation from the person who shared it.");
+  const pub = unhex(a.verifier),
+    seed = blindSecretBytes(a.seed),
+    secret = new Uint8Array(64);
+  try {
+    secret.set(seed);
+    secret.set(pub, 32);
+    const signer = await createRollingSigner({
+      ed25519PublicKey: pub,
+      ed25519SecretKey: secret,
+    });
+    return (await signer.sign(guestProofBytes(ticket, reply))) + "\n" + reply;
+  } finally {
+    seed.fill(0);
+    secret.fill(0);
+  }
+}
+export async function verifyGuestReply(
+  entry: GroupEntry,
+  ticket: string,
+  message: string,
+) {
+  if (!entry.authority || message[128] !== "\n")
+    throw Error("The guest did not prove ownership of this link.");
+  const reply = message.slice(129);
+  await verifyRollingSignature(
+    entry.authority.verifier,
+    guestProofBytes(ticket, reply),
+    message.slice(0, 128),
+  );
+  return reply;
+}
 type Meet = {
   group: DynamicGroup;
   entry: GroupEntry;
   host: boolean;
   signal: AbortSignal;
   hostSeat?: string;
+  opening?: GroupOpening;
   onStep?: (message: string) => void;
   reconnect?: string;
+  onPeerReturning?: () => void;
   reserve?: boolean;
 };
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 /** Blind discovery introduces exactly one pair. Carry the established group's
  * existing, certificate-pinned invitation and reply over that private channel. */
+export async function listenForGuest(options: Meet) {
+  const { entry, group, signal } = options;
+  if (!entry.authority) return meetGroup(options);
+  if (reusableGroupEntry(entry)) {
+    const { groupOpenings } = await import("./groupOpenings");
+    const openings = await groupOpenings(entry);
+    while (
+      !signal.aborted &&
+      group.activeIntroduction()?.entry.key === entry.key
+    ) {
+      let opening: GroupOpening;
+      try {
+        opening = await openings.next(signal);
+      } catch {
+        signal.throwIfAborted();
+        await waitForService(1500, signal);
+        continue;
+      }
+      try {
+        await meetGroup({ ...options, opening });
+      } catch {
+        signal.throwIfAborted();
+        try {
+          group.cancelInvite();
+        } catch {
+          /* A signed ballot must finish. */
+        }
+      }
+      options.onStep?.("");
+    }
+    return;
+  }
+  const end = AbortSignal.any([
+    signal,
+    AbortSignal.timeout(Math.max(1, entry.expires - Date.now())),
+  ]);
+  while (!end.aborted && group.activeIntroduction()?.entry.key === entry.key) {
+    try {
+      return await meetGroup({ ...options, signal: end });
+    } catch (error) {
+      end.throwIfAborted();
+      if (group.activeIntroduction()?.entry.key !== entry.key) return;
+      try {
+        group.cancelInvite();
+      } catch {
+        throw error;
+      }
+      await waitForService(1000, end);
+    }
+  }
+  end.throwIfAborted();
+}
+export async function enterGroup(options: Meet) {
+  if (!reusableGroupEntry(options.entry)) return meetGroup(options);
+  const { groupOpenings } = await import("./groupOpenings");
+  const openings = await groupOpenings(options.entry);
+  options.onStep?.("Finding the group’s current host…");
+  const { opening, claim } = await openings.claim(options.signal, () =>
+    options.onStep?.("Waiting for a free introduction…"),
+  );
+  options.onStep?.("Waiting for an online group host…");
+  try {
+    await meetGroup({ ...options, opening });
+  } catch (error) {
+    options.signal.throwIfAborted();
+    // A coordinator can close just after the membership certificate arrives.
+    // The verified certificate is sufficient even if its final receipt is lost.
+    if (!options.group.hasMembership()) throw error;
+  } finally {
+    await finishGroupOpening(
+      opening.key,
+      claim,
+      AbortSignal.timeout(3000),
+    ).catch(() => {});
+  }
+}
 export async function meetGroup({
   group,
   entry,
@@ -156,52 +434,65 @@ export async function meetGroup({
   signal,
   onStep,
   reconnect,
+  onPeerReturning,
+  opening,
   hostSeat,
   reserve = !host,
 }: Meet) {
-  const life = Math.min(VOLUNTEER_INTRO_MS, entry.expires - Date.now());
+  const life = reusableGroupEntry(entry)
+    ? VOLUNTEER_INTRO_MS
+    : Math.min(VOLUNTEER_INTRO_MS, entry.expires - Date.now());
   if (life <= 0) throw Error("The invitation expired.");
   const active = AbortSignal.any([signal, AbortSignal.timeout(life)]);
   let seat: string | undefined;
   const service = entry.service;
-  if (service?.kind === "reserved") {
+  const checkout = opening?.key ?? entry.key;
+  if (opening?.guestSeat && !host) seat = opening.guestSeat;
+  else if (service?.kind === "reserved") {
     seat = host ? hostSeat : service.guest;
     if (!seat) throw Error("The reserved introduction has expired.");
   } else if (!service) {
     const reservation = reserve
-      ? await reserveSponsored(entry.key, active, () =>
+      ? await reserveSponsored(checkout, active, () =>
           onStep?.(
             "Waiting for a free introduction. This tab will try again automatically…",
           ),
         )
-      : await waitingSeats(entry.key, active);
+      : await waitingSeats(checkout, active);
     seat = host ? reservation.host : reservation.guest;
     if (!seat) throw Error("A free introduction could not be reserved.");
+    if (reconnect && !reserve) onPeerReturning?.();
   }
   const invite = makeBlindInvite(
     ...(service?.kind === "custom" ? service.origins : hostedStores),
     service?.kind === "custom" ? service.windowMs : pilot.windowMs,
-    blindSecretBytes(entry.secret),
+    blindSecretBytes(opening?.secret ?? entry.secret),
   );
-  const peer = await connectBlindPeer({
-    invite,
-    seat,
-    signal: active,
-    onProgress: (step) => {
-      if (step === "discovery")
-        onStep?.("Looking for your peer through the blind stores…");
-    },
-  });
+  let peer: Awaited<ReturnType<typeof connectBlindPeer>> | undefined;
   try {
+    peer = await connectBlindPeer({
+      invite,
+      seat,
+      signal: active,
+      onProgress: (step) => {
+        if (step === "discovery")
+          onStep?.("Looking for your peer through the blind stores…");
+      },
+    });
     onStep?.("Peer found. Checking group membership…");
+    const ticket = entry.authority
+      ? await introductionCommitment(introductionContact(entry))
+      : undefined;
     if (host) {
-      const request = await group.createInvite(reconnect);
+      const request = await group.createInvite(reconnect, ticket);
       await peer.send(encoder.encode(rollingInviteLink(request)));
+      const message = decoder.decode(await peer.receive(45_000));
       const answer = readRollingReply(
-        decoder.decode(await peer.receive(45_000)),
+        ticket ? await verifyGuestReply(entry, ticket, message) : message,
         request,
       );
       await group.acceptAnswer(answer, answer.member);
+      if (reusableGroupEntry(entry)) await group.prepareHandoff(active);
       await peer.send(encoder.encode("joined"));
     } else {
       const request: DynamicGroupInvite = readRollingInvite(
@@ -209,16 +500,29 @@ export async function meetGroup({
       );
       if (
         request.groupId !== entry.groupId ||
-        request.coordinator.identity !== entry.coordinator
+        (entry.authority
+          ? request.anchor !== entry.authority.anchor
+          : request.coordinator.identity !== entry.coordinator)
       )
         throw Error("The invitation belongs to another group or host.");
-      const answer = await group.answerInvite(request, request.coordinator);
-      await peer.send(encoder.encode(rollingReplyText(answer, request)));
+      const answer = await group.answerInvite(
+        request,
+        request.coordinator,
+        ticket && entry.authority
+          ? { ticket, parent: entry.authority.parent }
+          : undefined,
+      );
+      const reply = rollingReplyText(answer, request);
+      await peer.send(
+        encoder.encode(
+          ticket ? await signGuestReply(entry, ticket, reply) : reply,
+        ),
+      );
       if (decoder.decode(await peer.receive(45_000)) !== "joined")
         throw Error("Unconfirmed group admission.");
     }
   } finally {
     invite.secret.fill(0);
-    await peer.stop();
+    await peer?.stop();
   }
 }

@@ -21,6 +21,7 @@ import {
   createRollingVoter,
   proveRollingJoin,
   rollingHandoff,
+  rollingInvitation,
   observeRollingView,
   rollingDeparture,
   rollingProposalId,
@@ -776,4 +777,77 @@ describe("room-scoped membership certificates", () => {
           .type,
       ).toBe("handoff");
   });
+});
+
+test("a blind invitation keeps its original checkpoint across host succession and closes on admission or certified cancellation", async () => {
+  for (const cancel of [true, false]) {
+    const { view, devices, chain } = await group(3);
+    const ticket = randomHex(32),
+      proposal = rollingInvitation(view, ticket);
+    const votes = await Promise.all(
+      devices.map((d) => vote(d, view, proposal)),
+    );
+    await expect(
+      certifyRollingChange(view, proposal, [votes[0]]),
+    ).rejects.toThrow();
+    await expect(
+      certifyRollingChange(view, proposal, votes.slice(1)),
+    ).rejects.toThrow();
+    const issued = await certifyRollingChange(view, proposal, votes);
+    chain.certificates.push(issued);
+    const active = await applyRollingCertificate(view, issued);
+    expect(active.members).toEqual(view.members);
+    expect(active.invitationParent).toBe(view.head);
+    const survivors = devices.slice(1),
+      handoff = rollingHandoff(active, survivors[0].card.identity);
+    const ballots = await Promise.all(
+      survivors.map((d) => vote(d, active, handoff)),
+    );
+    const moved = await certifyRollingChange(active, handoff, ballots);
+    chain.certificates.push(moved);
+    const next = await applyRollingCertificate(active, moved);
+    expect(next.invitation).toBe(ticket);
+    expect(next.invitationParent).toBe(view.head);
+    if (cancel) {
+      const revoke = rollingInvitation(next, null);
+      const revocation = await certifyRollingChange(
+        next,
+        revoke,
+        await Promise.all(survivors.map((d) => vote(d, next, revoke))),
+      );
+      chain.certificates.push(revocation);
+    } else await register(chain, next, survivors, await member("Later guest"));
+    expect((await verifyRollingChain(chain)).invitation).toBeUndefined();
+    await expect(applyRollingCertificate(next, issued)).rejects.toThrow();
+  }
+});
+
+test("a reusable link survives admissions and requires a certified revocation", async () => {
+  const { view, chain, devices } = await group(2),
+    ticket = randomHex(32);
+  const issue = rollingInvitation(view, ticket, true);
+  const signed = await Promise.all(devices.map((d) => vote(d, view, issue)));
+  await expect(
+    certifyRollingChange(view, rollingInvitation(view, ticket), signed),
+  ).rejects.toThrow();
+  const issued = await certifyRollingChange(view, issue, signed);
+  chain.certificates.push(issued);
+  let current = await applyRollingCertificate(view, issued);
+  for (const name of ["First", "Second"]) {
+    const guest = await member(name);
+    current = await register(chain, current, devices, guest);
+    devices.push(guest);
+    expect(current.invitation).toEqual(ticket);
+    expect(current.invitationParent).toEqual(view.head);
+  }
+  expect((await verifyRollingChain(chain)).reusableInvitation).toBe(true);
+  const revoke = rollingInvitation(current, null);
+  const certificate = await certifyRollingChange(
+    current,
+    revoke,
+    await Promise.all(devices.map((d) => vote(d, current, revoke))),
+  );
+  expect(
+    (await applyRollingCertificate(current, certificate)).invitation,
+  ).toBeUndefined();
 });

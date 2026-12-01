@@ -7,9 +7,10 @@ export const hostedStores: [string, string] = [
 export { pilot };
 export const passPattern = /^[A-Za-z0-9_-]{43}$/;
 export function checkoutKey() {
-  return btoa(
-    String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))),
-  )
+  return encodePass(crypto.getRandomValues(new Uint8Array(32)));
+}
+export function encodePass(bytes: Uint8Array) {
+  return btoa(String.fromCharCode(...bytes))
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replace(/=+$/, "");
@@ -23,7 +24,7 @@ class HostedServiceError extends Error {
     super(message);
   }
 }
-function waitForService(delay: number, signal: AbortSignal) {
+export function waitForService(delay: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     signal.throwIfAborted();
     const cancel = () => {
@@ -105,10 +106,11 @@ export async function reserveSponsored(
   key: string,
   signal: AbortSignal,
   onWaiting?: () => void,
+  claim?: string,
 ) {
   for (;;) {
     try {
-      return await reserveHosted(key, 0, 0, signal);
+      return await reserveHosted(key, 0, 0, signal, claim);
     } catch (error) {
       if (
         !(error instanceof HostedServiceError) ||
@@ -128,6 +130,7 @@ export async function reserveHosted(
   price: number,
   maxCharge: number,
   signal: AbortSignal,
+  claim?: string,
 ) {
   if (
     !passPattern.test(key) ||
@@ -136,7 +139,11 @@ export async function reserveHosted(
     maxCharge < price
   )
     throw Error("The price exceeds your maximum charge.");
-  const result = await call("reserve", key, signal, { price, maxCharge });
+  const result = await call("reserve", key, signal, {
+    price,
+    maxCharge,
+    ...(claim && { claim }),
+  });
   if (result.price !== price || result.price > maxCharge)
     throw Error("The operator returned different terms.");
   if (
@@ -162,6 +169,45 @@ export async function reserveHosted(
   )
     return { paymentRequest: r as PaidRequest };
   throw Error("The operator returned an invalid introduction.");
+}
+export const openingOccupied = (e: unknown) =>
+  e instanceof HostedServiceError &&
+  (e.status === 410 ||
+    (e.status === 409 &&
+      e.message === "This introduction is already claimed."));
+export async function groupOpeningStatus(
+  key: string,
+  signal: AbortSignal,
+  wait = true,
+) {
+  let result = await call("group-pending", key, signal);
+  if (wait && result.waiting === true) {
+    if (
+      Number.isSafeInteger(result.waitSeconds) &&
+      result.waitSeconds > 0 &&
+      result.waitSeconds <= 6
+    )
+      result = await call(
+        "group-pending",
+        key,
+        signal,
+        undefined,
+        result.waitSeconds,
+      );
+    if (result.waiting === true && !result.waitSeconds)
+      await waitForService(1800, signal);
+  }
+  if (result.waiting === true) return "waiting";
+  if (typeof result.available === "boolean")
+    return result.available ? "ready" : "closed";
+  throw Error("The introduction service returned an invalid opening.");
+}
+export async function finishGroupOpening(
+  key: string,
+  claim: string,
+  signal: AbortSignal,
+) {
+  await call("group-finish", key, signal, { claim });
 }
 export async function activateHosted(key: string, signal: AbortSignal) {
   let result = await call("meet", key, signal);

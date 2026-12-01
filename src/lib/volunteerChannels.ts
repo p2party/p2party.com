@@ -181,6 +181,7 @@ export interface LinkOptions {
   initiator: boolean;
   onRecord: (data: Uint8Array<ArrayBuffer>) => void;
   onFailure: (message: string) => void;
+  disconnectGraceMs?: () => number | undefined;
 }
 export class VolunteerLink {
   readonly pc: RTCPeerConnection;
@@ -188,6 +189,10 @@ export class VolunteerLink {
   private channel?: RTCDataChannel;
   private closed = false;
   private disconnected?: ReturnType<typeof setTimeout>;
+  private interruption?: number;
+  get disconnectedSince() {
+    return this.interruption;
+  }
   constructor(options: LinkOptions) {
     this.pc = new RTCPeerConnection({
       iceServers: options.useStun === true ? [{ urls: DEFAULT_STUN_URLS }] : [],
@@ -237,11 +242,20 @@ export class VolunteerLink {
     this.pc.ondatachannel = ({ channel }) => adopt(channel);
     this.pc.onconnectionstatechange = () => {
       clearTimeout(this.disconnected);
-      if (this.pc.connectionState === "disconnected")
+      if (this.pc.connectionState === "disconnected") {
+        this.interruption ??= Date.now();
         this.disconnected = setTimeout(
           () => fail("The peer did not reconnect."),
-          8000,
+          Math.max(
+            0,
+            this.interruption +
+              (options.disconnectGraceMs?.() ?? 8000) -
+              Date.now(),
+          ),
         );
+      } else if (this.pc.connectionState === "connected") {
+        this.interruption = undefined;
+      }
       if (
         this.pc.connectionState === "failed" ||
         this.pc.connectionState === "closed"

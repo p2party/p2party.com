@@ -27,6 +27,7 @@ export type RollingGrant = Position & {
 export type RollingProposal = Position &
   (
     | { type: "add"; grant: RollingGrant; proof: string }
+    | { type: "invitation"; ticket: string | null; reusable?: true }
     | { type: "handoff"; successor: string }
     | { type: "remove"; departed: string }
   );
@@ -61,6 +62,9 @@ export type RollingView = Readonly<{
   anchor: string;
   host: string;
   members: readonly RollingMember[];
+  invitation?: string;
+  invitationParent?: string;
+  reusableInvitation?: true;
 }>;
 
 export function exact(value: unknown, allowed: string[]) {
@@ -190,6 +194,26 @@ export function proposalRecord(value: unknown): RollingProposal {
       proof: raw.proof,
     };
   }
+  if (value.type === "invitation") {
+    const reusable = "reusable" in value;
+    const raw = exact(value, [
+      ...positionKeys,
+      "type",
+      "ticket",
+      ...(reusable ? ["reusable"] : []),
+    ]);
+    if (
+      (reusable && (raw.reusable !== true || raw.ticket === null)) ||
+      (raw.ticket !== null && !isKey(raw.ticket))
+    )
+      throw Error("Invalid private invitation commitment.");
+    return {
+      ...position(raw),
+      type: "invitation",
+      ticket: raw.ticket,
+      ...(reusable && { reusable: true as const }),
+    };
+  }
   if (value.type === "remove") {
     const raw = exact(value, [...positionKeys, "type", "departed"]);
     if (!isKey(raw.departed)) throw Error("Invalid departed room member.");
@@ -205,9 +229,16 @@ export function rollingProposalId(value: RollingProposal) {
   return rollingHash("transition", [
     ...positionFields(p),
     p.type,
+    ...(p.type === "invitation" && p.reusable ? ["reusable"] : []),
     ...(p.type === "add"
       ? [proofFields(p.grant), p.proof]
-      : [p.type === "handoff" ? p.successor : p.departed]),
+      : [
+          p.type === "invitation"
+            ? p.ticket
+            : p.type === "handoff"
+              ? p.successor
+              : p.departed,
+        ]),
   ]);
 }
 export function voteRecord(value: unknown): RollingVote {

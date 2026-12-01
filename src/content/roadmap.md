@@ -12,7 +12,7 @@ The web client uses SDK **{{sdk.version}}**, signaling server **{{signaling.serv
 
 **Blind chat.** A private link connects two browsers through the hosted stores. The hosted pilot admits four simultaneous introductions. Connected peers can keep chatting after their introduction ends, even as the next people use those seats. A wallet can pay for the same service on Hazel. Next we will measure direct connections from cellular to home broadband, including failed attempts, and compare actual egress between independently operated stores. [Try blind chat](/blind-chat/) · [Protocol, privacy and measurements](/protocol/#blind-rendezvous)
 
-**Private groups without a central roster.** Opening a private link uses blind rendezvous to reach the coordinator and join the existing group. Members certify admission and host handoff. A same-tab refresh can restore the certified identity, conversation and outstanding file. Hosted blind recovery reconnects returning members after the last peer route closes. Next, measure joins, file recovery and direct connectivity on separate residential, cellular and restricted networks, including after device sleep. [How private groups work](/protocol/#private-groups) · [Browser reproduction](https://github.com/p2party/p2party.com/blob/master/e2e/blind-private-group.mjs)
+**Private groups without a central roster.** A reusable hosted link admits simultaneous and late arrivals until the group revokes it. Participants elect a replacement host automatically. Four isolated Chromium profiles on one machine exercised the original link across a forced host closure. Measuring handoff and recovery across separate access networks is the next field check. [How private groups work](/protocol/#private-groups)
 
 ## Tested locally
 

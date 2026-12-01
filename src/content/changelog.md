@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 1 · Guests can still join after the host leaves
+
+Share the hosted group link once. Several friends can open it together, and later visitors can keep using it when the group changes hosts. The remaining members see a status banner. **Revoke group link** closes access for future guests. Completed introductions release their sponsored places immediately. [How hosting transfers](/protocol/#private-groups)
+
 ## December 1 · Open a link to join a private group
 
 Choose **Host a private group** and send the link. The guest’s browser uses blind rendezvous and returns its signed reply automatically. The same group supports text, files, voice and coordinator handoff. A same-tab refresh can restore the conversation. Hosted links recover automatically when a previously connected member is reachable. Hosts can choose peer-only recovery before inviting anyone. Messages, files and voice use direct peer connections. P2party’s servers handle discovery and handshakes. [Joining and returning](/protocol/#private-groups)
