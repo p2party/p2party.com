@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { namedRoomLink } from "../../lib/namedRoomLink";
+import { namedRoomInvitation, namedRoomLink } from "../../lib/namedRoomLink";
 import { drawInviteQr, INVITE_QR_PIXELS } from "../../lib/inviteQr";
 import { Button } from "../button";
 import { AlertTitle } from "../alert";
@@ -60,10 +60,7 @@ export function NamedRoomInvitation({
     if (!invite) return;
     try {
       await navigator.clipboard.writeText(
-        "Join me at https://p2party.com/rooms/\nRoom: " +
-          name +
-          "\nPIN: " +
-          invite.words,
+        namedRoomInvitation(invite.name, invite.words),
       );
       setCopied("Name and PIN copied.");
     } catch {
@@ -83,7 +80,8 @@ export function NamedRoomInvitation({
       </div>
       {invite && (
         <p className='invite-instructions'>
-          Share these words privately. Your guest enters them at p2party.com.
+          Send the invite privately. Your guest opens the link and enters the
+          four PIN words.
         </p>
       )}
       <dl className='invite-credentials'>

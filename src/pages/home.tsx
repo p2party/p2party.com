@@ -1,7 +1,9 @@
 "use client";
 
 import { useHydrated } from "../hooks/useHydrated";
+import { useInvitedRoomName } from "../hooks/useInvitedRoomName";
 import { BLIND_CHAT_PATH } from "../lib/blindChatRoute";
+import { openPrivateGroupHost } from "../lib/openPrivateGroup";
 
 import {
   useEffect,
@@ -34,7 +36,7 @@ const roomSteps = [
   },
   {
     title: "Invite someone",
-    body: "Give your guest the room name and four PIN words privately. They can type both on p2party.com from any device.",
+    body: "Choose Copy invite and send it privately. Your guest opens the link and enters the four PIN words. You can also read the name and PIN aloud.",
   },
   {
     title: "Talk and send files",
@@ -44,6 +46,7 @@ const roomSteps = [
 
 const HomePage = () => {
   const hydrated = useHydrated();
+  const invitedName = useInvitedRoomName();
   const [roomSetupOpen, setRoomSetupOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   // Pointing at or focusing the button that makes a room fetches what making
@@ -89,10 +92,13 @@ const HomePage = () => {
             Privacy that <span>fights back.</span>
           </h1>
           <p className='home-hero-intro'>
-            Hybrid post-quantum encryption protects your group chats and file
-            transfers. If a transfer stops, the recipient can{" "}
+            Share a room name and PIN to chat and send files between browsers. A{" "}
+            <a href='/protocol/#how-browsers-agree-on-keys'>
+              hybrid post-quantum handshake
+            </a>{" "}
+            protects the connection. After a disconnect, your browsers{" "}
             <a href='/protocol/#how-file-transfers-resume'>
-              recover just the missing chunks
+              resend only the missing chunks
             </a>
             . No account needed.
           </p>
@@ -124,7 +130,9 @@ const HomePage = () => {
             className='home-join-form'
             hidden={!joinOpen}
           >
-            {joinOpen && <RoomEntry />}
+            {joinOpen && (
+              <RoomEntry key={invitedName} invitedName={invitedName} />
+            )}
           </div>
           {roomCount !== null && roomCount > 0 && (
             <Link href='/rooms/' className='home-return'>
@@ -133,22 +141,35 @@ const HomePage = () => {
           )}
         </div>
         <HeroDemo />
-        <nav
+        <div
+          role='group'
           className='home-protocols'
-          aria-label='Explore the p2party protocols'
+          aria-label='More ways to use p2party'
         >
-          <a href='/protocol/#how-browsers-agree-on-keys'>
-            <span>In every room</span>
-            <strong>How browsers agree on keys</strong>
-            <p>Each pair combines X25519 and ML-KEM to establish its keys.</p>
+          <button
+            type='button'
+            disabled={!hydrated}
+            onClick={() => openPrivateGroupHost(false)}
+            aria-labelledby='home-private-group-action'
+            aria-describedby='home-private-group-summary'
+          >
+            <span>Group text</span>
+            <strong id='home-private-group-action'>Host a private group</strong>
+            <span
+              className='home-feature-description'
+              id='home-private-group-summary'
+            >
+              Keep the member list on your devices. Each guest sends you a reply
+              to join.
+            </span>
             <ArrowUpRightIcon aria-hidden='true' />
-          </a>
+          </button>
           <a href={BLIND_CHAT_PATH}>
-            <span>Private introductions</span>
+            <span>One-to-one text</span>
             <strong>Start a blind chat</strong>
             <p>
-              Invite one person by private link. Neither browser gives a room
-              name to the servers.
+              Share one link and connect while you’re both online. Two servers
+              introduce you without a room name.
             </p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
@@ -161,7 +182,7 @@ const HomePage = () => {
             </p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
-        </nav>
+        </div>
       </section>
       <Suspense>
         {/* Mounted on demand: the chunk (and the SDK it needs to make a room)

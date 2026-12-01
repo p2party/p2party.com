@@ -2,6 +2,8 @@
 
 ## 1 December 2026 · Volunteer signaling and group discovery
 
+Named-room invites now open with the name filled in. Guests can paste the complete invitation and connect after reading the server notice on the same form. The homepage offers private groups directly and explains their reply step. [Named-room browser check](e2e/named-room.mjs)
+
 Private group v3 gives guests one **Join group** action, prepares alternate connections, and streams signed changes as the group grows. A departing coordinator can wait for a certified handoff. A prepared two-person group can continue if the coordinator disappears. There is no fixed membership or history quota. Members can browse earlier texts while their tab stays open. Two direct witnesses can help other voters verify a lost guest in a larger group. [Protocol](https://p2party.com/protocol/#private-groups) · [Admission, chat and succession tests](e2e/rolling-private-group.mjs)
 
 Three-person private groups exchange invitations and replies out of band. Guests can exchange signaling through the host, verify a direct connection and continue after the host leaves. The downloadable client embeds the application and its pinned WebAssembly module. [Protocol](https://p2party.com/protocol/#private-groups) · [Browser integration test](e2e/private-group.mjs)

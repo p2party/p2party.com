@@ -733,7 +733,8 @@ describe("the landing page says what p2party is before anything else", () => {
     const intro = content.find((element) => element.tagName === "p")!;
     expect(text(intro)).toContain("No account needed");
     expect(text(intro)).toContain("missing chunks");
-    expect(text(intro)).toContain("Hybrid post-quantum");
+    expect(text(intro)).toContain("room name and PIN");
+    expect(text(intro)).toContain("hybrid post-quantum");
     expect(
       content.some(
         (item) =>
@@ -747,6 +748,9 @@ describe("the landing page says what p2party is before anything else", () => {
       "Join a room",
     ]);
     expect(attribute(buttons[1], "aria-expanded")).toBe("false");
+    expect(
+      buttons.some((item) => text(item).includes("Host a private group")),
+    ).toBe(true);
     expect(content.indexOf(intro)).toBeLessThan(content.indexOf(buttons[0]));
     expect(
       inMain.findIndex(
@@ -755,8 +759,8 @@ describe("the landing page says what p2party is before anything else", () => {
     ).toBeGreaterThan(inMain.indexOf(buttons[1]));
     const links = content.filter((element) => element.tagName === "a");
     expect(links.map((link) => attribute(link, "href"))).toEqual([
-      "/protocol/#how-file-transfers-resume",
       "/protocol/#how-browsers-agree-on-keys",
+      "/protocol/#how-file-transfers-resume",
       "/blind-chat/",
       "/explorer/testnet/",
     ]);

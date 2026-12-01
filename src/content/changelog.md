@@ -8,6 +8,8 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 Choose **Create a room → Host a private group → Start group** and send the invitation. Your guest chooses **Join group** and returns a private reply. The browsers set up delivery paths and backup connections. A prepared group can keep chatting and admit someone new when the coordinator goes away. You can restrict address sharing under **Privacy settings**. [Joining and host handoff](/protocol/#private-groups)
 
+For rooms with files and voice, **Copy invite** now fills in the room name for your guest. They enter the four PIN words or paste the complete invitation. **Enter room** connects them after showing which server will introduce them. [Joining a room](/protocol/#joining-a-room)
+
 A room can grow beyond eight people and continue past its old membership-history budget. Newcomers verify signed changes in small pieces. [Browser checks and measured sizes](https://github.com/p2party/p2party-server/blob/master/tools/peer-signaling/private-group.md)
 
 ## December 1 · Private groups can change coordinators
@@ -44,7 +46,7 @@ The explorer now reads validator 2’s independently replayed copy by default. O
 
 ## November 30 · Create a blind chat with one link
 
-Choose **Create a room → Other ways to connect → Try blind chat → Create free invite link**. This creates a free one-minute chat for you and your guest. Choose Connect in either order. The shared minute begins when both people are ready. To support the operator, you can instead approve one test P2PARTY in your wallet. Your guest needs only the link. Both store addresses belong to one operator, who can observe both ends of a booking.
+Choose **Create a room → Other ways to connect → Try blind chat → Create free invite link**. Choose Connect in either order. The servers give you a free one-minute introduction once both people are ready. Connected browsers can keep chatting after that minute ends. To support the operator, you can instead approve one test P2PARTY in your wallet. Your guest needs only the link. Both store addresses belong to one operator, who can observe both ends of a booking.
 
 Two browsers on one machine used the public stores. Creating the invitation took 0.84 seconds. From **Connect**, they authenticated in 3.83 seconds and exchanged verified messages in both directions in 3.98 seconds. The 500 ms schedule uses about 34 MB per connected browser-minute. [Open blind chat](/blind-chat/) · [Protocol, measurements and privacy](/protocol/#blind-rendezvous)
 

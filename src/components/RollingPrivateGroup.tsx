@@ -440,13 +440,14 @@ export default function RollingPrivateGroup({
         {offer ? (
           <p>
             <strong>{label(offer.coordinator)}</strong> invited you to chat.
-            Your invitation expires at {clockTime(offer.expiresAt)}. You can
-            read it here before connecting.
+            Choose Join group, then send your reply back in the conversation
+            where you got this link. The invitation expires at{" "}
+            {clockTime(offer.expiresAt)}.
           </p>
         ) : (
           <p>
-            Start a private conversation and get a link for the first person you
-            want to invite.
+            Send a link to one person at a time. They’ll send you a reply to
+            paste here. Keep this tab open while you chat.
           </p>
         )}
         {namedRoom && (
@@ -478,7 +479,7 @@ export default function RollingPrivateGroup({
                 ? "Only the person who invited you can see your network address within this group."
                 : "The people your browser connects to can see your network address."}{" "}
               {networkHelp
-                ? "If a local connection needs help, p2party can look up your internet address."
+                ? "If needed, p2party helps your browser find its internet address."
                 : "Your browser will use the addresses it can find on this device."}
             </p>
             <details className='vol-options'>
@@ -559,13 +560,23 @@ export default function RollingPrivateGroup({
   if (!own || !joined)
     return (
       <section className='vol-card'>
-        <h3>{guestReply ? "Send your reply" : "Joining the group"}</h3>
+        <h3>
+          {guestReply
+            ? "Send your reply"
+            : offer
+              ? "Joining the group"
+              : "Starting your group"}
+        </h3>
         {guestReply ? (
           <>
             <p>
-              Send this reply privately to the person who invited you. Keep this
-              dialog open while the group checks your identity and approves
-              membership.
+              Copy the reply and send it back to{" "}
+              <strong>
+                {offer
+                  ? label(offer.coordinator)
+                  : "the person who invited you"}
+              </strong>
+              . Keep this tab open. Your chat will appear when they admit you.
             </p>
             <CopyPrivateCode value={guestReply} label='Copy reply' />
           </>
@@ -638,10 +649,9 @@ export default function RollingPrivateGroup({
           ) : (
             <>
               <p>
-                Send this one-use link to the intended guest through a
-                conversation you trust. It expires at{" "}
-                {clockTime(pending.expiresAt)}. Paste that same person’s reply
-                below.
+                Send the link privately to your guest. When they send back their
+                reply, paste it below and choose Admit guest. The link expires
+                at {clockTime(pending.expiresAt)}.
               </p>
               <CopyPrivateCode
                 value={rollingInviteLink(pending)}
@@ -716,7 +726,7 @@ export default function RollingPrivateGroup({
         </p>
       )}
       <p className='vol-note'>
-        Closing this dialog leaves the group. Messages stay in this tab.
+        Leaving the group or refreshing this tab clears your copy of the chat.
       </p>
     </section>
   );

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { nameFromRoomLink, namedRoomLink } from "../src/lib/namedRoomLink";
+import {
+  nameFromRoomLink,
+  namedRoomLink,
+  namedRoomInvitation,
+  readCopiedRoomInvitation,
+} from "../src/lib/namedRoomLink";
 
 describe("name-only room links", () => {
   test("a link or QR carries only the shared name across devices", () => {
@@ -19,5 +24,24 @@ describe("name-only room links", () => {
       "#v1.abc",
     ])
       expect(nameFromRoomLink(hash)).toBe("");
+  });
+  test("a complete copied invite fills both fields locally and keeps the PIN outside the URL", () => {
+    const words = "apple blue cloud window";
+    const message = namedRoomInvitation("café-σπίτι", words);
+    const link = message.split("\n")[0].slice("Join me at ".length);
+    expect(link).toBe(namedRoomLink("café-σπίτι"));
+    expect(readCopiedRoomInvitation(message.replaceAll("\n", "\r\n"))).toEqual({
+      name: "café σπίτι",
+      words,
+    });
+    for (const other of [
+      message.replace("Room: café σπίτι", "Room: different place"),
+      message.replace("p2party.com", "example.org"),
+      message + "\nextra",
+      words,
+      link,
+    ]) {
+      expect(readCopiedRoomInvitation(other)).toBeUndefined();
+    }
   });
 });

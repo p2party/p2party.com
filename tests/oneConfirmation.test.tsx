@@ -83,12 +83,12 @@ describe("what the visitor is told, where they decide", () => {
     const html = renderToString(<ServerNotice serverUrl={SERVER} />);
     const text = words(html);
     expect(text).toContain(
-      "To find the others, your browser connects to the server at signaling.p2party.com.",
+      "signaling.p2party.com introduces the room members.",
     );
     expect(text).toContain(
-      "That server sees your IP address, and the others in the room may see it too.",
+      "It sees your IP address and who joins the same room. Direct peers can see your IP too.",
     );
-    expect(text).toContain("You can choose a different server in Settings.");
+    expect(text).toContain("Change this server in Settings.");
     expect(html).toMatch(
       /<a[^>]*href="\/privacy-policy\/?"[^>]*>Privacy Policy<\/a>/u,
     );
@@ -104,7 +104,9 @@ describe("what the visitor is told, where they decide", () => {
         roomPolicy={policy}
       />,
     );
-    expect(words(first)).toContain("That server sees your IP address");
+    expect(words(first)).toContain(
+      "sees your IP address and who joins the same room",
+    );
     const again = renderToString(
       <JoinRoomWords serverUrl={SERVER} acknowledged roomPolicy={policy} />,
     );

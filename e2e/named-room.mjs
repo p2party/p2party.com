@@ -37,6 +37,8 @@ try {
   }
   const a = await profile(false),
     b = await profile(true);
+  let guestSockets = 0;
+  b.on("websocket", () => guestSockets++);
   const navigate = performance.now();
   await a.goto(app + "/");
   const createRoom = a.getByRole("button", {
@@ -141,17 +143,12 @@ try {
   });
   await copyInvite.click();
   await a.getByText("Name and PIN copied.", { exact: true }).waitFor();
-  assert(
-    await a.evaluate(
-      ({ name, pin }) =>
-        window.testInviteCopy ===
-        "Join me at https://p2party.com/rooms/\nRoom: " +
-          name +
-          "\nPIN: " +
-          pin,
-      { name, pin },
-    ),
-  );
+  const copied = await a.evaluate(() => window.testInviteCopy);
+  const [firstLine, sharedName, sharedPin] = copied.split("\n");
+  assert.equal(sharedName, "Room: " + name);
+  assert(sharedPin === "PIN: " + pin);
+  const invitationUrl = new URL(firstLine.slice("Join me at ".length));
+  assert(!decodeURIComponent(invitationUrl.href).includes(pin));
   const tools = a
     .locator("details")
     .filter({ has: a.getByText("Manage on this device", { exact: true }) })
@@ -179,12 +176,17 @@ try {
     await invite.getByLabel("Room name link").inputValue(),
   );
   assert.equal(nameUrl.origin, "https://p2party.com");
+  assert.equal(invitationUrl.href, nameUrl.href);
   assert.equal(
     nameUrl.hash,
     "#name=" + encodeURIComponent(name.replace(" ", "-")),
   );
   const openInvite = performance.now();
-  await b.goto(app + nameUrl.pathname + nameUrl.hash);
+  await b.goto(app + invitationUrl.pathname + invitationUrl.hash);
+  await b.getByRole("heading", { name: "Join " + name, exact: true }).waitFor();
+  await expect(b.getByText("No saved rooms yet", { exact: true })).toHaveCount(
+    0,
+  );
   await expect(b.getByLabel("Two-word room name")).toHaveValue(name, {
     timeout: 30000,
   });
@@ -205,17 +207,48 @@ try {
     .filter({ hasText: "check word does not match" })
     .waitFor();
   assert.equal(new URL(b.url()).pathname, "/rooms/");
-  await pinField.fill(pin.toUpperCase());
+  const pasteInvitation = (value) =>
+    pinField.evaluate((input, invitation) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", invitation);
+      input.dispatchEvent(
+        new ClipboardEvent("paste", {
+          bubbles: true,
+          cancelable: true,
+          clipboardData,
+        }),
+      );
+    }, value);
+  const otherName = name === "other room" ? "another room" : "other room";
+  await pasteInvitation(
+    copied
+      .replace(invitationUrl.hash, "#name=" + otherName.replace(" ", "-"))
+      .replace("Room: " + name, "Room: " + otherName),
+  );
+  await b.getByRole("alert").filter({ hasText: "different room" }).waitFor();
+  assert.equal(await pinField.inputValue(), "");
+  await pasteInvitation(copied);
+  assert((await pinField.inputValue()) === pin);
+  assert.equal(await b.getByLabel("Two-word room name").inputValue(), name);
+  assert(
+    await b
+      .getByRole("link", { name: "Privacy Policy", exact: true })
+      .first()
+      .isVisible(),
+  );
+  assert.equal(
+    guestSockets,
+    0,
+    "Opening or pasting the invitation must not connect the guest.",
+  );
   await b.evaluate(() => {
     window.roomTicks = 0;
     window.roomTimer = setInterval(() => window.roomTicks++, 15);
   });
   const derive = performance.now();
   await enter.click();
-  await b
-    .getByRole("button", { name: "Connect", exact: true })
-    .waitFor({ timeout: 30000 });
-  finishStage("submitPinToConnectButton", derive);
+  await b.waitForURL(/\/r\/#local\./u, { timeout: 30000 });
+  finishStage("submitPinToRoom", derive);
   assert(
     await b.evaluate(() => {
       clearInterval(window.roomTimer);
@@ -224,7 +257,6 @@ try {
   );
   assert.equal(await b.locator("#join-room-pin").count(), 0);
   const connect = performance.now();
-  await b.getByRole("button", { name: "Connect", exact: true }).click();
   async function connected(page) {
     await page.waitForFunction(
       () => {
@@ -255,7 +287,11 @@ try {
     finishStage(stage, sent);
   }
   await Promise.all([connected(a), connected(b)]);
-  finishStage("connectToBothAuthenticated", connect);
+  assert.equal(
+    await b.getByRole("button", { name: "Connect", exact: true }).count(),
+    0,
+  );
+  finishStage("roomToBothAuthenticated", connect);
   async function checkSendCorner(page, draft) {
     const input = page.getByRole("textbox", { name: "Message", exact: true });
     await input.fill(draft);

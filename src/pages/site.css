@@ -55,44 +55,45 @@
   background: var(--site-paper);
   border-block: 1px solid var(--site-ink);
 }
-.home-protocols a {
+.home-protocols > :is(a, button) {
   position: relative;
   display: grid;
   align-content: start;
   gap: 0.3rem;
   padding: 1rem 2.25rem 1rem 1.15rem;
   color: var(--site-ink);
+  text-align: start;
+  cursor: pointer;
 }
-.home-protocols a + a {
+.home-protocols > * + * {
   border-inline-start: 1px solid var(--site-rule);
 }
-.home-protocols a span {
+.home-protocols > * > span:first-child {
   font-size: 0.8rem;
   color: var(--site-muted);
 }
-.home-protocols a p {
+.home-protocols :is(p, .home-feature-description) {
   color: var(--site-muted);
   font-size: 0.85rem;
   line-height: 1.35;
 }
-.home-protocols a strong {
+.home-protocols strong {
   font-size: clamp(0.95rem, 1.45vw, 1.2rem);
   line-height: 1.2;
   letter-spacing: -0.025em;
 }
-.home-protocols a svg {
+.home-protocols svg {
   width: 1.1rem;
   height: 1.1rem;
   position: absolute;
   inset-inline-end: 0.9rem;
   top: calc(50% - 0.55rem);
 }
-.home-protocols a:hover strong,
-.home-protocols a:focus-visible strong {
+.home-protocols > :is(a, button):is(:hover, :focus-visible) strong {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-.home-protocols a:focus-visible {
+.home-protocols > :focus-visible {
   outline: 2px solid var(--site-link);
   outline-offset: -3px;
 }
@@ -288,29 +289,29 @@
     grid-row: 2;
     grid-template-columns: minmax(0, 1fr);
   }
-  .home-protocols a {
+  .home-protocols > :is(a, button) {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
     padding: 0.65rem 1.4rem 0.65rem 0;
     gap: 0.2rem 0.5rem;
   }
-  .home-protocols a strong {
+  .home-protocols strong {
     grid-column: 1;
     grid-row: 1;
   }
-  .home-protocols a span {
+  .home-protocols > * > span:first-child {
     grid-column: 2;
     grid-row: 1;
     font-size: 0.7rem;
   }
-  .home-protocols a p {
+  .home-protocols :is(p, .home-feature-description) {
     grid-column: 1 / -1;
   }
-  .home-protocols a + a {
+  .home-protocols > * + * {
     border-inline-start: 0;
     border-top: 1px solid var(--site-rule);
   }
-  .home-protocols a svg {
+  .home-protocols svg {
     inset-inline-end: 0;
     width: 0.95rem;
   }
@@ -1563,6 +1564,9 @@
 .named-room-entry {
   align-items: flex-end;
   flex-wrap: wrap;
+}
+.named-room-form > button {
+  margin-top: 0.75rem;
 }
 .named-room-entry label {
   flex: 1 1 9rem;

@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Button } from "../components/button";
 import { useRoom } from "../hooks/useRoom";
+import { useInvitedRoomName } from "../hooks/useInvitedRoomName";
 import CatAvatar from "../components/avatars/cat";
 import RoomListItem from "../components/RoomItem";
 import { RoomEntry } from "../components/RoomEntry";
@@ -13,10 +14,12 @@ import RestoreIdentityAlert from "../components/alerts/RestoreIdentityAlert";
 import { writeSavedRoomCount } from "../lib/savedRoomCount";
 
 import { savedRoomListEntry } from "../protocol/localRoomAddress";
+import { ROOM_RELOAD_MINUTES } from "../protocol/roomReload";
 
 const RoomsPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const invitedName = useInvitedRoomName();
   const { getAllPastRooms, identityBackupIsAvailable } = useRoom({
     subscribeToMessages: false,
   });
@@ -55,11 +58,12 @@ const RoomsPage = () => {
   }, [getAllPastRooms]);
 
   useEffect(() => {
-    document.title =
-      rooms === null
+    document.title = invitedName
+      ? "Room invitation · p2party"
+      : rooms === null
         ? "Your rooms · p2party"
         : `${String(rooms.length)} saved room${rooms.length === 1 ? "" : "s"} · p2party`;
-  }, [rooms]);
+  }, [invitedName, rooms]);
 
   return (
     <div className='relative flex min-h-0 flex-1 flex-col overflow-y-auto scroll-smooth'>
@@ -69,15 +73,20 @@ const RoomsPage = () => {
 
       <div className='relative z-10 mx-auto w-full max-w-3xl px-5 pb-28 sm:px-8'>
         <header className='pt-8 pb-6 sm:pt-12'>
-          <h1 className='site-title'>Your rooms</h1>
-          <p className='mt-3 text-base leading-relaxed text-zinc-600 dark:text-zinc-300'>
-            This browser remembers the rooms you join. On another device, enter
-            the same two-word name and four PIN words.
-          </p>
+          <h1 className='site-title'>
+            {invitedName ? "Join " + invitedName : "Your rooms"}
+          </h1>
+          {!invitedName && (
+            <p className='mt-3 text-base leading-relaxed text-zinc-600 dark:text-zinc-300'>
+              This browser remembers the rooms you join. Refresh the same tab
+              within {ROOM_RELOAD_MINUTES} minutes of activity to reconnect. On
+              another device, use your room name and PIN.
+            </p>
+          )}
         </header>
 
-        <RoomEntry />
-        {rooms === null && (
+        <RoomEntry key={invitedName} invitedName={invitedName} />
+        {!invitedName && rooms === null && (
           <ul aria-hidden className='space-y-2'>
             {[0, 1, 2].map((row) => (
               <li
@@ -88,7 +97,7 @@ const RoomsPage = () => {
           </ul>
         )}
 
-        {rooms !== null && rooms.length === 0 && (
+        {!invitedName && rooms !== null && rooms.length === 0 && (
           <div className='shadow-brutal-sm border-2 border-zinc-950 bg-white dark:border-zinc-200 dark:bg-zinc-950'>
             <div className='p-5 sm:p-8'>
               <h2 className='text-2xl font-extrabold tracking-tight'>
@@ -109,7 +118,7 @@ const RoomsPage = () => {
           </div>
         )}
 
-        {rooms !== null && rooms.length > 0 && (
+        {!invitedName && rooms !== null && rooms.length > 0 && (
           <ul className='space-y-2'>
             {rooms.map((room) => (
               <RoomListItem key={room.roomId} {...room} />
@@ -120,7 +129,7 @@ const RoomsPage = () => {
 
       {/* Hidden when the empty state already offers the same action, so the
           page never shows two Create a room buttons at once. */}
-      {rooms !== null && rooms.length > 0 && (
+      {!invitedName && rooms !== null && rooms.length > 0 && (
         <div className='fixed right-4 bottom-4 left-4 z-20 flex justify-center lg:left-auto lg:justify-end'>
           <Button
             onClick={() => setRoomSetupOpen(true)}

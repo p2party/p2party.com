@@ -8,12 +8,12 @@ import { serverHost } from "../../lib/serverNotice";
  * room, and is not shown again for the same server on this device.
  */
 export const ServerNotice = ({ serverUrl }: { serverUrl: string }) => (
-  <div className='border-2 border-zinc-950 bg-zinc-50 p-3 text-sm leading-relaxed text-zinc-800 dark:border-zinc-200 dark:bg-zinc-900 dark:text-zinc-200'>
+  <div className='border-l-2 border-zinc-400 pl-3 text-sm leading-relaxed text-zinc-700 dark:border-zinc-500 dark:text-zinc-300'>
     <p>
-      To find the others, your browser connects to the server at{" "}
-      <span className='font-mono break-all'>{serverHost(serverUrl)}</span>. That
-      server sees your IP address, and the others in the room may see it too.
-      You can choose a different server in Settings.
+      <span className='font-mono break-all'>{serverHost(serverUrl)}</span>{" "}
+      introduces the room members. It sees your IP address and who joins the
+      same room. Direct peers can see your IP too. Change this server in
+      Settings.
     </p>
     <p className='mt-2'>
       By continuing, you agree to the{" "}

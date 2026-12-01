@@ -79,9 +79,9 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
       <AlertTitle className='text-left text-lg/6 font-bold sm:text-lg/6'>
         Create a room
       </AlertTitle>
-      <AlertDescription>
-        For chat, files and voice, share the room name and four PIN words. The
-        signaling server helps returning members find each other.
+      <AlertDescription className='text-left'>
+        Chat, send files and record voice messages. Friends can return with the
+        same room name and four PIN words.
       </AlertDescription>
       <form onSubmit={create}>
         <AlertBody className='space-y-4'>
@@ -99,7 +99,7 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
               autoComplete='off'
               spellCheck={false}
             />
-            <Description>You can edit the suggested name.</Description>
+            <Description>Keep this name or choose your own.</Description>
           </Field>
           <RoomConnectionChoice />
           {!acknowledged && <ServerNotice serverUrl={server} />}
@@ -134,8 +134,8 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
             Host a private group
           </button>
           <p>
-            Text only. Your browsers keep the member list and invite new people
-            directly.
+            For live text with a member list kept on your devices. Each guest
+            sends you a reply to join.
           </p>
         </div>
         <details>

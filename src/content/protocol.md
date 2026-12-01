@@ -1,6 +1,6 @@
 ## Joining a room
 
-Choose **Create a room**. Keep the suggested two-word name or edit it, then choose **Copy invite** in the room. Send the invitation privately. Your guest chooses **Join a room** on the homepage and enters the name and four PIN words. Under **More sharing options**, the link and QR code fill in the name. An optional fifth word helps catch errors when reading the PIN aloud. [Enter a room](/rooms/)
+Choose **Create a room**. Keep the suggested two-word name or edit it, then choose **Copy invite** in the room. Send the invitation privately. Its link fills in the room name. The four PIN words are in the message body. Your guest can enter the words or paste the whole invitation, then choose **Enter room** to connect. If you shared the words aloud, they can choose **Join a room** on the homepage. **More sharing options** includes a name-only QR code. An optional fifth word helps catch errors when reading the PIN aloud. [Enter a room](/rooms/)
 
 Both browsers run Argon2id in a worker, using the name as part of the salt. HKDF derives separate 32-byte secrets for finding the room and authenticating the peers with CPace. The four PIN words stay in the open page’s memory. These words belong to the room. Wallet restoration uses its own recovery information. [A. Biryukov et al., _Argon2_, RFC 9106 (2021)](https://www.rfc-editor.org/rfc/rfc9106) · [H. Krawczyk and P. Eronen, _HKDF_, RFC 5869 (2010)](https://www.rfc-editor.org/rfc/rfc5869)
 
