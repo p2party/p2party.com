@@ -228,6 +228,7 @@ export async function exerciseRollingGroup({
   participantCount = 4,
   stun = "default",
   stockIce = publicSmoke,
+  engines = ["chromium"],
   inviterOnly = false,
   departure = "abrupt",
   churn = 0,
@@ -239,12 +240,20 @@ export async function exerciseRollingGroup({
   if (departure === "two-losses")
     assert.ok(participantCount >= 5 && !inviterOnly);
   if (publicSmoke) assert.equal(entry, "standalone");
-  const browser = await groupBrowser(origin, signaling, publicSmoke, stockIce);
+  assert.ok(engines.length > 0);
+  const browsers = new Map();
   const people = [];
   const offline = entry === "offline";
   try {
     const makeMember = async () => {
       const i = people.length;
+      const engine = engines[i % engines.length];
+      if (!browsers.has(engine))
+        browsers.set(
+          engine,
+          await groupBrowser(origin, signaling, publicSmoke, stockIce, engine),
+        );
+      const browser = browsers.get(engine);
       const profile = await participant(
         browser,
         origin,
@@ -356,6 +365,7 @@ export async function exerciseRollingGroup({
     const common = {
       entry,
       simultaneousMembers: participantCount,
+      engines,
       directLinks,
       confirmedDeliveriesBeforeExit: before,
       departure,
@@ -445,7 +455,7 @@ export async function exerciseRollingGroup({
       httpRequestsByBrowser: people.map((p) => p.evidence.httpRequests),
     };
   } finally {
-    await browser.close();
+    await Promise.all([...browsers.values()].map((browser) => browser.close()));
   }
 }
 
@@ -470,6 +480,7 @@ if (
     participantCount: Number(process.env.P2PARTY_GROUP_SIZE ?? 4),
     stun: process.env.P2PARTY_GROUP_STUN ?? "default",
     stockIce: publicSmoke || process.env.P2PARTY_STOCK_ICE === "1",
+    engines: process.env.P2PARTY_GROUP_ENGINES?.split(",") ?? ["chromium"],
     inviterOnly: process.env.P2PARTY_INVITER_ONLY === "1",
     departure: process.env.P2PARTY_GROUP_DEPARTURE ?? "abrupt",
     churn: Number(process.env.P2PARTY_GROUP_CHURN ?? 0),

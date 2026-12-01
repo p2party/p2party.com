@@ -20,6 +20,7 @@ import {
   sendSdkMessage,
   until,
   deferred,
+  fingerprint,
   unhex,
   type VolunteerDescription,
 } from "./volunteerChannels";
@@ -51,7 +52,7 @@ export class DynamicGroupLink {
   >();
   private txSequence = 0;
   private rxSequence = 0;
-  private remote?: VolunteerDescription;
+  private readonly scout?: AbortController;
   private readonly stopped = new AbortController();
   private session?: P2PartySession;
   private authenticating = false;
@@ -71,14 +72,26 @@ export class DynamicGroupLink {
       rosterSize: () => number;
     },
   ) {
-    this.link = this.makeLink(runtime.useStun === true);
+    // Automatic answering uses a local-only offer to inspect candidates.
+    // No remote description is ever applied to this discovery connection.
+    if (!offerer && runtime.useStun === "auto")
+      this.scout = new AbortController();
+    this.link = this.makeLink(
+      runtime.useStun === true,
+      offerer || runtime.useStun === "auto",
+      this.scout,
+    );
   }
-  private makeLink(useStun: boolean) {
+  private makeLink(
+    useStun: boolean,
+    initiator = this.offerer,
+    scout?: AbortController,
+  ) {
     return new VolunteerLink({
       label: "p2party-incremental-group-v" + ROLLING_VERSION,
       useStun,
       certificate: this.runtime.certificate,
-      initiator: this.offerer,
+      initiator,
       onRecord: (record) => {
         if (record[0] === GROUP_WIRE_CREDIT) {
           if (!this.ready || record.length !== 5)
@@ -98,28 +111,31 @@ export class DynamicGroupLink {
           throw new Error("Unrecognized private group record.");
         this.inbox.push(record);
       },
-      onFailure: (why) => this.close(why),
+      onFailure: (why) => (scout ? scout.abort(Error(why)) : this.close(why)),
     });
   }
   async description(type: "offer" | "answer") {
     const signal = this.stopped.signal;
-    try {
-      const local = await this.link.local(type, signal);
-      if (this.runtime.useStun !== "auto" || !needsPublicCandidate(local.sdp))
-        return local;
-    } catch (error) {
-      if (this.runtime.useStun !== "auto" || signal.aborted) throw error;
-    }
+    // Applying a remote offer starts ICE connectivity checks. A nominated
+    // path and its DTLS handshake must stay on the PC that generated the answer.
+    if (type === "answer" || this.runtime.useStun !== "auto")
+      return this.link.local(type, signal);
+    const local = await this.localCandidates();
+    if (local && !needsPublicCandidate(local.sdp)) return local;
     this.link.close();
     this.link = this.makeLink(true);
-    if (this.remote && this.peer)
-      await this.link.remote(
-        this.remote,
-        this.remote.type,
-        signal,
-        this.peer.fingerprint,
-      );
     return this.link.local(type, signal);
+  }
+  private async localCandidates() {
+    const signal = this.scout
+      ? AbortSignal.any([this.stopped.signal, this.scout.signal])
+      : this.stopped.signal;
+    try {
+      return await this.link.local("offer", signal);
+    } catch (error) {
+      if (this.stopped.signal.aborted) throw error;
+      return undefined;
+    }
   }
   async accept(
     contact: RollingMember,
@@ -128,6 +144,17 @@ export class DynamicGroupLink {
   ) {
     if (this.peer)
       throw new Error("A description was already applied to this link.");
+    if (type === "offer" && !this.offerer && this.runtime.useStun === "auto") {
+      if (fingerprint(description, type) !== contact.fingerprint)
+        throw new Error(
+          "The direct certificate differs from your contact card.",
+        );
+      const local = await this.localCandidates().finally(() =>
+        this.link.close(),
+      );
+      this.stopped.signal.throwIfAborted();
+      this.link = this.makeLink(!local || needsPublicCandidate(local.sdp));
+    }
     await this.link.remote(
       description,
       type,
@@ -135,7 +162,6 @@ export class DynamicGroupLink {
       contact.fingerprint,
     );
     this.peer = contact;
-    this.remote = description;
   }
   start() {
     if (this.authenticating || !this.peer) return;

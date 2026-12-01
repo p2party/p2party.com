@@ -52,6 +52,7 @@ async function newPeer(
   allowDirect = true,
   blockExtraIce = false,
   autoFixture = false,
+  failScout = false,
 ) {
   const context = await browser.newContext();
   await context.route("**/*", (route) => {
@@ -94,6 +95,7 @@ async function newPeer(
       };
       const Native = window.RTCPeerConnection;
       window.pcs = [];
+      window.manualOffers = [];
       window.extraIce = { armed: false, local: 0, assisted: 0 };
       window.chat = [];
       window.errors = [];
@@ -115,12 +117,29 @@ async function newPeer(
                 settings.iceTransportPolicy = "relay";
               }
             }
+            if (
+              a.failScout === "empty" &&
+              window.pcs.length === 1 &&
+              !wantsHelp
+            )
+              settings.iceTransportPolicy = "relay";
           } else if (a.blockExtraIce && window.pcs.length >= 2)
             settings = { ...config, iceTransportPolicy: "relay" };
           super(settings);
           if (!a.autoFixture && config.iceServers.length)
             throw new Error("Unexpected ICE server");
           window.pcs.push(this);
+        }
+        async setRemoteDescription(description) {
+          await super.setRemoteDescription(description);
+          if (!window.extraIce.armed && description.type === "offer")
+            window.manualOffers.push(this);
+        }
+        createDataChannel(...args) {
+          const channel = super.createDataChannel(...args);
+          if (a.failScout === "failed" && window.pcs[1] === this)
+            queueMicrotask(() => channel.dispatchEvent(new Event("error")));
+          return channel;
         }
       };
       if (window.pcs.length) throw Error("Import created a peer connection");
@@ -135,7 +154,15 @@ async function newPeer(
       });
       return window.room.contact;
     },
-    { groupId, name, founder, allowDirect, blockExtraIce, autoFixture },
+    {
+      groupId,
+      name,
+      founder,
+      allowDirect,
+      blockExtraIce,
+      autoFixture,
+      failScout,
+    },
   );
   return { p, card, context };
 }
@@ -553,8 +580,8 @@ async function partition() {
 async function automaticHelp() {
   const id = crypto.randomUUID().replaceAll("-", ""),
     h = await newPeer(id, "Host", true, true, false, true),
-    a = await newPeer(id, "First", false, true, false, true),
-    b = await newPeer(id, "Second", false, true, false, true);
+    a = await newPeer(id, "First", false, true, false, true, "failed"),
+    b = await newPeer(id, "Second", false, true, false, true, "empty");
   try {
     await invite(h, a);
     await ready([h, a]);
@@ -571,7 +598,26 @@ async function automaticHelp() {
     );
     assert.ok(counters.some((c) => c.local > 0));
     assert.ok(counters.every((c) => c.assisted > 0));
+    const answerTransactions = await Promise.all(
+      [a, b].map((peer) =>
+        peer.p.evaluate(() => {
+          if (
+            window.manualOffers.length !== 1 ||
+            window.manualOffers[0].sctp?.state !== "connected"
+          )
+            throw Error(
+              "The manually supplied offer did not retain its connected answer transaction.",
+            );
+          const scout = window.pcs[1];
+          if (scout.remoteDescription || scout.connectionState !== "closed")
+            throw Error("Local discovery held a remote offer or stayed open.");
+          return window.manualOffers.length;
+        }),
+      ),
+    );
     return {
+      answerTransactions,
+      failedAndEmptyScoutsRecovered: true,
       localAttempts: counters.reduce((sum, c) => sum + c.local, 0),
       authorizedHelpAttempts: counters.reduce((sum, c) => sum + c.assisted, 0),
       externalStunPackets: 0,

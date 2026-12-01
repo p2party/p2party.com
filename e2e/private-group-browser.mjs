@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const textbox = (page, name) =>
@@ -285,7 +285,13 @@ function assertV5Frames(frames, host) {
   );
 }
 
-function groupBrowser(origin, signaling, publicSmoke, stockIce = publicSmoke) {
+function groupBrowser(
+  origin,
+  signaling,
+  publicSmoke,
+  stockIce = publicSmoke,
+  engine = "chromium",
+) {
   if (publicSmoke) {
     assert.equal(origin, "https://p2party.com");
     assert.equal(signaling, "wss://signaling.p2party.com/ws");
@@ -293,7 +299,13 @@ function groupBrowser(origin, signaling, publicSmoke, stockIce = publicSmoke) {
     assert.ok(["localhost", "127.0.0.1"].includes(new URL(origin).hostname));
     assert.ok(["localhost", "127.0.0.1"].includes(new URL(signaling).hostname));
   }
-  return chromium.launch(
+  const engines = { chromium, firefox, webkit };
+  assert.ok(Object.hasOwn(engines, engine));
+  assert.ok(
+    engine === "chromium" || stockIce,
+    "Mixed-engine runs use standard ICE settings",
+  );
+  return engines[engine].launch(
     stockIce
       ? {}
       : {
