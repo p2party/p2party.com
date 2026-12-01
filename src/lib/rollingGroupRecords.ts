@@ -3,9 +3,7 @@ import { isKey, isSignature, rollingHash } from "./rollingGroupKeys";
 import { VOLUNTEER_INTRO_MS } from "./volunteerLimits";
 
 export { validGroupId as validRollingRoomId };
-export const ROLLING_MAX_MEMBERS = 8;
-export const ROLLING_MAX_CHAIN_BYTES = 48 * 1024;
-export const ROLLING_MAX_EPOCH = 32;
+export { ROLLING_VERSION, ROLLING_TEXT_BYTES } from "./rollingGroupProtocol";
 export const ROLLING_GRANT_MS = VOLUNTEER_INTRO_MS;
 export type RollingMember = Readonly<{
   identity: string;
@@ -38,9 +36,19 @@ export type RollingVote = {
   at: number;
   signature: string;
 };
+export type RollingDelegation = Readonly<{
+  roomId: string;
+  anchor: string;
+  epoch: number;
+  head: string;
+  from: string;
+  to: string;
+  signature: string;
+}>;
 export type RollingCertificate = {
   proposal: RollingProposal;
   votes: RollingVote[];
+  delegation?: RollingDelegation;
 };
 export type RollingChain = {
   genesis: RollingGenesis;
@@ -56,13 +64,11 @@ export type RollingView = Readonly<{
 }>;
 
 export function exact(value: unknown, allowed: string[]) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    Object.keys(value).some((k) => !allowed.includes(k))
-  )
+  if (!value || typeof value !== "object" || Array.isArray(value))
     throw Error("Unexpected membership record fields.");
+  for (const k in value)
+    if (!Object.hasOwn(value, k) || !allowed.includes(k))
+      throw Error("Unexpected membership record fields.");
   return value as Record<string, unknown>;
 }
 export function rollingDisplayName(name: unknown): string | undefined {
@@ -105,7 +111,7 @@ export function genesisRecord(value: unknown): RollingGenesis {
     throw Error("Invalid room genesis.");
   return { roomId, founder: rollingMember(founder), signature };
 }
-const time = (v: unknown): v is number =>
+export const validRollingTime = (v: unknown): v is number =>
   typeof v === "number" &&
   Number.isSafeInteger(v) &&
   v > 0 &&
@@ -121,8 +127,7 @@ function position({
     !isKey(parent) ||
     typeof epoch !== "number" ||
     !Number.isSafeInteger(epoch) ||
-    epoch < 1 ||
-    epoch > ROLLING_MAX_EPOCH
+    epoch < 1
   )
     throw Error("Invalid membership epoch.");
   return { roomId, parent, epoch };
@@ -142,8 +147,8 @@ export function grantRecord(value: unknown): RollingGrant {
   if (
     !isKey(host) ||
     !validGroupId(nonce) ||
-    !time(issuedAt) ||
-    !time(expiresAt) ||
+    !validRollingTime(issuedAt) ||
+    !validRollingTime(expiresAt) ||
     expiresAt <= issuedAt ||
     expiresAt - issuedAt > ROLLING_GRANT_MS ||
     !isSignature(signature)
@@ -212,18 +217,13 @@ export function voteRecord(value: unknown): RollingVote {
     "at",
     "signature",
   ]);
-  if (!isKey(voter) || !isKey(proposal) || !time(at) || !isSignature(signature))
+  if (
+    !isKey(voter) ||
+    !isKey(proposal) ||
+    !validRollingTime(at) ||
+    !isSignature(signature)
+  )
     throw Error("Invalid membership vote.");
   return { voter, proposal, at, signature };
-}
-export function certRecord(value: unknown): RollingCertificate {
-  const { proposal, votes } = exact(value, ["proposal", "votes"]);
-  if (
-    !Array.isArray(votes) ||
-    !votes.length ||
-    votes.length > ROLLING_MAX_MEMBERS
-  )
-    throw Error("Invalid number of membership votes.");
-  return { proposal: proposalRecord(proposal), votes: votes.map(voteRecord) };
 }
 export const rollingMajority = (size: number) => Math.floor(size / 2) + 1;

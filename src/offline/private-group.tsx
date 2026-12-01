@@ -50,9 +50,9 @@ export default function SavedGroup() {
           </button>
         </div>
         <p className='vol-note mt-5'>
-          Your p2party.com connection settings belong to that website. Choose
-          who can learn your network address when you start or join here. Share
-          invitations and replies privately.
+          This file starts with internet address lookups turned off. You can
+          change that in Privacy settings. Share invitations and replies
+          privately.
         </p>
       </main>
       {dialog === "host" && (

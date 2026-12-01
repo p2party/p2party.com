@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { gunzipSync } from "node:zlib";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -79,3 +80,18 @@ await writeOfflinePage({
   css,
   wasm: true,
 });
+
+// V2 groups need their original protocol and certificate checks. Preserve the
+// exact standalone release so active invitations can still be used locally.
+const v2 = gunzipSync(
+  await readFile(new URL("vendor/private-group-v2.html.gz", dir)),
+  { maxOutputLength: 947790 },
+);
+if (
+  createHash("sha256").update(v2).digest("hex") !==
+  "1fb30107e39b06c6eea84c2e4e6fbbd45e6677291dc14b3f30b73654be19a248"
+)
+  throw Error(
+    "The archived private group client does not match the published v2 release.",
+  );
+await writeFile(new URL("dist/downloads/private-group-v2.html", dir), v2);

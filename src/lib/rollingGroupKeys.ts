@@ -1,12 +1,13 @@
 import type { GeneratedSessionIdentity } from "p2party/session";
 import { hex, unhex } from "./volunteerChannels";
+import { ROLLING_VERSION } from "./rollingGroupProtocol";
 
 export type RollingSigner = {
   readonly identity: string;
   sign(bytes: Uint8Array): Promise<string>;
 };
 
-const domain = "p2party/rolling-membership/v2";
+const domain = "p2party/rolling-membership/v" + ROLLING_VERSION;
 const text = new TextEncoder();
 export const isKey = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{64}$/.test(value);

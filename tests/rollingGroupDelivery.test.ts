@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { group, member, randomHex, register } from "./support/rollingGroup";
 import {
+  ROLLING_TEXT_BYTES,
   signRollingText,
   verifyRollingText,
   signRollingReceipt,
@@ -94,7 +95,7 @@ describe("signed texts and recipient receipts for a certified roster", () => {
       b.signer,
       await verifyRollingText(view, text, b.card.identity),
     );
-    const leave = await signRollingLeave(view, a.signer);
+    const leave = await signRollingLeave(other.view, other.host.signer);
     for (const tampered of [
       { ...text, text: "cafe\u0301" },
       { ...text, from: h.card.identity },
@@ -196,7 +197,7 @@ describe("signed texts and recipient receipts for a certified roster", () => {
       await expect(signRollingText(view, h.signer, n, "Hi")).rejects.toThrow(
         "sequence",
       );
-    for (const text of ["", "\ud800", "🙂".repeat(1025)])
+    for (const text of ["", "\ud800", "🙂".repeat(ROLLING_TEXT_BYTES / 4 + 1)])
       await expect(signRollingText(view, h.signer, "1", text)).rejects.toThrow(
         "message text",
       );
@@ -206,7 +207,7 @@ describe("signed texts and recipient receipts for a certified roster", () => {
           view,
           h.signer,
           "18446744073709551615",
-          "🙂".repeat(1024),
+          "🙂".repeat(ROLLING_TEXT_BYTES / 4),
         )
       ).n,
     ).toBe("18446744073709551615");
@@ -218,18 +219,25 @@ describe("signed texts and recipient receipts for a certified roster", () => {
       devices: [h, a, b],
     } = await group(3);
     const voluntary = await signRollingLeave(view, a.signer),
-      hostLeave = await signRollingLeave(view, h.signer);
+      malicious = await signRollingText(
+        view,
+        h.signer,
+        "1",
+        "A room broadcast",
+      );
     expect(await verifyRollingLeave(view, structuredClone(voluntary))).toEqual(
       voluntary,
     );
     const p = rollingDeparture(view, a.card.identity);
     await expect(
       b.voter.vote(view, p, {
-        signedLeave: { ...hostLeave, from: a.card.identity },
+        signedLeave: { ...voluntary, signature: malicious.signature },
       }),
     ).rejects.toThrow("signature");
     await expect(
-      b.voter.vote(view, p, { signedLeave: hostLeave }),
+      b.voter.vote(view, rollingHandoff(view, b.card.identity), {
+        signedLeave: voluntary,
+      }),
     ).rejects.toThrow("disconnect");
     const supports = await Promise.all(
       [h, b].map((m) => m.voter.vote(view, p, { signedLeave: voluntary })),
@@ -245,7 +253,7 @@ describe("signed texts and recipient receipts for a certified roster", () => {
       h.card.identity,
       b.card.identity,
     ]);
-    await expect(verifyRollingLeave(remaining, hostLeave)).rejects.toThrow(
+    await expect(verifyRollingLeave(remaining, voluntary)).rejects.toThrow(
       "room or epoch",
     );
     const second = await group(3);

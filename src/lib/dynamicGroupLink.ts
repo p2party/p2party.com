@@ -1,6 +1,14 @@
 import type { GeneratedSessionIdentity, P2PartySession } from "p2party/session";
 import type { RollingMember } from "./rollingGroupMembership";
-import { ROLLING_MAX_MEMBERS } from "./rollingGroupRecords";
+import { ROLLING_VERSION } from "./rollingGroupProtocol";
+import {
+  GROUP_WINDOW,
+  GROUP_WIRE_CREDIT,
+  GroupAssembler,
+  groupFrameBudget,
+  groupPieces,
+  needsPublicCandidate,
+} from "./dynamicGroupWire";
 import {
   VolunteerLink,
   Inbox,
@@ -11,13 +19,13 @@ import {
   readSdkMessage,
   sendSdkMessage,
   until,
+  deferred,
   unhex,
   type VolunteerDescription,
 } from "./volunteerChannels";
 import { PRIVATE_SESSION_POLICY } from "./volunteerTransport";
 const encoder = new TextEncoder(),
   decoder = new TextDecoder("utf-8", { fatal: true });
-const MAX_CONTROL_BYTES = 56 * 1024;
 export type DynamicFrame = { kind: string; [key: string]: unknown };
 type Runtime = {
   sdk: typeof import("p2party/session");
@@ -27,19 +35,28 @@ type Runtime = {
   wasmBinary: ArrayBuffer;
   groupId: string;
   anchor: string;
-  useStun: boolean;
+  useStun: boolean | "auto";
 };
 export class DynamicGroupLink {
   peer?: RollingMember;
-  readonly link: VolunteerLink;
+  link: VolunteerLink;
   private readonly inbox = new Inbox(
-    4 * ROLLING_MAX_MEMBERS,
-    2 * ROLLING_MAX_MEMBERS * 65_536,
+    2 * GROUP_WINDOW + 8,
+    (GROUP_WINDOW + 2) * 65_536,
   );
+  private readonly assembling = new GroupAssembler();
+  private readonly credits = new Map<
+    number,
+    ReturnType<typeof deferred<void>>
+  >();
+  private txSequence = 0;
+  private rxSequence = 0;
+  private remote?: VolunteerDescription;
   private readonly stopped = new AbortController();
   private session?: P2PartySession;
   private authenticating = false;
   private pending = 0;
+  private queuedBytes = 0;
   private writes: Promise<void> = Promise.resolve();
   get ready() {
     return !!this.session && !this.stopped.signal.aborted;
@@ -51,14 +68,32 @@ export class DynamicGroupLink {
       frame: (edge: DynamicGroupLink, value: DynamicFrame) => Promise<void>;
       ready: (edge: DynamicGroupLink) => Promise<void>;
       down: (edge: DynamicGroupLink, why: string) => void;
+      rosterSize: () => number;
     },
   ) {
-    this.link = new VolunteerLink({
-      label: "p2party-incremental-group-v2",
-      useStun: runtime.useStun,
-      certificate: runtime.certificate,
-      initiator: offerer,
+    this.link = this.makeLink(runtime.useStun === true);
+  }
+  private makeLink(useStun: boolean) {
+    return new VolunteerLink({
+      label: "p2party-incremental-group-v" + ROLLING_VERSION,
+      useStun,
+      certificate: this.runtime.certificate,
+      initiator: this.offerer,
       onRecord: (record) => {
+        if (record[0] === GROUP_WIRE_CREDIT) {
+          if (!this.ready || record.length !== 5)
+            throw Error("Invalid transport credit.");
+          const seq = new DataView(
+              record.buffer,
+              record.byteOffset + 1,
+              4,
+            ).getUint32(0),
+            credit = this.credits.get(seq);
+          if (!credit) throw Error("Unexpected transport credit.");
+          this.credits.delete(seq);
+          credit.resolve();
+          return;
+        }
         if (![HELLO, ROOT, CHUNK].includes(record[0]))
           throw new Error("Unrecognized private group record.");
         this.inbox.push(record);
@@ -66,8 +101,25 @@ export class DynamicGroupLink {
       onFailure: (why) => this.close(why),
     });
   }
-  description(type: "offer" | "answer") {
-    return this.link.local(type, this.stopped.signal);
+  async description(type: "offer" | "answer") {
+    const signal = this.stopped.signal;
+    try {
+      const local = await this.link.local(type, signal);
+      if (this.runtime.useStun !== "auto" || !needsPublicCandidate(local.sdp))
+        return local;
+    } catch (error) {
+      if (this.runtime.useStun !== "auto" || signal.aborted) throw error;
+    }
+    this.link.close();
+    this.link = this.makeLink(true);
+    if (this.remote && this.peer)
+      await this.link.remote(
+        this.remote,
+        this.remote.type,
+        signal,
+        this.peer.fingerprint,
+      );
+    return this.link.local(type, signal);
   }
   async accept(
     contact: RollingMember,
@@ -83,6 +135,7 @@ export class DynamicGroupLink {
       contact.fingerprint,
     );
     this.peer = contact;
+    this.remote = description;
   }
   start() {
     if (this.authenticating || !this.peer) return;
@@ -112,7 +165,7 @@ export class DynamicGroupLink {
         peerIdentityEd25519PublicKey: unhex(remote.identity),
         channel: {
           channelId: encoder.encode(
-            "p2party/incremental-group/v2/" + r.groupId + "/" + r.anchor,
+            `p2party/incremental-group/v${ROLLING_VERSION}/${r.groupId}/${r.anchor}`,
           ),
           localFingerprint: unhex(r.own.fingerprint),
           remoteFingerprint: unhex(remote.fingerprint),
@@ -133,10 +186,10 @@ export class DynamicGroupLink {
         signal.throwIfAborted();
       }
       this.session = session;
-      await this.callbacks.ready(this);
       void this.listen().catch(() =>
         this.close("The peer's group message could not be verified."),
       );
+      await this.callbacks.ready(this);
     } finally {
       clearTimeout(timeout);
     }
@@ -150,9 +203,17 @@ export class DynamicGroupLink {
         signal,
         this.runtime.sdk.WIRE_CHUNK_FRAME_LEN,
       );
-      if (bytes.length > MAX_CONTROL_BYTES)
-        throw new Error("Oversized group message.");
-      const item = JSON.parse(decoder.decode(bytes));
+      const assembled = this.assembling.push(
+        bytes,
+        groupFrameBudget(this.callbacks.rosterSize()),
+      );
+      const ack = new Uint8Array(5);
+      ack[0] = GROUP_WIRE_CREDIT;
+      new DataView(ack.buffer).setUint32(1, this.rxSequence);
+      this.rxSequence = (this.rxSequence + 1) >>> 0;
+      this.link.send(ack);
+      if (!assembled) continue;
+      const item = JSON.parse(decoder.decode(assembled));
       if (
         !item ||
         typeof item !== "object" ||
@@ -164,26 +225,43 @@ export class DynamicGroupLink {
     }
   }
   async send(frame: DynamicFrame) {
-    if (!this.ready || this.pending >= 12)
+    if (!this.ready || this.pending >= 64)
       throw new Error("This peer is unavailable or busy.");
     const bytes = encoder.encode(JSON.stringify(frame));
-    if (bytes.length > MAX_CONTROL_BYTES)
+    if (bytes.length > groupFrameBudget(this.callbacks.rosterSize()))
       throw new Error("The group record exceeds the transport limit.");
+    if (this.pending && this.queuedBytes + bytes.length > 4 * 1024 * 1024)
+      throw new Error("The member connection reached its send buffer.");
     this.pending++;
+    this.queuedBytes += bytes.length;
     const write = this.writes.then(async () => {
-      await this.link.writable(
-        this.runtime.sdk.WIRE_CHUNK_FRAME_LEN + 66,
-        this.stopped.signal,
-      );
-      await sendSdkMessage(this.session!, this.link, bytes, () =>
-        this.stopped.signal.throwIfAborted(),
-      );
+      for (const piece of groupPieces(bytes)) {
+        const signal = this.stopped.signal;
+        if (this.credits.size >= GROUP_WINDOW) {
+          const first = this.credits.values().next().value!;
+          await until(
+            first.promise,
+            AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+          );
+        }
+        await this.link.writable(
+          this.runtime.sdk.WIRE_CHUNK_FRAME_LEN + 128,
+          signal,
+        );
+        const seq = this.txSequence;
+        this.txSequence = (seq + 1) >>> 0;
+        this.credits.set(seq, deferred<void>());
+        await sendSdkMessage(this.session!, this.link, piece, () =>
+          signal.throwIfAborted(),
+        );
+      }
     });
     this.writes = write.catch(() => {});
     try {
       await write;
     } finally {
       this.pending--;
+      this.queuedBytes -= bytes.length;
     }
   }
   close(why = "The peer left.") {
@@ -191,6 +269,7 @@ export class DynamicGroupLink {
     this.stopped.abort(new Error(why));
     this.link.close();
     this.inbox.clear();
+    this.credits.clear();
     if (this.session) void this.session.destroy().catch(() => {});
     this.callbacks.down(this, why);
   }

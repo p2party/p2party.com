@@ -1,3 +1,44 @@
+import {
+  history,
+  verified,
+  bind,
+  currentJournal,
+  rollingContext,
+  rollingContextFields,
+  checkRollingContext,
+  requireRollingMember,
+  observeRollingView,
+  rollingEpochKeys,
+  type RollingEpochContext,
+} from "./rollingGroupContext";
+export {
+  assertRollingView,
+  rollingContext,
+  rollingContextFields,
+  checkRollingContext,
+  requireRollingMember,
+  observeRollingView,
+  rollingEpochKeys,
+  type RollingEpochContext,
+} from "./rollingGroupContext";
+import {
+  checkRollingLossEvidence,
+  type RollingProbe,
+  type RollingLoss,
+} from "./rollingGroupLiveness";
+export {
+  signRollingProbe,
+  verifyRollingProbe,
+  signRollingLoss,
+  verifyRollingLoss,
+  signRollingAlive,
+  verifyRollingAlive,
+  ROLLING_PROBE_GRACE_MS,
+  ROLLING_PROBE_TTL_MS,
+  type RollingProbe,
+  type RollingLoss,
+  type RollingAlive,
+} from "./rollingGroupLiveness";
 import { hex } from "./volunteerChannels";
 import {
   isKey,
@@ -10,9 +51,6 @@ import {
 import {
   validRollingRoomId,
   ROLLING_GRANT_MS,
-  ROLLING_MAX_EPOCH,
-  ROLLING_MAX_MEMBERS,
-  ROLLING_MAX_CHAIN_BYTES,
   exact,
   rollingMember,
   memberFields,
@@ -23,24 +61,21 @@ import {
   proposalRecord,
   rollingProposalId,
   voteRecord,
-  certRecord,
   rollingMajority,
   type RollingMember,
   type RollingChain,
-  type RollingGenesis,
   type RollingView,
   type RollingGrant,
   type RollingProposal,
   type RollingVote,
   type RollingCertificate,
+  type RollingDelegation,
 } from "./rollingGroupRecords";
 export { createRollingSigner, type RollingSigner } from "./rollingGroupKeys";
+export { ROLLING_VERSION, ROLLING_TEXT_BYTES } from "./rollingGroupProtocol";
 export {
   validRollingRoomId,
   ROLLING_GRANT_MS,
-  ROLLING_MAX_EPOCH,
-  ROLLING_MAX_MEMBERS,
-  ROLLING_MAX_CHAIN_BYTES,
   rollingMember,
   rollingDisplayName,
   rollingProposalId,
@@ -53,140 +88,13 @@ export {
   type RollingProposal,
   type RollingVote,
   type RollingCertificate,
+  type RollingDelegation,
 } from "./rollingGroupRecords";
 
-type History = {
-  retired: ReadonlySet<string>;
-  retiredPins: ReadonlySet<string>;
-  bytes: number;
-  previous?: RollingView;
-};
-const histories = new WeakMap<RollingView, History>();
-type LockedVote = {
-  epoch: number;
-  parent: string;
-  proposal: string;
-  at: number;
-  result?: Promise<RollingVote>;
-};
-type LocalJournal = {
-  anchor: string;
-  seen?: { epoch: number; head: string };
-  lock?: LockedVote;
-};
-// Only locally used room identities enter this map. Keep one public vote
-// reservation per identity for the tab's lifetime, even across signer wrappers.
-const localJournals = new Map<string, LocalJournal>();
-const size = (record: unknown) =>
-  new TextEncoder().encode(JSON.stringify(record)).length;
-// Signers may present different sufficient vote subsets for the same head.
-// Charge a deterministic upper bound so every replica makes the same capacity
-// decision and every accepted history fits in the portable representation.
-const maxVoteBytes = size({
-  voter: "0".repeat(64),
-  proposal: "0".repeat(64),
-  at: 8640000000000000,
-  signature: "0".repeat(128),
-});
-function historyBytesAfter(view: RollingView, p: RollingProposal) {
-  const eligibleCount = view.members.length - (p.type === "add" ? 0 : 1);
-  const certificateBytes =
-    size({ proposal: p, votes: [] }) +
-    eligibleCount * maxVoteBytes +
-    eligibleCount -
-    1;
-  return history(view).bytes + certificateBytes + (view.epoch ? 1 : 0);
-}
-function history(view: RollingView) {
-  const h = histories.get(view);
-  if (!h) throw Error("Verify the membership chain before using this view.");
-  return h;
-}
-export function assertRollingView(view: RollingView): void {
-  history(view);
-}
-export type RollingEpochContext = Readonly<{
-  roomId: string;
-  anchor: string;
-  epoch: number;
-  head: string;
-}>;
-export const rollingEpochKeys = ["roomId", "anchor", "epoch", "head"];
-export function rollingContext(view: RollingView): RollingEpochContext {
-  history(view);
-  return {
-    roomId: view.roomId,
-    anchor: view.anchor,
-    epoch: view.epoch,
-    head: view.head,
-  };
-}
-export function checkRollingContext(
-  view: RollingView,
-  raw: Record<string, unknown>,
-) {
-  const c = rollingContext(view);
-  if (
-    raw.roomId !== c.roomId ||
-    raw.anchor !== c.anchor ||
-    raw.epoch !== c.epoch ||
-    raw.head !== c.head
-  )
-    throw Error("The group record belongs to another room or epoch.");
-  return c;
-}
-export function rollingContextFields(c: RollingEpochContext) {
-  return [c.roomId, c.anchor, c.epoch, c.head];
-}
-export function requireRollingMember(view: RollingView, id: unknown): string {
-  if (!isKey(id) || !view.members.some((m) => m.identity === id))
-    throw Error("The record names an uncertified member.");
-  return id;
-}
-function verified(view: RollingView, h: History) {
-  if (h.bytes > ROLLING_MAX_CHAIN_BYTES)
-    throw Error("The room membership history exceeds the portable limit.");
-  Object.freeze(view.members);
-  Object.freeze(view);
-  histories.set(view, h);
-  return view;
-}
-function bind(signer: RollingSigner, anchor: string) {
-  const old = localJournals.get(signer.identity);
-  if (old && old.anchor !== anchor)
-    throw Error("Generate a fresh signing identity for each room.");
-  if (old) return old;
-  const journal: LocalJournal = { anchor };
-  localJournals.set(signer.identity, journal);
-  return journal;
-}
-function currentJournal(signer: RollingSigner, view: RollingView) {
-  history(view);
-  const journal = bind(signer, view.anchor);
-  const seen = journal.seen;
-  if (seen) {
-    if (view.epoch < seen.epoch)
-      throw Error("This key has already observed a later certified epoch.");
-    let ancestor = view;
-    while (ancestor.epoch > seen.epoch) ancestor = history(ancestor).previous!;
-    if (ancestor.head !== seen.head)
-      throw Error("The new membership view conflicts with a certified epoch.");
-  }
-  journal.seen = { epoch: view.epoch, head: view.head };
-  return journal;
-}
-/** Install the verified head before processing further control messages. This
- * also fences an old coordinator if it never voted for its own retirement. */
-export function observeRollingView(
-  signer: RollingSigner,
-  view: RollingView,
-): void {
-  currentJournal(signer, view);
-}
 function next(view: RollingView) {
   history(view);
-  if (view.epoch >= ROLLING_MAX_EPOCH)
-    throw Error("The room has reached its membership history limit.");
+  if (!Number.isSafeInteger(view.epoch + 1))
+    throw Error("The next epoch is not representable.");
   return { roomId: view.roomId, parent: view.head, epoch: view.epoch + 1 };
 }
 function context(
@@ -219,7 +127,11 @@ export async function createRollingGenesis(
   const signature = await signer.sign(rollingBytes("founder", fields));
   return { genesis: { roomId, founder: member, signature }, certificates: [] };
 }
-async function initialView(g: RollingGenesis, expectedAnchor?: string) {
+export async function verifyRollingGenesis(
+  value: unknown,
+  expectedAnchor?: string,
+) {
+  const g = genesisRecord(value);
   const fields = genesisFields(g.roomId, g.founder);
   const anchor = await rollingHash("genesis", fields);
   if (expectedAnchor !== undefined && anchor !== expectedAnchor)
@@ -241,20 +153,15 @@ async function initialView(g: RollingGenesis, expectedAnchor?: string) {
     {
       retired: new Set(),
       retiredPins: new Set(),
-      bytes: size({ genesis: g, certificates: [] }),
     },
   );
 }
 
 function eligible(view: RollingView, member: RollingMember) {
   const h = history(view);
-  if (view.members.length >= ROLLING_MAX_MEMBERS)
-    throw Error("The room is full.");
   if (
-    view.members.some(
-      (m) =>
-        m.identity === member.identity || m.fingerprint === member.fingerprint,
-    ) ||
+    h.active.has(member.identity) ||
+    h.pins.has(member.fingerprint) ||
     h.retired.has(member.identity) ||
     h.retiredPins.has(member.fingerprint)
   )
@@ -320,40 +227,44 @@ export async function proveRollingJoin(
 }
 function departurePosition(view: RollingView) {
   const at = next(view);
-  if (view.members.length - 1 < rollingMajority(view.members.length))
-    throw Error("The survivors cannot form the previous room's majority.");
+  if (view.members.length < 2)
+    throw Error("A departure needs a remaining room member.");
   return at;
 }
 export function rollingHandoff(
   view: RollingView,
+  successor?: string,
 ): Extract<RollingProposal, { type: "handoff" }> {
   const at = departurePosition(view);
-  const survivors = view.members
-    .filter((m) => m.identity !== view.host)
-    .map((m) => m.identity)
-    .sort();
-  return { ...at, type: "handoff", successor: survivors[0] };
+  if (successor === undefined) {
+    for (const m of view.members)
+      if (
+        m.identity !== view.host &&
+        (successor === undefined || m.identity < successor)
+      )
+        successor = m.identity;
+  }
+  if (
+    !successor ||
+    successor === view.host ||
+    !history(view).active.has(successor)
+  )
+    throw Error("Handoff requires a different current member as successor.");
+  return { ...at, type: "handoff", successor };
 }
 export function rollingDeparture(
   view: RollingView,
   departed: string,
 ): Extract<RollingProposal, { type: "remove" }> {
   const at = departurePosition(view);
-  if (
-    departed === view.host ||
-    !view.members.some((m) => m.identity === departed)
-  )
+  if (departed === view.host || !history(view).active.has(departed))
     throw Error("Removal requires a current non-coordinator member.");
   return { ...at, type: "remove", departed };
 }
 async function checkProposal(view: RollingView, p: RollingProposal) {
   context(view, p);
-  if (historyBytesAfter(view, p) > ROLLING_MAX_CHAIN_BYTES)
-    throw Error("The room membership history exceeds the portable limit.");
   if (p.type === "handoff") {
-    const expected = rollingHandoff(view);
-    if (p.successor !== expected.successor)
-      throw Error("Handoff requires the designated remaining member.");
+    rollingHandoff(view, p.successor);
     return;
   }
   if (p.type === "remove") {
@@ -377,12 +288,8 @@ export async function verifyRollingProposal(
   return p;
 }
 
-function canVote(view: RollingView, p: RollingProposal, voter: string) {
-  if (
-    !view.members.some((m) => m.identity === voter) ||
-    (p.type === "handoff" && view.host === voter) ||
-    (p.type === "remove" && p.departed === voter)
-  )
+function canVote(view: RollingView, voter: string) {
+  if (!history(view).active.has(voter))
     throw Error("Only eligible previous members can cast votes.");
 }
 function voteFields(v: { voter: string; proposal: string; at: number }) {
@@ -394,7 +301,7 @@ function checkVote(
   head: string,
   v: RollingVote,
 ) {
-  canVote(view, p, v.voter);
+  canVote(view, v.voter);
   if (v.proposal !== head)
     throw Error("The vote belongs to a different change.");
   if (p.type === "add") inWindow(p.grant, v.at);
@@ -425,39 +332,139 @@ export type RollingVoter = {
       hostDisconnected?: boolean;
       disconnectedMember?: string;
       signedLeave?: RollingLeave;
+      selfDeparture?: boolean;
+      challenge?: RollingProbe;
+      challengeUnanswered?: string;
+      lossEvidence?: readonly RollingLoss[];
     },
   ): Promise<RollingVote>;
 };
+type DepartureProposal = Extract<
+  RollingProposal,
+  { type: "remove" | "handoff" }
+>;
 export type RollingLeave = RollingEpochContext &
-  Readonly<{ from: string; signature: string }>;
+  Readonly<{
+    from: string;
+    signature: string;
+    proposal: DepartureProposal;
+    vote: RollingVote;
+  }>;
+const departing = (v: RollingView, p: DepartureProposal) =>
+  p.type === "handoff" ? v.host : p.departed;
 export async function signRollingLeave(
   view: RollingView,
   signer: RollingSigner,
+  successor?: string,
 ): Promise<RollingLeave> {
   const c = rollingContext(view),
     from = requireRollingMember(view, signer.identity);
   observeRollingView(signer, view);
+  const proposal =
+    from === view.host
+      ? rollingHandoff(view, successor)
+      : rollingDeparture(view, from);
+  const vote = await createRollingVoter(signer).vote(view, proposal, {
+    selfDeparture: true,
+  });
   const signature = await signer.sign(
-    rollingBytes("withdraw-room-member", [...rollingContextFields(c), from]),
+    rollingBytes("withdraw-room-member", [
+      ...rollingContextFields(c),
+      from,
+      vote.proposal,
+    ]),
   );
-  return Object.freeze({ ...c, from, signature });
+  return Object.freeze({ ...c, from, signature, proposal, vote });
 }
 export async function verifyRollingLeave(
   view: RollingView,
   value: unknown,
 ): Promise<RollingLeave> {
-  const raw = exact(value, [...rollingEpochKeys, "from", "signature"]);
+  const raw = exact(value, [
+    ...rollingEpochKeys,
+    "from",
+    "signature",
+    "proposal",
+    "vote",
+  ]);
   const c = checkRollingContext(view, raw),
     from = requireRollingMember(view, raw.from);
-  const { signature } = raw;
-  if (!isSignature(signature))
-    throw Error("Invalid voluntary departure signature.");
+  const proposal = proposalRecord(raw.proposal),
+    { signature } = raw;
+  if (
+    proposal.type === "add" ||
+    departing(view, proposal) !== from ||
+    !isSignature(signature)
+  )
+    throw Error("Invalid voluntary departure signature or member.");
+  const vote = await verifyRollingVote(view, proposal, raw.vote);
+  if (vote.voter !== from)
+    throw Error(
+      "A voluntary departure requires the leaving member's own reserved vote.",
+    );
   await verifyRollingSignature(
     from,
-    rollingBytes("withdraw-room-member", [...rollingContextFields(c), from]),
+    rollingBytes("withdraw-room-member", [
+      ...rollingContextFields(c),
+      from,
+      vote.proposal,
+    ]),
     signature,
   );
-  return Object.freeze({ ...c, from, signature });
+  return Object.freeze({ ...c, from, signature, proposal, vote });
+}
+
+// In a two-person roster the standby's exclusive vote is indispensable to
+// every transition. Only that standby can exercise the coordinator's grant.
+export async function signRollingStandby(
+  view: RollingView,
+  signer: RollingSigner,
+): Promise<RollingDelegation> {
+  const c = rollingContext(view);
+  if (view.members.length !== 2 || signer.identity !== view.host)
+    throw Error(
+      "Only the coordinator of a two-person roster can delegate its succession.",
+    );
+  observeRollingView(signer, view);
+  const p = rollingHandoff(view),
+    from = view.host,
+    to = p.successor;
+  const signature = await signer.sign(
+    rollingBytes("pair-standby-handoff", [
+      ...rollingContextFields(c),
+      from,
+      to,
+      await rollingProposalId(p),
+    ]),
+  );
+  return Object.freeze({ ...c, from, to, signature });
+}
+export async function verifyRollingStandby(
+  view: RollingView,
+  value: unknown,
+): Promise<RollingDelegation> {
+  const raw = exact(value, [...rollingEpochKeys, "from", "to", "signature"]),
+    c = checkRollingContext(view, raw);
+  const { from, to, signature } = raw;
+  if (
+    view.members.length !== 2 ||
+    from !== view.host ||
+    !isKey(to) ||
+    !isSignature(signature)
+  )
+    throw Error("Invalid two-person coordinator delegation.");
+  const p = rollingHandoff(view, to);
+  await verifyRollingSignature(
+    view.host,
+    rollingBytes("pair-standby-handoff", [
+      ...rollingContextFields(c),
+      from,
+      to,
+      await rollingProposalId(p),
+    ]),
+    signature,
+  );
+  return Object.freeze({ ...c, from: view.host, to, signature });
 }
 const voters = new WeakMap<RollingSigner, RollingVoter>();
 export function createRollingVoter(signer: RollingSigner): RollingVoter {
@@ -467,23 +474,48 @@ export function createRollingVoter(signer: RollingSigner): RollingVoter {
     async vote(view, value, options) {
       const p = proposalRecord(value);
       await checkProposal(view, p);
-      canVote(view, p, signer.identity);
-      if (
-        (p.type === "handoff" && options?.hostDisconnected !== true) ||
-        (p.type === "remove" && options?.disconnectedMember !== p.departed)
-      ) {
-        const departed = p.type === "handoff" ? view.host : p.departed;
-        if (
-          !options?.signedLeave ||
-          (await verifyRollingLeave(view, options.signedLeave)).from !==
-            departed
-        )
-          throw Error(
-            "Observe this member disconnect on your authenticated link or verify its own signed departure.",
-          );
+      canVote(view, signer.identity);
+      const id = await rollingProposalId(p);
+      if (p.type !== "add") {
+        const leaveId = departing(view, p);
+        if (leaveId === signer.identity) {
+          if (options?.selfDeparture !== true)
+            throw Error(
+              "Only an explicit voluntary departure can reserve the departing member's vote.",
+            );
+        } else {
+          const observed =
+            p.type === "handoff"
+              ? options?.hostDisconnected === true
+              : options?.disconnectedMember === p.departed;
+          if (!observed && options?.signedLeave) {
+            const notice = await verifyRollingLeave(view, options.signedLeave);
+            if (notice.from !== leaveId || notice.vote.proposal !== id)
+              throw Error(
+                "Observe this member disconnect or verify its signed departure for this exact change.",
+              );
+          } else if (
+            !observed &&
+            p.type === "remove" &&
+            options?.challenge &&
+            options.challengeUnanswered === leaveId &&
+            options.lossEvidence
+          ) {
+            await checkRollingLossEvidence(
+              view,
+              signer.identity,
+              leaveId,
+              options.challenge,
+              options.lossEvidence,
+            );
+          } else if (!observed) {
+            throw Error(
+              "Observe this member disconnect, verify its signed departure, or corroborate an unanswered challenge for this ordinary member.",
+            );
+          }
+        }
       }
-      const id = await rollingProposalId(p),
-        at = Date.now();
+      const at = Date.now();
       if (p.type === "add") inWindow(p.grant, at);
       const journal = currentJournal(signer, view);
       let locked = journal.lock;
@@ -523,41 +555,18 @@ export function createRollingVoter(signer: RollingSigner): RollingVoter {
   return voter;
 }
 
-async function checked(view: RollingView, c: RollingCertificate) {
-  const p = c.proposal;
-  await checkProposal(view, p);
-  const head = await rollingProposalId(p);
-  const voters = new Set<string>();
-  for (const v of c.votes) {
-    checkVote(view, p, head, v);
-    if (voters.has(v.voter)) throw Error("A membership vote is duplicated.");
-    voters.add(v.voter);
-  }
-  const adding = p.type === "add",
-    oldMajority = rollingMajority(view.members.length);
-  const incomingSize = view.members.length + (adding ? 1 : -1);
-  // The candidate's proof explicitly accepts this exact grant, predecessor
-  // and resulting single addition. It is counted only in the incoming set.
-  if (
-    voters.size < oldMajority ||
-    voters.size + (adding ? 1 : 0) < rollingMajority(incomingSize) ||
-    !voters.has(p.type === "handoff" ? p.successor : view.host)
-  )
-    throw Error(
-      "The change lacks the required old and new majorities or their coordinator.",
-    );
-  await Promise.all(c.votes.map(checkVoteSignature));
+function advance(view: RollingView, p: RollingProposal, head: string) {
   const h = history(view);
   let retired = h.retired,
-    retiredPins = h.retiredPins;
-  let host = view.host,
+    retiredPins = h.retiredPins,
+    host = view.host,
     members: RollingMember[];
   if (p.type === "add") members = [...view.members, p.grant.member];
   else {
-    const leaving = p.type === "handoff" ? view.host : p.departed;
-    const departed = view.members.find((m) => m.identity === leaving)!;
-    retired = new Set([...retired, departed.identity]);
-    retiredPins = new Set([...retiredPins, departed.fingerprint]);
+    const leaving = departing(view, p),
+      member = h.active.get(leaving)!;
+    retired = new Set(retired).add(leaving);
+    retiredPins = new Set(retiredPins).add(member.fingerprint);
     members = view.members.filter((m) => m.identity !== leaving);
     if (p.type === "handoff") host = p.successor;
   }
@@ -570,45 +579,171 @@ async function checked(view: RollingView, c: RollingCertificate) {
       host,
       members,
     },
-    { bytes: historyBytesAfter(view, p), retired, retiredPins, previous: view },
+    { retired, retiredPins },
+    h.lineage,
   );
+}
+export type RollingCertificateVerifier = {
+  addVote(raw: unknown): Promise<void>;
+  finish(): Promise<{ certificate: RollingCertificate; view: RollingView }>;
+};
+const verifiedCertificates = new WeakMap<
+  RollingCertificate,
+  { parent: WeakRef<RollingView>; next: WeakRef<RollingView> }
+>();
+/** Consume one vote at a time. Space grows only with verified, distinct voters
+ * from the already-established roster. No peer-declared total drives allocation. */
+export async function beginRollingCertificate(
+  view: RollingView,
+  proposal: unknown,
+  delegation?: unknown,
+  signal?: AbortSignal,
+): Promise<RollingCertificateVerifier> {
+  signal?.throwIfAborted();
+  const p = Object.freeze(proposalRecord(proposal));
+  if (p.type === "add") Object.freeze(p.grant);
+  await checkProposal(view, p);
+  const head = await rollingProposalId(p);
+  const grant =
+    delegation === undefined
+      ? undefined
+      : await verifyRollingStandby(view, delegation);
+  if (
+    grant &&
+    (p.type !== "handoff" ||
+      p.successor !== grant.to ||
+      view.host !== grant.from)
+  )
+    throw Error(
+      "The standby delegation only authorizes this pair's exact coordinator handoff.",
+    );
+  const votes = new Map<string, RollingVote>();
+  let checking = false,
+    result: { certificate: RollingCertificate; view: RollingView } | undefined;
+  return {
+    async addVote(raw) {
+      signal?.throwIfAborted();
+      if (result || checking)
+        throw Error("Read membership votes consecutively before finishing.");
+      const v = voteRecord(raw);
+      checkVote(view, p, head, v);
+      if (votes.has(v.voter)) throw Error("A membership vote is duplicated.");
+      checking = true;
+      try {
+        await checkVoteSignature(v);
+        signal?.throwIfAborted();
+        votes.set(v.voter, Object.freeze(v));
+      } finally {
+        checking = false;
+      }
+    },
+    async finish() {
+      signal?.throwIfAborted();
+      if (result) return result;
+      if (checking) throw Error("Wait for the pending membership vote.");
+      // A departing member's reserved vote counts only on the outgoing side.
+      // Candidate acceptance counts only on the incoming side. A pair's host
+      // delegation cannot replace the standby's exclusive vote on either side.
+      const departingVoted = p.type !== "add" && votes.has(departing(view, p));
+      const outgoing = votes.size + (grant && !votes.has(view.host) ? 1 : 0);
+      const incoming =
+        votes.size + (p.type === "add" ? 1 : 0) - (departingVoted ? 1 : 0);
+      if (
+        outgoing < rollingMajority(view.members.length) ||
+        incoming <
+          rollingMajority(view.members.length + (p.type === "add" ? 1 : -1)) ||
+        !votes.has(p.type === "handoff" ? p.successor : view.host)
+      )
+        throw Error(
+          "The change lacks the required old and new majorities or their coordinator.",
+        );
+      const records = [...votes.values()];
+      Object.freeze(records);
+      const certificate = Object.freeze({
+        proposal: p,
+        votes: records,
+        ...(grant && { delegation: grant }),
+      });
+      const nextView = advance(view, p, head);
+      verifiedCertificates.set(certificate, {
+        parent: new WeakRef(view),
+        next: new WeakRef(nextView),
+      });
+      result = Object.freeze({ certificate, view: nextView });
+      return result;
+    },
+  };
+}
+async function readCertificate(
+  view: RollingView,
+  value: unknown,
+  signal?: AbortSignal,
+) {
+  const raw = exact(value, ["proposal", "votes", "delegation"]);
+  const votes = raw.votes;
+  if (
+    !Array.isArray(votes) ||
+    !votes.length ||
+    votes.length > view.members.length
+  )
+    throw Error("Invalid number of votes for the certified previous roster.");
+  const count = votes.length;
+  const reader = await beginRollingCertificate(
+    view,
+    raw.proposal,
+    raw.delegation,
+    signal,
+  );
+  for (let i = 0; i < count; i++) await reader.addVote(votes[i]);
+  return reader.finish();
 }
 export async function certifyRollingChange(
   view: RollingView,
   proposal: RollingProposal,
   votes: readonly RollingVote[],
+  delegation?: RollingDelegation,
 ): Promise<RollingCertificate> {
-  const cert = certRecord({ proposal, votes });
-  await checked(view, cert);
-  return cert;
+  return (await readCertificate(view, { proposal, votes, delegation }))
+    .certificate;
 }
-export function applyRollingCertificate(
+export async function applyRollingCertificate(
   view: RollingView,
   certificate: RollingCertificate,
+  signal?: AbortSignal,
 ): Promise<RollingView> {
-  return checked(view, certRecord(certificate));
+  signal?.throwIfAborted();
+  const cached = verifiedCertificates.get(certificate);
+  if (cached?.parent.deref() === view) {
+    const checked = cached.next.deref();
+    if (checked) return checked;
+  }
+  return (await readCertificate(view, certificate, signal)).view;
 }
-/** Pin both the genesis and invitation head for a newcomer. Existing members
- * advance their current verified view with applyRollingCertificate. */
+/** For a newcomer, pin both the founding digest and the private invitation
+ * head. A member can resume a stream from its own already-verified view. */
 export async function verifyRollingChain(
   value: unknown,
   anchor?: string,
   expectedHead?: string,
+  signal?: AbortSignal,
 ): Promise<RollingView> {
-  const { genesis, certificates } = exact(value, ["genesis", "certificates"]);
   if (
     (anchor !== undefined && !isKey(anchor)) ||
-    (expectedHead !== undefined && !isKey(expectedHead)) ||
-    !Array.isArray(certificates) ||
-    certificates.length > ROLLING_MAX_EPOCH
+    (expectedHead !== undefined && !isKey(expectedHead))
   )
     throw Error("Invalid room membership history.");
-  const g = genesisRecord(genesis),
-    certs = certificates.map(certRecord);
-  if (size({ genesis: g, certificates: certs }) > ROLLING_MAX_CHAIN_BYTES)
-    throw Error("The room membership history exceeds the portable limit.");
-  let view = await initialView(g, anchor);
-  for (const c of certs) view = await checked(view, c);
+  signal?.throwIfAborted();
+  const { genesis, certificates } = exact(value, ["genesis", "certificates"]);
+  if (!Array.isArray(certificates))
+    throw Error("Invalid room membership history.");
+  const count = certificates.length;
+  let view = await verifyRollingGenesis(genesis, anchor);
+  for (let i = 0; i < count; i++) {
+    signal?.throwIfAborted();
+    if (!Object.hasOwn(certificates, i))
+      throw Error("Missing membership certificate.");
+    view = await applyRollingCertificate(view, certificates[i], signal);
+  }
   if (expectedHead !== undefined && view.head !== expectedHead)
     throw Error("The chain does not match the invited epoch.");
   return view;

@@ -317,19 +317,21 @@ const PrivacyPage = () => {
           3.10 Private groups
         </h3>
         <Para>
-          Members keep the signed group roster on their devices. The coordinator
-          can forward group traffic and, as a group member, can read group
-          messages. Each guest connects to the coordinator. Other guest
-          connections need consent from both sides. A direct peer may see your
-          network address. When the coordinator accepts a reply, the invited
-          guest receives the signed roster history, including past members’
-          group keys and display names. The private group creates no signaling
-          registration. A person already in a named room keeps their named
-          registration. Opening an invitation on the website reveals an ordinary
-          visit. Choosing to join loads the group software and can reveal its
-          use. Opening a previously saved group client lets you participate
-          without visiting the site. A STUN service receives your address and
-          request time only if you enable its lookup.
+          Members keep the signed group roster on their devices. Each guest
+          connects to the person managing invitations. Other members can connect
+          directly, including to prepare a successor. Direct peers may see one
+          another’s network addresses. A guest can restrict address sharing to
+          their inviter before joining. The coordinator can forward messages
+          and, as a group member, reads group text. Once admitted, a guest
+          receives the signed roster history, including past members’ group keys
+          and display names. The private group creates no signaling
+          registration. A host in a named room keeps their named registration.
+          Opening an invitation on the website reveals an ordinary visit.
+          Choosing to join loads the group software and can reveal its use. The
+          website can ask the STUN service for a reachable address when needed.
+          This reveals the requesting address and time. You can turn off the
+          lookup before joining. The saved client starts with lookup off and can
+          run without visiting the website.
         </Para>
 
         {/* 4 */}

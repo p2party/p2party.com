@@ -1,0 +1,47 @@
+import { describe, expect, it } from "bun:test";
+import {
+  groupPieces,
+  GroupAssembler,
+  GROUP_PIECE_BYTES,
+  needsPublicCandidate,
+} from "../src/lib/dynamicGroupWire";
+describe("incremental room transport framing", () => {
+  it("reassembles multiple authenticated pieces at the exact byte limit", () => {
+    const bytes = Uint8Array.from(
+      { length: 3 * GROUP_PIECE_BYTES },
+      (_, i) => i & 255,
+    );
+    const pieces = [...groupPieces(bytes)],
+      assembler = new GroupAssembler();
+    for (const piece of pieces.slice(0, -1))
+      expect(assembler.push(piece, bytes.length)).toBeUndefined();
+    expect(assembler.push(pieces.at(-1)!, bytes.length)).toEqual(bytes);
+  });
+  it("refuses oversized or out-of-order first pieces before allocation", () => {
+    const pieces = [...groupPieces(new Uint8Array(2 * GROUP_PIECE_BYTES))];
+    expect(() => new GroupAssembler().push(pieces[0], 100)).toThrow();
+    expect(() =>
+      new GroupAssembler().push(pieces[1], 3 * GROUP_PIECE_BYTES),
+    ).toThrow();
+    const a = new GroupAssembler();
+    a.push(pieces[0], 3 * GROUP_PIECE_BYTES);
+    expect(() => a.push(pieces[0], 3 * GROUP_PIECE_BYTES)).toThrow();
+  });
+  it("gathers help only when the manual description lacks a publicly routable candidate", () => {
+    const line = (ip: string, type = "host") =>
+      "a=candidate:1 1 UDP 123 " + ip + " 12345 typ " + type + "\r\n";
+    for (const ip of [
+      "computer.local",
+      "127.0.0.1",
+      "10.3.2.1",
+      "100.64.1.1",
+      "172.16.0.1",
+      "192.168.3.2",
+      "fe80::234",
+    ])
+      expect(needsPublicCandidate(line(ip))).toBe(true);
+    expect(needsPublicCandidate(line("8.8.8.8"))).toBe(false);
+    expect(needsPublicCandidate(line("2001:4860:4860::8888"))).toBe(false);
+    expect(needsPublicCandidate(line("192.0.2.1", "srflx"))).toBe(false);
+  });
+});

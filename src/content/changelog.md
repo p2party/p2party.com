@@ -4,13 +4,19 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 1 · One Join button and automatic host handoff in private groups
+
+Choose **Create a room → Host a private group → Start group** and send the invitation. Your guest chooses **Join group** and returns a private reply. The browsers set up delivery paths and backup connections. A prepared group can keep chatting and admit someone new when the coordinator goes away. You can restrict address sharing under **Privacy settings**. [Joining and host handoff](/protocol/#private-groups)
+
+A room can grow beyond eight people and continue past its old membership-history budget. Newcomers verify signed changes in small pieces. Earlier invitations retain their original format. [Browser checks and measured sizes](https://github.com/p2party/p2party-server/blob/master/tools/peer-signaling/private-group.md)
+
 ## December 1 · Private groups can change coordinators
 
-**Create a room → Host a private group** opens a text group for up to eight people. Share one private invitation per guest and admit their reply. Choose **Join with direct connections** for guest-to-guest delivery. The coordinator can forward when a pair cannot connect or a guest chooses **Join through coordinator only**. Surviving links and a majority let members elect a successor. The same client runs from a saved file, and each browser chooses whether to use STUN. [How to join, who sees the roster and when voting pauses](/protocol/#private-groups)
+Version 2 introduced signed membership changes. Its eight-browser trial showed that a group could elect a successor and admit another guest after the founder closed their tab. [Version 2 field measurements](/blog/can-browsers-help-peers-reconnect/#earlier-measurements-with-the-version-2-client)
 
 ## December 1 · Three-person chat without a signaling registration
 
-The three-person option in **Host a private group** is now under **Verify contacts separately (3 people)**. Two guests can join a host, exchange authenticated text and connect directly to each other. The same action is under **Connection** in an open named room. You can also save a single HTML client, open it locally and paste an invitation. STUN is optional. [Private groups and network visibility](/protocol/#private-groups)
+The original three-person group verified contact codes through a separate private conversation. Two guests who made a direct connection could keep chatting after the host left. [Original browser implementation](https://github.com/p2party/p2party.com/commit/625d373)
 
 ## December 1 · Volunteer introductions in Account
 

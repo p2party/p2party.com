@@ -1,11 +1,21 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { readGroupInvite, type GroupInvite } from "../lib/privateGroupInvite";
 import {
   isRollingInvite,
   readRollingInvite,
-} from "../lib/privateGroupInviteV2";
-import type { DynamicGroupInvite } from "../lib/dynamicGroupTransport";
-import { PastePrivateCode } from "./VolunteerControls";
+  rollingInviteExpired,
+  rollingInviteLink,
+  type LegacyRollingInvite,
+  type RollingInvite,
+} from "../lib/rollingGroupInvite";
+import { relayOnly, onRoomConnection } from "../lib/roomConnection";
+import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
 import PrivateGroupSession from "./PrivateGroupSession";
 import RollingPrivateGroup, {
   type PrivateGroupLeaveRef,
@@ -25,15 +35,22 @@ function GroupPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   const [active, setActive] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const pendingLeave = useRef(false);
   const leaveAction = useRef<(() => Promise<void>) | null>(null);
   const dismiss = async () => {
     if (pendingLeave.current) return;
     pendingLeave.current = true;
-    if (active && leaveAction.current) {
+    if (active && leaveAction.current && !unconfirmed) {
       setLeaving(true);
-      // The transport bounds its final acknowledgements before closing.
-      await leaveAction.current().catch(() => undefined);
+      try {
+        await leaveAction.current();
+      } catch {
+        pendingLeave.current = false;
+        setLeaving(false);
+        setUnconfirmed(true);
+        return;
+      }
     }
     panel.current?.close();
   };
@@ -64,9 +81,26 @@ function GroupPanel({
           disabled={leaving}
           onClick={() => void dismiss()}
         >
-          {leaving ? "Leaving…" : active ? "Leave group" : "Close"}
+          {leaving
+            ? "Leaving…"
+            : !active
+              ? "Close"
+              : unconfirmed
+                ? "Leave now"
+                : "Leave group"}
         </button>
       </header>
+      {leaving && (
+        <p role='status' className='vol-note'>
+          Letting the group know you’re leaving…
+        </p>
+      )}
+      {unconfirmed && active && (
+        <p role='status' className='vol-note'>
+          The group hasn’t confirmed your departure. Keeping this window open
+          gives the others time to reconnect. You can also leave now.
+        </p>
+      )}
       <div inert={leaving}>{children(setActive, leaveAction)}</div>
     </dialog>
   );
@@ -81,26 +115,16 @@ export function PrivateGroupHostDialog({
   namedRoom?: boolean;
   offline?: boolean;
 }) {
-  const [hosted, setHosted] = useState(false);
   return (
     <GroupPanel onDismiss={onDismiss}>
-      {(setActive, leaveAction) =>
-        hosted ? (
-          <PrivateGroupSession
-            namedRoom={namedRoom}
-            offline={offline}
-            setActive={setActive}
-          />
-        ) : (
-          <RollingPrivateGroup
-            namedRoom={namedRoom}
-            offline={offline}
-            setActive={setActive}
-            leaveAction={leaveAction}
-            openHosted={() => setHosted(true)}
-          />
-        )
-      }
+      {(setActive, leaveAction) => (
+        <RollingPrivateGroup
+          namedRoom={namedRoom}
+          offline={offline}
+          setActive={setActive}
+          leaveAction={leaveAction}
+        />
+      )}
     </GroupPanel>
   );
 }
@@ -142,12 +166,12 @@ function GuestEntry({
 }) {
   const read = (
     input: string,
-  ): { v1: GroupInvite } | { v2: DynamicGroupInvite } =>
+  ): { v1: GroupInvite } | { rolling: RollingInvite } =>
     isRollingInvite(input)
-      ? { v2: readRollingInvite(input) }
+      ? { rolling: readRollingInvite(input) }
       : { v1: readGroupInvite(input) };
   const [offer, setOffer] = useState<
-    { v1: GroupInvite } | { v2: DynamicGroupInvite } | null
+    { v1: GroupInvite } | { rolling: RollingInvite } | null
   >(() => {
     if (!fragment) return null;
     try {
@@ -156,15 +180,18 @@ function GuestEntry({
       return null;
     }
   });
-  if (offer && "v2" in offer)
+  if (offer && "rolling" in offer) {
+    if (offer.rolling.version === 2)
+      return <LegacyInvitation invite={offer.rolling} offline={offline} />;
     return (
       <RollingPrivateGroup
-        offer={offer.v2}
+        offer={offer.rolling}
         offline={offline}
         setActive={setActive}
         leaveAction={leaveAction}
       />
     );
+  }
   if (offer && "v1" in offer)
     return (
       <PrivateGroupSession
@@ -191,6 +218,78 @@ function GuestEntry({
         problem='Paste a complete private group invitation from your host.'
         accept={(value) => setOffer(read(value))}
       />
+    </section>
+  );
+}
+
+function LegacyInvitation({
+  invite,
+  offline,
+}: {
+  invite: LegacyRollingInvite;
+  offline: boolean;
+}) {
+  const [expired, setExpired] = useState(() => rollingInviteExpired(invite));
+  const [allowOnce, setAllowOnce] = useState(false);
+  const relay = useSyncExternalStore(
+    onRoomConnection,
+    () => !offline && relayOnly(),
+    () => false,
+  );
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setExpired(Date.now() >= invite.expiresAt),
+      Math.min(2_147_483_647, Math.max(0, invite.expiresAt - Date.now())),
+    );
+    return () => clearTimeout(timer);
+  }, [invite.expiresAt]);
+  return (
+    <section className='vol-card'>
+      <h3>
+        {expired ? "Invitation expired" : "This group uses an earlier client"}
+      </h3>
+      {expired ? (
+        <p>Ask the person who invited you to send a fresh invitation.</p>
+      ) : (
+        <>
+          <p>
+            To join this existing group, open the version 2 group file and paste
+            this invitation. You can also ask the inviter to start a new group
+            with the current client.
+          </p>
+          <CopyPrivateCode
+            value={rollingInviteLink(invite)}
+            label='Copy invitation'
+          />
+          {!offline && (
+            <>
+              {relay && (
+                <label className='vol-check'>
+                  <input
+                    type='checkbox'
+                    checked={allowOnce}
+                    onChange={(e) => setAllowOnce(e.target.checked)}
+                  />
+                  Allow a direct connection for this invitation. The older file
+                  cannot read your Relay only setting.
+                </label>
+              )}
+              {(!relay || allowOnce) && (
+                <a
+                  className='blind-secondary'
+                  download='p2party-private-group-v2.html'
+                  href='/downloads/private-group-v2.html'
+                  onClick={(e) => {
+                    if (relayOnly() && !allowOnce) e.preventDefault();
+                  }}
+                >
+                  Download compatible group client
+                </a>
+              )}
+            </>
+          )}
+        </>
+      )}
     </section>
   );
 }

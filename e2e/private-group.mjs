@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   button,
   textbox,
   groupBrowser,
-  openGroup,
   openInvitation,
   participant,
   chooseStun,
@@ -13,7 +14,6 @@ import {
   readLinks,
   reciprocal,
   deliver,
-  assertV5Frames,
   assertGroupNetwork,
   publicStun,
 } from "./private-group-browser.mjs";
@@ -24,29 +24,47 @@ export async function exercisePrivateGroup({
   origin,
   signaling,
   checkpoint,
-  entry = "named",
+  entry = "standalone",
   fileUrl,
   directGuests = true,
   useStun = false,
   publicSmoke = false,
 }) {
   if (publicSmoke) assert.ok(entry === "standalone" && directGuests && useStun);
+  assert.ok(entry === "offline" || entry === "standalone");
   const browser = await groupBrowser(origin, signaling, publicSmoke);
+  let downloaded;
   try {
     const roles = ["host", "guest1", "guest2"];
     const participants = await Promise.all(
       roles.map((role) =>
-        participant(
-          browser,
-          origin,
-          signaling,
-          entry === "named" && role === "host" ? "namedHost" : role,
-          publicSmoke,
-        ),
+        participant(browser, origin, signaling, role, publicSmoke),
       ),
     );
     const [host, ...guests] = participants;
-    await openGroup(host, { origin, entry, fileUrl, checkpoint });
+    // New groups use the current protocol. This archived host issues genuine
+    // independent-contact invitations to guests opening the current client.
+    const oldClient = new URL(
+      entry === "offline"
+        ? "./private-group-v2.html"
+        : "/downloads/private-group-v2.html",
+      entry === "offline" ? fileUrl : origin,
+    );
+    if (publicSmoke) {
+      // The public server delivers saved clients as attachments. Open the
+      // downloaded HTML just as someone following the compatibility prompt does.
+      downloaded = await mkdtemp(resolve(tmpdir(), "p2party-group-client-"));
+      const attachment = host.page.waitForEvent("download");
+      await host.page.goto(oldClient.href).catch((error) => {
+        if (!/Download is starting|net::ERR_ABORTED/.test(String(error)))
+          throw error;
+      });
+      const file = resolve(downloaded, "private-group-v2.html");
+      await (await attachment).saveAs(file);
+      await host.page.goto(pathToFileURL(file).href);
+    } else await host.page.goto(oldClient.href);
+    await button(host.page, "Host a private group").click();
+    await checkpoint();
     await host.page
       .getByText("Verify contacts separately (3 people)", { exact: true })
       .click();
@@ -163,7 +181,7 @@ export async function exercisePrivateGroup({
         ["Host", "Guest 1", "Guest 2"][i],
         participants.filter((_, n) => n !== i),
       );
-    const registered = await checkpoint();
+    await checkpoint();
     let survivingGuestDeliveries = 0;
     if (directGuests) {
       await host.context.close();
@@ -190,10 +208,6 @@ export async function exercisePrivateGroup({
           guests[1 - i],
         ]);
     }
-    const hostFrameCounts =
-      entry === "named"
-        ? assertV5Frames(host.evidence.signals, registered)
-        : {};
     assertGroupNetwork(participants, entry);
     return {
       entry,
@@ -220,10 +234,10 @@ export async function exercisePrivateGroup({
       guestSignalingWebSockets: 0,
       guestSignalingHttpRequests: 0,
       configuredStun: useStun ? publicStun : null,
-      hostFrameCounts,
     };
   } finally {
     await browser.close();
+    if (downloaded) await rm(downloaded, { recursive: true, force: true });
   }
 }
 

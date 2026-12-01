@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   assertGroupNetwork,
   assertV5Frames,
   button,
-  chooseStun,
   copy,
   deliver,
   groupBrowser,
@@ -13,7 +13,6 @@ import {
   openInvitation,
   participant,
   publicStun,
-  readLinks,
   reciprocal,
   textbox,
 } from "./private-group-browser.mjs";
@@ -29,31 +28,50 @@ const names = [
   "Bay",
   "Cedar",
 ];
-const channel = "p2party-incremental-group-v2";
+const channel = "p2party-incremental-group-v3";
+const prepared =
+  "This browser is prepared for the person managing invitations to leave.";
 
-async function enterGroup(person, founder = false) {
-  await textbox(person.page, "Your display name").fill(person.name);
-  if (!founder)
+async function enterGroup(person, founder, offline) {
+  const { page } = person;
+  await textbox(page, "Your display name").fill(person.name);
+  assert.equal(await page.evaluate(() => window.__groupConnectionCount()), 0);
+  const privacy = page
+    .locator("details")
+    .filter({ has: page.getByText("Privacy settings", { exact: true }) });
+  assert.equal(await privacy.evaluate((element) => element.open), false);
+  const lookup = privacy.getByRole("checkbox", {
+    name: "Allow an internet address lookup if needed",
+    includeHidden: true,
+  });
+  assert.equal(await lookup.isChecked(), !offline);
+  const explicitLookup =
+    person.lookup !== undefined && person.lookup !== !offline;
+  if (explicitLookup || person.inviterOnly) {
+    await privacy.locator("summary").click();
+    if (explicitLookup) await lookup.setChecked(person.lookup);
+    if (person.inviterOnly)
+      await privacy
+        .getByRole("checkbox", {
+          name: "Share my network address only with the person who invited me",
+        })
+        .check();
+  }
+  if (!founder) {
     assert.equal(
-      await person.page.evaluate(() => window.__groupConnectionCount()),
+      await page.getByRole("button", { name: /^Join (through|with)/ }).count(),
       0,
-      "Reading a private invitation must not open a peer connection",
     );
-  await chooseStun(person.page, person.stun);
-  const action = founder
-    ? "Start group"
-    : person.allowExtraLinks
-      ? "Join with direct connections"
-      : "Join through coordinator only";
-  await button(person.page, action).click();
+    assert.equal(await button(page, "Join group").count(), 1);
+  }
+  await button(page, founder ? "Start group" : "Join group").click();
 }
 
 async function checkMembers(group, coordinator) {
   const expected = group.map((p) => p.name).sort();
   await Promise.all(
-    group.map(async ({ page }) => {
-      const list = page.locator('ul[aria-label="Group members"]');
-      await page.waitForFunction(
+    group.map(({ page }) =>
+      page.waitForFunction(
         ({ expected, coordinator }) => {
           const roster = document.querySelector(
             'ul[aria-label="Group members"]',
@@ -64,134 +82,140 @@ async function checkMembers(group, coordinator) {
           ).sort();
           return (
             JSON.stringify(names) === JSON.stringify(expected) &&
-            document.querySelector('[aria-label="Group coordinator"]')
-              ?.textContent ===
-              "Coordinator: " + coordinator
+            document.querySelector('[aria-label="Group coordinator"] strong')
+              ?.textContent === coordinator
           );
         },
         { expected, coordinator: coordinator.name },
-        { timeout: 35000 },
-      );
-      assert.equal(await list.locator("li").count(), expected.length);
-    }),
+        { timeout: 45000 },
+      ),
+    ),
   );
 }
 
-async function checkLinks(
-  group,
-  topologyChoice = "mesh",
-  coordinator = group[0],
-) {
-  const topology = await Promise.all(
-    group.map(async (p) => {
-      const requireAll = topologyChoice === "mesh" || p === coordinator;
-      const minimum = requireAll ? group.length - 1 : 1;
-      const maximum =
-        !requireAll && topologyChoice === "star" ? 1 : group.length - 1;
-      const links = await readLinks(p, minimum, channel, p.stun, maximum);
-      const allConfigured = await p.page.evaluate(() =>
-        window.__groupIceUrls(),
-      );
-      assert.ok(
-        allConfigured.every((url) => p.stun && url === publicStun),
-        "A browser configured an ICE service it never opted into",
-      );
-      return links;
-    }),
+// Only reciprocal native DTLS links with open SCTP channels count. Fingerprints
+// remain in process. Summaries contain counts and no connection addresses.
+async function physicalGraph(group) {
+  const rows = await Promise.all(
+    group.map(({ page }) =>
+      page.evaluate((label) => window.__groupEdges(label), channel),
+    ),
   );
-  for (let i = 0; i < topology.length; i++) {
-    for (let j = 0; j < i; j++) {
-      const mustExist =
-        topologyChoice === "mesh" ||
-        group[i] === coordinator ||
-        group[j] === coordinator;
-      if (mustExist && !reciprocal(topology[i], topology[j])) {
-        const ids = [
-          ...new Set(
-            topology.flat().flatMap((link) => [link.local, link.remote]),
-          ),
-        ];
-        const matrix = topology.map((row) =>
-          row.map((link) => [
-            ids.indexOf(link.local),
-            ids.indexOf(link.remote),
-          ]),
-        );
-        assert.fail(
-          "Missing reciprocal DTLS link between browser " +
-            i +
-            " and " +
-            j +
-            "; anonymous edges " +
-            JSON.stringify(matrix),
-        );
-      }
-    }
+  for (const row of rows)
+    assert.ok(
+      row.every(
+        (edge) =>
+          edge.sctp === "connected" &&
+          edge.local &&
+          edge.remote &&
+          edge.local !== edge.remote,
+      ),
+    );
+  return rows.map((row, i) =>
+    rows.flatMap((other, j) => (i !== j && reciprocal(row, other) ? [j] : [])),
+  );
+}
+
+function connected(graph, excluded = []) {
+  const remaining = graph.map((_, i) => i).filter((i) => !excluded.includes(i));
+  if (!remaining.length) return true;
+  const seen = new Set([remaining[0]]);
+  for (const i of seen)
+    for (const j of graph[i]) if (!excluded.includes(j)) seen.add(j);
+  return seen.size === remaining.length;
+}
+
+async function checkPaths(
+  group,
+  coordinator,
+  inviterOnly,
+  requireTwoLosses = false,
+) {
+  const host = group.indexOf(coordinator);
+  const until = Date.now() + 45000;
+  let graph;
+  do {
+    graph = await physicalGraph(group);
+    if (
+      graph[host].length === group.length - 1 &&
+      (inviterOnly
+        ? graph.every((edges, i) => i === host || edges.length === 1)
+        : connected(graph, [host]) &&
+          (!requireTwoLosses ||
+            graph.every((_, i) => i === host || connected(graph, [host, i]))))
+    )
+      break;
+    await delay(120);
+  } while (Date.now() < until);
+  assert.equal(
+    graph[host].length,
+    group.length - 1,
+    "Coordinator cannot reach every member",
+  );
+  if (inviterOnly)
+    assert.ok(
+      graph.every((e, i) => i === host || e.length === 1),
+      "Strict privacy allowed an extra address exchange",
+    );
+  else {
+    assert.ok(
+      connected(graph, [host]),
+      "Removing the host physically isolates surviving members",
+    );
+    if (requireTwoLosses)
+      assert.ok(
+        graph.every((_, i) => connected(graph, [host, i])),
+        "The room depends on a single standby",
+      );
   }
-  return topology.reduce(
-    (count, row, i) =>
-      count +
-      topology.slice(0, i).filter((other) => reciprocal(row, other)).length,
-    0,
+  for (const p of group) {
+    const urls = await p.page.evaluate(() => window.__groupIceUrls());
+    assert.ok(
+      urls.every((url) => p.permitsLookup && url === publicStun),
+      "Unexpected address lookup service",
+    );
+  }
+  return graph;
+}
+
+async function standbyPair(group) {
+  if (group.length !== 2) return;
+  await Promise.all(
+    group.map((p) =>
+      p.page
+        .getByText(prepared, { exact: true })
+        .waitFor({ state: "attached", timeout: 20000 }),
+    ),
   );
 }
 
 async function everyoneSends(group) {
-  let count = 0;
-  for (const sender of group)
-    count += await deliver(
-      sender,
-      sender.name,
-      group.filter((p) => p !== sender),
-    );
-  return count;
+  let total = 0;
+  if (group.length > 1)
+    for (const p of group)
+      total += await deliver(
+        p,
+        p.name,
+        group.filter((q) => q !== p),
+      );
+  return total;
 }
 
-// For one guest's broadcast the coordinator is an intended recipient and must
-// return its own receipt. Count only sends from it to OTHER guests.
-async function observeForwarding(group, topologyChoice) {
-  const [coordinator, sender] = group;
-  const senderKey = await sender.page.evaluate(
-    async (label) => (await window.__groupTransport(label))[0].local,
-    channel,
+async function currentCoordinator(group) {
+  const coordinator = await Promise.any(
+    group.map(async (p) => {
+      await button(p.page, "Invite someone").waitFor({ timeout: 60000 });
+      return p;
+    }),
   );
-  const outgoing = () =>
-    coordinator.page.evaluate(
-      ({ label, senderKey }) =>
-        window
-          .__groupWrites(label)
-          .filter((link) => link.remote !== senderKey)
-          .reduce((sum, link) => sum + link.records, 0),
-      { label: channel, senderKey },
-    );
-  let before = await outgoing();
-  for (let i = 0; i < 10; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    const now = await outgoing();
-    if (now === before) break;
-    before = now;
-  }
-  const delivered = await deliver(
-    sender,
-    sender.name,
-    group.filter((p) => p !== sender),
+  await checkMembers(group, coordinator);
+  assert.deepEqual(
+    await Promise.all(
+      group.map((p) => button(p.page, "Invite someone").isVisible()),
+    ),
+    group.map((p) => p === coordinator),
   );
-  const forwardedRecords = (await outgoing()) - before;
-  if (topologyChoice === "mesh")
-    assert.equal(
-      forwardedRecords,
-      0,
-      "Coordinator forwarded a guest broadcast despite direct authenticated links",
-    );
-  if (topologyChoice === "star")
-    assert.ok(
-      forwardedRecords >= group.length - 2,
-      "Coordinator never carried the broadcast to the other guests",
-    );
-  return {
-    acknowledgedRecipients: delivered,
-    coordinatorRecordsToOtherGuests: forwardedRecords,
-  };
+  return coordinator;
 }
 
 export async function exerciseRollingGroup({
@@ -202,20 +226,22 @@ export async function exerciseRollingGroup({
   checkpoint,
   publicSmoke = false,
   participantCount = 4,
-  stun = "none",
-  stockIce = publicSmoke || stun !== "none",
-  topologyChoice = "mesh",
+  stun = "default",
+  stockIce = publicSmoke,
+  inviterOnly = false,
+  departure = "abrupt",
+  churn = 0,
 }) {
-  assert.ok(
-    Number.isInteger(participantCount) &&
-      participantCount >= 3 &&
-      participantCount <= 8,
-  );
-  assert.ok(["none", "founder", "all"].includes(stun));
-  assert.ok(["mesh", "star", "available"].includes(topologyChoice));
+  assert.ok(Number.isSafeInteger(participantCount) && participantCount >= 2);
+  assert.ok(Number.isSafeInteger(churn) && churn >= 0);
+  assert.ok(["default", "none", "all", "founder"].includes(stun));
+  assert.ok(["abrupt", "planned", "two-losses"].includes(departure));
+  if (departure === "two-losses")
+    assert.ok(participantCount >= 5 && !inviterOnly);
   if (publicSmoke) assert.equal(entry, "standalone");
   const browser = await groupBrowser(origin, signaling, publicSmoke, stockIce);
   const people = [];
+  const offline = entry === "offline";
   try {
     const makeMember = async () => {
       const i = people.length;
@@ -226,11 +252,16 @@ export async function exerciseRollingGroup({
         i ? "guest" : entry === "named" ? "namedHost" : "host",
         publicSmoke,
       );
+      const lookup =
+        stun === "default"
+          ? undefined
+          : stun === "all" || (i === 0 && stun === "founder");
       const person = {
         ...profile,
-        name: names[i],
-        stun: stun === "all" || (i === 0 && stun === "founder"),
-        allowExtraLinks: i === 0 || topologyChoice !== "star",
+        name: names[i] ?? "Member " + (i + 1),
+        lookup,
+        permitsLookup: lookup ?? !offline,
+        inviterOnly: inviterOnly && i > 0,
       };
       people.push(person);
       return person;
@@ -238,144 +269,179 @@ export async function exerciseRollingGroup({
     const founder = await makeMember();
     const live = [founder];
     await openGroup(founder, { origin, entry, fileUrl, checkpoint });
-    await enterGroup(founder, true);
+    await enterGroup(founder, true, offline);
     await checkMembers(live, founder);
-    const invite = async (coordinator) => {
+    let firstInvitation = true;
+    async function invite(coordinator) {
       const guest = await makeMember();
-      await button(coordinator.page, "Invite someone").click();
-      const invitation = new URL(
-        await copy(coordinator.page, "Copy invitation"),
-      );
+      if (!firstInvitation)
+        await button(coordinator.page, "Invite someone").click();
+      firstInvitation = false;
+      const card = new URL(await copy(coordinator.page, "Copy invitation"));
       assert.ok(
-        invitation.origin === "https://p2party.com" &&
-          invitation.pathname === "/" &&
-          !invitation.search &&
-          invitation.hash.length > 100,
+        card.origin === "https://p2party.com" &&
+          card.pathname === "/" &&
+          !card.search &&
+          card.hash.length > 100,
       );
-      await openInvitation(guest, invitation, { origin, entry, fileUrl });
-      await enterGroup(guest);
+      await openInvitation(guest, card, { origin, entry, fileUrl });
+      await enterGroup(guest, false, offline);
       const reply = await copy(guest.page, "Copy reply");
       await textbox(coordinator.page, "Guest reply").fill(reply);
       await button(coordinator.page, "Admit guest").click();
       live.push(guest);
       await checkMembers(live, coordinator);
-      await checkLinks(live, topologyChoice, coordinator);
-    };
-    while (live.length < participantCount) await invite(founder);
-    if (participantCount === 8) {
-      const inviteButton = button(founder.page, "Invite someone");
-      assert.ok(
-        !(await inviteButton.isVisible()) || (await inviteButton.isDisabled()),
-      );
+      return guest;
     }
-    const first = await everyoneSends(live);
-    const links = await checkLinks(live, topologyChoice, founder);
-    const routingProbe = await observeForwarding(live, topologyChoice);
+    while (live.length < participantCount) await invite(founder);
+    const graph = await checkPaths(
+      live,
+      founder,
+      inviterOnly,
+      departure === "two-losses",
+    );
+    const directLinks = graph.reduce((n, e) => n + e.length, 0) / 2;
+    if (participantCount >= 10)
+      assert.ok(
+        directLinks < (participantCount * (participantCount - 1)) / 2,
+        "A large room should not need a connection for every pair",
+      );
+    await standbyPair(live);
+    const before = await everyoneSends(live);
+    if (offline && participantCount === 2) {
+      const { verifyPrivateGroupChatHistory } =
+        await import("./private-group-chat-history.mjs");
+      await verifyPrivateGroupChatHistory(live[0].page, live[1].page);
+    }
     const registered = await checkpoint();
-    const hostFrameCounts = () =>
+    const hostFrameCounts =
       entry === "named"
         ? assertV5Frames(founder.evidence.signals, registered)
         : {};
-    const initial = {
-      mode: "peer-coordinated",
+    for (let i = 0; i < churn; i++) {
+      const temporary = await invite(founder);
+      await button(temporary.page, "Leave group").click();
+      live.pop();
+      await checkMembers(live, founder);
+      await temporary.context.close();
+    }
+    if (churn) {
+      const late = await invite(founder);
+      await deliver(
+        late,
+        late.name,
+        live.filter((p) => p !== late),
+      );
+      await checkPaths(live, founder, false);
+    }
+    // A real tab close removes its ephemeral key, transport and all edges. The
+    // test never picks the replacement or supplies a ballot on a browser's behalf.
+    const start = performance.now();
+    const lost = [founder];
+    if (departure === "two-losses") {
+      // Backup hubs have links to every survivor. Let the room itself advertise
+      // its ranked primary so this exercises losing the first choice as well.
+      const id = await founder.page
+        .locator('[aria-label="Prepared successor"]')
+        .textContent();
+      const standby = live.find((p) => p.name === id);
+      assert.ok(standby && standby !== founder);
+      lost.push(standby);
+    }
+    if (departure === "planned")
+      await button(founder.page, "Leave group").click();
+    if (departure !== "planned")
+      await Promise.all(lost.map((p) => p.context.close()));
+    for (const p of lost) live.splice(live.indexOf(p), 1);
+    const common = {
       entry,
       simultaneousMembers: participantCount,
-      topologyChoice,
-      directLinksAtCapacity: links,
-      confirmedDeliveriesBeforeExit: first,
-      routingProbe,
-      stun,
-      stockIce,
-      guestSignalingWebSockets: 0,
-      guestSignalingHttpRequests: 0,
+      directLinks,
+      confirmedDeliveriesBeforeExit: before,
+      departure,
+      hostFrameCounts,
+      lookupPolicy: stun,
+      inviterOnly,
     };
-    if (topologyChoice !== "mesh") {
-      if (topologyChoice === "star") {
-        assert.equal(links, participantCount - 1);
-        const guests = live.filter((p) => p !== founder);
-        for (const guest of guests) {
-          const via = guest.page
-            .locator('ul[aria-label="Group members"] li')
-            .filter({ hasText: /Via coordinator/i });
-          assert.equal(await via.count(), participantCount - 2);
-        }
-        await founder.context.close();
-        await Promise.all(
-          guests.map(async (p) => {
-            await p.page.waitForFunction(
-              (label) => window.__groupLinkCount(label) === 0,
-              channel,
-              { timeout: 45000 },
-            );
-            await p.page.waitForFunction(
-              () =>
-                document.querySelector(
-                  'section[aria-label="Group conversation"] textarea',
-                )?.disabled,
-              undefined,
-              { timeout: 10000 },
-            );
-            assert.equal(
-              await button(p.page, "Invite someone").isVisible(),
-              false,
-            );
-          }),
-        );
-        await checkpoint({ hostClosed: true });
-      }
-      assertGroupNetwork(people, entry);
-      return {
-        ...initial,
-        hostFrameCounts: hostFrameCounts(),
-        soleCoordinatorLossVerified: topologyChoice === "star",
-        totalParticipants: people.length,
-        httpRequestsByBrowser: people.map((p) => p.evidence.httpRequests),
-      };
-    }
-
-    // Close the original browser, including its sockets and in-memory identity.
-    // The test conveys no election message and never assigns a replacement.
-    const started = performance.now();
-    await founder.context.close();
-    live.shift();
-    const survivor = await Promise.race(
-      live.map(async (p) => {
-        await button(p.page, "Invite someone").waitFor({ timeout: 45000 });
-        return p;
-      }),
-    );
-    await checkMembers(live, survivor);
-    const elapsed = Math.round(performance.now() - started);
-    assert.deepEqual(
+    if (inviterOnly && live.length > 1) {
       await Promise.all(
-        live.map((p) => button(p.page, "Invite someone").isVisible()),
-      ),
-      live.map((p) => p === survivor),
-      "Exactly one surviving browser may issue invitations",
-    );
-    await checkLinks(live);
-    const afterExit = await everyoneSends(live);
+        live.map((p) =>
+          p.page.waitForFunction(
+            (label) =>
+              window.__groupLinkCount(label) === 0 &&
+              !!document.querySelector(
+                'section[aria-label="Group conversation"] textarea',
+              )?.disabled,
+            channel,
+            { timeout: 50000 },
+          ),
+        ),
+      );
+      assert.ok(
+        (
+          await Promise.all(
+            live.map((p) => button(p.page, "Invite someone").isVisible()),
+          )
+        ).every((v) => !v),
+      );
+      assertGroupNetwork(people, entry);
+      await checkpoint({ hostClosed: true });
+      return { ...common, isolatedStar: true };
+    }
+    const next = await currentCoordinator(live);
+    const coordinatorChangeMs = Math.round(performance.now() - start);
+    if (departure === "planned") await founder.context.close();
     await checkpoint({ hostClosed: true });
-    await invite(survivor);
-    const final = await everyoneSends(live);
-    // Losing an ordinary guest must not permanently stop the remaining group
-    // from sending whole-group messages. The same coordinator stays in office.
-    const departingGuest = live.find((p) => p !== survivor);
-    await departingGuest.context.close();
-    live.splice(live.indexOf(departingGuest), 1);
-    await checkMembers(live, survivor);
-    await checkLinks(live);
-    const afterGuestExit = await everyoneSends(live);
+    const after = await everyoneSends(live);
+    await invite(next);
+    const restoredGraph = await checkPaths(live, next, inviterOnly);
+    await standbyPair(live);
+    const withReplacement = await everyoneSends(live);
+    let ordinaryMemberDegree;
+    let afterOrdinaryExit;
+    if (participantCount >= 3 && !inviterOnly) {
+      // In a larger room choose a peripheral participant on purpose. Fewer
+      // neighbors than a quorum must not freeze everybody's text and invites.
+      const departingIndex = restoredGraph
+        .map((neighbors, i) => ({ degree: neighbors.length, i }))
+        .filter(({ i }) => live[i] !== next)
+        .sort((a, b) => a.degree - b.degree)[0].i;
+      ordinaryMemberDegree = restoredGraph[departingIndex].length;
+      if (participantCount >= 10)
+        assert.ok(ordinaryMemberDegree < Math.floor(live.length / 2) + 1);
+      const departing = live[departingIndex];
+      await departing.context.close();
+      live.splice(live.indexOf(departing), 1);
+      await checkMembers(live, next);
+      afterOrdinaryExit = await everyoneSends(live);
+      await button(next.page, "Invite someone").waitFor();
+    }
     await checkpoint({ hostClosed: true });
     assertGroupNetwork(people, entry);
+    const epochs = await Promise.all(
+      live.map((p) =>
+        p.page
+          .locator('ul[aria-label="Group members"]')
+          .getAttribute("data-membership-epoch"),
+      ),
+    );
+    assert.ok(
+      epochs.every((epoch) => epoch === epochs[0] && /^\d+$/.test(epoch ?? "")),
+    );
+    const certifiedChangesObserved = Number(epochs[0]);
+    if (churn)
+      assert.ok(certifiedChangesObserved >= participantCount + churn * 2);
     return {
-      ...initial,
-      hostFrameCounts: hostFrameCounts(),
+      ...common,
+      coordinatorChangeMs,
+      confirmedDeliveriesAfterExit: after,
+      confirmedDeliveriesIncludingReplacement: withReplacement,
+      ordinaryMemberDegree,
+      confirmedDeliveriesAfterOrdinaryExit: afterOrdinaryExit,
+      certifiedChangesObserved,
       totalParticipants: people.length,
-      confirmedDeliveriesAfterExit: afterExit,
-      confirmedDeliveriesIncludingReplacement: final,
-      confirmedDeliveriesAfterOrdinaryExit: afterGuestExit,
-      coordinatorChangeMs: elapsed,
+      guestSignalingWebSockets: 0,
+      guestSignalingHttpRequests: 0,
       httpRequestsByBrowser: people.map((p) => p.evidence.httpRequests),
     };
   } finally {
@@ -391,20 +457,22 @@ if (
   const file = process.env.P2PARTY_PRIVATE_GROUP_FILE;
   assert.ok(
     publicSmoke !== Boolean(file),
-    "Select the public website or a downloaded client.",
+    "Choose the public website or the downloaded client",
   );
   const result = await exerciseRollingGroup({
-    entry: publicSmoke ? "standalone" : "offline",
     origin: publicSmoke ? "https://p2party.com" : "http://127.0.0.1",
     signaling: publicSmoke
       ? "wss://signaling.p2party.com/ws"
       : "ws://127.0.0.1:53101/ws",
+    entry: publicSmoke ? "standalone" : "offline",
     fileUrl: file && pathToFileURL(resolve(file)).href,
     publicSmoke,
     participantCount: Number(process.env.P2PARTY_GROUP_SIZE ?? 4),
-    stockIce: process.env.P2PARTY_STOCK_ICE === "1" ? true : undefined,
-    stun: process.env.P2PARTY_GROUP_STUN ?? (publicSmoke ? "all" : "none"),
-    topologyChoice: process.env.P2PARTY_GROUP_TOPOLOGY ?? "mesh",
+    stun: process.env.P2PARTY_GROUP_STUN ?? "default",
+    stockIce: publicSmoke || process.env.P2PARTY_STOCK_ICE === "1",
+    inviterOnly: process.env.P2PARTY_INVITER_ONLY === "1",
+    departure: process.env.P2PARTY_GROUP_DEPARTURE ?? "abrupt",
+    churn: Number(process.env.P2PARTY_GROUP_CHURN ?? 0),
     checkpoint: async () => undefined,
   });
   console.log("ROLLING_GROUP " + JSON.stringify(result));

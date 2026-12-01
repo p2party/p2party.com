@@ -1,56 +1,141 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useId,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type RefObject,
 } from "react";
 import { onRoomConnection, relayOnly } from "../lib/roomConnection";
+import { PrivateGroupChatHistory } from "../lib/privateGroupChatHistory";
 import {
-  ROLLING_MAX_MEMBERS,
-  ROLLING_MAX_EPOCH,
+  ROLLING_TEXT_BYTES,
   rollingDisplayName,
 } from "../lib/rollingGroupRecords";
 import {
   readRollingReply,
+  rollingInviteExpired,
   rollingInviteLink,
   rollingReplyText,
-} from "../lib/privateGroupInviteV2";
+} from "../lib/rollingGroupInvite";
 import type {
   createDynamicGroup,
   DynamicGroupContact,
   DynamicGroupInvite,
   DynamicGroupState,
 } from "../lib/dynamicGroupTransport";
-import {
-  CopyPrivateCode,
-  NetworkChoice,
-  PastePrivateCode,
-} from "./VolunteerControls";
+import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
 import PrivateGroupMessages, {
   GROUP_HISTORY_LIMIT,
 } from "./PrivateGroupMessages";
 
 type Session = Awaited<ReturnType<typeof createDynamicGroup>>;
 export type PrivateGroupLeaveRef = RefObject<(() => Promise<void>) | null>;
-type Row = { id: number; name: string; sender: string; text: string };
 const label = (member: DynamicGroupContact) =>
   member.name || "Member " + member.identity.slice(-8);
 const clockTime = (time: number) => new Date(time).toLocaleTimeString();
-function readableLabel(
-  key: string,
+type ChatState = DynamicGroupState & {
+  names: ReadonlyMap<string, string>;
+  directIds: ReadonlySet<string>;
+  relayedIds: ReadonlySet<string>;
+};
+
+function rosterNames(
   members: readonly DynamicGroupContact[],
-): string {
-  const member = members.find((m) => m.identity === key);
-  if (!member) return "Member " + key.slice(-8);
-  const name = label(member);
-  return members.some((m) => m.identity !== key && label(m) === name)
-    ? name + " · " + key.slice(-8)
-    : name;
+): Map<string, string> {
+  const counts = new Map<string, number>();
+  for (const member of members) {
+    const name = label(member);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const names = new Map<string, string>();
+  for (const member of members) {
+    const name = label(member);
+    names.set(
+      member.identity,
+      counts.get(name) === 1 ? name : name + " · " + member.identity.slice(-8),
+    );
+  }
+  return names;
 }
+const readableLabel = (identity: string, state: ChatState | null) =>
+  state?.names.get(identity) ?? "Member " + identity.slice(-8);
+
+const GroupRoster = memo(function GroupRoster({
+  state,
+  ownId,
+}: {
+  state: ChatState;
+  ownId: string;
+}) {
+  const { members, coordinator } = state;
+  return (
+    <>
+      <p className='vol-note' role='status' aria-label='Group coordinator'>
+        {coordinator ? (
+          <>
+            Invitations managed by{" "}
+            <strong>{readableLabel(coordinator, state)}</strong>
+          </>
+        ) : (
+          "Choosing who manages invitations next…"
+        )}
+      </p>
+      <ul
+        aria-label='Group members'
+        data-membership-epoch={state.epoch}
+        className='flex flex-wrap gap-x-4 gap-y-1'
+      >
+        {members.map((member) => (
+          <li key={member.identity}>
+            {readableLabel(member.identity, state)}
+            {member.identity === ownId ? " · You" : ""}
+          </li>
+        ))}
+      </ul>
+      <details className='vol-options'>
+        <summary>Connection details</summary>
+        <p className='vol-note'>
+          Members check who sent each message and confirm when it arrives. When
+          two members need help reaching each other, another person in the group
+          can pass it on.
+        </p>
+        <ul aria-label='Member connections'>
+          {members
+            .filter((m) => m.identity !== ownId)
+            .map((m) => (
+              <li key={m.identity}>
+                {readableLabel(m.identity, state)} ·{" "}
+                {state.directIds.has(m.identity)
+                  ? "Direct"
+                  : state.relayedIds.has(m.identity)
+                    ? "Via coordinator"
+                    : "Waiting for connection"}
+              </li>
+            ))}
+        </ul>
+        {state.standbyReady && (
+          <p className='vol-note'>
+            This browser is prepared for the person managing invitations to
+            leave.
+          </p>
+        )}
+        {state.standbyReady && state.standby && (
+          <p className='vol-note'>
+            <span aria-label='Prepared successor'>
+              {readableLabel(state.standby, state)}
+            </span>{" "}
+            is first in line to manage invitations.
+          </p>
+        )}
+      </details>
+    </>
+  );
+});
 
 export default function RollingPrivateGroup({
   offer,
@@ -58,18 +143,17 @@ export default function RollingPrivateGroup({
   offline = false,
   setActive,
   leaveAction,
-  openHosted,
 }: {
   offer?: DynamicGroupInvite;
   namedRoom?: boolean;
   offline?: boolean;
   setActive: (active: boolean) => void;
   leaveAction: PrivateGroupLeaveRef;
-  openHosted?: () => void;
 }) {
   const [name, setName] = useState("");
   const choiceId = useId();
-  const [stun, setStun] = useState(false);
+  const [networkHelp, setNetworkHelp] = useState(!offline);
+  const [inviterOnly, setInviterOnly] = useState(false);
   const [allowDirectOnce, setAllowDirectOnce] = useState(false);
   const prefersRelay = useSyncExternalStore(
     onRoomConnection,
@@ -80,13 +164,22 @@ export default function RollingPrivateGroup({
   const [stopped, setStopped] = useState(false);
   const [notice, setNotice] = useState("");
   const [own, setOwn] = useState<DynamicGroupContact | null>(null);
-  const [snapshot, setSnapshot] = useState<DynamicGroupState | null>(null);
+  const [snapshot, setSnapshot] = useState<ChatState | null>(null);
   const [pending, setPending] = useState<DynamicGroupInvite | null>(null);
   const [busy, setBusy] = useState(false);
   const [admitting, setAdmitting] = useState(false);
   const [guestReply, setGuestReply] = useState("");
   const [expired, setExpired] = useState(false);
-  const [rows, setRows] = useState<Row[]>([]);
+  const [log] = useState(() => new PrivateGroupChatHistory());
+  const [messageCount, setMessageCount] = useState(0);
+  const [olderStart, setOlderStart] = useState<number | null>(null);
+  const newestStart = Math.max(0, messageCount - GROUP_HISTORY_LIMIT);
+  const start = olderStart ?? newestStart;
+  const end = Math.min(messageCount, start + GROUP_HISTORY_LIMIT);
+  const visibleMessages = useMemo(
+    () => log.window(start, end),
+    [log, start, end],
+  );
   const session = useRef<Session | null>(null);
   useImperativeHandle(
     leaveAction,
@@ -96,9 +189,8 @@ export default function RollingPrivateGroup({
     [],
   );
   const version = useRef(0);
-  const latest = useRef<DynamicGroupState | null>(null);
+  const latest = useRef<ChatState | null>(null);
   const working = useRef(false);
-  const sequence = useRef(0);
   const stop = useCallback(() => {
     version.current++;
     const handle = session.current;
@@ -120,9 +212,7 @@ export default function RollingPrivateGroup({
       stop();
     };
   }, [stop, setActive]);
-  const admitted = Boolean(
-    own && snapshot?.members.some((member) => member.identity === own.identity),
-  );
+  const admitted = Boolean(own && snapshot?.names.has(own.identity));
   const expiresAt =
     pending?.expiresAt ?? (admitted ? undefined : offer?.expiresAt);
   useEffect(() => {
@@ -136,15 +226,15 @@ export default function RollingPrivateGroup({
     return () => clearTimeout(timer);
   }, [expiresAt]);
   const append = (sender: string, text: string) => {
-    const row = {
-      id: ++sequence.current,
-      sender,
-      text,
-      name: readableLabel(sender, latest.current?.members ?? []),
-    };
-    setRows((old) => [...old.slice(1 - GROUP_HISTORY_LIMIT), row]);
+    setMessageCount(
+      log.append({
+        sender: readableLabel(sender, latest.current),
+        mine: sender === session.current?.contact.identity,
+        text,
+      }),
+    );
   };
-  const begin = async (allowDirect: boolean) => {
+  const begin = async () => {
     if (working.current || session.current || stopped) return;
     if (!offline && relayOnly() && !allowDirectOnce) {
       setNotice(
@@ -152,7 +242,7 @@ export default function RollingPrivateGroup({
       );
       return;
     }
-    if (offer && Date.now() >= offer.expiresAt) {
+    if (offer && rollingInviteExpired(offer)) {
       setExpired(true);
       return;
     }
@@ -175,13 +265,23 @@ export default function RollingPrivateGroup({
       const group = await createDynamicGroup({
         groupId: offer?.groupId ?? newDynamicGroupId(),
         founder: !offer,
-        allowDirect,
-        useStun: stun,
+        allowDirect: !offer || !inviterOnly,
+        useStun: networkHelp ? "auto" : false,
         ...(displayName ? { name: displayName } : {}),
         onState: (next) => {
           if (version.current !== token) return;
-          latest.current = next;
-          setSnapshot(next);
+          const previous = latest.current;
+          const sameRoster =
+            previous?.epoch === next.epoch &&
+            previous.members.length === next.members.length;
+          const view = {
+            ...next,
+            names: sameRoster ? previous.names : rosterNames(next.members),
+            directIds: new Set(next.connected),
+            relayedIds: new Set(next.relayed),
+          };
+          latest.current = view;
+          setSnapshot(view);
           if (next.phase === "closed") {
             setStopped(true);
             setActive(false);
@@ -190,9 +290,7 @@ export default function RollingPrivateGroup({
           } else if (
             offer &&
             next.phase === "unavailable" &&
-            !next.members.some(
-              (m) => m.identity === session.current?.contact.identity,
-            )
+            !view.names.has(session.current?.contact.identity ?? "")
           ) {
             setActive(false);
             setGuestReply("");
@@ -218,6 +316,8 @@ export default function RollingPrivateGroup({
         const answer = await group.answerInvite(offer, offer.coordinator);
         if (version.current === token)
           setGuestReply(rollingReplyText(answer, offer));
+      } else {
+        await prepareInvite(group, token);
       }
     } catch {
       if (version.current === token) {
@@ -235,11 +335,7 @@ export default function RollingPrivateGroup({
       }
     }
   };
-  const invite = async () => {
-    const group = session.current,
-      token = version.current;
-    if (!group || working.current || !latest.current?.canInvite) return;
-    working.current = true;
+  const prepareInvite = async (group: Session, token: number) => {
     setPending(null);
     setExpired(false);
     setBusy(true);
@@ -261,6 +357,12 @@ export default function RollingPrivateGroup({
         setBusy(false);
       }
     }
+  };
+  const invite = async () => {
+    const group = session.current;
+    if (!group || working.current || !latest.current?.canInvite) return;
+    working.current = true;
+    await prepareInvite(group, version.current);
   };
   const admit = async (input: string) => {
     const group = session.current,
@@ -318,12 +420,6 @@ export default function RollingPrivateGroup({
   );
   const staleInvite = !admitting && (expired || snapshot?.canInvite);
   const needsRelayOverride = prefersRelay && !allowDirectOnce;
-  const connectionLabel = (id: string) => {
-    if (id === own?.identity) return "You";
-    if (snapshot?.connected.includes(id)) return "Direct";
-    if (snapshot?.relayed.includes(id)) return "Via coordinator";
-    return "Waiting for connection";
-  };
   const send = async (text: string) => {
     const group = session.current;
     if (!group || !own || !canSend) throw Error();
@@ -341,16 +437,16 @@ export default function RollingPrivateGroup({
     return (
       <section className='vol-card'>
         <h3>{offer ? "Join a private group" : "Start a private group"}</h3>
-        <p>
-          {offer
-            ? "Your private reply goes back to the coordinator. You and the coordinator can see each other’s network addresses when you join."
-            : "Invite people one at a time. Your browser introduces guests so they can connect directly. It forwards messages when a pair needs that path."}
-        </p>
-        {offer && (
-          <p className='vol-note'>
-            From {label(offer.coordinator)}. Expires at{" "}
-            {clockTime(offer.expiresAt)} on your device. Reading this invitation
-            stays in your browser.
+        {offer ? (
+          <p>
+            <strong>{label(offer.coordinator)}</strong> invited you to chat.
+            Your invitation expires at {clockTime(offer.expiresAt)}. You can
+            read it here before connecting.
+          </p>
+        ) : (
+          <p>
+            Start a private conversation and get a link for the first person you
+            want to invite.
           </p>
         )}
         {namedRoom && (
@@ -361,7 +457,8 @@ export default function RollingPrivateGroup({
         )}
         {offer && expired ? (
           <p role='status'>
-            This invitation has expired. Ask the coordinator for a fresh one.
+            This invitation has expired. Ask the person who invited you for a
+            fresh one.
           </p>
         ) : (
           <>
@@ -376,16 +473,49 @@ export default function RollingPrivateGroup({
                 className='border border-current px-2 py-1 font-normal'
               />
             </label>
-            <p className='vol-note'>
-              {!offer &&
-                "You and each guest you invite can see each other’s network addresses. "}
-              All members can read the group conversation.
+            <p id={choiceId} className='vol-note'>
+              {offer && inviterOnly
+                ? "Only the person who invited you can see your network address within this group."
+                : "The people your browser connects to can see your network address."}{" "}
+              {networkHelp
+                ? "If a local connection needs help, p2party can look up your internet address."
+                : "Your browser will use the addresses it can find on this device."}
             </p>
+            <details className='vol-options'>
+              <summary>Privacy settings</summary>
+              {offer && (
+                <label className='vol-check'>
+                  <input
+                    type='checkbox'
+                    checked={inviterOnly}
+                    onChange={(e) => setInviterOnly(e.target.checked)}
+                  />
+                  Share my network address only with the person who invited me
+                </label>
+              )}
+              {offer && inviterOnly && (
+                <p className='vol-note'>
+                  If you lose that connection, you may need a fresh invitation.
+                </p>
+              )}
+              <label className='vol-check'>
+                <input
+                  type='checkbox'
+                  checked={networkHelp}
+                  onChange={(e) => setNetworkHelp(e.target.checked)}
+                />
+                Allow an internet address lookup if needed
+              </label>
+              <p className='vol-note'>
+                The address service sees your internet address and the time of
+                the request. The lookup carries no invitation or member list.
+              </p>
+            </details>
             {prefersRelay && (
               <>
                 <p className='vol-note'>
-                  Your named-room preference is Relay only. This group needs a
-                  direct coordinator connection.
+                  Your named-room preference is Relay only. This group needs
+                  your browser to share its network address.
                 </p>
                 <label className='vol-check'>
                   <input
@@ -397,75 +527,21 @@ export default function RollingPrivateGroup({
                 </label>
               </>
             )}
-            <NetworkChoice enabled={stun} change={setStun} />
-            {offer ? (
-              <>
-                <div className='grid gap-1'>
-                  <button
-                    className='ex-button'
-                    type='button'
-                    disabled={needsRelayOverride}
-                    aria-describedby={choiceId + "-direct"}
-                    onClick={() => void begin(true)}
-                  >
-                    Join with direct connections
-                  </button>
-                  <p id={choiceId + "-direct"} className='vol-note'>
-                    Members who also choose direct links can see your network
-                    address. The coordinator forwards messages when a direct
-                    path is unavailable. A connected majority can continue if
-                    the coordinator leaves.
-                  </p>
-                </div>
-                <div className='grid gap-1'>
-                  <button
-                    className='vol-secondary'
-                    type='button'
-                    disabled={needsRelayOverride}
-                    aria-describedby={choiceId + "-coordinator"}
-                    onClick={() => void begin(false)}
-                  >
-                    Join through coordinator only
-                  </button>
-                  <p id={choiceId + "-coordinator"} className='vol-note'>
-                    Keep your address private from other guests. If the
-                    coordinator leaves, your connection to the group ends.
-                  </p>
-                </div>
-              </>
-            ) : (
-              <button
-                className='ex-button'
-                type='button'
-                disabled={needsRelayOverride}
-                onClick={() => void begin(true)}
-              >
-                Start group
-              </button>
-            )}
+            <button
+              className='ex-button'
+              type='button'
+              disabled={needsRelayOverride}
+              aria-describedby={choiceId}
+              onClick={() => void begin()}
+            >
+              {offer ? "Join group" : "Start group"}
+            </button>
           </>
         )}
         {notice && (
           <p className='vol-error' role='alert'>
             {notice}
           </p>
-        )}
-        {!offer && openHosted && (
-          <details className='vol-options'>
-            <summary>Verify contacts separately (3 people)</summary>
-            <p>
-              Each person verifies the other two people’s public contacts
-              through a trusted conversation. The host can carry messages
-              between the guests.
-            </p>
-            <button
-              className='vol-secondary'
-              type='button'
-              onClick={openHosted}
-            >
-              Start a three-person group
-            </button>
-          </details>
         )}
         {!offline && (
           <details className='vol-options'>
@@ -491,15 +567,15 @@ export default function RollingPrivateGroup({
         <h3>{expired ? "Invitation expired" : "Admission interrupted"}</h3>
         <p role='status'>
           {expired
-            ? "Ask the coordinator for a fresh invitation and open it to join."
-            : "The connection closed before the group confirmed your membership. Ask the coordinator for a fresh invitation."}
+            ? "Ask the person who invited you for a fresh invitation and open it to join."
+            : "The connection closed before the group confirmed your membership. Ask the person who invited you for a fresh invitation."}
         </p>
       </section>
     );
   if (!own || !joined)
     return (
       <section className='vol-card'>
-        <h3>{guestReply ? "Reply to the coordinator" : "Joining the group"}</h3>
+        <h3>{guestReply ? "Send your reply" : "Joining the group"}</h3>
         {guestReply ? (
           <>
             <p>
@@ -513,7 +589,7 @@ export default function RollingPrivateGroup({
           <p role='status'>
             {starting
               ? "Preparing your group connection…"
-              : "Waiting for certified membership and verified connections…"}
+              : "Waiting for the group to confirm you’ve joined…"}
           </p>
         )}
         {notice && (
@@ -530,51 +606,18 @@ export default function RollingPrivateGroup({
           ? "Your group is ready"
           : members.length + " group members"}
       </h3>
-      <p className='vol-note' role='status' aria-label='Group coordinator'>
-        {coordinator ? (
-          <>
-            Coordinator: <strong>{readableLabel(coordinator, members)}</strong>
-          </>
-        ) : (
-          "Choosing a coordinator…"
-        )}
-      </p>
-      <ul aria-label='Group members' className='flex flex-wrap gap-x-4 gap-y-1'>
-        {members.map((member) => (
-          <li key={member.identity}>
-            {readableLabel(member.identity, members)}
-            {" · " + connectionLabel(member.identity)}
-          </li>
-        ))}
-      </ul>
-      {snapshot!.relayed.length > 0 && (
-        <p className='vol-note' role='status' aria-label='Group connections'>
-          The coordinator forwards messages marked “Via coordinator”. If that is
-          your only path to someone, losing it interrupts delivery.
-        </p>
-      )}
-      <details className='vol-options'>
-        <summary>How membership changes</summary>
-        <p className='vol-note'>
-          A majority of the current members confirms each new member. If someone
-          disconnects, members who saw them leave can confirm their departure
-          and choose a new coordinator when needed. This client supports up to{" "}
-          {ROLLING_MAX_MEMBERS} people.
-        </p>
-      </details>
+      <GroupRoster state={snapshot!} ownId={own.identity} />
       {snapshot!.phase === "electing" && (
         <p role='status'>
-          The remaining members are choosing a new coordinator.
+          The group is choosing who will manage invitations next.
         </p>
       )}
       {snapshot!.phase === "unavailable" && (
         <>
           <p role='status'>
-            {coordinator &&
-            coordinator !== own.identity &&
-            !snapshot!.connected.includes(coordinator)
-              ? "The coordinator is unreachable. The remaining members need a working path between them to choose a replacement. If their only path is gone, start a fresh private group."
-              : "Waiting for a working path to every member. If someone leaves, a connected majority can confirm their departure."}
+            {!snapshot!.reachable.length && !snapshot!.standbyReady
+              ? "You’ve lost your only connection to the group. If no one reconnects, ask another member for a fresh invitation."
+              : "Waiting to reconnect with the group. Your browser will try again automatically."}
           </p>
           <button
             type='button'
@@ -584,18 +627,6 @@ export default function RollingPrivateGroup({
             Retry connections
           </button>
         </>
-      )}
-      {snapshot!.phase === "ready" && members.length > 1 && !canSend && (
-        <p role='status'>
-          Membership is confirmed. Checking the remaining delivery paths…
-        </p>
-      )}
-      {snapshot!.epoch === ROLLING_MAX_EPOCH && (
-        <p role='status'>
-          This group has reached its limit of {ROLLING_MAX_EPOCH} membership
-          changes. Connected members can keep chatting. Start a fresh private
-          group to change membership again.
-        </p>
       )}
       {!pending && busy && <p role='status'>Preparing invitation…</p>}
       {!pending &&
@@ -642,8 +673,7 @@ export default function RollingPrivateGroup({
           )}
           {admitting ? (
             <p role='status'>
-              Authenticating the guest and collecting automatic membership
-              votes…
+              The group is confirming your guest’s membership…
             </p>
           ) : staleInvite && snapshot!.canInvite ? (
             <button
@@ -666,15 +696,33 @@ export default function RollingPrivateGroup({
           )}
         </section>
       )}
-      {members.length > 1 && (
+      {(members.length > 1 || messageCount > 0) && (
         <PrivateGroupMessages
-          messages={rows.map((row) => ({
-            id: row.id,
-            sender: row.name,
-            mine: row.sender === own.identity,
-            text: row.text,
-          }))}
+          messages={visibleMessages}
+          history={
+            messageCount > GROUP_HISTORY_LIMIT
+              ? {
+                  start,
+                  end,
+                  total: messageCount,
+                  earlier:
+                    start > 0
+                      ? () =>
+                          setOlderStart(
+                            Math.max(0, start - GROUP_HISTORY_LIMIT),
+                          )
+                      : undefined,
+                  newer:
+                    start + GROUP_HISTORY_LIMIT < newestStart
+                      ? () => setOlderStart(start + GROUP_HISTORY_LIMIT)
+                      : undefined,
+                  latest:
+                    olderStart !== null ? () => setOlderStart(null) : undefined,
+                }
+              : undefined
+          }
           send={send}
+          maxBytes={ROLLING_TEXT_BYTES}
           canSend={canSend}
         />
       )}

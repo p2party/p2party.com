@@ -1,3 +1,4 @@
+import { GroupLossChecks } from "./dynamicGroupFailure";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 import { roomCryptoEnabled } from "./inviteProblems";
 import { certificatePin, PRIVATE_SESSION_POLICY } from "./volunteerTransport";
@@ -8,7 +9,8 @@ import {
   hex,
   type VolunteerDescription,
 } from "./volunteerChannels";
-import { VOLUNTEER_MAX_TEXT_BYTES } from "./volunteerLimits";
+import { HistorySuffix, historyPage } from "./dynamicGroupHistory";
+import { GROUP_VOTES_PER_PAGE } from "./dynamicGroupWire";
 import {
   checkDirect,
   offerDirect,
@@ -46,9 +48,15 @@ import {
   verifyRollingChain,
   verifyRollingProposal,
   verifyRollingVote,
-  ROLLING_MAX_MEMBERS,
-  ROLLING_MAX_EPOCH,
+  ROLLING_PROBE_GRACE_MS,
+  ROLLING_TEXT_BYTES,
+  ROLLING_VERSION,
+  verifyRollingGenesis,
+  signRollingStandby,
+  verifyRollingStandby,
+  type RollingDelegation,
   type RollingChain,
+  type RollingGenesis,
   type RollingCertificate,
   type RollingGrant,
   type RollingMember,
@@ -59,7 +67,7 @@ import {
 
 export type DynamicGroupContact = RollingMember;
 export type DynamicGroupInvite = {
-  version: 2;
+  version: typeof ROLLING_VERSION;
   groupId: string;
   id: string;
   expiresAt: number;
@@ -69,7 +77,7 @@ export type DynamicGroupInvite = {
   description: VolunteerDescription;
 };
 export type DynamicGroupAnswer = {
-  version: 2;
+  version: typeof ROLLING_VERSION;
   groupId: string;
   id: string;
   member: RollingMember;
@@ -80,6 +88,8 @@ export type DynamicGroupState = {
     "waiting" | "joining" | "ready" | "electing" | "unavailable" | "closed";
   members: RollingMember[];
   coordinator: string | null;
+  standby: string | null;
+  standbyReady: boolean;
   epoch: number;
   connected: string[];
   reachable: string[];
@@ -90,9 +100,9 @@ export type DynamicGroupState = {
 export type DynamicGroupOptions = {
   groupId: string;
   founder?: boolean;
-  allowDirect: boolean;
+  allowDirect?: boolean;
   name?: string;
-  useStun?: boolean;
+  useStun?: boolean | "auto";
   onState?: (state: DynamicGroupState) => void;
   onMessage?: (m: { from: string; text: string }) => void;
   onError?: (text: string) => void;
@@ -148,7 +158,8 @@ export async function createDynamicGroup(
   options: DynamicGroupOptions,
 ): Promise<DynamicGroup> {
   const { groupId } = options;
-  if (!validRollingRoomId(groupId) || typeof options.allowDirect !== "boolean")
+  const allowDirect = options.allowDirect ?? true;
+  if (!validRollingRoomId(groupId) || typeof allowDirect !== "boolean")
     throw new Error(
       "Choose whether to allow extra connections to admitted members.",
     );
@@ -186,14 +197,12 @@ export async function createDynamicGroup(
     electionTimer: ReturnType<typeof setTimeout> | undefined;
   const verifiedLinks = new WeakSet<DynamicGroupLink>(),
     lost = new Map<string, number>();
-  const removalGrace = 2500;
+  const removalGrace = ROLLING_PROBE_GRACE_MS;
   let removalTimer: ReturnType<typeof setTimeout> | undefined,
     removalTries = 0;
   const signedLeaves = new Map<string, RollingLeave>();
-  const withdrawn = new WeakSet<DynamicGroupLink>(),
-    historySent = new Map<string, string>(),
-    historyAsked = new Map<string, string>();
-  const leaveWaiters = new Map<string, ReturnType<typeof deferred<void>>>();
+  const redundant = new WeakSet<DynamicGroupLink>();
+  let trimTimer: ReturnType<typeof setTimeout> | undefined;
   let leaving: Promise<void> | undefined,
     leaveToken = "";
   let closed = false,
@@ -221,14 +230,67 @@ export async function createDynamicGroup(
   function live() {
     if (closed) throw new Error("The group is closed.");
   }
+  let indexView: RollingView | undefined;
+  let memberIndex = new Map<string, RollingMember>();
   function member(id: string) {
-    return view?.members.find((m) => m.identity === id);
+    if (indexView !== view) {
+      memberIndex = new Map(view?.members.map((m) => [m.identity, m]));
+      indexView = view;
+    }
+    return memberIndex.get(id);
   }
   function localMember() {
     return !!member(self);
   }
   function online(id: string) {
     return id === self || edges.get(id)?.ready === true;
+  }
+  let backups: string[] = [];
+  const protectedBackups = new Set<string>();
+  let lastBackupReport = "";
+  const roomQuorumReady = () =>
+    !!view &&
+    view.members.filter((m) => m.identity !== view!.host && online(m.identity))
+      .length >= rollingMajority(view.members.length);
+  let delegation: RollingDelegation | undefined,
+    standbyAcknowledged = false,
+    issuingDelegation = "";
+  const outgoingRetirement = new Set<string>();
+  const leaveConfirmed = deferred<void>();
+  function backupOrder() {
+    return (
+      view?.members
+        .filter((m) => m.identity !== view!.host && consents.has(m.identity))
+        .map((m) => m.identity)
+        .slice(0, 2) ?? []
+    );
+  }
+  function preparedBackup() {
+    return backups.find(
+      (id) =>
+        online(id) &&
+        (id === self ? roomQuorumReady() : protectedBackups.has(id)),
+    );
+  }
+  const lossChecks = new GroupLossChecks({
+    signer,
+    current: () => view,
+    online,
+    observedLoss,
+    lossTime: (id) => lost.get(id),
+    witnesses: () => [...(view ? [view.host] : []), ...backups],
+    send: route,
+  });
+  const checkingVotes = new Set<string>(),
+    checkedVotes = new Map<string, RollingVote>();
+  function availableSuccessor() {
+    return [
+      ...new Set([
+        ...(preparedBackup() ? [preparedBackup()!] : []),
+        ...backups,
+        ...(view?.members.map((m) => m.identity) ?? []),
+      ]),
+    ].find((id) => id !== view?.host && online(id));
   }
   function snapshot(): DynamicGroupState {
     const members = [...(view?.members ?? [])],
@@ -263,15 +325,25 @@ export async function createDynamicGroup(
       relayed,
       canSend: !leaveToken && phase === "ready" && reachable.length > 0,
       coordinator: view?.host ?? null,
+      standby:
+        members.length === 2
+          ? (members.find((m) => m.identity !== view?.host)?.identity ?? null)
+          : (preparedBackup() ?? backups[0] ?? null),
+      standbyReady:
+        !!view &&
+        !closed &&
+        (members.length === 2
+          ? self === view.host
+            ? standbyAcknowledged && connected.length === 1
+            : !!delegation
+          : !!preparedBackup()),
       epoch: view?.epoch ?? 0,
       canInvite:
         !leaveToken &&
         phase === "ready" &&
         view?.host === self &&
         !sponsor &&
-        !poll &&
-        members.length < ROLLING_MAX_MEMBERS &&
-        view.epoch < ROLLING_MAX_EPOCH,
+        !poll,
     };
   }
   function changed() {
@@ -301,16 +373,15 @@ export async function createDynamicGroup(
     if (id && edges.get(id) === edge) {
       if (
         verifiedLinks.has(edge) &&
+        !redundant.has(edge) &&
         member(id) &&
         id !== view?.host &&
         !lost.has(id)
       )
-        lost.set(id, Date.now() - (withdrawn.has(edge) ? removalGrace : 0));
+        lost.set(id, Date.now());
       edges.delete(id);
       clearAttempt(id);
-      historySent.delete(id);
-      historyAsked.delete(id);
-      leaveWaiters.get(id)?.resolve();
+      clearSync(edge);
       if (!view || view.host === self || id === view.host || !online(view.host))
         pending.get(id)?.done.resolve(false);
     }
@@ -326,6 +397,7 @@ export async function createDynamicGroup(
       error(why);
     }
     changed();
+    void announceOptions();
     scheduleDirectory();
     scheduleElection();
     scheduleRemoval();
@@ -335,11 +407,15 @@ export async function createDynamicGroup(
       member(id) &&
       id !== view.host &&
       localMember() &&
-      !withdrawn.has(edge)
+      !redundant.has(edge)
     )
       scheduleRepair(id);
   }
-  function make(offerer: boolean, anchor: string) {
+  function make(
+    offerer: boolean,
+    anchor: string,
+    ice: boolean | "auto" = options.useStun ?? false,
+  ) {
     return new DynamicGroupLink(
       {
         sdk,
@@ -349,19 +425,29 @@ export async function createDynamicGroup(
         certificate,
         groupId,
         anchor,
-        useStun: options.useStun === true,
+        useStun: ice,
       },
       offerer,
       {
+        rosterSize: () => view?.members.length ?? 1,
         ready: async (edge) => {
           const remote = edge.peer!;
           verifiedLinks.add(edge);
+          electionTries = 0;
+          removalTries = 0;
+          unavailableElection = false;
           lost.delete(remote.identity);
           clearAttempt(remote.identity);
           retryCounts.delete(remote.identity);
           if (sponsor?.edge === edge && view && chain) {
             const grant = await authorizeRollingJoin(view, remote, signer);
-            await edge.send({ kind: "welcome", chain, grant });
+            await edge.send({
+              kind: "welcome",
+              genesis: chain.genesis,
+              epoch: view.epoch,
+              head: view.head,
+              grant,
+            });
           } else if (view && localMember() && member(remote.identity)) {
             await edge.send({
               kind: "tip",
@@ -369,8 +455,8 @@ export async function createDynamicGroup(
               head: view.head,
             });
           }
-          if (view && remote.identity === view.host && localMember())
-            void announceOptions();
+          if (view && localMember()) void announceOptions();
+          void prepareStandby();
           changed();
           scheduleDirectory();
           scheduleElection();
@@ -383,6 +469,18 @@ export async function createDynamicGroup(
             void receive(edge, data).catch(() =>
               edge.close("Invalid certified introduction."),
             );
+            return Promise.resolve();
+          }
+          if (data.kind.startsWith("probe-")) {
+            if (
+              edge.peer &&
+              member(edge.peer.identity) &&
+              localMember() &&
+              !closed
+            )
+              return lossChecks
+                .receive(edge.peer.identity, data)
+                .catch(() => {});
             return Promise.resolve();
           }
           if (data.kind === "group-text" || data.kind === "group-receipt")
@@ -401,7 +499,14 @@ export async function createDynamicGroup(
     return edge.send(frame);
   }
   function permitted(a: string, b: string) {
-    return consents.has(a) && consents.has(b);
+    return (
+      consents.has(a) &&
+      consents.has(b) &&
+      (a === view?.host ||
+        b === view?.host ||
+        backups.includes(a) ||
+        backups.includes(b))
+    );
   }
   function scheduleDirectory() {
     if (closed || !view || view.host !== self || directoryTimer !== undefined)
@@ -409,6 +514,8 @@ export async function createDynamicGroup(
     directoryTimer = setTimeout(() => {
       directoryTimer = undefined;
       if (closed || !view || view.host !== self) return;
+      backups = backupOrder();
+      changed();
       const directory = {
         kind: "paths",
         head: view.head,
@@ -416,6 +523,7 @@ export async function createDynamicGroup(
           .filter((m) => online(m.identity))
           .map((m) => m.identity),
         consents: [...consents.values()],
+        protected: [...protectedBackups],
       };
       void Promise.allSettled(
         [...edges]
@@ -429,19 +537,26 @@ export async function createDynamicGroup(
     if (closed || !view || !localMember()) return;
     const v = view;
     try {
-      const grant = options.allowDirect
+      const grant = allowDirect
         ? (consents.get(self) ?? (await offerDirect(v, signer)))
         : undefined;
       if (closed || view !== v) return;
       if (grant) consents.set(self, grant);
       if (v.host === self) scheduleDirectory();
-      else if (online(v.host))
+      else if (online(v.host)) {
+        const prepared = roomQuorumReady(),
+          report = v.head + ":" + prepared + ":" + !!grant;
+        if (lastBackupReport === report) return;
+        lastBackupReport = report;
         await route(v.host, {
           kind: "path-request",
           head: v.head,
+          prepared,
           ...(grant ? { grant } : {}),
         });
+      }
     } catch {
+      lastBackupReport = "";
       if (!closed) changed();
     }
   }
@@ -449,6 +564,12 @@ export async function createDynamicGroup(
     const v = view;
     if (!v || !localMember() || f.head !== v.head) return;
     if (f.kind === "path-request" && v.host === self) {
+      if (f.prepared === true) protectedBackups.add(from);
+      else protectedBackups.delete(from);
+      if (v.members.length === 2 && !standbyAcknowledged) {
+        issuingDelegation = "";
+        void prepareStandby();
+      }
       if (f.grant) {
         const grant = await checkDirect(v, f.grant);
         if (grant.from !== from || v !== view) return;
@@ -461,33 +582,43 @@ export async function createDynamicGroup(
       f.kind !== "paths" ||
       from !== v.host ||
       !Array.isArray(f.online) ||
-      f.online.length > ROLLING_MAX_MEMBERS ||
+      f.online.length > v.members.length ||
       !Array.isArray(f.consents) ||
-      f.consents.length > ROLLING_MAX_MEMBERS
+      f.consents.length > v.members.length
     )
       return;
     const ready = f.online.filter(
       (id: unknown) => typeof id === "string" && !!member(id),
     );
-    const checked = await Promise.all(
-      f.consents.map((c) => {
-        const existing = consents.get(c?.from);
-        return existing && existing.signature === c?.signature
-          ? existing
-          : checkDirect(v, c);
-      }),
-    );
+    const checked: DirectConsent[] = [];
+    for (let i = 0; i < f.consents.length; i += 16) {
+      if (closed || view !== v) return;
+      const verified = await Promise.all(
+        f.consents.slice(i, i + 16).map((c) => {
+          const existing = consents.get(c?.from);
+          return existing && existing.signature === c?.signature
+            ? existing
+            : checkDirect(v, c);
+        }),
+      );
+      checked.push(...verified);
+    }
     if (closed || v !== view) return;
     viaCoordinator.clear();
     for (const id of ready) viaCoordinator.add(id);
     for (const grant of checked) consents.set(grant.from, grant);
+    protectedBackups.clear();
+    if (Array.isArray(f.protected) && f.protected.length <= v.members.length)
+      for (const id of f.protected)
+        if (typeof id === "string" && member(id)) protectedBackups.add(id);
+    backups = backupOrder();
     changed();
     reconcile();
   }
   function scheduleRepair(id: string) {
     if (
       closed ||
-      !options.allowDirect ||
+      !allowDirect ||
       !permitted(self, id) ||
       edges.has(id) ||
       retryTimers.has(id) ||
@@ -527,23 +658,27 @@ export async function createDynamicGroup(
     via: string,
     token: string,
     edge: DynamicGroupLink,
+    fast = false,
   ) {
     edges.set(id, edge);
     attempts.set(id, {
       id: token,
       via,
       head: view!.head,
-      timer: setTimeout(() => {
-        if (edges.get(id) === edge)
-          edge.close("Direct member connection timed out.");
-      }, 26_000),
+      timer: setTimeout(
+        () => {
+          if (edges.get(id) === edge)
+            edge.close("Direct member connection timed out.");
+        },
+        fast ? 3500 : 26_000,
+      ),
     });
   }
   async function repair(id: string) {
     if (
       closed ||
       !view ||
-      !options.allowDirect ||
+      !allowDirect ||
       !permitted(self, id) ||
       !localMember() ||
       !member(id) ||
@@ -554,16 +689,20 @@ export async function createDynamicGroup(
     const via = bridge(id);
     if (!via) return;
     retryCounts.set(id, (retryCounts.get(id) ?? 0) + 1);
-    const edge = make(true, view.anchor),
+    const attempt = retryCounts.get(id)!;
+    const help =
+      options.useStun === true || (options.useStun === "auto" && attempt > 1);
+    const edge = make(true, view.anchor, help),
       token = newDynamicGroupId(),
       head = view.head;
-    bindAttempt(id, via, token, edge);
+    bindAttempt(id, via, token, edge, attempt === 1);
     try {
       const description = await edge.description("offer");
       live();
       if (view.head !== head || !member(id)) throw new Error("Changed roster");
       await route(via, {
         kind: "signal",
+        retry: attempt > 1,
         from: self,
         to: id,
         via,
@@ -580,6 +719,26 @@ export async function createDynamicGroup(
     for (const m of view.members)
       if (m.identity !== self && !edges.has(m.identity))
         scheduleRepair(m.identity);
+    // Initial consent announcements can arrive in a different order. Close
+    // obsolete extra links once the newly ranked backups had time to prepare.
+    clearTimeout(trimTimer);
+    const v = view;
+    trimTimer = setTimeout(() => {
+      if (closed || view !== v || !backups.length || !online(v.host)) return;
+      for (const [id, e] of edges)
+        if (
+          e.ready &&
+          member(id) &&
+          id !== v.host &&
+          self !== v.host &&
+          consents.has(self) &&
+          consents.has(id) &&
+          !permitted(self, id)
+        ) {
+          redundant.add(e);
+          e.close("A prepared room path replaced this connection.");
+        }
+    }, 2500);
   }
   async function signal(source: string, f: DynamicFrame) {
     if (
@@ -609,13 +768,18 @@ export async function createDynamicGroup(
       await route(f.to, f).catch(() => {});
       return;
     }
-    if (!options.allowDirect || f.to !== self || source !== f.via) return;
+    if (!allowDirect || f.to !== self || source !== f.via) return;
     const id = f.from,
       contactPin = member(id)!;
     if (description.type === "offer") {
       if (id >= self || edges.has(id)) return;
-      const edge = make(false, view.anchor);
-      bindAttempt(id, source, f.token, edge);
+      const edge = make(
+        false,
+        view.anchor,
+        options.useStun === true ||
+          (options.useStun === "auto" && f.retry === true),
+      );
+      bindAttempt(id, source, f.token, edge, f.retry !== true);
       try {
         await edge.accept(contactPin, description, "offer");
         const answer = await edge.description("answer");
@@ -648,16 +812,26 @@ export async function createDynamicGroup(
   }
   function install(
     verified: RollingView,
-    history: RollingChain,
+    appended: readonly RollingCertificate[],
     admission?: string,
   ) {
     const previous = view!;
     observeRollingView(signer, verified);
-    chain = history;
+    // The verified predecessor is still current. Extend its private journal
+    // once instead of copying every old certificate on each new admission.
+    for (const certificate of appended) chain!.certificates.push(certificate);
     view = verified;
     consents.clear();
     viaCoordinator.clear();
     signedLeaves.clear();
+    lossChecks.reset();
+    checkingVotes.clear();
+    checkedVotes.clear();
+    protectedBackups.clear();
+    lastBackupReport = "";
+    delegation = undefined;
+    standbyAcknowledged = false;
+    issuingDelegation = "";
     for (const waiting of pending.values()) waiting.done.resolve(false);
     poll = undefined;
     removalTries = 0;
@@ -683,9 +857,10 @@ export async function createDynamicGroup(
     for (const before of previous.members)
       if (!member(before.identity)) {
         lost.delete(before.identity);
-        edges
-          .get(before.identity)
-          ?.close("The roster retired this membership.");
+        if (!outgoingRetirement.has(before.identity))
+          edges
+            .get(before.identity)
+            ?.close("The roster retired this membership.");
       }
     if (localMember() && guestInvite) {
       guestInvite = undefined;
@@ -693,12 +868,14 @@ export async function createDynamicGroup(
     }
     if (previous.members.some((m) => m.identity === self) && !localMember()) {
       joinFailed = true;
-      error("This tab's membership was retired.");
+      if (leaveToken) leaveConfirmed.resolve();
+      else error("This tab's membership was retired.");
       for (const e of edges.values()) e.close();
     }
     retryCounts.clear();
     changed();
     void announceOptions();
+    void prepareStandby();
     reconcile();
     scheduleRemoval();
     // Every member advertises a newly installed certificate. A recipient that
@@ -721,44 +898,169 @@ export async function createDynamicGroup(
     if (closed || view !== previous) return false;
     install(
       verified,
-      { genesis: chain.genesis, certificates: [...chain.certificates, cert] },
+      [cert],
       cert.proposal.type === "add"
         ? cert.proposal.grant.member.identity
         : undefined,
     );
     return true;
   }
-  async function requestHistory(edge: DynamicGroupLink) {
-    const id = edge.peer!.identity;
-    if (!view || historyAsked.get(id) === view.head) return;
-    const head = view.head;
-    historyAsked.set(id, head);
-    await edge.send({ kind: "history-request", head }).catch(() => {
-      if (historyAsked.get(id) === head) historyAsked.delete(id);
-    });
+  type Sync = {
+    suffix: HistorySuffix;
+    base?: RollingView;
+    genesis: RollingGenesis;
+    grant?: RollingGrant;
+    timeout?: ReturnType<typeof setTimeout>;
+  };
+  const syncing = new Map<DynamicGroupLink, Sync>();
+  function clearSync(edge: DynamicGroupLink) {
+    const s = syncing.get(edge);
+    if (s) clearTimeout(s.timeout);
+    syncing.delete(edge);
+  }
+  async function endPage(edge: DynamicGroupLink, s: Sync) {
+    if (closed || syncing.get(edge) !== s) return;
+    const suffix = s.suffix;
+    if (!suffix.complete) {
+      clearTimeout(s.timeout);
+      s.timeout = setTimeout(() => {
+        if (syncing.get(edge) !== s) return;
+        clearSync(edge);
+        if (s.grant) {
+          edge.close(
+            "The coordinator stopped supplying the pinned room history.",
+          );
+          return;
+        }
+        for (const [id, e] of edges)
+          if (e !== edge && e.ready && member(id))
+            void e.send({ kind: "tip-request" }).catch(() => {});
+      }, 15_000);
+      await edge.send(suffix.request());
+      return;
+    }
+    clearSync(edge);
+    if (s.grant) {
+      const invite = guestInvite,
+        verified = suffix.view;
+      if (
+        view ||
+        !invite ||
+        invite.head !== verified.head ||
+        verified.host !== edge.peer?.identity ||
+        verified.roomId !== groupId ||
+        !same(
+          verified.members.find((m) => m.identity === verified.host)!,
+          edge.peer,
+        )
+      )
+        throw Error("Wrong coordinator for the private invitation.");
+      observeRollingView(signer, verified);
+      const proof = await proveRollingJoin(verified, s.grant, signer);
+      if (proof.type !== "add" || !same(proof.grant.member, contact))
+        throw Error("The admission grant is for another contact.");
+      view = verified;
+      chain = { genesis: s.genesis, certificates: suffix.certificates };
+      await edge.send({ kind: "proof", proposal: proof });
+      changed();
+    } else if (view === s.base && chain) {
+      install(suffix.view, suffix.certificates);
+    }
+  }
+  async function requestHistory(
+    edge: DynamicGroupLink,
+    head: string,
+    epoch: number,
+  ) {
+    if (
+      !view ||
+      !chain ||
+      syncing.has(edge) ||
+      syncing.size >= 2 ||
+      epoch <= view.epoch
+    )
+      return;
+    const s: Sync = {
+      base: view,
+      genesis: chain.genesis,
+      suffix: new HistorySuffix(view, head, epoch),
+    };
+    syncing.set(edge, s);
+    await endPage(edge, s).catch(() => clearSync(edge));
+  }
+  async function prepareStandby() {
+    const v = view;
+    if (
+      closed ||
+      !v ||
+      v.host !== self ||
+      v.members.length !== 2 ||
+      issuingDelegation === v.head
+    )
+      return;
+    const backup = v.members.find((m) => m.identity !== self)!;
+    if (!online(backup.identity)) return;
+    issuingDelegation = v.head;
+    try {
+      const grant = await signRollingStandby(v, signer);
+      if (view !== v || closed) return;
+      await route(backup.identity, { kind: "standby", head: v.head, grant });
+    } catch {
+      if (view === v) issuingDelegation = "";
+    }
   }
   async function finishPoll() {
     const p = poll,
       old = view;
-    if (!p || !old || p.votes.size < rollingMajority(old.members.length))
-      return;
+    if (!p || !old) return;
+    const reserve =
+      p.proposal.type === "handoff" &&
+      old.members.length === 2 &&
+      p.votes.size === 1
+        ? delegation
+        : undefined;
+    if (!reserve && p.votes.size < rollingMajority(old.members.length)) return;
     let cert: RollingCertificate;
     try {
-      cert = await certifyRollingChange(old, p.proposal, [...p.votes.values()]);
+      cert = await certifyRollingChange(
+        old,
+        p.proposal,
+        [...p.votes.values()],
+        reserve,
+      );
     } catch {
       return;
     }
     if (p !== poll || closed) return;
     const candidate =
       p.proposal.type === "add" ? p.proposal.grant.member.identity : undefined;
+    const retiring =
+      p.proposal.type === "handoff"
+        ? old.host
+        : p.proposal.type === "remove"
+          ? p.proposal.departed
+          : undefined;
+    const retireEdge = retiring ? edges.get(retiring) : undefined;
+    if (retiring && retireEdge?.ready) outgoingRetirement.add(retiring);
     if (!(await apply(cert))) return;
+    const commit: DynamicFrame =
+      cert.votes.length <= GROUP_VOTES_PER_PAGE
+        ? { kind: "commit", cert }
+        : { kind: "tip", epoch: view!.epoch, head: view!.head };
+    if (retiring && retireEdge?.ready) {
+      void retireEdge.send(commit).catch(() => {});
+      setTimeout(() => {
+        outgoingRetirement.delete(retiring);
+        retireEdge.close();
+      }, 15_000);
+    }
     // Send to the candidate before existing peers may introduce their links.
     if (candidate && edges.get(candidate)?.ready)
-      await route(candidate, { kind: "commit", cert }).catch(() => {});
+      await route(candidate, commit).catch(() => {});
     await Promise.allSettled(
       [...edges]
         .filter(([id, e]) => e.ready && id !== candidate && !!member(id))
-        .map(([, e]) => e.send({ kind: "commit", cert })),
+        .map(([, e]) => e.send(commit)),
     );
     if (candidate && candidate === sponsor?.edge.peer?.identity)
       finishInvite(true);
@@ -772,13 +1074,28 @@ export async function createDynamicGroup(
     poll ??= { id, proposal: p, votes: new Map() };
     const proof = localLoss(p);
     if (!proof) return;
+    const retiring =
+      p.type === "handoff"
+        ? view.host
+        : p.type === "remove"
+          ? p.departed
+          : undefined;
+    const notice = retiring ? signedLeaves.get(retiring) : undefined;
+    if (notice && (await rollingProposalId(notice.proposal)) === id)
+      poll.votes.set(notice.from, notice.vote);
     const own = await voter.vote(view, p, proof);
     poll.votes.set(self, own);
     if (p.type === "add" && sponsor) sponsor.voted = true;
     await Promise.allSettled(
       [...edges]
         .filter(([id, e]) => e.ready && !!member(id) && !poll?.votes.has(id))
-        .map(([, e]) => e.send({ kind: "propose", proposal: p })),
+        .map(([, e]) =>
+          e.send({
+            kind: "propose",
+            proposal: p,
+            ...(notice ? { notice } : {}),
+          }),
+        ),
     );
     await finishPoll();
     changed();
@@ -811,8 +1128,7 @@ export async function createDynamicGroup(
       !view ||
       view.host !== self ||
       removalTimer !== undefined ||
-      removalTries >= 8 ||
-      view.epoch >= ROLLING_MAX_EPOCH
+      removalTries >= 8
     )
       return;
     const candidates = [...lost.keys()]
@@ -861,13 +1177,16 @@ export async function createDynamicGroup(
       return;
     if (
       view.members.length < 2 ||
-      view.members.filter((m) => online(m.identity)).length <
-        rollingMajority(view.members.length)
+      (!delegation &&
+        view.members.filter((m) => online(m.identity)).length <
+          rollingMajority(view.members.length))
     ) {
       changed();
       return;
     }
-    const proposal = rollingHandoff(view);
+    const nominee = availableSuccessor();
+    if (!nominee) return;
+    const proposal = rollingHandoff(view, nominee);
     if (proposal.type !== "handoff" || proposal.successor !== self) {
       changed();
       return;
@@ -909,38 +1228,42 @@ export async function createDynamicGroup(
     if (closed || !edge.peer || edges.get(edge.peer.identity) !== edge) return;
     const from = edge.peer.identity;
     if (
+      f.kind === "history-request" &&
+      chain &&
+      (member(from) || sponsor?.edge === edge || outgoingRetirement.has(from))
+    ) {
+      const page = historyPage(chain, f);
+      if (page) await edge.send(page);
+      return;
+    }
+    if (f.kind === "history-page") {
+      const s = syncing.get(edge);
+      if (!s || s.suffix.target !== f.goal) return;
+      if (s.base && s.base !== view) {
+        clearSync(edge);
+        return;
+      }
+      await s.suffix.accept(f);
+      await endPage(edge, s);
+      return;
+    }
+    if (
       f.kind === "welcome" &&
       guestInvite &&
-      !localMember() &&
-      from === guestInvite.coordinator.identity &&
-      !view
+      !view &&
+      !syncing.has(edge) &&
+      from === guestInvite.coordinator.identity
     ) {
-      const verified = await verifyRollingChain(
-        f.chain,
-        guestInvite.anchor,
-        guestInvite.head,
-      );
-      if (
-        verified.roomId !== groupId ||
-        verified.host !== from ||
-        !same(
-          verified.members.find((m) => m.identity === from)!,
-          edge.peer,
-        )
-      )
-        throw new Error("Wrong coordinator for invitation.");
-      observeRollingView(signer, verified);
-      const proof = await proveRollingJoin(
-        verified,
-        f.grant as RollingGrant,
-        signer,
-      );
-      if (proof.type !== "add" || !same(proof.grant.member, contact))
-        throw new Error("The grant is for another contact.");
-      view = verified;
-      chain = f.chain as RollingChain;
-      await edge.send({ kind: "proof", proposal: proof });
-      changed();
+      if (f.head !== guestInvite.head || typeof f.epoch !== "number")
+        throw Error("The private invitation head changed.");
+      const base = await verifyRollingGenesis(f.genesis, guestInvite.anchor);
+      const s: Sync = {
+        genesis: f.genesis as RollingGenesis,
+        grant: f.grant as RollingGrant,
+        suffix: new HistorySuffix(base, guestInvite.head, f.epoch),
+      };
+      syncing.set(edge, s);
+      await endPage(edge, s);
       return;
     }
     if (
@@ -956,11 +1279,7 @@ export async function createDynamicGroup(
       return;
     }
     if (!view || !member(from)) return;
-    if (f.kind === "leave-seen") {
-      if (leaveToken && f.token === leaveToken)
-        leaveWaiters.get(from)?.resolve();
-      return;
-    }
+
     if (
       f.kind === "leave" &&
       validRollingRoomId(f.token) &&
@@ -983,62 +1302,58 @@ export async function createDynamicGroup(
             .map(([, e]) => e.send(f)),
         );
       }
-      if (from === notice.from)
-        await edge.send({ kind: "leave-seen", token: f.token });
-      const departing = edges.get(notice.from);
-      if (departing) {
-        withdrawn.add(departing);
-        setTimeout(() => departing.close("This member left the room."), 60);
-      } else {
-        viaCoordinator.delete(notice.from);
-        lost.set(notice.from, Date.now() - removalGrace);
-        changed();
-        scheduleElection();
-        scheduleRemoval();
-      }
+
+      const p = notice.proposal;
+      if (
+        (p.type === "handoff" && p.successor === self) ||
+        (p.type === "remove" && v.host === self)
+      )
+        await begin(p);
       return;
     }
-    if (leaveToken) return;
+    if (leaveToken && !["commit", "tip", "tip-request"].includes(f.kind))
+      return;
+    if (f.kind === "tip-request") {
+      await edge.send({ kind: "tip", epoch: view.epoch, head: view.head });
+      return;
+    }
     if (f.kind === "tip") {
       if (
+        typeof f.epoch === "number" &&
         Number.isSafeInteger(f.epoch) &&
-        (f.epoch as number) > view.epoch &&
+        f.epoch > view.epoch &&
         key(f.head)
       )
-        await requestHistory(edge);
+        await requestHistory(edge, f.head, f.epoch);
       return;
     }
-    if (f.kind === "history-request") {
-      if (
-        chain &&
-        key(f.head) &&
-        f.head !== view.head &&
-        historySent.get(from) !== view.head
-      ) {
-        const head = view.head;
-        historySent.set(from, head);
-        await edge.send({ kind: "history", chain }).catch(() => {
-          if (historySent.get(from) === head) historySent.delete(from);
-        });
-      }
+    if (
+      f.kind === "standby" &&
+      f.head === view.head &&
+      from === view.host &&
+      localMember() &&
+      view.members.length === 2
+    ) {
+      delegation = await verifyRollingStandby(view, f.grant);
+      await edge.send({ kind: "standby-ready", head: view.head });
+      changed();
       return;
     }
-    if (f.kind === "history") {
-      const previous = view,
-        latest = await verifyRollingChain(f.chain, view.anchor);
-      if (closed || view !== previous || latest.epoch <= view.epoch) return;
-      const history = f.chain as RollingChain;
-      if (history.certificates[view.epoch]?.proposal.parent !== view.head)
-        throw new Error("Conflicting certified history.");
-      // Install all missed changes together so a transient historical roster
-      // cannot trigger ICE toward a member already retired in the latest view.
-      install(latest, history);
+    if (
+      f.kind === "standby-ready" &&
+      view.host === self &&
+      view.members.length === 2 &&
+      f.head === view.head
+    ) {
+      standbyAcknowledged = true;
+      changed();
       return;
     }
     if (f.kind === "commit") {
       const c = f.cert as RollingCertificate;
       if (c.proposal.parent === view.head) await apply(c);
-      else if (c.proposal.epoch > view.epoch) await requestHistory(edge);
+      else if (c.proposal.epoch > view.epoch)
+        await edge.send({ kind: "tip-request" });
       return;
     }
     if (!localMember()) return;
@@ -1047,8 +1362,52 @@ export async function createDynamicGroup(
       const p = await verifyRollingProposal(view, f.proposal);
       if (p.type === "handoff" ? from !== p.successor : from !== view.host)
         return;
+      if (f.notice) {
+        const notice = await verifyRollingLeave(view, f.notice);
+        if (
+          (await rollingProposalId(notice.proposal)) !==
+          (await rollingProposalId(p))
+        )
+          return;
+        signedLeaves.set(notice.from, notice);
+      } else if (p.type === "handoff" && p.successor !== availableSuccessor())
+        return;
       const evidence = localLoss(p);
-      if (!evidence) return;
+      if (!evidence) {
+        if (p.type === "remove" && view.members.length >= 4) {
+          const current = view,
+            cacheKey = p.parent + p.departed,
+            cached = checkedVotes.get(cacheKey);
+          if (cached) {
+            await edge.send({ kind: "vote", vote: cached }).catch(() => {});
+            return;
+          }
+          if (checkingVotes.has(cacheKey)) return;
+          checkingVotes.add(cacheKey);
+          // Keep the signaling reader available for the voter's own positive
+          // reply and independent witness observations while the probe runs.
+          void lossChecks
+            .evidence(current, p.departed)
+            .then(async (checked) => {
+              if (
+                !checked ||
+                closed ||
+                view !== current ||
+                online(p.departed) ||
+                !edge.ready
+              )
+                return;
+              const vote = await voter.vote(current, p, checked);
+              if (view === current) {
+                checkedVotes.set(cacheKey, vote);
+                await edge.send({ kind: "vote", vote });
+              }
+            })
+            .catch(() => {})
+            .finally(() => checkingVotes.delete(cacheKey));
+        }
+        return;
+      }
       let vote: RollingVote;
       try {
         vote = await voter.vote(view, p, evidence);
@@ -1105,7 +1464,7 @@ export async function createDynamicGroup(
       self === v.host &&
       source === signed.from &&
       Array.isArray(f.targets) &&
-      f.targets.length <= ROLLING_MAX_MEMBERS
+      f.targets.length <= v.members.length
     ) {
       const targets = [...new Set(f.targets)].filter(
         (id) =>
@@ -1115,7 +1474,9 @@ export async function createDynamicGroup(
           !!member(id) &&
           online(id),
       );
-      await Promise.allSettled(
+      // The per-edge writer bounds its own queue. Keep reading incoming
+      // traffic, including acknowledgments for simultaneously crossed sends.
+      void Promise.allSettled(
         targets.map((to) =>
           route(to, { kind: "group-text", head: v.head, payload: signed }),
         ),
@@ -1131,7 +1492,7 @@ export async function createDynamicGroup(
     }
     const to = pathTo(signed.from);
     if (!closed && view === v && to)
-      await route(to, {
+      void route(to, {
         kind: "group-receipt",
         head: v.head,
         payload: receipt,
@@ -1160,7 +1521,7 @@ export async function createDynamicGroup(
     if (v.host !== self || source !== raw.from || !online(raw.to)) return;
     const receipt = await inspectRollingReceipt(v, raw);
     if (view === v)
-      await route(receipt.to, {
+      void route(receipt.to, {
         kind: "group-receipt",
         head: v.head,
         payload: receipt,
@@ -1191,6 +1552,7 @@ export async function createDynamicGroup(
   function close() {
     if (closed) return;
     closed = true;
+    lossChecks.reset();
     clearTimeout(admissionTimer);
     clearTimeout(electionTimer);
     clearTimeout(removalTimer);
@@ -1198,8 +1560,8 @@ export async function createDynamicGroup(
     clearTimeout(tipTimer);
     for (const a of attempts.values()) clearTimeout(a.timer);
     for (const t of retryTimers.values()) clearTimeout(t);
-    for (const waiter of leaveWaiters.values()) waiter.resolve();
-    leaveWaiters.clear();
+    clearTimeout(trimTimer);
+    for (const edge of syncing.keys()) clearSync(edge);
     for (const wait of pending.values()) wait.done.resolve(false);
     sponsor?.done.resolve(false);
     sponsor?.edge.close();
@@ -1245,7 +1607,7 @@ export async function createDynamicGroup(
         if (sponsor !== active || view.head !== head)
           throw new Error("The invitation changed.");
         return {
-          version: 2,
+          version: ROLLING_VERSION,
           groupId,
           id,
           expiresAt,
@@ -1266,7 +1628,7 @@ export async function createDynamicGroup(
         throw new Error("This browser already started a group.");
       const issuer = rollingMember(trusted);
       if (
-        invite.version !== 2 ||
+        invite.version !== ROLLING_VERSION ||
         invite.groupId !== groupId ||
         !validRollingRoomId(invite.id) ||
         !key(invite.anchor) ||
@@ -1294,7 +1656,7 @@ export async function createDynamicGroup(
         const description = await edge.description("answer");
         edge.start();
         return {
-          version: 2,
+          version: ROLLING_VERSION,
           groupId,
           id: invite.id,
           member: contact,
@@ -1316,7 +1678,7 @@ export async function createDynamicGroup(
         !active ||
         active.accepting ||
         !view ||
-        reply.version !== 2 ||
+        reply.version !== ROLLING_VERSION ||
         reply.groupId !== groupId ||
         reply.id !== active.id ||
         Date.now() >= active.expiresAt ||
@@ -1385,8 +1747,8 @@ export async function createDynamicGroup(
         );
       if (
         !text ||
-        text.length > VOLUNTEER_MAX_TEXT_BYTES ||
-        encoder.encode(text).length > VOLUNTEER_MAX_TEXT_BYTES
+        text.length > ROLLING_TEXT_BYTES ||
+        encoder.encode(text).length > ROLLING_TEXT_BYTES
       )
         throw new Error("Choose a shorter nonempty text.");
       sending = true;
@@ -1435,39 +1797,45 @@ export async function createDynamicGroup(
       changed();
       const membership = view,
         members = [...edges].filter(([id, e]) => e.ready && !!member(id));
-      const notices = (async () => {
-        if (!membership || !localMember() || !members.length) return;
-        const notice = await signRollingLeave(membership, signer);
-        await Promise.all(
-          members.map(async ([id, e]) => {
-            const done = deferred<void>();
-            leaveWaiters.set(id, done);
-            try {
-              await e.send({
-                kind: "leave",
-                head: membership.head,
-                notice,
-                token: leaveToken,
-              });
-              await done.promise;
-            } catch {
-              /* The tab may already have gone. */
-            }
-          }),
-        );
-      })().catch(() => {});
       let timer: ReturnType<typeof setTimeout>;
-      leaving = Promise.race([
-        notices,
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, 1500);
-        }),
-      ])
-        .then(() => {})
-        .finally(() => {
-          clearTimeout(timer);
+      leaving = (async () => {
+        if (!membership || !localMember() || membership.members.length === 1) {
           close();
-        });
+          return;
+        }
+        const nominee =
+          self === membership.host ? availableSuccessor() : undefined;
+        if (!members.length || (self === membership.host && !nominee))
+          throw Error("No reachable member can confirm the handoff.");
+        const notice = await signRollingLeave(membership, signer, nominee);
+        signedLeaves.set(self, notice);
+        const frame = {
+          kind: "leave",
+          head: membership.head,
+          notice,
+          token: leaveToken,
+        };
+        await Promise.allSettled(members.map(([, e]) => e.send(frame)));
+        await Promise.race([
+          leaveConfirmed.promise,
+          new Promise<void>((_, reject) => {
+            timer = setTimeout(
+              () =>
+                reject(
+                  Error(
+                    "The other members have not yet confirmed your departure.",
+                  ),
+                ),
+              9000,
+            );
+          }),
+        ]);
+        close();
+      })().finally(() => {
+        clearTimeout(timer);
+        leaving = undefined;
+        if (!closed) changed();
+      });
       return leaving;
     },
     close,

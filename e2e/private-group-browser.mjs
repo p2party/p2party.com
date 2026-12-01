@@ -14,6 +14,7 @@ function staticRequest(request, origin) {
     request.method() === "GET" &&
     !url.search &&
     (url.pathname === "/" ||
+      url.pathname === "/downloads/private-group-v2.html" ||
       /\.(?:css|m?js|wasm|woff2?|ttf|svg|png|ico|webp|jpe?g|webmanifest|json)$/i.test(
         url.pathname,
       )) &&
@@ -106,6 +107,12 @@ async function participant(browser, origin, signaling, role, publicSmoke) {
             lanes.some((l) => l.label === label && l.readyState === "open"),
         );
       window.__groupLinkCount = (label) => activeConnections(label).length;
+      window.__groupEdges = (label) =>
+        activeConnections(label).map(({ pc }) => ({
+          local: fingerprint(pc.localDescription),
+          remote: fingerprint(pc.remoteDescription),
+          sctp: pc.sctp?.state,
+        }));
       window.__groupWrites = (label) =>
         activeConnections(label).map(({ pc, lanes }) => ({
           remote: fingerprint(pc.remoteDescription),

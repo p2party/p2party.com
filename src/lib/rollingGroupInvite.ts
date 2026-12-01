@@ -3,9 +3,13 @@ import {
   decodePrivateFields,
   encodePrivateFields,
 } from "./privateInviteFields";
-import { ROLLING_GROUP_INVITE_PREFIX } from "./privateGroupInviteRoute";
+import {
+  ROLLING_GROUP_INVITE_PREFIX,
+  LEGACY_ROLLING_GROUP_PREFIX,
+} from "./privateGroupInviteRoute";
 import { rollingMember, validRollingRoomId } from "./rollingGroupRecords";
 import { isKey } from "./rollingGroupKeys";
+import { ROLLING_VERSION } from "./rollingGroupProtocol";
 import { fingerprint } from "./volunteerChannels";
 import { VOLUNTEER_MAX_SDP } from "./volunteerLimits";
 import type {
@@ -15,8 +19,16 @@ import type {
 } from "./dynamicGroupTransport";
 
 const linkPrefix = PUBLIC_ORIGIN + "/#";
-const replyPrefix = "p2party-private-group-reply-v2.";
+const replyPrefix = `p2party-private-group-reply-v${ROLLING_VERSION}.`;
 const maxCode = 4 * Math.ceil((2 * VOLUNTEER_MAX_SDP + 1024) / 3);
+export type LegacyRollingInvite = Omit<DynamicGroupInvite, "version"> & {
+  version: 2;
+};
+export type RollingInvite = DynamicGroupInvite | LegacyRollingInvite;
+
+export function rollingInviteExpired(invite: RollingInvite, now = Date.now()) {
+  return now >= invite.expiresAt;
+}
 
 function packContact(member: DynamicGroupContact): (string | null)[] {
   const card = rollingMember(member);
@@ -56,11 +68,15 @@ function rawInvite(input: string): string {
   return code.startsWith("#") ? code.slice(1) : code;
 }
 export function isRollingInvite(input: string): boolean {
-  return rawInvite(input).startsWith(ROLLING_GROUP_INVITE_PREFIX);
+  const raw = rawInvite(input);
+  return (
+    raw.startsWith(ROLLING_GROUP_INVITE_PREFIX) ||
+    raw.startsWith(LEGACY_ROLLING_GROUP_PREFIX)
+  );
 }
-function validateInvite(invite: DynamicGroupInvite): DynamicGroupInvite {
+function validateInvite<T extends RollingInvite>(invite: T): T {
   if (
-    invite.version !== 2 ||
+    (invite.version !== ROLLING_VERSION && invite.version !== 2) ||
     !validRollingRoomId(invite.groupId) ||
     !validRollingRoomId(invite.id) ||
     !isKey(invite.anchor) ||
@@ -73,27 +89,37 @@ function validateInvite(invite: DynamicGroupInvite): DynamicGroupInvite {
   checkSdp(invite.coordinator, invite.description, "offer");
   return invite;
 }
-export function rollingInviteLink(value: DynamicGroupInvite): string {
+export function rollingInviteLink(value: RollingInvite): string {
   const invite = validateInvite(value);
   return (
     linkPrefix +
-    encodePrivateFields(ROLLING_GROUP_INVITE_PREFIX, [
-      invite.groupId,
-      invite.id,
-      invite.anchor,
-      invite.head,
-      invite.expiresAt,
-      packContact(invite.coordinator),
-      invite.description.sdp,
-    ])
+    encodePrivateFields(
+      invite.version === ROLLING_VERSION
+        ? ROLLING_GROUP_INVITE_PREFIX
+        : LEGACY_ROLLING_GROUP_PREFIX,
+      [
+        ...(invite.version === ROLLING_VERSION ? [ROLLING_VERSION] : []),
+        invite.groupId,
+        invite.id,
+        invite.anchor,
+        invite.head,
+        invite.expiresAt,
+        packContact(invite.coordinator),
+        invite.description.sdp,
+      ],
+    )
   );
 }
-export function readRollingInvite(input: string): DynamicGroupInvite {
+export function readRollingInvite(input: string): RollingInvite {
+  const raw = rawInvite(input);
+  const legacy = raw.startsWith(LEGACY_ROLLING_GROUP_PREFIX);
   const fields = decodePrivateFields(
-    rawInvite(input),
-    ROLLING_GROUP_INVITE_PREFIX,
+    raw,
+    legacy ? LEGACY_ROLLING_GROUP_PREFIX : ROLLING_GROUP_INVITE_PREFIX,
     maxCode,
   );
+  if (!legacy && fields.shift() !== ROLLING_VERSION)
+    throw Error("Invalid private group protocol version.");
   const [groupId, id, anchor, head, expiresAt, contact, sdp] = fields;
   if (
     fields.length !== 7 ||
@@ -106,7 +132,7 @@ export function readRollingInvite(input: string): DynamicGroupInvite {
   )
     throw Error("This is not a complete group invitation.");
   return validateInvite({
-    version: 2,
+    version: legacy ? 2 : ROLLING_VERSION,
     groupId,
     id,
     anchor,
@@ -122,8 +148,9 @@ function validateReply(
   now: number,
 ) {
   if (
-    now >= invite.expiresAt ||
-    answer.version !== 2 ||
+    rollingInviteExpired(invite, now) ||
+    invite.version !== ROLLING_VERSION ||
+    answer.version !== ROLLING_VERSION ||
     answer.id !== invite.id ||
     answer.groupId !== invite.groupId ||
     answer.member.identity === invite.coordinator.identity ||
@@ -139,6 +166,7 @@ export function rollingReplyText(
 ): string {
   validateReply(answer, invite, now);
   return encodePrivateFields(replyPrefix, [
+    ROLLING_VERSION,
     answer.groupId,
     answer.id,
     invite.anchor,
@@ -154,9 +182,10 @@ export function readRollingReply(
 ): DynamicGroupAnswer {
   if (input.length > maxCode + 100) throw Error("This reply is too long.");
   const fields = decodePrivateFields(input.trim(), replyPrefix, maxCode);
-  const [groupId, id, anchor, head, contact, sdp] = fields;
+  const [version, groupId, id, anchor, head, contact, sdp] = fields;
   if (
-    fields.length !== 6 ||
+    fields.length !== 7 ||
+    version !== ROLLING_VERSION ||
     groupId !== invite.groupId ||
     id !== invite.id ||
     anchor !== invite.anchor ||
@@ -165,7 +194,7 @@ export function readRollingReply(
   )
     throw Error("This reply belongs to a different invitation.");
   const answer: DynamicGroupAnswer = {
-    version: 2,
+    version: ROLLING_VERSION,
     groupId: invite.groupId,
     id: invite.id,
     member: unpackContact(contact),

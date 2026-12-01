@@ -1,4 +1,6 @@
 import { describe, expect, setSystemTime, test } from "bun:test";
+import { HistorySuffix, historyPage } from "../src/lib/dynamicGroupHistory";
+import { GROUP_VOTES_PER_PAGE } from "../src/lib/dynamicGroupWire";
 import {
   admission,
   group,
@@ -18,16 +20,18 @@ import {
   observeRollingView,
   rollingDeparture,
   rollingProposalId,
-  rollingMajority,
   rollingDisplayName,
   rollingMember,
   verifyRollingChain,
   verifyRollingProposal,
   verifyRollingVote,
   ROLLING_GRANT_MS,
-  ROLLING_MAX_EPOCH,
-  ROLLING_MAX_MEMBERS,
-  ROLLING_MAX_CHAIN_BYTES,
+  beginRollingCertificate,
+  verifyRollingGenesis,
+  signRollingStandby,
+  verifyRollingStandby,
+  signRollingLeave,
+  verifyRollingLeave,
   type RollingView,
   type RollingProposal,
 } from "../src/lib/rollingGroupMembership";
@@ -71,6 +75,22 @@ describe("room-scoped membership certificates", () => {
     expect(() =>
       rollingMember({ ...host.card, unverifiedBadge: true }),
     ).toThrow();
+  });
+
+  test("a valid v2 founder signature cannot open a v3 room with the same keys and contacts", async () => {
+    const { host, chain, view } = await group(1);
+    const oldFounder = new TextEncoder().encode(
+      JSON.stringify([
+        "p2party/rolling-membership/v2",
+        "founder",
+        view.roomId,
+        [host.card.identity, host.card.fingerprint, host.card.name ?? ""],
+      ]),
+    );
+    const signature = await host.signer.sign(oldFounder);
+    await expect(
+      verifyRollingGenesis({ ...chain.genesis, signature }, view.anchor),
+    ).rejects.toThrow("signature");
   });
 
   test("host grant and proof bind exact candidate, pin, nonce, room and predecessor; candidates never vote in the old majority", async () => {
@@ -202,7 +222,7 @@ describe("room-scoped membership certificates", () => {
     await expect(b.voter.vote(view, selected)).rejects.toThrow("already voted");
   });
 
-  test("a disconnected host is removed only by both majorities including the deterministic successor", async () => {
+  test("a disconnected host is removed only by both majorities including the nominated successor", async () => {
     const { devices, host, view, chain } = await group(5),
       candidate = await member("Next");
     const stale = await admission(view, host, candidate);
@@ -217,10 +237,10 @@ describe("room-scoped membership certificates", () => {
         .sort()[0],
     );
     await expect(next.voter.vote(view, p)).rejects.toThrow("disconnect");
-    await expect(vote(host, view, p)).rejects.toThrow("eligible");
+    await expect(vote(host, view, p)).rejects.toThrow("voluntary");
     await expect(
-      vote(rest[0], view, { ...p, successor: rest[0].card.identity }),
-    ).rejects.toThrow("designated");
+      vote(rest[0], view, { ...p, successor: randomHex(32) }),
+    ).rejects.toThrow("current member");
     const votes = await Promise.all(rest.map((d) => vote(d, view, p)));
     await expect(certifyRollingChange(view, p, votes)).rejects.toThrow(
       "coordinator",
@@ -284,7 +304,15 @@ describe("room-scoped membership certificates", () => {
       await certifyRollingChange(view, p, [a, b]),
     );
     expect(pair.members).toHaveLength(2);
-    expect(() => rollingHandoff(pair)).toThrow("majority");
+    const fallback = rollingHandoff(pair);
+    const survivor = [g1, g2].find(
+      (d) => d.card.identity === fallback.successor,
+    )!;
+    await expect(
+      certifyRollingChange(pair, fallback, [
+        await vote(survivor, pair, fallback),
+      ]),
+    ).rejects.toThrow("majorities");
   });
 
   test("a guest departure needs local observations, old and new majorities and the current coordinator", async () => {
@@ -302,7 +330,7 @@ describe("room-scoped membership certificates", () => {
     expect(() => rollingDeparture(view, randomHex(32))).toThrow(
       "non-coordinator",
     );
-    await expect(a.voter.vote(view, p, observed)).rejects.toThrow("eligible");
+    await expect(a.voter.vote(view, p, observed)).rejects.toThrow("voluntary");
     await expect(h.voter.vote(view, p)).rejects.toThrow("disconnect");
     await expect(
       h.voter.vote(view, p, { disconnectedMember: b.card.identity }),
@@ -385,70 +413,338 @@ describe("room-scoped membership certificates", () => {
     }
   });
 
-  test("group capacity and chain bounds are explicit", async () => {
-    const { host, view, chain } = await group(ROLLING_MAX_MEMBERS),
-      ninth = await member("Extra");
-    await expect(
-      authorizeRollingJoin(view, ninth.card, host.signer),
-    ).rejects.toThrow("full");
-    await expect(
-      verifyRollingChain({
-        ...chain,
-        certificates: Array(ROLLING_MAX_EPOCH + 1).fill(null),
-      }),
-    ).rejects.toThrow("history");
-    const large = {
-      ...chain,
-      certificates: Array(ROLLING_MAX_EPOCH).fill(chain.certificates.at(-1)),
-    };
-    expect(JSON.stringify(large).length).toBeGreaterThan(
-      ROLLING_MAX_CHAIN_BYTES,
-    );
-    await expect(verifyRollingChain(large)).rejects.toThrow("portable limit");
-  });
-
-  test("replicas seeing full and minimal valid certificates stop at the same history budget", async () => {
-    const { host, devices, chain, view } = await group(7);
-    let full = view,
-      minimal = await verifyRollingChain(
-        {
-          genesis: chain.genesis,
-          certificates: chain.certificates.map((c, index) => ({
-            ...c,
-            votes: c.votes.slice(0, rollingMajority(index + 1)),
-          })),
-        },
-        view.anchor,
-        view.head,
-      );
-    let extra: Device | undefined;
-    for (let i = 0; i < ROLLING_MAX_EPOCH - view.epoch; i++) {
-      const removing = Boolean(extra);
-      extra ??= await member("Rotating guest");
-      const p = removing
-        ? rollingDeparture(full, extra.card.identity)
-        : await admission(full, host, extra);
-      const verdicts = await Promise.allSettled(
-        [full, minimal].map((v) => verifyRollingProposal(v, p)),
-      );
-      expect(verdicts[0].status).toBe(verdicts[1].status);
-      if (verdicts[0].status === "rejected") {
-        expect(verdicts[0].reason.message).toContain("portable limit");
-        return;
-      }
+  test("large rooms stream beyond the old roster, epoch and transcript limits without losing retirement or ancestry", async () => {
+    const { host, devices, chain, view } = await group(10);
+    let current = view;
+    let last!: Device;
+    for (let i = 0; i < 14; i++) {
+      last = await member("Temporary " + i);
+      current = await register(chain, current, devices, last);
+      const proposal = rollingDeparture(current, last.card.identity);
       const votes = await Promise.all(
         devices.map((d) =>
-          d.voter.vote(full, p, { disconnectedMember: extra!.card.identity }),
+          d.voter.vote(current, proposal, {
+            disconnectedMember: last.card.identity,
+          }),
         ),
       );
-      const small = votes.slice(0, rollingMajority(full.members.length));
-      [full, minimal] = await Promise.all([
-        applyRollingCertificate(full, { proposal: p, votes }),
-        applyRollingCertificate(minimal, { proposal: p, votes: small }),
-      ]);
-      expect(full.head).toBe(minimal.head);
-      if (removing) extra = undefined;
+      const cert = await certifyRollingChange(current, proposal, votes);
+      chain.certificates.push(cert);
+      current = await applyRollingCertificate(current, cert);
     }
-    throw Error("The scenario did not reach the portable byte budget.");
+    expect(view.members).toHaveLength(10);
+    expect(current.epoch).toBe(37);
+    expect(
+      new TextEncoder().encode(JSON.stringify(chain)).length,
+    ).toBeGreaterThan(48 * 1024);
+    let newcomer = await verifyRollingGenesis(chain.genesis, view.anchor);
+    let resumed = view;
+    for (const c of chain.certificates) {
+      const reader = await beginRollingCertificate(
+        newcomer,
+        structuredClone(c.proposal),
+        c.delegation,
+      );
+      for (const v of c.votes) await reader.addVote(structuredClone(v));
+      newcomer = (await reader.finish()).view;
+      if (c.proposal.epoch > view.epoch)
+        resumed = await applyRollingCertificate(resumed, structuredClone(c));
+    }
+    expect(newcomer).toEqual(current);
+    expect(resumed).toEqual(current);
+    await expect(
+      authorizeRollingJoin(newcomer, last.card, host.signer),
+    ).rejects.toThrow("fresh");
+    await expect(
+      authorizeRollingJoin(
+        resumed,
+        { ...last.card, identity: randomHex(32) },
+        host.signer,
+      ),
+    ).rejects.toThrow("fresh");
+  }, 15000);
+  test("untrusted totals, invalid vote floods, aborted and repeated records never create a membership view", async () => {
+    const { host, view, chain } = await group(1),
+      guest = await member("Next");
+    const proposal = await admission(view, host, guest),
+      v = await host.voter.vote(view, proposal);
+    const many = new Array(1_000_000);
+    Object.defineProperty(many, 0, {
+      get() {
+        throw Error("Read a vote before checking the known roster size.");
+      },
+    });
+    await expect(
+      applyRollingCertificate(view, { proposal, votes: many }),
+    ).rejects.toThrow("number of votes");
+    await expect(
+      verifyRollingChain({ ...chain, certificates: new Array(1_000_000) }),
+    ).rejects.toThrow("Missing membership certificate");
+    const reader = await beginRollingCertificate(view, proposal);
+    await expect(reader.finish()).rejects.toThrow("majorities");
+    for (let i = 0; i < 5; i++)
+      await expect(
+        reader.addVote({ ...v, voter: randomHex(32) }),
+      ).rejects.toThrow("eligible");
+    await expect(
+      reader.addVote({ ...v, signature: "00".repeat(64) }),
+    ).rejects.toThrow("signature");
+    await reader.addVote(v);
+    await expect(reader.addVote(v)).rejects.toThrow("duplicated");
+    expect((await reader.finish()).view.members).toHaveLength(2);
+    await expect(reader.addVote(v)).rejects.toThrow("before finishing");
+    const abort = new AbortController(),
+      interrupted = await beginRollingCertificate(
+        view,
+        proposal,
+        undefined,
+        abort.signal,
+      );
+    await interrupted.addVote(v);
+    abort.abort();
+    await expect(interrupted.finish()).rejects.toThrow();
+  });
+
+  test("a single certificate can span multiple bounded wire pages without trusting a declared total", async () => {
+    const { host, devices, view, chain } = await group(
+      GROUP_VOTES_PER_PAGE + 1,
+    );
+    const guest = await member("Joining across pages");
+    const next = await register(chain, view, devices, guest);
+    expect(next.host).toBe(host.card.identity);
+    const suffix = new HistorySuffix(view, next.head, next.epoch);
+    const first = historyPage(chain, suffix.request())!;
+    expect(first.votes).toHaveLength(GROUP_VOTES_PER_PAGE);
+    expect(first.last).toBe(false);
+    await suffix.accept(structuredClone(first));
+    expect(suffix.complete).toBe(false);
+    expect(suffix.view).toBe(view);
+    await expect(suffix.accept(first)).rejects.toThrow("history page");
+
+    const last = historyPage(chain, suffix.request())!;
+    expect(last.votes).toHaveLength(1);
+    expect(last.last).toBe(true);
+    await suffix.accept(structuredClone(last));
+    expect(suffix.complete).toBe(true);
+    expect(suffix.view).toEqual(next);
+    expect(suffix.certificates[0].votes).toHaveLength(devices.length);
+  }, 30000);
+  test("a larger majority elects its reachable alternate while absent or competing candidates cannot produce a fork", async () => {
+    const { view, devices, host } = await group(5),
+      ranked = devices
+        .filter((d) => d !== host)
+        .sort((a, b) => a.card.identity.localeCompare(b.card.identity));
+    const [missing, ...online] = ranked,
+      next = online[0],
+      choice = rollingHandoff(view, next.card.identity);
+    const votes = await Promise.all(online.map((d) => vote(d, view, choice)));
+    const elected = await applyRollingCertificate(
+      view,
+      await certifyRollingChange(view, choice, votes),
+    );
+    expect(elected.host).toBe(next.card.identity);
+    expect(
+      elected.members.some((m) => m.identity === missing.card.identity),
+    ).toBe(true);
+    await expect(
+      vote(next, view, rollingHandoff(view, missing.card.identity)),
+    ).rejects.toThrow("already voted");
+    await expect(
+      certifyRollingChange(view, rollingHandoff(view), [
+        await vote(missing, view, rollingHandoff(view)),
+      ]),
+    ).rejects.toThrow("majorities");
+    const removeMissing = rollingDeparture(elected, missing.card.identity);
+    const removalVotes = await Promise.all(
+      online.map((d) =>
+        d.voter.vote(elected, removeMissing, {
+          disconnectedMember: missing.card.identity,
+        }),
+      ),
+    );
+    expect(
+      (
+        await applyRollingCertificate(
+          elected,
+          await certifyRollingChange(elected, removeMissing, removalVotes),
+        )
+      ).members,
+    ).toHaveLength(3);
+  });
+  for (const departingSeat of ["host", "standby"])
+    test(
+      "a planned departure of the " +
+        departingSeat +
+        " at two certifies exactly one survivor",
+      async () => {
+        const {
+            view,
+            devices: [h, s],
+          } = await group(2),
+          who = departingSeat === "host" ? h : s,
+          other = who === h ? s : h;
+        const leave = await signRollingLeave(view, who.signer);
+        expect(await verifyRollingLeave(view, structuredClone(leave))).toEqual(
+          leave,
+        );
+        const otherVote = await other.voter.vote(view, leave.proposal, {
+          signedLeave: leave,
+        });
+        await expect(
+          certifyRollingChange(view, leave.proposal, [otherVote]),
+        ).rejects.toThrow("majorities");
+        const cert = await certifyRollingChange(view, leave.proposal, [
+          otherVote,
+          leave.vote,
+        ]);
+        const lone = await applyRollingCertificate(view, cert);
+        expect(lone.members).toEqual([other.card]);
+        expect(lone.host).toBe(other.card.identity);
+        const next = await member("Late"),
+          add = await admission(lone, other, next),
+          newVote = await other.voter.vote(lone, add);
+        expect(
+          (
+            await applyRollingCertificate(
+              lone,
+              await certifyRollingChange(lone, add, [newVote]),
+            )
+          ).members,
+        ).toHaveLength(2);
+      },
+    );
+  test("only the sole standby can exercise the exact delegated pair handoff, even while the old host is alive", async () => {
+    const {
+        view,
+        chain,
+        devices: [h, s],
+      } = await group(2),
+      guest = await member("Unexpected"),
+      unrelated = await group(2);
+    const grant = await signRollingStandby(view, h.signer),
+      p = rollingHandoff(view, s.card.identity);
+    expect(await verifyRollingStandby(view, structuredClone(grant))).toEqual(
+      grant,
+    );
+    await expect(signRollingStandby(view, s.signer)).rejects.toThrow(
+      "coordinator",
+    );
+    await expect(
+      verifyRollingStandby(view, { ...grant, to: h.card.identity }),
+    ).rejects.toThrow();
+    await expect(
+      verifyRollingStandby(view, { ...grant, signature: "00".repeat(64) }),
+    ).rejects.toThrow("signature");
+    await expect(verifyRollingStandby(unrelated.view, grant)).rejects.toThrow(
+      "room or epoch",
+    );
+    const add = await admission(view, h, guest),
+      hostAdd = await h.voter.vote(view, add);
+    const sVote = await vote(s, view, p);
+    await expect(certifyRollingChange(view, p, [sVote])).rejects.toThrow(
+      "majorities",
+    );
+    await expect(
+      certifyRollingChange(view, add, [hostAdd], grant),
+    ).rejects.toThrow("only authorizes");
+    await expect(certifyRollingChange(view, p, [], grant)).rejects.toThrow(
+      "number of votes",
+    );
+    const cert = await certifyRollingChange(view, p, [sVote], grant);
+    const successor = await applyRollingCertificate(view, cert);
+    expect(successor.host).toBe(s.card.identity);
+    expect(successor.members).toHaveLength(1);
+    expect(
+      await verifyRollingChain(
+        {
+          ...chain,
+          certificates: [...chain.certificates, structuredClone(cert)],
+        },
+        view.anchor,
+      ),
+    ).toEqual(successor);
+    await expect(s.voter.vote(view, add)).rejects.toThrow("already voted");
+    await expect(signRollingLeave(view, s.signer)).rejects.toThrow(
+      "already voted",
+    );
+    await expect(verifyRollingStandby(successor, grant)).rejects.toThrow(
+      "room or epoch",
+    );
+    const mirror = rollingDeparture(view, s.card.identity);
+    await expect(
+      certifyRollingChange(view, mirror, [hostAdd], grant),
+    ).rejects.toThrow("only authorizes");
+  });
+  test("an ordinary addition or explicit standby removal already endorsed by the standby prevents delegated takeover", async () => {
+    for (const action of ["addition", "standby withdrawal"]) {
+      const {
+          view,
+          devices: [h, s],
+        } = await group(2),
+        grant = await signRollingStandby(view, h.signer),
+        p = rollingHandoff(view);
+      if (action === "addition") {
+        const newMember = await member("New"),
+          add = await admission(view, h, newMember),
+          oldVotes = await Promise.all(
+            [h, s].map((m) => m.voter.vote(view, add)),
+          );
+        const expanded = await applyRollingCertificate(
+          view,
+          await certifyRollingChange(view, add, oldVotes),
+        );
+        expect(expanded.members.length).toBe(3);
+        await expect(signRollingStandby(expanded, h.signer)).rejects.toThrow(
+          "two-person",
+        );
+        await expect(verifyRollingStandby(expanded, grant)).rejects.toThrow(
+          "epoch",
+        );
+      } else {
+        const leave = await signRollingLeave(view, s.signer),
+          hostVote = await h.voter.vote(view, leave.proposal, {
+            signedLeave: leave,
+          });
+        const onlyH = await applyRollingCertificate(
+          view,
+          await certifyRollingChange(view, leave.proposal, [
+            leave.vote,
+            hostVote,
+          ]),
+        );
+        expect(onlyH.host).toBe(h.card.identity);
+      }
+      await expect(vote(s, view, p)).rejects.toThrow("already voted");
+    }
+  });
+  test("a raced admission and two-person delegated election cannot both receive the standby's indispensable vote", async () => {
+    const {
+        view,
+        devices: [h, s],
+      } = await group(2),
+      guest = await member("New");
+    const [standby, add] = await Promise.all([
+      signRollingStandby(view, h.signer),
+      admission(view, h, guest),
+    ]);
+    const p = rollingHandoff(view),
+      hostVote = await h.voter.vote(view, add);
+    const [first, second] = await Promise.allSettled([
+      s.voter.vote(view, add),
+      vote(s, view, p),
+    ]);
+    expect(
+      [first, second].filter((r) => r.status === "fulfilled"),
+    ).toHaveLength(1);
+    if (first.status === "fulfilled")
+      expect(
+        (await certifyRollingChange(view, add, [hostVote, first.value]))
+          .proposal.type,
+      ).toBe("add");
+    if (second.status === "fulfilled")
+      expect(
+        (await certifyRollingChange(view, p, [second.value], standby)).proposal
+          .type,
+      ).toBe("handoff");
   });
 });

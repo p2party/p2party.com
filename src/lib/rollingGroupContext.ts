@@ -1,0 +1,142 @@
+import { isKey, type RollingSigner } from "./rollingGroupKeys";
+import type {
+  RollingMember,
+  RollingView,
+  RollingVote,
+} from "./rollingGroupRecords";
+
+type Head = { epoch: number; head: string; previous?: Head };
+type History = {
+  retired: ReadonlySet<string>;
+  retiredPins: ReadonlySet<string>;
+  active: ReadonlyMap<string, RollingMember>;
+  pins: ReadonlySet<string>;
+  lineage: Head;
+};
+const histories = new WeakMap<RollingView, History>();
+type LockedVote = {
+  epoch: number;
+  parent: string;
+  proposal: string;
+  at: number;
+  result?: Promise<RollingVote>;
+};
+type LocalJournal = {
+  anchor: string;
+  seen?: { epoch: number; head: string };
+  lock?: LockedVote;
+};
+// Only locally used room identities enter this map. Keep one public vote
+// reservation per identity for the tab's lifetime, even across signer wrappers.
+const localJournals = new Map<string, LocalJournal>();
+export function history(view: RollingView) {
+  const h = histories.get(view);
+  if (!h) throw Error("Verify the membership chain before using this view.");
+  return h;
+}
+export function assertRollingView(view: RollingView): void {
+  history(view);
+}
+export type RollingEpochContext = Readonly<{
+  roomId: string;
+  anchor: string;
+  epoch: number;
+  head: string;
+}>;
+export const rollingEpochKeys = ["roomId", "anchor", "epoch", "head"];
+export function rollingContext(view: RollingView): RollingEpochContext {
+  history(view);
+  return {
+    roomId: view.roomId,
+    anchor: view.anchor,
+    epoch: view.epoch,
+    head: view.head,
+  };
+}
+export function checkRollingContext(
+  view: RollingView,
+  raw: Record<string, unknown>,
+) {
+  const c = rollingContext(view);
+  if (
+    raw.roomId !== c.roomId ||
+    raw.anchor !== c.anchor ||
+    raw.epoch !== c.epoch ||
+    raw.head !== c.head
+  )
+    throw Error("The group record belongs to another room or epoch.");
+  return c;
+}
+export function rollingContextFields(c: RollingEpochContext) {
+  return [c.roomId, c.anchor, c.epoch, c.head];
+}
+export function requireRollingMember(view: RollingView, id: unknown): string {
+  if (!isKey(id) || !history(view).active.has(id))
+    throw Error("The record names an uncertified member.");
+  return id;
+}
+export function verified(
+  view: RollingView,
+  h: Pick<History, "retired" | "retiredPins">,
+  previous?: Head,
+) {
+  Object.freeze(view.members);
+  Object.freeze(view);
+  const active = new Map<string, RollingMember>();
+  const pins = new Set<string>();
+  for (const member of view.members) {
+    active.set(member.identity, member);
+    pins.add(member.fingerprint);
+  }
+  histories.set(view, {
+    ...h,
+    active,
+    pins,
+    lineage: { epoch: view.epoch, head: view.head, previous },
+  });
+  return view;
+}
+export function bind(signer: RollingSigner, anchor: string) {
+  const old = localJournals.get(signer.identity);
+  if (old && old.anchor !== anchor)
+    throw Error("Generate a fresh signing identity for each room.");
+  if (old) return old;
+  const journal: LocalJournal = { anchor };
+  localJournals.set(signer.identity, journal);
+  return journal;
+}
+export function currentJournal(signer: RollingSigner, view: RollingView) {
+  history(view);
+  const journal = bind(signer, view.anchor);
+  const seen = journal.seen;
+  if (seen) {
+    if (view.epoch < seen.epoch)
+      throw Error("This key has already observed a later certified epoch.");
+    let ancestor = history(view).lineage;
+    while (ancestor.epoch > seen.epoch) ancestor = ancestor.previous!;
+    if (ancestor.head !== seen.head)
+      throw Error("The new membership view conflicts with a certified epoch.");
+    if (view.epoch === seen.epoch) return journal;
+  }
+  journal.seen = Object.freeze({ epoch: view.epoch, head: view.head });
+  return journal;
+}
+/** Equivalent verified transcripts with different vote subsets share the same
+ * local epoch cursor. Advancing the signer drops the old cursor. */
+export function localEpochCursor(identity: string, view: RollingView) {
+  const journal = localJournals.get(identity);
+  const cursor = journal?.seen;
+  return journal?.anchor === view.anchor &&
+    cursor?.head === view.head &&
+    cursor.epoch === view.epoch
+    ? cursor
+    : undefined;
+}
+/** Install the verified head before processing further control messages. This
+ * also fences an old coordinator if it never voted for its own retirement. */
+export function observeRollingView(
+  signer: RollingSigner,
+  view: RollingView,
+): void {
+  currentJournal(signer, view);
+}

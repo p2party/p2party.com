@@ -5,7 +5,7 @@ import {
   readRollingReply,
   rollingInviteLink,
   rollingReplyText,
-} from "../src/lib/privateGroupInviteV2";
+} from "../src/lib/rollingGroupInvite";
 import { isPrivateGroupInviteFragment } from "../src/lib/privateGroupInviteRoute";
 import { readGroupInvite } from "../src/lib/privateGroupInvite";
 import type {
@@ -30,7 +30,7 @@ const sdp = (card: DynamicGroupContact) =>
   "\r\n";
 const now = Date.now();
 const invite: DynamicGroupInvite = {
-  version: 2,
+  version: 3,
   groupId: "21".repeat(16),
   id: "01".repeat(16),
   anchor: "81".repeat(32),
@@ -40,7 +40,7 @@ const invite: DynamicGroupInvite = {
   description: { type: "offer", sdp: sdp(coordinator) },
 };
 const reply: DynamicGroupAnswer = {
-  version: 2,
+  version: 3,
   groupId: invite.groupId,
   id: invite.id,
   member: guest,
@@ -64,11 +64,24 @@ test("rolling invitations carry the genesis and current head only in the homepag
     url.href.replace("/#", "/?metadata=1#"),
     url.href.replace(".com", ".example"),
     url.href + "&bad",
-    url.href.replace("-v2.", "-v1."),
+    url.href.replace("-v3.", "-v1."),
+    url.href.replace("-v3.", "-v2."),
     "x".repeat(100000),
   ])
     expect(() => readRollingInvite(wrong)).toThrow();
   expect(() => readGroupInvite(url.hash)).toThrow();
+});
+
+test("an unchanged v2 invitation opens only the archived format; its body cannot be relabeled as v3", () => {
+  const legacy = { ...invite, version: 2 as const };
+  const oldLink = rollingInviteLink(legacy);
+  expect(isPrivateGroupInviteFragment(new URL(oldLink).hash)).toBe(true);
+  expect(readRollingInvite(oldLink)).toEqual(legacy);
+  expect(() => readRollingInvite(oldLink.replace("-v2.", "-v3."))).toThrow();
+  const answer = rollingReplyText(reply, invite, now);
+  expect(() =>
+    readRollingReply(answer.replace("-v3.", "-v2."), invite, now),
+  ).toThrow();
 });
 
 test("the locally inspected coordinator contact must match the certificate and timestamps and IDs must be bounded", () => {

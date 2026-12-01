@@ -1,4 +1,5 @@
-import { VOLUNTEER_MAX_TEXT_BYTES } from "./volunteerLimits";
+import { ROLLING_TEXT_BYTES } from "./rollingGroupProtocol";
+export { ROLLING_TEXT_BYTES } from "./rollingGroupProtocol";
 import {
   PrivateGroupReceiveWindow,
   PRIVATE_GROUP_RECEIVE_WIDTH,
@@ -58,9 +59,9 @@ function messageText(body: unknown): string {
   if (
     typeof body !== "string" ||
     !body.length ||
-    body.length > VOLUNTEER_MAX_TEXT_BYTES ||
+    body.length > ROLLING_TEXT_BYTES ||
     !body.isWellFormed() ||
-    encoder.encode(body).length > VOLUNTEER_MAX_TEXT_BYTES
+    encoder.encode(body).length > ROLLING_TEXT_BYTES
   )
     throw Error("Invalid group message text.");
   return body;
@@ -70,19 +71,14 @@ function distinct(author: string, recipient: string) {
     throw Error("A sender cannot acknowledge its own group broadcast.");
 }
 function textId(view: RollingView, from: string, n: string, text: string) {
-  // Every certified member except the origin is a recipient. Sorting room keys
-  // makes the audience explicit even if the transport visits peers in another order.
-  const audience = view.members
-    .map((m) => m.identity)
-    .filter((id) => id !== from)
-    .sort();
-  if (!audience.length)
+  // The genesis-anchored head commits to the complete roster. This domain
+  // selects everyone except the origin without serializing every key per text.
+  if (view.members.length < 2)
     throw Error("This broadcast needs another certified member.");
-  return rollingHash("broadcast-content", [
+  return rollingHash("broadcast-to-certified-roster-except-author", [
     ...contextFields(view),
     from,
     n,
-    audience,
     text,
   ]);
 }

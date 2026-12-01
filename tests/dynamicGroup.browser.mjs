@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { SELF_HOSTED_WASM_PATH } from "../src/protocol/wasm.ts";
-import { ROLLING_MAX_MEMBERS } from "../src/lib/rollingGroupRecords.ts";
+
 const root = resolve(import.meta.dir, "..");
 const size = Number(
   process.argv.find((arg) => arg.startsWith("--members="))?.slice(10) ?? 4,
 );
-assert.ok(Number.isInteger(size) && size >= 3 && size <= ROLLING_MAX_MEMBERS);
+assert.ok(Number.isInteger(size) && size >= 3 && Number.isSafeInteger(size));
 const bundle = await Bun.build({
   entrypoints: [resolve(root, "tests/dynamicGroup.fixture.ts")],
   target: "browser",
@@ -51,6 +51,7 @@ async function newPeer(
   founder = false,
   allowDirect = true,
   blockExtraIce = false,
+  autoFixture = false,
 ) {
   const context = await browser.newContext();
   await context.route("**/*", (route) => {
@@ -67,20 +68,57 @@ async function newPeer(
   const card = await p.evaluate(
     async (a) => {
       const api = await import("/group.js");
+      window.blocked = new Set();
+      window.groupEdges = new Map();
+      window.probes = { nonces: new Set(), loss: new Set(), alive: new Set() };
+      const accept = api.DynamicGroupLink.prototype.accept,
+        send = api.DynamicGroupLink.prototype.send;
+      api.DynamicGroupLink.prototype.accept = function (
+        contact,
+        description,
+        type,
+      ) {
+        if (window.blocked.has(contact.identity))
+          return Promise.reject(Error("This test network path was cut."));
+        window.groupEdges.set(contact.identity, this);
+        return accept.call(this, contact, description, type);
+      };
+      api.DynamicGroupLink.prototype.send = function (frame) {
+        if (frame.kind === "probe-check")
+          window.probes.nonces.add(frame.probe.nonce);
+        if (frame.kind === "probe-loss")
+          window.probes.loss.add(frame.answer.nonce);
+        if (frame.kind === "probe-alive")
+          window.probes.alive.add(frame.answer.nonce);
+        return send.call(this, frame);
+      };
       const Native = window.RTCPeerConnection;
       window.pcs = [];
+      window.extraIce = { armed: false, local: 0, assisted: 0 };
       window.chat = [];
       window.errors = [];
       window.RTCPeerConnection = class extends Native {
         constructor(config) {
           // A certificate inspection and the manual coordinator leg come first.
           // Extra links in this scenario have no viable candidate pair.
-          super(
-            a.blockExtraIce && window.pcs.length >= 2
-              ? { ...config, iceTransportPolicy: "relay" }
-              : config,
-          );
-          if (config.iceServers.length)
+          const wantsHelp = config.iceServers.length > 0;
+          let settings = config;
+          if (a.autoFixture) {
+            // Preserve the application's local-first policy while replacing its
+            // configured network helper with an allowed local candidate pair.
+            // This measures retry behavior, not a public NAT traversal rate.
+            settings = { ...config, iceServers: [] };
+            if (window.extraIce.armed) {
+              if (wantsHelp) window.extraIce.assisted++;
+              else {
+                window.extraIce.local++;
+                settings.iceTransportPolicy = "relay";
+              }
+            }
+          } else if (a.blockExtraIce && window.pcs.length >= 2)
+            settings = { ...config, iceTransportPolicy: "relay" };
+          super(settings);
+          if (!a.autoFixture && config.iceServers.length)
             throw new Error("Unexpected ICE server");
           window.pcs.push(this);
         }
@@ -88,6 +126,7 @@ async function newPeer(
       if (window.pcs.length) throw Error("Import created a peer connection");
       window.room = await api.createDynamicGroup({
         ...a,
+        useStun: a.autoFixture ? "auto" : false,
         onState: (s) => {
           window.current = s;
         },
@@ -96,7 +135,7 @@ async function newPeer(
       });
       return window.room.contact;
     },
-    { groupId, name, founder, allowDirect, blockExtraIce },
+    { groupId, name, founder, allowDirect, blockExtraIce, autoFixture },
   );
   return { p, card, context };
 }
@@ -122,7 +161,9 @@ async function ready(members, timeout = 16000) {
           (count) =>
             window.current?.phase === "ready" &&
             window.current.members.length === count &&
-            window.current.connected.length === count - 1,
+            window.current.reachable.length === count - 1 &&
+            window.current.connected.length >= Math.min(3, count - 1) &&
+            (count < 2 || window.current.standbyReady),
           members.length,
           { timeout },
         ),
@@ -146,7 +187,30 @@ async function invite(host, guest) {
   await call(host, "acceptAnswer", reply, guest.card);
 }
 async function chat(members, tag) {
-  await Promise.all(members.map((m, i) => call(m, "send", tag + i)));
+  const sent = await Promise.allSettled(
+    members.map((m, i) => call(m, "send", tag + i)),
+  );
+  if (sent.some((result) => result.status === "rejected")) {
+    const counts = await Promise.all(
+      members.map((m) =>
+        m.p.evaluate(
+          (tag) => ({
+            epoch: window.current.epoch,
+            connected: window.current.connected.length,
+            displayed: window.chat.filter((c) => c.text.startsWith(tag)).length,
+          }),
+          tag,
+        ),
+      ),
+    );
+    throw Error(
+      "Incomplete receipt set: " +
+        JSON.stringify({
+          failed: sent.flatMap((r, i) => (r.status === "rejected" ? [i] : [])),
+          counts,
+        }),
+    );
+  }
   for (const [i, m] of members.entries()) {
     const msgs = await m.p.evaluate(
       (tag) => window.chat.filter((m) => m.text.startsWith(tag)),
@@ -173,10 +237,7 @@ async function links(groups) {
       ),
     ),
   );
-  assert.deepEqual(
-    counts,
-    groups.map(() => groups.length - 1),
-  );
+  assert.ok(counts.every((n) => n > 0 && n < groups.length));
   return counts.reduce((x, y) => x + y, 0) / 2;
 }
 async function hosted(blockExtraIce = false) {
@@ -295,7 +356,7 @@ async function missedCommit() {
                 window.fault.missed++;
                 return Promise.resolve();
               }
-              if (frame.kind === "history") {
+              if (frame.kind === "history-page") {
                 if (intercept) return Promise.resolve();
                 window.fault.histories++;
               }
@@ -318,6 +379,293 @@ async function missedCommit() {
     };
   } finally {
     for (const peer of peers) await peer.context.close();
+  }
+}
+async function longHistory() {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    host = await newPeer(id, "Founder", true),
+    a = await newPeer(id, "Resident");
+  let guest;
+  try {
+    await invite(host, a);
+    await ready([host, a]);
+    for (let i = 0; i < 17; i++) {
+      guest = await newPeer(id, "Visitor " + i);
+      await invite(host, guest);
+      await ready([host, a, guest]);
+      await call(guest, "leave");
+      await ready([host, a]);
+      await guest.context.close();
+      guest = undefined;
+    }
+    const before = await host.p.evaluate(async () => {
+      const { DynamicGroupLink } = await import("/group.js"),
+        original = DynamicGroupLink.prototype.send;
+      window.historyStats = { bytes: 0, certificates: 0 };
+      DynamicGroupLink.prototype.send = function (f) {
+        if (f.kind === "history-page") {
+          window.historyStats.bytes += new TextEncoder().encode(
+            JSON.stringify(f),
+          ).length;
+          if (f.last) window.historyStats.certificates++;
+        }
+        return original.call(this, f);
+      };
+      return window.current.epoch;
+    });
+    guest = await newPeer(id, "History replay");
+    await invite(host, guest);
+    await ready([host, a, guest]);
+    const history = await host.p.evaluate(() => window.historyStats);
+    assert.ok(
+      before > 32 &&
+        history.certificates >= before &&
+        history.bytes > 48 * 1024,
+    );
+    const t = performance.now();
+    await a.p.evaluate(() =>
+      window.room.send(String.fromCharCode(0).repeat(256 * 1024)),
+    );
+    for (const recipient of [host, guest])
+      assert.ok(
+        await recipient.p.evaluate(() =>
+          window.chat.some(
+            (m) =>
+              m.text.length === 256 * 1024 &&
+              m.text === String.fromCharCode(0).repeat(256 * 1024),
+          ),
+        ),
+      );
+    return {
+      replayedEpochs: before,
+      historyPageBytes: history.bytes,
+      largeTextBytes: 256 * 1024,
+      verifiedRecipients: 2,
+      largeTextMs: elapsed(t),
+    };
+  } finally {
+    for (const peer of [guest, a, host].filter(Boolean))
+      await peer.context.close();
+  }
+}
+async function dualLoss() {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    host = await newPeer(id, "Founder", true),
+    members = [host];
+  try {
+    for (let i = 1; i < 6; i++) {
+      const next = await newPeer(id, "Member " + i);
+      await invite(host, next);
+      members.push(next);
+      await ready(members);
+    }
+    const initialLinks = await links(members);
+    const survivors = members.slice(2),
+      t = performance.now();
+    await Promise.all([host.context.close(), members[1].context.close()]);
+    await ready(survivors, 43000);
+    const recoveryMs = elapsed(t);
+    const successor = survivors[0];
+    assert.equal(
+      await successor.p.evaluate(() => window.current.coordinator),
+      successor.card.identity,
+    );
+    const fresh = await newPeer(id, "After both outages");
+    members.push(fresh);
+    await invite(successor, fresh);
+    survivors.push(fresh);
+    await ready(survivors);
+    return {
+      initialMembers: 6,
+      initialLinks,
+      abruptlyLost: 2,
+      recoveryMs,
+      afterNewAdmission: survivors.length,
+      verifiedDeliveries: await chat(survivors, "dual-outage/"),
+    };
+  } finally {
+    for (const member of members) await member.context.close();
+  }
+}
+async function pairLeave() {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    h = await newPeer(id, "Founder", true),
+    a = await newPeer(id, "Successor"),
+    third = await newPeer(id, "Invited after transfer");
+  try {
+    await invite(h, a);
+    await ready([h, a]);
+    const t = performance.now();
+    await call(h, "leave");
+    await a.p.waitForFunction(
+      () => window.current.canInvite && window.current.members.length === 1,
+      null,
+      { timeout: 10000 },
+    );
+    const handoffMs = elapsed(t);
+    await invite(a, third);
+    await ready([a, third]);
+    const delivered = await chat([a, third], "graceful-pair/");
+    await call(third, "leave");
+    await a.p.waitForFunction(
+      () => window.current.canInvite && window.current.members.length === 1,
+      null,
+      { timeout: 10000 },
+    );
+    return { handoffMs, delivered, remainingCoordinatorCanInvite: true };
+  } finally {
+    for (const member of [h, a, third]) await member.context.close();
+  }
+}
+async function partition() {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    h = await newPeer(id, "Only bridge", true, false),
+    a = await newPeer(id, "Only host A", false, false),
+    b = await newPeer(id, "Only host B", false, false);
+  try {
+    await invite(h, a);
+    await ready([h, a]);
+    await invite(h, b);
+    for (const peer of [h, a, b])
+      await peer.p.waitForFunction(
+        () => window.current.canSend && window.current.members.length === 3,
+      );
+    const delivered = await chat([h, a, b], "before-cut/");
+    await h.context.close();
+    for (const peer of [a, b]) {
+      await peer.p.waitForFunction(
+        () => !window.current.canSend && window.current.connected.length === 0,
+        null,
+        { timeout: 35000 },
+      );
+      await assert.rejects(call(peer, "createInvite"));
+      await assert.rejects(call(peer, "send", "Across the cut"));
+    }
+    return {
+      deliveredBeforeCut: delivered,
+      remaining: 2,
+      canCertifyOrConfirm: false,
+    };
+  } finally {
+    for (const peer of [h, a, b]) await peer.context.close();
+  }
+}
+async function automaticHelp() {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    h = await newPeer(id, "Host", true, true, false, true),
+    a = await newPeer(id, "First", false, true, false, true),
+    b = await newPeer(id, "Second", false, true, false, true);
+  try {
+    await invite(h, a);
+    await ready([h, a]);
+    const invitation = await call(h, "createInvite"),
+      answer = await call(b, "answerInvite", invitation, h.card);
+    for (const peer of [a, b])
+      await peer.p.evaluate(() => {
+        window.extraIce.armed = true;
+      });
+    await call(h, "acceptAnswer", answer, b.card);
+    await ready([h, a, b]);
+    const counters = await Promise.all(
+      [a, b].map((peer) => peer.p.evaluate(() => window.extraIce)),
+    );
+    assert.ok(counters.some((c) => c.local > 0));
+    assert.ok(counters.every((c) => c.assisted > 0));
+    return {
+      localAttempts: counters.reduce((sum, c) => sum + c.local, 0),
+      authorizedHelpAttempts: counters.reduce((sum, c) => sum + c.assisted, 0),
+      externalStunPackets: 0,
+      verifiedDeliveries: await chat([h, a, b], "after-auto/"),
+    };
+  } finally {
+    for (const peer of [h, a, b]) await peer.context.close();
+  }
+}
+async function sparseLoss(keepOnePath = false) {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    h = await newPeer(id, "Founder", true),
+    members = [h];
+  try {
+    for (let i = 1; i < 12; i++) {
+      const next = await newPeer(id, "Member " + i);
+      await invite(h, next);
+      members.push(next);
+      await ready(members);
+    }
+    const leaf = members.at(-1),
+      others = members.slice(0, -1);
+    const before = await leaf.p.evaluate(() => ({
+      head: window.current.epoch,
+      links: window.current.connected.length,
+    }));
+    assert.equal(before.links, 3);
+    const started = performance.now();
+    if (keepOnePath) {
+      // Drop the actual leaf links to H and the first prepared standby. The
+      // second standby retains its authenticated link and can return a live signature.
+      for (const peer of [h, members[1]]) {
+        for (const [a, b] of [
+          [leaf, peer],
+          [peer, leaf],
+        ])
+          await a.p.evaluate((id) => {
+            window.blocked.add(id);
+            window.groupEdges.get(id)?.close("Controlled network partition");
+          }, b.card.identity);
+      }
+      await leaf.p.waitForFunction(() => window.probes.alive.size >= 1, null, {
+        timeout: 16000,
+      });
+      await leaf.p.waitForTimeout(3800);
+      for (const m of others)
+        assert.equal(
+          await m.p.evaluate(() => window.current.epoch),
+          before.head,
+        );
+      return {
+        certifiedMembers: 12,
+        blockedPhysicalPaths: 2,
+        remainingLeafLinks: await leaf.p.evaluate(
+          () => window.current.connected.length,
+        ),
+        signedLiveReplies: await leaf.p.evaluate(
+          () => window.probes.alive.size,
+        ),
+        removalPrevented: true,
+      };
+    }
+    await leaf.context.close();
+    await ready(others, 45000);
+    const removalMs = elapsed(started);
+    const observations = await Promise.all(
+      others.map((p) =>
+        p.p.evaluate(() => ({
+          requests: window.probes.nonces.size,
+          negativeResponses: window.probes.loss.size,
+        })),
+      ),
+    );
+    const votersWithIndependentChallenges = observations.filter(
+        (o) => o.requests > 0,
+      ).length,
+      witnesses = observations.filter((o) => o.negativeResponses > 0).length;
+    assert.ok(votersWithIndependentChallenges >= 4 && witnesses >= 2);
+    const survivorDeliveries = await chat(others, "sparse-survivors/");
+    const fresh = await newPeer(id, "Guest after leaf recovery");
+    members.push(fresh);
+    await invite(h, fresh);
+    await ready([...others, fresh]);
+    return {
+      initialMembers: 12,
+      lostLeafPhysicalNeighbors: before.links,
+      votersWithIndependentChallenges,
+      witnesses,
+      removalMs,
+      survivorDeliveries,
+      replacementAdmitted: true,
+    };
+  } finally {
+    for (const peer of members) await peer.context.close();
   }
 }
 async function run() {
@@ -350,12 +698,7 @@ async function run() {
   assert.equal(new Set(ids).size, 1);
   const next = surviving.find((m) => m.card.identity === ids[0]);
   assert.ok(next);
-  assert.equal(
-    next.card.identity,
-    [...surviving].sort((a, b) =>
-      a.card.identity.localeCompare(b.card.identity),
-    )[0].card.identity,
-  );
+  assert.equal(next.card.identity, surviving[0].card.identity);
   const late = await newPeer(id, "Joined after handoff"),
     when = performance.now();
   await invite(next, late);
@@ -380,7 +723,7 @@ async function run() {
   remaining.push(extra);
   await ready(remaining);
   const postRemovalInviteDisplays = await chat(remaining, "rolling/");
-  if (remaining.length < ROLLING_MAX_MEMBERS) await call(next, "createInvite");
+  await call(next, "createInvite");
   const gracefulAt = performance.now();
   await call(extra, "leave");
   const stayed = remaining.filter((m) => m !== extra);
@@ -403,17 +746,15 @@ async function run() {
   await invite(a, b);
   await ready([a, b]);
   await a.context.close();
-  try {
-    await b.p.waitForFunction(
-      () => window.current.phase === "unavailable",
-      null,
-      { timeout: 35000 },
-    );
-  } catch (e) {
-    console.error(await state(b));
-    throw e;
-  }
-  await assert.rejects(call(b, "createInvite"));
+  await b.p.waitForFunction(
+    () => window.current?.canInvite && window.current.members.length === 1,
+    null,
+    { timeout: 35000 },
+  );
+  const replacement = await newPeer(secondId, "After prepared pair");
+  await invite(b, replacement);
+  await ready([b, replacement]);
+  await replacement.context.close();
   await b.context.close();
   const hostedResult = await hosted();
   assert.deepEqual(
@@ -438,7 +779,7 @@ async function run() {
     },
     afterHandoff: { physicalLinks: after, correctDisplays: postChat },
     substitutedReplyPinRefused: true,
-    oneOfTwoCannotPromoteItself: true,
+    preparedTwoPersonCrashRecovered: true,
     hosted: hostedResult,
     webSockets: 0,
     externalHttp: 0,
@@ -447,14 +788,28 @@ async function run() {
 }
 let deadline;
 try {
-  const scenarios = process.argv.includes("--catch-up-only")
-    ? missedCommit()
-    : process.argv.includes("--hosted-only")
-      ? (async () => ({
-          optOut: await hosted(),
-          blockedIce: await hosted(true),
-        }))()
-      : run();
+  const scenarios = process.argv.includes("--sparse-leaf")
+    ? sparseLoss()
+    : process.argv.includes("--live-leaf")
+      ? sparseLoss(true)
+      : process.argv.includes("--auto-help")
+        ? automaticHelp()
+        : process.argv.includes("--partition")
+          ? partition()
+          : process.argv.includes("--history-only")
+            ? longHistory()
+            : process.argv.includes("--dual-loss")
+              ? dualLoss()
+              : process.argv.includes("--pair-leave")
+                ? pairLeave()
+                : process.argv.includes("--catch-up-only")
+                  ? missedCommit()
+                  : process.argv.includes("--hosted-only")
+                    ? (async () => ({
+                        optOut: await hosted(),
+                        blockedIce: await hosted(true),
+                      }))()
+                    : run();
   const result = await Promise.race([
     scenarios,
     new Promise((_, reject) => {
