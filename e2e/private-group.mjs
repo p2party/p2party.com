@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -26,14 +24,18 @@ export async function exercisePrivateGroup({
   checkpoint,
   entry = "standalone",
   fileUrl,
+  legacyFile = process.env.P2PARTY_LEGACY_GROUP_FILE,
   directGuests = true,
   useStun = false,
   publicSmoke = false,
 }) {
   if (publicSmoke) assert.ok(entry === "standalone" && directGuests && useStun);
   assert.ok(entry === "offline" || entry === "standalone");
+  assert.ok(
+    legacyFile,
+    "Supply the local legacy host HTML to run this historical compatibility test.",
+  );
   const browser = await groupBrowser(origin, signaling, publicSmoke);
-  let downloaded;
   try {
     const roles = ["host", "guest1", "guest2"];
     const participants = await Promise.all(
@@ -44,25 +46,7 @@ export async function exercisePrivateGroup({
     const [host, ...guests] = participants;
     // New groups use the current protocol. This archived host issues genuine
     // independent-contact invitations to guests opening the current client.
-    const oldClient = new URL(
-      entry === "offline"
-        ? "./private-group-v2.html"
-        : "/downloads/private-group-v2.html",
-      entry === "offline" ? fileUrl : origin,
-    );
-    if (publicSmoke) {
-      // The public server delivers saved clients as attachments. Open the
-      // downloaded HTML just as someone following the compatibility prompt does.
-      downloaded = await mkdtemp(resolve(tmpdir(), "p2party-group-client-"));
-      const attachment = host.page.waitForEvent("download");
-      await host.page.goto(oldClient.href).catch((error) => {
-        if (!/Download is starting|net::ERR_ABORTED/.test(String(error)))
-          throw error;
-      });
-      const file = resolve(downloaded, "private-group-v2.html");
-      await (await attachment).saveAs(file);
-      await host.page.goto(pathToFileURL(file).href);
-    } else await host.page.goto(oldClient.href);
+    await host.page.goto(pathToFileURL(resolve(legacyFile)).href);
     await button(host.page, "Host a private group").click();
     await checkpoint();
     await host.page
@@ -237,7 +221,6 @@ export async function exercisePrivateGroup({
     };
   } finally {
     await browser.close();
-    if (downloaded) await rm(downloaded, { recursive: true, force: true });
   }
 }
 

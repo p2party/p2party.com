@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   isRollingInvite,
+  isRetiredRollingInvite,
   readRollingInvite,
   readRollingReply,
   rollingInviteLink,
@@ -72,12 +73,12 @@ test("rolling invitations carry the genesis and current head only in the homepag
   expect(() => readGroupInvite(url.hash)).toThrow();
 });
 
-test("an unchanged v2 invitation opens only the archived format; its body cannot be relabeled as v3", () => {
-  const legacy = { ...invite, version: 2 as const };
-  const oldLink = rollingInviteLink(legacy);
+test("an older invitation stays on the page and cannot initiate a new group connection", () => {
+  const oldLink = rollingInviteLink(invite).replace("-v3.", "-v2.");
   expect(isPrivateGroupInviteFragment(new URL(oldLink).hash)).toBe(true);
-  expect(readRollingInvite(oldLink)).toEqual(legacy);
-  expect(() => readRollingInvite(oldLink.replace("-v2.", "-v3."))).toThrow();
+  expect(isRetiredRollingInvite(oldLink)).toBe(true);
+  expect(isRollingInvite(oldLink)).toBe(false);
+  expect(() => readRollingInvite(oldLink)).toThrow();
   const answer = rollingReplyText(reply, invite, now);
   expect(() =>
     readRollingReply(answer.replace("-v3.", "-v2."), invite, now),

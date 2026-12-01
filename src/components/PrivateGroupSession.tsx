@@ -411,23 +411,6 @@ export default function PrivateGroupSession({
                 : "This invitation has expired. Ask the host for a new one."}
             </p>
           )}
-          {!offline && (
-            <details className='vol-options'>
-              <summary>Use a downloaded copy</summary>
-              <p>
-                Save the group client and open it on your device. It can host or
-                join a group using private invitation codes without visiting
-                this website again.
-              </p>
-              <a
-                className='blind-secondary'
-                href='/downloads/private-group.html'
-                download='p2party-private-group.html'
-              >
-                Download group client
-              </a>
-            </details>
-          )}
         </>
       )}
       {phase === "starting" && (

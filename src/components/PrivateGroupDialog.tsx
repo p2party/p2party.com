@@ -1,21 +1,12 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { readGroupInvite, type GroupInvite } from "../lib/privateGroupInvite";
 import {
   isRollingInvite,
+  isRetiredRollingInvite,
   readRollingInvite,
-  rollingInviteExpired,
-  rollingInviteLink,
-  type LegacyRollingInvite,
-  type RollingInvite,
 } from "../lib/rollingGroupInvite";
-import { relayOnly, onRoomConnection } from "../lib/roomConnection";
-import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
+import type { DynamicGroupInvite } from "../lib/dynamicGroupTransport";
+import { PastePrivateCode } from "./VolunteerControls";
 import PrivateGroupSession from "./PrivateGroupSession";
 import RollingPrivateGroup, {
   type PrivateGroupLeaveRef,
@@ -164,15 +155,15 @@ function GuestEntry({
   setActive: (active: boolean) => void;
   leaveAction: PrivateGroupLeaveRef;
 }) {
-  const read = (
-    input: string,
-  ): { v1: GroupInvite } | { rolling: RollingInvite } =>
-    isRollingInvite(input)
+  type Invitation =
+    { v1: GroupInvite } | { rolling: DynamicGroupInvite } | "retired";
+  const read = (input: string): Invitation => {
+    if (isRetiredRollingInvite(input)) return "retired";
+    return isRollingInvite(input)
       ? { rolling: readRollingInvite(input) }
       : { v1: readGroupInvite(input) };
-  const [offer, setOffer] = useState<
-    { v1: GroupInvite } | { rolling: RollingInvite } | null
-  >(() => {
+  };
+  const [offer, setOffer] = useState<Invitation | null>(() => {
     if (!fragment) return null;
     try {
       return read(fragment);
@@ -180,9 +171,8 @@ function GuestEntry({
       return null;
     }
   });
+  if (offer === "retired") return <RetiredInvitation />;
   if (offer && "rolling" in offer) {
-    if (offer.rolling.version === 2)
-      return <LegacyInvitation invite={offer.rolling} offline={offline} />;
     return (
       <RollingPrivateGroup
         offer={offer.rolling}
@@ -222,74 +212,13 @@ function GuestEntry({
   );
 }
 
-function LegacyInvitation({
-  invite,
-  offline,
-}: {
-  invite: LegacyRollingInvite;
-  offline: boolean;
-}) {
-  const [expired, setExpired] = useState(() => rollingInviteExpired(invite));
-  const [allowOnce, setAllowOnce] = useState(false);
-  const relay = useSyncExternalStore(
-    onRoomConnection,
-    () => !offline && relayOnly(),
-    () => false,
-  );
-  useEffect(() => {
-    const timer = setTimeout(
-      () => setExpired(Date.now() >= invite.expiresAt),
-      Math.min(2_147_483_647, Math.max(0, invite.expiresAt - Date.now())),
-    );
-    return () => clearTimeout(timer);
-  }, [invite.expiresAt]);
+function RetiredInvitation() {
   return (
     <section className='vol-card'>
-      <h3>
-        {expired ? "Invitation expired" : "This group uses an earlier client"}
-      </h3>
-      {expired ? (
-        <p>Ask the person who invited you to send a fresh invitation.</p>
-      ) : (
-        <>
-          <p>
-            To join this existing group, open the version 2 group file and paste
-            this invitation. You can also ask the inviter to start a new group
-            with the current client.
-          </p>
-          <CopyPrivateCode
-            value={rollingInviteLink(invite)}
-            label='Copy invitation'
-          />
-          {!offline && (
-            <>
-              {relay && (
-                <label className='vol-check'>
-                  <input
-                    type='checkbox'
-                    checked={allowOnce}
-                    onChange={(e) => setAllowOnce(e.target.checked)}
-                  />
-                  Allow a direct connection for this invitation. The older file
-                  cannot read your Relay only setting.
-                </label>
-              )}
-              {(!relay || allowOnce) && (
-                <a
-                  className='blind-secondary'
-                  download='p2party-private-group-v2.html'
-                  href='/downloads/private-group-v2.html'
-                  onClick={(e) => {
-                    if (relayOnly() && !allowOnce) e.preventDefault();
-                  }}
-                >
-                  Download compatible group client
-                </a>
-              )}
-            </>
-          )}
-        </>
-      )}
+      <h3>This invitation uses an older room format</h3>
+      <p>
+        Ask the person who sent it to start a new private group and invite you.
+      </p>
     </section>
   );
 }

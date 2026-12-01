@@ -8,7 +8,7 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 Choose **Create a room → Host a private group → Start group** and send the invitation. Your guest chooses **Join group** and returns a private reply. The browsers set up delivery paths and backup connections. A prepared group can keep chatting and admit someone new when the coordinator goes away. You can restrict address sharing under **Privacy settings**. [Joining and host handoff](/protocol/#private-groups)
 
-A room can grow beyond eight people and continue past its old membership-history budget. Newcomers verify signed changes in small pieces. Earlier invitations retain their original format. [Browser checks and measured sizes](https://github.com/p2party/p2party-server/blob/master/tools/peer-signaling/private-group.md)
+A room can grow beyond eight people and continue past its old membership-history budget. Newcomers verify signed changes in small pieces. [Browser checks and measured sizes](https://github.com/p2party/p2party-server/blob/master/tools/peer-signaling/private-group.md)
 
 ## December 1 · Private groups can change coordinators
 

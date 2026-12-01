@@ -14,7 +14,6 @@ function staticRequest(request, origin) {
     request.method() === "GET" &&
     !url.search &&
     (url.pathname === "/" ||
-      url.pathname === "/downloads/private-group-v2.html" ||
       /\.(?:css|m?js|wasm|woff2?|ttf|svg|png|ico|webp|jpe?g|webmanifest|json)$/i.test(
         url.pathname,
       )) &&

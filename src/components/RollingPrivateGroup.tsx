@@ -543,22 +543,6 @@ export default function RollingPrivateGroup({
             {notice}
           </p>
         )}
-        {!offline && (
-          <details className='vol-options'>
-            <summary>Use a downloaded copy</summary>
-            <p>
-              Save the client and exchange private invitations without opening
-              this website again.
-            </p>
-            <a
-              className='blind-secondary'
-              href='/downloads/private-group.html'
-              download='p2party-private-group.html'
-            >
-              Download group client
-            </a>
-          </details>
-        )}
       </section>
     );
   if (!joined && offer && (expired || snapshot?.phase === "unavailable"))

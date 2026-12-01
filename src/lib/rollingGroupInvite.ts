@@ -21,12 +21,11 @@ import type {
 const linkPrefix = PUBLIC_ORIGIN + "/#";
 const replyPrefix = `p2party-private-group-reply-v${ROLLING_VERSION}.`;
 const maxCode = 4 * Math.ceil((2 * VOLUNTEER_MAX_SDP + 1024) / 3);
-export type LegacyRollingInvite = Omit<DynamicGroupInvite, "version"> & {
-  version: 2;
-};
-export type RollingInvite = DynamicGroupInvite | LegacyRollingInvite;
 
-export function rollingInviteExpired(invite: RollingInvite, now = Date.now()) {
+export function rollingInviteExpired(
+  invite: DynamicGroupInvite,
+  now = Date.now(),
+) {
   return now >= invite.expiresAt;
 }
 
@@ -68,15 +67,14 @@ function rawInvite(input: string): string {
   return code.startsWith("#") ? code.slice(1) : code;
 }
 export function isRollingInvite(input: string): boolean {
-  const raw = rawInvite(input);
-  return (
-    raw.startsWith(ROLLING_GROUP_INVITE_PREFIX) ||
-    raw.startsWith(LEGACY_ROLLING_GROUP_PREFIX)
-  );
+  return rawInvite(input).startsWith(ROLLING_GROUP_INVITE_PREFIX);
 }
-function validateInvite<T extends RollingInvite>(invite: T): T {
+export function isRetiredRollingInvite(input: string): boolean {
+  return rawInvite(input).startsWith(LEGACY_ROLLING_GROUP_PREFIX);
+}
+function validateInvite(invite: DynamicGroupInvite): DynamicGroupInvite {
   if (
-    (invite.version !== ROLLING_VERSION && invite.version !== 2) ||
+    invite.version !== ROLLING_VERSION ||
     !validRollingRoomId(invite.groupId) ||
     !validRollingRoomId(invite.id) ||
     !isKey(invite.anchor) ||
@@ -89,36 +87,26 @@ function validateInvite<T extends RollingInvite>(invite: T): T {
   checkSdp(invite.coordinator, invite.description, "offer");
   return invite;
 }
-export function rollingInviteLink(value: RollingInvite): string {
+export function rollingInviteLink(value: DynamicGroupInvite): string {
   const invite = validateInvite(value);
   return (
     linkPrefix +
-    encodePrivateFields(
-      invite.version === ROLLING_VERSION
-        ? ROLLING_GROUP_INVITE_PREFIX
-        : LEGACY_ROLLING_GROUP_PREFIX,
-      [
-        ...(invite.version === ROLLING_VERSION ? [ROLLING_VERSION] : []),
-        invite.groupId,
-        invite.id,
-        invite.anchor,
-        invite.head,
-        invite.expiresAt,
-        packContact(invite.coordinator),
-        invite.description.sdp,
-      ],
-    )
+    encodePrivateFields(ROLLING_GROUP_INVITE_PREFIX, [
+      ROLLING_VERSION,
+      invite.groupId,
+      invite.id,
+      invite.anchor,
+      invite.head,
+      invite.expiresAt,
+      packContact(invite.coordinator),
+      invite.description.sdp,
+    ])
   );
 }
-export function readRollingInvite(input: string): RollingInvite {
+export function readRollingInvite(input: string): DynamicGroupInvite {
   const raw = rawInvite(input);
-  const legacy = raw.startsWith(LEGACY_ROLLING_GROUP_PREFIX);
-  const fields = decodePrivateFields(
-    raw,
-    legacy ? LEGACY_ROLLING_GROUP_PREFIX : ROLLING_GROUP_INVITE_PREFIX,
-    maxCode,
-  );
-  if (!legacy && fields.shift() !== ROLLING_VERSION)
+  const fields = decodePrivateFields(raw, ROLLING_GROUP_INVITE_PREFIX, maxCode);
+  if (fields.shift() !== ROLLING_VERSION)
     throw Error("Invalid private group protocol version.");
   const [groupId, id, anchor, head, expiresAt, contact, sdp] = fields;
   if (
@@ -132,7 +120,7 @@ export function readRollingInvite(input: string): RollingInvite {
   )
     throw Error("This is not a complete group invitation.");
   return validateInvite({
-    version: legacy ? 2 : ROLLING_VERSION,
+    version: ROLLING_VERSION,
     groupId,
     id,
     anchor,

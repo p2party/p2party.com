@@ -16,7 +16,6 @@ const offlineDownloads = new Set([
   "wallet/restore-wallet.html",
   "downloads/volunteer-invitation.html",
   "downloads/private-group.html",
-  "downloads/private-group-v2.html",
 ]);
 const walletAsset =
   /^wallet\/assets\/(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css|cat-[a-f0-9]{20}\.svg)$/u;
