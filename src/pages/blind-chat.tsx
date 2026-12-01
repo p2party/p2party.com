@@ -17,15 +17,9 @@ export default function BlindChatPage({ demo = false }: { demo?: boolean }) {
       <header className='site-reading-header'>
         <h1 className='site-title'>{title}</h1>
         <p className='site-intro'>
-          {demo ? (
-            "Watch two peers find each other on this device. You can try it on your own."
-          ) : (
-            <>
-              Two browsers use a private link to find each other without giving
-              a server their room name. Once connected, your encrypted messages
-              travel directly between you.
-            </>
-          )}
+          {demo
+            ? "Watch two peers find each other on this device."
+            : "A one-to-one text chat with no room name. Two servers introduce you, then your browsers talk directly."}
         </p>
       </header>
       {demo ? (

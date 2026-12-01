@@ -1688,9 +1688,7 @@
 .blind-setup-intro {
   margin-block: 0.6rem 1rem;
 }
-.blind-chat .blind-session-limit {
-  margin-block: 0 1rem;
-}
+
 .blind-paid .ex-button {
   margin-block: 0.25rem 0.75rem;
 }
@@ -1758,6 +1756,18 @@
 }
 .blind-endpoints p + p {
   margin-top: 0.45rem;
+}
+.blind-hosts {
+  display: flex;
+  gap: 0.25rem 1rem;
+  flex-wrap: wrap;
+}
+.blind-endpoints details {
+  margin-top: 0.35rem;
+}
+.blind-feedback {
+  margin-block: 0.8rem 0;
+  font-weight: 600;
 }
 .blind-hosts bdi {
   font-family: var(--font-mono);

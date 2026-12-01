@@ -83,6 +83,15 @@ try {
       const restore = page.getByRole("link", { name: /^Restore a wallet/ });
       await expect(restore).toBeInViewport();
       await expect(create).toBeInViewport();
+      const signingAssets = () =>
+        urls.filter((u) =>
+          new URL(u).pathname.startsWith("/wallet/assets/signer-"),
+        );
+      assert.equal(
+        signingAssets().length,
+        1,
+        "The welcome page needs only the pinned launcher",
+      );
       const account = page.getByRole("button", {
         name: "Account",
         exact: true,
@@ -95,6 +104,11 @@ try {
       assert.equal(page.url(), url + "#create");
       await page.locator("#create-receive").click();
       await expect(page.locator("#receive-kit")).toBeVisible();
+      assert.equal(
+        signingAssets().length,
+        2,
+        "Creating a wallet loads the pinned signer once",
+      );
       await expect(page.locator("#request-public-data")).toBeHidden();
       const downloading = page.waitForEvent("download");
       await page.locator("#kit-download").click();

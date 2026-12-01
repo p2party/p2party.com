@@ -27,7 +27,7 @@ export const pageModules = (): Record<string, string> => ({ ...PAGE_MODULES });
  * first render while nothing in it requires a browser.
  */
 export const render = async (url: string): Promise<string> => {
-  const pages = await resolvePages(pagesForPath(url));
+  const pages = await resolvePages(url);
   const errors: unknown[] = [];
   const { prelude, postponed } = await prerenderToNodeStream(
     <StaticRouter location={url}>

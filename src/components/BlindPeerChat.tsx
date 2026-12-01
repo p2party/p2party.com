@@ -1,3 +1,4 @@
+import profiles from "../../vendor/blind-rendezvous/profiles.json";
 import { HostedIntroduction } from "./HostedIntroduction";
 import { activateHosted, hostedStores, pilot } from "../lib/hostedBlindChat";
 import {
@@ -26,7 +27,55 @@ import { DEFAULT_STUN_URLS, relayOnly } from "../lib/roomConnection";
 import { roomCryptoEnabled } from "../lib/inviteProblems";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 
-const lifetimeMs = 60_000;
+const lifetimeMs = pilot.seconds * 1000;
+
+function ConnectionTerms({
+  origins,
+  windowMs,
+  hosted,
+}: {
+  origins: [string, string];
+  windowMs: number;
+  hosted: boolean;
+}) {
+  return (
+    <div className='blind-endpoints'>
+      <p>
+        {hosted
+          ? "You both have " +
+            pilot.startWithinSeconds / 60 +
+            " minutes to choose Connect to peer. The " +
+            pilot.seconds +
+            "-second session starts when the second person chooses Connect."
+          : "Your first minute starts when you connect. You can extend it in the chat."}
+      </p>
+      <p>
+        Each browser downloads about{" "}
+        <strong>
+          {blindChatMBPerMinute({ origins, windowMs })} MB per minute
+        </strong>{" "}
+        from the two servers, even between messages. Uploads use additional
+        data.
+      </p>
+      <details>
+        <summary>Who can see my IP address?</summary>
+        <p>
+          Your peer and the servers that help you connect see your IP address.{" "}
+          {hosted
+            ? "p2party operates both stores and can compare connection times."
+            : "The two store operators can compare connection times if they share records."}{" "}
+          Only the two browsers can read your messages.
+        </p>
+        <p className='blind-hosts'>
+          {origins.map((origin) => (
+            <bdi key={origin}>{new URL(origin).hostname}</bdi>
+          ))}
+        </p>
+        <a href='/protocol/#blind-rendezvous'>How blind discovery works</a>
+      </details>
+    </div>
+  );
+}
 
 export default function BlindPeerChat() {
   const hydrated = useHydrated();
@@ -128,6 +177,15 @@ export default function BlindPeerChat() {
     );
     return () => clearTimeout(timeout);
   }, [invite, phase, expires]);
+  // Warm same-origin code when a visitor holds an invitation. Only Connect
+  // authorizes this participant to check in or contact the stores.
+  useEffect(() => {
+    if (invite && roomCryptoEnabled(profiles.roomPolicy))
+      void Promise.all([
+        import("../../vendor/blind-rendezvous/trial.mjs"),
+        loadSessionWasmBinary(),
+      ]).catch(() => undefined);
+  }, [invite]);
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (active.current) return;
@@ -378,11 +436,22 @@ export default function BlindPeerChat() {
                 ? "Join the conversation"
                 : "Your private invitation"}
       </h2>
+      <p role='status' className='blind-feedback'>
+        {status}
+      </p>
       {!invite ? (
         <>
           <HostedIntroduction
             onReady={hostedReady}
+            onStatus={setStatus}
             customPending={phase === "checking"}
+            conditions={
+              <ConnectionTerms
+                origins={hostedStores}
+                windowMs={pilot.windowMs}
+                hosted
+              />
+            }
           >
             <details className='blind-custom' name='blind-setup-option'>
               <summary>Use your own servers</summary>
@@ -435,13 +504,6 @@ export default function BlindPeerChat() {
               Enable JavaScript to create or open a blind-chat invitation.
             </noscript>
             <div className='blind-alternatives'>
-              <p className='blind-privacy-note'>
-                p2party runs both default servers. The operator can see both IP
-                addresses and connection times.{" "}
-                <a href='/protocol/#blind-rendezvous'>
-                  How blind discovery works
-                </a>
-              </p>
               <a className='blind-secondary' href={BLIND_DEMO_PATH}>
                 Try the demo on this device <span aria-hidden='true'>→</span>
               </a>
@@ -453,17 +515,17 @@ export default function BlindPeerChat() {
           {phase !== "connected" && phase !== "expired" && (
             <>
               {guest ? (
-                <p>
-                  Choose <strong>Connect to peer</strong> and leave this tab
-                  open. Your host will meet you here. You can join without a
-                  wallet.
-                </p>
+                phase === "idle" && (
+                  <p>
+                    Keep this tab open while your host joins. You can connect
+                    without a wallet.
+                  </p>
+                )
               ) : (
                 <>
                   <p>
-                    Keep this tab open and send the link privately to your
-                    guest. Choose <strong>Connect to peer</strong> when you’re
-                    ready. Your guest can join after you.
+                    Send this link privately to your guest. Anyone who has it
+                    can try to join.
                   </p>
                   <div className='blind-copy'>
                     <label>
@@ -491,24 +553,6 @@ export default function BlindPeerChat() {
                   </div>
                 </>
               )}
-              <div className='blind-endpoints'>
-                <p>
-                  Connecting uses about{" "}
-                  <strong>{blindChatMBPerMinute(invite)} MB per minute</strong>.
-                  Keep this tab open.{" "}
-                  {invite.guestPass
-                    ? "Both people have three minutes to choose Connect. Your shared minute starts when both are ready."
-                    : "You can extend the first minute."}
-                </p>
-                <p>
-                  A direct connection is required. Your peer and the servers
-                  that help you connect can see your IP address.
-                </p>
-                <p className='blind-hosts'>
-                  Stores <bdi>{invite.origins[0]}</bdi> ·{" "}
-                  <bdi>{invite.origins[1]}</bdi>
-                </p>
-              </div>
             </>
           )}
           {phase === "connected" && (
@@ -585,9 +629,15 @@ export default function BlindPeerChat() {
                   : "End chat"}
             </button>
           </div>
+          {phase === "idle" && (
+            <ConnectionTerms
+              origins={invite.origins}
+              windowMs={invite.windowMs}
+              hosted={!!invite.guestPass}
+            />
+          )}
         </>
       )}
-      <p role='status'>{status}</p>
       {invite &&
         (phase === "expired" ||
           (phase === "idle" && expires > 0 && status)) && (

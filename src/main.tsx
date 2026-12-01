@@ -4,7 +4,7 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 
 import "./index.css";
 import App from "./App";
-import { directoryAddress, pagesForPath, resolvePages } from "./pages/registry";
+import { directoryAddress, resolvePages } from "./pages/registry";
 import {
   canHydrate,
   PRERENDERED_ROUTE,
@@ -83,7 +83,7 @@ const container = document.getElementById("root")!;
 const boot = async () => {
   const prerendered = container.hasChildNodes();
   const pages = prerendered
-    ? await resolvePages(pagesForPath(window.location.pathname))
+    ? await resolvePages(window.location.pathname)
     : undefined;
 
   const app = (

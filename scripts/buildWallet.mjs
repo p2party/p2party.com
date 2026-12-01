@@ -1,5 +1,5 @@
 // Build the wallet separately from the React application. The hosted document
-// permits only the exact signing bundle and sends no network requests itself.
+// pins the launcher and signing bundle separately. The offline file embeds both functions.
 import { artwork, tightArtwork, logoFilename, logoUrl } from "./siteLogo.mts";
 import { build } from "esbuild";
 import { signatureSuites, testnet1Upgrade } from "@p2party/ledger-client";
@@ -35,33 +35,53 @@ await writeFile(
     JSON.stringify({ height: historyPin.height, id: historyPin.id }) +
     ");\n",
 );
-const result = await build({
-  entryPoints: [fileURLToPath(new URL("app.mjs", source))],
-  platform: "browser",
-  format: "iife",
-  target: "es2022",
-  tsconfigRaw: { compilerOptions: { alwaysStrict: true } },
-  bundle: true,
-  minify: true,
-  legalComments: "none",
-  write: false,
-  charset: "utf8",
-  metafile: true,
+async function bundle(entry, define = {}) {
+  const result = await build({
+    stdin: {
+      contents: entry,
+      resolveDir: fileURLToPath(source),
+      sourcefile: "wallet-entry.mjs",
+    },
+    define,
+    platform: "browser",
+    format: "iife",
+    target: "es2022",
+    tsconfigRaw: { compilerOptions: { alwaysStrict: true } },
+    bundle: true,
+    minify: true,
+    legalComments: "none",
+    write: false,
+    charset: "utf8",
+    metafile: true,
+  });
+  if (
+    result.outputFiles.length !== 1 ||
+    Object.values(result.metafile.outputs)[0].imports.length
+  )
+    throw new Error("Wallet signing code must be fully bundled.");
+  return result.outputFiles[0].text;
+}
+const start = 'import { startWalletPage } from "./app.mjs";';
+const [script, offlineScript] = await Promise.all([
+  bundle(start + "startWalletPage();"),
+  bundle(
+    start +
+      'import { startWalletShell } from "./shell.mjs"; if (startWalletShell()) startWalletPage();',
+  ),
+]);
+const scriptName = "signer-" + digest(script).slice(0, 20) + ".js";
+const launcher = await bundle('import "./hosted.mjs";', {
+  WALLET_SIGNER_PATH: JSON.stringify("./assets/" + scriptName),
+  WALLET_SIGNER_INTEGRITY: JSON.stringify(integrity(script)),
 });
-if (
-  result.outputFiles.length !== 1 ||
-  Object.values(result.metafile.outputs)[0].imports.length
-)
-  throw new Error("Wallet signing code must be fully bundled.");
-const script = result.outputFiles[0].text;
+const launcherName = "signer-" + digest(launcher).slice(0, 20) + ".js";
 const style =
   (await read(new URL("style.css", source))) +
   "\n" +
   (await read(new URL("src/pages/site.css", root)));
-if (/<\/script/i.test(script) || /<\/style/i.test(style))
+if (/<\/script/i.test(offlineScript) || /<\/style/i.test(style))
   throw new Error("Invalid inline delimiter in the offline wallet.");
 const template = await read(new URL("template.html", source));
-const scriptName = "signer-" + digest(script).slice(0, 20) + ".js";
 const styleName = "wallet-" + digest(style).slice(0, 20) + ".css";
 const common =
   "default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none';";
@@ -100,18 +120,20 @@ function page(offline) {
         " worker-src 'none'; img-src data:; style-src '" +
         integrity(style) +
         "'; script-src 'wasm-unsafe-eval' '" +
-        integrity(script) +
+        integrity(offlineScript) +
         "'"
       : common +
         " worker-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'wasm-unsafe-eval' '" +
+        integrity(launcher) +
+        "' '" +
         integrity(script) +
         "'",
     SCRIPT: offline
-      ? "<script>" + script + "</script>"
+      ? "<script>" + offlineScript + "</script>"
       : '<script defer src="./assets/' +
-        scriptName +
+        launcherName +
         '" integrity="' +
-        integrity(script) +
+        integrity(launcher) +
         '"></script>',
     STYLE: offline
       ? "<style>" + style + "</style>"
@@ -141,6 +163,7 @@ await Promise.all([
   writeFile(new URL("index.html", output), page(false)),
   writeFile(new URL(logoFilename, assets), artwork),
   writeFile(new URL(scriptName, assets), script),
+  writeFile(new URL(launcherName, assets), launcher),
   writeFile(new URL(styleName, assets), style),
   writeFile(new URL("restore-wallet.html", output), offline),
   writeFile(
@@ -151,6 +174,7 @@ await Promise.all([
 for (const name of await readdir(assets)) {
   if (
     name !== scriptName &&
+    name !== launcherName &&
     name !== styleName &&
     name !== logoFilename &&
     /^(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css|cat-[a-f0-9]{20}\.svg)$/.test(

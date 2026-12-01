@@ -1,5 +1,11 @@
 # Web client changelog
 
+## 1 December 2026 · Blind invitations and first-visit downloads
+
+The free invitation is the host's first action. Both people see one connection status and can tell when their shared minute begins. A free reservation makes one booking request. Each browser verifies both store signatures when it connects. Participating stores can deliver the checkpoint and all five cover chunks in one authenticated window read. The wallet welcome screen loads a 3.7 KB launcher and verifies the signer when a task needs it. The offline download includes both.
+
+Cold mobile Chromium visits loaded 318 KB of JavaScript for blind chat (previously 1.63 MB) and 316 KB for the landing page (previously 1.62 MB). Sizes are uncompressed script bytes observed three seconds after load. The hosted chat test reports invitation creation, peer authentication, confirmed delivery in both directions and request counts. [Page measurement](e2e/page-loads.mjs) · [Hosted chat measurement](e2e/hosted-blind-chat.mjs) · [Wallet verification](wallet/README.md)
+
 ## Blind-chat invitations can be opened at different times
 
 Hosts and guests can choose Connect in either order. Both have three minutes to arrive, and their shared minute begins when both are ready. The browser reports whether it is checking the invitation, opening the direct route or authenticating the channel. On the public site a WebKit guest waited 65 seconds for a Firefox host. Both received verified messages 8.49 seconds after the host clicked Connect. The browsers shared one network. Local Chromium tests also passed. [Open a blind chat](https://p2party.com/blind-chat/) · [Protocol and browser verification](https://p2party.com/protocol/#blind-rendezvous)

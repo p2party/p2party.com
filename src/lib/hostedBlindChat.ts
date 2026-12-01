@@ -19,11 +19,13 @@ async function call(
   key: string,
   signal: AbortSignal,
   body?: object,
+  waitSeconds?: number,
 ) {
   const response = await fetch(hostedStores[0] + "/service/" + path, {
     method: "POST",
     headers: {
       authorization: "Bearer " + key,
+      ...(waitSeconds ? { prefer: "wait=" + waitSeconds } : {}),
       ...(body ? { "content-type": "application/json" } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -95,6 +97,13 @@ export async function activateHosted(key: string, signal: AbortSignal) {
   while (result.waiting === true) {
     if (!Number.isSafeInteger(result.startBy))
       throw Error("Invalid invitation window.");
+    // Older gateways answer immediately. New gateways advertise a bounded
+    // wait and wake the request when the other seat activates on any worker.
+    const wait = result.waitSeconds;
+    if (Number.isSafeInteger(wait) && wait > 0 && wait <= 6) {
+      result = await call("meet", key, signal, undefined, wait);
+      continue;
+    }
     await new Promise<void>((resolve, reject) => {
       signal.throwIfAborted();
       const cancel = () => {

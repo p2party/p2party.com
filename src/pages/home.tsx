@@ -89,9 +89,8 @@ const HomePage = () => {
             Privacy that <span>fights back.</span>
           </h1>
           <p className='home-hero-intro'>
-            Open a private room between two browsers. Hybrid post-quantum key
-            exchange protects your transfer. If the connection drops, your peer
-            can{" "}
+            Hybrid post-quantum encryption protects your group chats and file
+            transfers. If a transfer stops, the recipient can{" "}
             <a href='/protocol/#how-file-transfers-resume'>
               recover just the missing chunks
             </a>
@@ -140,7 +139,7 @@ const HomePage = () => {
         >
           <a href='/protocol/#how-browsers-agree-on-keys'>
             <span>In every room</span>
-            <strong>Hybrid key exchange</strong>
+            <strong>How browsers agree on keys</strong>
             <p>Each pair combines X25519 and ML-KEM to establish its keys.</p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
@@ -148,16 +147,17 @@ const HomePage = () => {
             <span>Private introductions</span>
             <strong>Start a blind chat</strong>
             <p>
-              Share one invitation. Two stores introduce your browsers without a
-              room directory.
+              Invite one person by private link. Neither browser gives a room
+              name to the servers.
             </p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
-          <a href='/protocol/#the-public-testnet'>
+          <a href='/explorer/testnet/'>
             <span>Hazel public testnet</span>
-            <strong>Verify a P2PARTY payment</strong>
+            <strong>Explore Hazel payments</strong>
             <p>
-              Wallets can spend with lattice-based or hash-based signatures.
+              Look up a transfer and check its receipt against the public
+              ledger.
             </p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>

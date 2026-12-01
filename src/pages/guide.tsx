@@ -1,5 +1,5 @@
 import { longDate } from "../lib/longDate";
-import { Fragment, useEffect, type ReactNode } from "react";
+import { Fragment, use, useEffect, type ReactNode } from "react";
 import { guideHeadingId } from "../lib/guideHeadingId";
 import { ArticleContents } from "../components/ArticleContents";
 import { WalletGuide } from "./wallet";
@@ -15,32 +15,9 @@ import { SdkSizes } from "../components/guide/SdkSizes";
 import { ServiceStatus } from "../components/guide/ServiceStatus";
 import { TwoBrowserExample } from "../components/guide/TwoBrowserExample";
 import { VersionTable } from "../components/guide/VersionTable";
-import developers from "../content/developers.md?raw";
-import security from "../content/security.md?raw";
-import selfHosting from "../content/self-hosting.md?raw";
-import about from "../content/about.md?raw";
-import changelog from "../content/changelog.md?raw";
-import token from "../content/token.md?raw";
 import guides from "../content/guides.json";
-import protocol from "../content/protocol.md?raw";
-import roadmap from "../content/roadmap.md?raw";
-
-import whitepaper from "../content/whitepaper.md?raw";
+import { loadArticle } from "../lib/guideArticles";
 import type { GuidePage } from "./registry";
-
-type ArticlePage = Exclude<GuidePage, "wallet/help">;
-
-const articles: Record<ArticlePage, string> = {
-  protocol,
-  roadmap,
-  whitepaper,
-  developers,
-  security,
-  "self-hosting": selfHosting,
-  about,
-  changelog,
-  token,
-};
 
 /**
  * What a guide can place on a line of its own as {{part:name}}: content that
@@ -81,9 +58,10 @@ const Guide = ({ page }: { page: GuidePage }) => {
   }, [title]);
 
   if (page === "wallet/help") return <WalletGuide />;
+  const article = use(loadArticle(page));
   const { updated } = guides[page];
 
-  const headings = [...articles[page].matchAll(/^## (.+)$/gm)].map(
+  const headings = [...article.matchAll(/^## (.+)$/gm)].map(
     (match) => match[1],
   );
   const sections = headings.map((title) => ({
@@ -124,7 +102,7 @@ const Guide = ({ page }: { page: GuidePage }) => {
         <ArticleContents sections={sections} />
         <div className='site-article-column'>
           <article className='site-paper blog-prose' data-guide={page}>
-            {pieces(articles[page]).map((piece, index) =>
+            {pieces(article).map((piece, index) =>
               "part" in piece ? (
                 <Fragment key={index}>{piece.part}</Fragment>
               ) : (

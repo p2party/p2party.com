@@ -42,6 +42,30 @@ async function visitor(width, name) {
     requests = [],
     statuses = [],
     timings = [];
+  // Only named phases cross the browser boundary. Never collect SDP, addresses,
+  // invite links, bearer tokens or message contents.
+  await page.addInitScript(() => {
+    window.blindTimings = {};
+    const phases = [
+      ["Looking for the other browser", "discovery"],
+      ["Found the other browser", "identity"],
+      ["Invitation verified", "route"],
+      ["Direct connection open", "certificate"],
+      ["Certificate verified", "handshake"],
+      ["Connected. Messages", "authenticated"],
+    ];
+    new MutationObserver(() => {
+      const status =
+        document.querySelector("#blind-chat [role=status]")?.textContent ?? "";
+      const phase = phases.find(([prefix]) => status.startsWith(prefix))?.[1];
+      if (phase && !(phase in window.blindTimings))
+        window.blindTimings[phase] = Date.now();
+    }).observe(document, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
   page.on("request", (r) => {
     const u = new URL(r.url());
     if (pilot.stores.includes(u.origin))
@@ -129,6 +153,16 @@ try {
     "Waiting alone consumed store traffic",
   );
   const start = performance.now();
+  const clickedAt = Date.now();
+  const milestones = () =>
+    Promise.all(
+      [host, guest].map(async (v) => {
+        const times = await v.page.evaluate(() => window.blindTimings);
+        return Object.fromEntries(
+          Object.entries(times).map(([k, t]) => [k, t - clickedAt]),
+        );
+      }),
+    );
   await connect(late);
   try {
     await Promise.all(
@@ -151,7 +185,9 @@ try {
           .flat()
           .join(" / ") +
         " HTTP " +
-        JSON.stringify([...host.statuses, ...guest.statuses].slice(0, 8)),
+        JSON.stringify([...host.statuses, ...guest.statuses].slice(0, 8)) +
+        " phases " +
+        JSON.stringify(await milestones()),
     );
   }
   const authenticatedMs = Math.round(performance.now() - start);
@@ -169,6 +205,7 @@ try {
       .waitFor({ timeout: 10000 });
   }
   const bothMessagesMs = Math.round(performance.now() - start);
+  const phases = await milestones();
   for (const v of [host, guest]) {
     assert.equal(
       new Set(
@@ -239,6 +276,15 @@ try {
       windowMs: pilot.windowMs,
       storeEnvironment: loopback ? "loopback" : "public",
       http,
+      phases,
+      reads: Object.fromEntries(
+        ["window", "chunk", "checkpoint"].map((kind) => [
+          kind,
+          [...host.requests, ...guest.requests].filter((r) =>
+            r.path.startsWith("/p2party/prototype-v1/" + kind + "/"),
+          ).length,
+        ]),
+      ),
     }),
   );
   if (loopback) {

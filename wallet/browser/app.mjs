@@ -1,3 +1,4 @@
+import { allowedWalletDocument, checkLocation } from "./shell.mjs";
 import { suiteName } from "../format.mjs";
 import { parsePaymentRequest } from "./receive.mjs";
 import { installReceiveUI } from "./receive-ui.mjs";
@@ -6,49 +7,8 @@ import { installLegacyImport } from "./legacy-browser.mjs";
 import { restoreWallet } from "./core.mjs";
 import { archiveFilename } from "./receive-kit.mjs";
 
-const oldIntents = new Map([
-  ["#move-spending-access", "#restore"],
-  ["#receive-a-payment", "#receive"],
-  ["#check-a-payment", "#balance"],
-  ["#navigation-balance", "#balance"],
-  ["#show-balance", "#balance"],
-]);
-
-function checkLocation() {
-  if (
-    location.protocol !== "file:" &&
-    (/^#watch=0x[0-9a-f]{40}$/i.test(location.hash) ||
-      location.hash === "#check-a-public-balance")
-  ) {
-    location.replace("/wallet/help/" + location.hash);
-    return false;
-  }
-  const intent = oldIntents.get(location.hash);
-  if (intent) history.replaceState(null, "", intent);
-  return true;
-}
-
-if (
-  window.top !== window.self ||
-  !window.isSecureContext ||
-  !window.crypto?.subtle ||
-  window.opener ||
-  (location.protocol !== "file:" &&
-    location.hostname !== "p2party.com" &&
-    !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname))
-) {
-  const notice = document.createElement("p");
-  const link = document.createElement("a");
-  link.href = "https://p2party.com/wallet/";
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.textContent = "Open the secure P2PARTY wallet";
-  notice.append(link);
-  document.body.replaceChildren(notice);
-} else if (checkLocation()) {
-  startWalletPage();
-}
-function startWalletPage() {
+export function startWalletPage() {
+  if (!allowedWalletDocument()) return;
   installLegacyImport();
   let receive,
     currentArchive,
@@ -495,60 +455,6 @@ function startWalletPage() {
   el("receive-restore").addEventListener("click", () => {
     restoreForReceive = true;
   });
-  function renderSharedBalance() {
-    let saved;
-    try {
-      saved = JSON.parse(
-        sessionStorage.getItem("p2party.testnet1.shared-balance.v1"),
-      );
-      if (
-        !saved ||
-        Object.keys(saved).length !== 2 ||
-        typeof saved.amount !== "string" ||
-        !/^(?:0|[1-9][0-9]{0,2})$/.test(saved.amount) ||
-        Number(saved.amount) > 128 ||
-        typeof saved.height !== "string" ||
-        !/^(?:0|[1-9][0-9]{0,19})$/.test(saved.height) ||
-        BigInt(saved.height) >= 1n << 64n
-      )
-        saved = null;
-    } catch {
-      saved = null;
-    }
-    show("shared-total", Boolean(saved));
-    show("forget-total", Boolean(saved));
-    el("shared-amount").textContent = saved ? saved.amount + " P2PARTY" : "";
-    el("shared-height").textContent = saved
-      ? "At ledger height " + saved.height + " · This tab only"
-      : "";
-  }
-  renderSharedBalance();
-  window.addEventListener("p2party-shared-balance", renderSharedBalance);
-  window.addEventListener("pageshow", renderSharedBalance);
-  el("forget-total").addEventListener("click", () => {
-    try {
-      sessionStorage.removeItem("p2party.testnet1.shared-balance.v1");
-      renderSharedBalance();
-      el("account-toggle").focus();
-    } catch {
-      status("This browser could not forget this tab’s balance.");
-    }
-  });
-  const accountMenu = el("account-menu");
-  document.addEventListener("click", (event) => {
-    if (
-      !accountMenu.contains(event.target) ||
-      event.target.closest(".account-panel a")
-    )
-      accountMenu.open = false;
-  });
-  accountMenu.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && accountMenu.open) {
-      event.preventDefault();
-      accountMenu.open = false;
-      el("account-toggle").focus();
-    }
-  });
   window.addEventListener("hashchange", () => {
     if (checkLocation()) route(true);
   });
@@ -747,9 +653,5 @@ function startWalletPage() {
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) lock("Wallet locked.", false);
   });
-  show(
-    "save-tool",
-    location.protocol === "https:" || location.protocol === "http:",
-  );
   lock("", false);
 }

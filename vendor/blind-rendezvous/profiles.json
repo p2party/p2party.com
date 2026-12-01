@@ -8,5 +8,10 @@
       200,
       145
     ]
+  },
+  "roomPolicy": {
+    "wireVersion": 4,
+    "authMode": "nopin",
+    "pqMode": "hybrid-mlkem768"
   }
 }

@@ -9,20 +9,24 @@ import {
   type PaidRequest,
 } from "../lib/hostedBlindChat";
 import { roomCryptoEnabled } from "../lib/inviteProblems";
+import profiles from "../../vendor/blind-rendezvous/profiles.json";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 
 export function HostedIntroduction({
   onReady,
+  onStatus: setFeedback,
   customPending,
+  conditions,
   children,
 }: {
+  onStatus: (message: string) => void;
   children: ReactNode;
+  conditions: ReactNode;
   customPending: boolean;
   onReady: (host: string, guest: string) => void;
 }) {
   const hydrated = useHydrated();
   const [busy, setBusy] = useState(false),
-    [feedback, setFeedback] = useState(""),
     [max, setMax] = useState(String(pilot.price));
   const [invoice, setInvoice] = useState<PaidRequest>();
   const [recovery, setRecovery] = useState("");
@@ -47,7 +51,7 @@ export function HostedIntroduction({
       window.removeEventListener("hashchange", read);
       controller.current?.abort();
     };
-  }, []);
+  }, [setFeedback]);
   const ready = async (price: number) => {
     if (controller.current) return;
     const c = new AbortController();
@@ -58,15 +62,21 @@ export function HostedIntroduction({
       const cap = price === 0 ? 0 : Number(max);
       if (!Number.isSafeInteger(cap) || cap < price)
         throw Error(
-          "This option costs 1 test P2PARTY. Set your limit to at least 1 or create a free link.",
+          "This option costs " +
+            pilot.price +
+            " test P2PARTY. Set your limit to at least " +
+            pilot.price +
+            " or create a free link.",
         );
-      if (!verified.current) {
+      if (!roomCryptoEnabled(profiles.roomPolicy))
+        throw Error("A required blind-chat algorithm has been retired.");
+      // Paid checkout verifies the operators before offering a payment. Both participants
+      // pin the signed descriptors again when connecting, including free guests.
+      if (price > 0 && !verified.current) {
         const [sdk, wasm] = await Promise.all([
           import("../../vendor/blind-rendezvous/trial.mjs"),
           loadSessionWasmBinary(),
         ]);
-        if (!roomCryptoEnabled(sdk.trialRoomPolicy))
-          throw Error("A required blind-chat algorithm has been retired.");
         const cadence = await sdk.inspectBrowserStores(
           wasm,
           hostedStores,
@@ -131,35 +141,30 @@ export function HostedIntroduction({
       clearInterval(interval);
       c.abort();
     };
-  }, [invoice, recovery, onReady]);
+  }, [invoice, recovery, onReady, setFeedback]);
   return (
     <div>
       {!invoice && !recovery && (
         <>
           <p className='blind-setup-intro'>
-            Send the link privately to one person. Keep this tab open while they
-            join.
+            Send a private link to one person. You can both join for free
+            without a wallet.
           </p>
           <button
             className='ex-button'
             disabled={!hydrated || busy || customPending}
             onClick={() => void ready(0)}
           >
-            {busy ? "Checking stores…" : "Create free invite link"}
+            {busy ? "Preparing invitation…" : "Create free invite link"}
           </button>
-          <p className='blind-privacy-note'>
-            Free for both of you. Neither person needs a wallet.
-          </p>
-          <p className='blind-session-limit'>
-            Both choose <strong>Connect to peer</strong> within three minutes.
-            Your shared minute starts when both of you are ready.
-          </p>
+          {conditions}
           <details className='blind-paid' name='blind-setup-option'>
             <summary>Try paying with test P2PARTY</summary>
             <p>
-              To try the wallet checkout, pay p2party, the server operator,
-              <strong> 1 test P2PARTY total</strong>. That covers both people
-              for the same one-minute chat. Only you approve a payment.
+              Pay the servers’ operator{" "}
+              <strong>{pilot.price} test P2PARTY total</strong> from your Hazel
+              wallet. The price covers both people for the same chat. Your guest
+              pays nothing.
             </p>
             <label>
               Your spending limit (test P2PARTY)
@@ -189,9 +194,9 @@ export function HostedIntroduction({
             <>
               <p>
                 Save your checkout link, then open your wallet to review
-                <strong> 1 test P2PARTY</strong>. Return here after approving it
-                to get the invite link. If the hosted servers are full, your
-                saved checkout lets you claim the unused chat later.
+                <strong> {pilot.price} test P2PARTY</strong>. Return here after
+                approving it to get the invite link. If the hosted servers are
+                full, your saved checkout lets you claim the unused chat later.
               </p>
               <a
                 className='ex-button'
@@ -251,7 +256,6 @@ export function HostedIntroduction({
           </button>
         </div>
       )}
-      <p role='status'>{feedback}</p>
     </div>
   );
 }

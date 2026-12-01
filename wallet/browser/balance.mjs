@@ -1,3 +1,4 @@
+import { writeSharedWalletBalance } from "../../src/lib/walletTotal.ts";
 import checkpoint from "../../public/wallet/snapshot/checkpoint.json" with { type: "json" };
 import { WalletError } from "../format.mjs";
 import { snapshotFingerprint } from "../snapshot.mjs";
@@ -153,14 +154,7 @@ export async function presentPublicBalance(report, signal) {
     );
   signal?.throwIfAborted();
   try {
-    sessionStorage.setItem(
-      "p2party.testnet1.shared-balance.v1",
-      JSON.stringify({
-        amount: report.amount,
-        height: report.height,
-      }),
-    );
-    window.dispatchEvent(new Event("p2party-shared-balance"));
+    writeSharedWalletBalance(report.amount, report.height);
   } catch {
     throw new WalletError(
       "This browser could not save the balance for this tab.",

@@ -25,33 +25,6 @@ export const SDK_WASM_REQUEST: RequestInit = {
   integrity: SELF_HOSTED_WASM_INTEGRITY,
 };
 
-let prefetched: Promise<void> | undefined;
-
-/**
- * Fetch the module before the SDK needs it, as the same request the SDK will
- * make: the same address, integrity, mode and credentials. The response is
- * read through, so the HTTP cache holds all of it, and dropped; the SDK's own
- * fetch is then answered from the cache, still checks the hash itself, and is
- * the only place the bytes are compiled. Called when someone is about to make
- * or join a room: on the room pages, and when the landing page's button that
- * makes one is pointed at or focused.
- */
-export const prefetchCryptoModule = (): void => {
-  if (typeof window === "undefined" || prefetched !== undefined) return;
-  prefetched = fetch(
-    new URL(SELF_HOSTED_WASM_PATH, window.location.href),
-    SDK_WASM_REQUEST,
-  )
-    .then((response) => response.arrayBuffer())
-    .then(
-      () => undefined,
-      () => {
-        // The SDK will fetch it, and report a failure, when it needs it.
-        prefetched = undefined;
-      },
-    );
-};
-
 let cachedWasmBinary: Promise<ArrayBuffer> | undefined;
 
 /** Fetch (once per page) the self-hosted WASM bytes for `p2party/session`. */
@@ -72,4 +45,11 @@ export const loadSessionWasmBinary = (): Promise<ArrayBuffer> => {
       throw error;
     });
   return cachedWasmBinary;
+};
+
+/** Warm the same integrity-checked bytes used by session callers. On failure,
+ * the loader clears its cached promise so the next user action can retry. */
+export const prefetchCryptoModule = (): void => {
+  if (typeof window !== "undefined")
+    void loadSessionWasmBinary().catch(() => undefined);
 };

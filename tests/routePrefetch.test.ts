@@ -2,9 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import {
   connectionAllowsIdleFetch,
-  LIKELY_NEXT,
+  nextRoomRoute,
 } from "../src/lib/routePrefetch";
-import { pagesForPath } from "../src/pages/registry";
 
 describe("an idle page fetches ahead only on a connection that allows it", () => {
   test.each([
@@ -20,10 +19,16 @@ describe("an idle page fetches ahead only on a connection that allows it", () =>
     expect(connectionAllowsIdleFetch(connection)).toBe(allowed);
   });
 
-  test("the likeliest next routes are pages the site has", () => {
-    expect(LIKELY_NEXT.length).toBeGreaterThanOrEqual(2);
-    expect(LIKELY_NEXT.length).toBeLessThanOrEqual(3);
-    for (const route of LIKELY_NEXT)
-      expect(pagesForPath(route)).not.toEqual(["NotFound"]);
+  test("only the room picker warms the conversation on idle", () => {
+    expect(nextRoomRoute("/rooms/index.html")).toBe("/r");
+    for (const path of [
+      "/",
+      "/r",
+      "/blind-chat/",
+      "/protocol/",
+      "/roadmap/",
+      "/explorer/testnet/",
+    ])
+      expect(nextRoomRoute(path)).toBeNull();
   });
 });

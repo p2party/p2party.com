@@ -758,7 +758,7 @@ describe("the landing page says what p2party is before anything else", () => {
       "/protocol/#how-file-transfers-resume",
       "/protocol/#how-browsers-agree-on-keys",
       "/blind-chat/",
-      "/protocol/#the-public-testnet",
+      "/explorer/testnet/",
     ]);
     for (const link of links) {
       const [path, fragment] = attribute(link, "href")!.split("#");
@@ -768,7 +768,9 @@ describe("the landing page says what p2party is before anything else", () => {
       if (!fragment) {
         expect(
           elements(targetDoc).some(
-            (item) => item.tagName === "h1" && text(item) === "Blind chat",
+            (item) =>
+              item.tagName === "h1" &&
+              text(item) === (path === "/blind-chat/" ? "Blind chat" : "Hazel"),
           ),
         ).toBe(true);
         continue;

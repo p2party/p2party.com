@@ -1,4 +1,5 @@
 import { lazy } from "react";
+import { articleAt, loadArticle } from "../lib/guideArticles";
 
 import type { ComponentType, ReactNode } from "react";
 
@@ -150,9 +151,14 @@ export const pagesForPath = (rawPathname: string): PageKey[] => {
 };
 
 /** Resolve the given pages, leaving every other route lazy. */
-export const resolvePages = async (keys: PageKey[]): Promise<RoutePages> => {
-  const resolved = await Promise.all(
-    keys.map(async (key) => [key, (await loaders[key]()).default] as const),
-  );
+export const resolvePages = async (path: string): Promise<RoutePages> => {
+  const keys = pagesForPath(path);
+  const article = articleAt(routeOf(path));
+  const [resolved] = await Promise.all([
+    Promise.all(
+      keys.map(async (key) => [key, (await loaders[key]()).default] as const),
+    ),
+    article && loadArticle(article),
+  ]);
   return { ...lazyPages, ...Object.fromEntries(resolved) } as RoutePages;
 };

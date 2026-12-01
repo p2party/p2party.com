@@ -77,11 +77,10 @@ export const linkPath = (href: string): string | null => {
   }
 };
 
-/**
- * Where a visitor goes next from most pages: the rooms list and a room (one
- * layout and SDK between them) and the guides (one chunk for all of them).
- */
-export const LIKELY_NEXT = ["/rooms", "/r", "/protocol"] as const;
+/** Opening a saved room is the next step from the room picker. Other pages
+ * warm routes only on user intent, so reading an article never loads the chat SDK. */
+export const nextRoomRoute = (pathname: string) =>
+  routeOf(pathname) === "/rooms" ? "/r" : null;
 
 interface Connection {
   saveData?: boolean;
@@ -111,13 +110,12 @@ export const connectionAllowsIdleFetch = (
  * the visitor is on, if the connection allows it.
  */
 export const scheduleLikelyRoutes = (pathname: string) => {
+  const next = nextRoomRoute(pathname);
+  if (!next) return;
   const connection = (navigator as Navigator & { connection?: Connection })
     .connection;
   if (!connectionAllowsIdleFetch(connection)) return;
-  const here = routeOf(pathname);
-  const run = () => {
-    for (const next of LIKELY_NEXT) if (next !== here) prefetchRoute(next);
-  };
+  const run = () => prefetchRoute(next);
   if (typeof window.requestIdleCallback === "function")
     window.requestIdleCallback(run, { timeout: 5000 });
   else window.setTimeout(run, 2000);

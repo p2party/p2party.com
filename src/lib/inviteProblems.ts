@@ -1,11 +1,10 @@
 import type { InviteProblemKind } from "../protocol/roomAccess";
 import published from "../content/crypto-policy.json";
-import type { RoomPolicyV1 } from "p2party";
 
 /** The reviewed release can retire a parameter set or a shared dependency.
  * A room's authenticated policy is immutable, including when a tab rejoins. */
 export function roomCryptoEnabled(
-  room: Pick<RoomPolicyV1, "wireVersion" | "authMode" | "pqMode">,
+  room: Readonly<{ wireVersion: number; authMode: string; pqMode: string }>,
   allowed: Readonly<typeof published.room> = published.room,
 ) {
   return (

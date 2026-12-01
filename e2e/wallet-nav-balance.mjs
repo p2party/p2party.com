@@ -23,7 +23,10 @@ try {
   await page.goto(app.href);
   await account.click();
   assert.equal(await page.getByText(/last shared balance/i).count(), 0);
-  await page.getByRole("link", { name: "Open wallet", exact: true }).click();
+  await page
+    .getByLabel("Account options")
+    .getByRole("link", { name: "Open wallet", exact: true })
+    .click();
   await page.waitForURL(new URL("/wallet/", app).href);
   assert.equal(
     await page.locator("#root").count(),

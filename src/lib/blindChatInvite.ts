@@ -13,7 +13,9 @@ export type BlindChatInvite = {
   secret: Uint8Array;
   guestPass?: string;
 };
-export function blindChatMBPerMinute(invite: BlindChatInvite): number {
+export function blindChatMBPerMinute(
+  invite: Pick<BlindChatInvite, "origins" | "windowMs">,
+): number {
   return Math.round(
     (invite.origins.length * profiles.compact.scanBytesPerStore * 60000) /
       invite.windowMs /
