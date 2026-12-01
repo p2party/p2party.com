@@ -4,6 +4,8 @@
 
 - Use one reusable hosted link until the group revokes it. Guests get individual sponsored introductions and an incoming guest can open the original link after an automatic host handoff. The status banner names the new host. Candidate selection and reconnect checks now overlap. [Browser test](e2e/blind-private-group.mjs)
 
+- Keep an arriving guest on the original link when the daily allowance runs out. The tab displays the next retry in local time. An idle host also sends half as many repeat lookups while waiting for a guest. [Measurement and retry behavior](docs/rolling-group-membership.md#invitations-during-a-handoff)
+
 ## December 1 · Blind introductions for private groups
 
 - Share one link from the homepage. The established blind chat connector introduces each guest and the private group's existing certificates admit them.

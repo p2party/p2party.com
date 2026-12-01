@@ -140,7 +140,7 @@ including HTML and SVG, are downloaded instead of executed as documents on this
 origin. Downloaded files still require the recipient's judgment before opening
 in another application.
 
-The hosted blind chat pilot connects a pair of browsers through two stores run by one operator. That operator can correlate addresses and timing. Independent operation, group delivery and recovery on mobile networks remain research topics. [Hosted measurements and limits](https://p2party.com/protocol/#blind-rendezvous)
+The hosted blind chat pilot connects a pair of browsers through two stores run by one operator. That operator can correlate addresses and timing. Hosted private groups use these pairwise introductions to admit several guests and continue after a host handoff. Running the stores under separate operators and measuring recovery across independent mobile networks remain open. [Hosted measurements and limits](https://p2party.com/protocol/#blind-rendezvous)
 
 ## Cryptography dependencies
 
@@ -150,16 +150,9 @@ The signaling server verifies Ed25519 login challenges through `@ondemos/core` 0
 
 ## SDK artifacts
 
-This checkout uses the SDK release archive `file:vendor/p2party-0.15.4.tgz`
-from the [SDK Linux CI build for `19e71f0`](https://github.com/p2party/p2party-js/actions/runs/46046367358).
-The Linux `.tgz` SHA-256 is `abf31f8235d59f44920f999f3d33a3c8012686cd51c78f7811f89005d7add898`. Its decompressed tar stream matches the local release byte for byte (SHA-256 `d3cb202e2c2958dc74308f050adbe7fb3d02d8d41532c56a6c0f21dc3e3e9fce`).
-For local room tests, set **Settings → Signaling Server URL** to the WebSocket
-URL of your signaling v5 server.
-The app loads
-`public/vendor/p2party-0.15.4/libcrypto.wasm` through `src/protocol/wasm.ts`.
-The normal SDK loader verifies the WASM against its built-in SRI pin.
-The experimental `/session-lab` entry receives fetched WASM bytes directly;
-its release provenance is checked at build time rather than by browser SRI.
+The `p2party` dependency in `package.json` pins the vendored SDK archive. The release manifest links the matching public release and tarball. The browser fetches the versioned cryptography module with Subresource Integrity, including for the SDK session entry used by private groups. [Release manifest](src/content/releases.json) · [Browser WASM loader](src/protocol/wasm.ts)
+
+For local room tests, set **Settings → Signaling Server URL** to the WebSocket URL of your signaling v5 server.
 
 `npm run provenance:check` verifies the archive version and lockfile SHA-512,
 its WASM provenance, and the byte-identical public WASM. It prints the artifact

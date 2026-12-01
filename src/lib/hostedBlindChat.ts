@@ -80,6 +80,15 @@ export interface PaidRequest {
   weight: "0x1";
   recipient: { suite: number; commitment: string };
 }
+function advertisedWait(seconds: unknown): number | undefined {
+  if (
+    typeof seconds === "number" &&
+    Number.isSafeInteger(seconds) &&
+    seconds > 0 &&
+    seconds <= 6
+  )
+    return seconds;
+}
 export async function waitingSeats(key: string, signal: AbortSignal) {
   let waitSeconds: number | undefined;
   for (;;) {
@@ -94,12 +103,7 @@ export async function waitingSeats(key: string, signal: AbortSignal) {
       return { host: result.host as string, guest: result.guest as string };
     if (result.waiting !== true)
       throw Error("The service returned an invalid reservation.");
-    waitSeconds =
-      Number.isSafeInteger(result.waitSeconds) &&
-      result.waitSeconds > 0 &&
-      result.waitSeconds <= 6
-        ? result.waitSeconds
-        : undefined;
+    waitSeconds = advertisedWait(result.waitSeconds);
     if (!waitSeconds) await waitForService(1800, signal);
   }
 }
@@ -201,27 +205,24 @@ export async function groupOpeningStatus(
   signal: AbortSignal,
   wait = true,
 ) {
-  let result = await call("group-pending", key, signal);
-  if (wait && result.waiting === true) {
-    if (
-      Number.isSafeInteger(result.waitSeconds) &&
-      result.waitSeconds > 0 &&
-      result.waitSeconds <= 6
-    )
-      result = await call(
-        "group-pending",
-        key,
-        signal,
-        undefined,
-        result.waitSeconds,
-      );
-    if (result.waiting === true && !result.waitSeconds)
-      await waitForService(1800, signal);
+  let waitSeconds: number | undefined;
+  for (;;) {
+    const result = await call(
+      "group-pending",
+      key,
+      signal,
+      undefined,
+      waitSeconds,
+    );
+    if (result.waiting !== true) {
+      if (typeof result.available === "boolean")
+        return result.available ? "ready" : "closed";
+      throw Error("The introduction service returned an invalid opening.");
+    }
+    if (!wait) return "waiting";
+    waitSeconds = advertisedWait(result.waitSeconds);
+    if (!waitSeconds) await waitForService(1800, signal);
   }
-  if (result.waiting === true) return "waiting";
-  if (typeof result.available === "boolean")
-    return result.available ? "ready" : "closed";
-  throw Error("The introduction service returned an invalid opening.");
 }
 export async function finishGroupOpening(
   key: string,
@@ -237,13 +238,9 @@ export async function activateHosted(key: string, signal: AbortSignal) {
       throw Error("Invalid invitation window.");
     // Older gateways answer immediately. New gateways advertise a bounded
     // wait and wake the request when the other seat activates on any worker.
-    const wait = result.waitSeconds;
-    if (Number.isSafeInteger(wait) && wait > 0 && wait <= 6) {
-      result = await call("meet", key, signal, undefined, wait);
-      continue;
-    }
-    await waitForService(1000, signal);
-    result = await call("meet", key, signal);
+    const wait = advertisedWait(result.waitSeconds);
+    if (!wait) await waitForService(1000, signal);
+    result = await call("meet", key, signal, undefined, wait);
   }
   if (
     !Number.isSafeInteger(result.endsAt) ||

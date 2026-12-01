@@ -10,10 +10,33 @@ import {
   newGroupEntry,
   readGroupEntry,
 } from "../src/lib/groupIntroduction";
-import { checkoutKey } from "../src/lib/hostedBlindChat";
+import { checkoutKey, groupOpeningStatus } from "../src/lib/hostedBlindChat";
 import { groupOpenings } from "../src/lib/groupOpenings";
 import { encodePrivateFields } from "../src/lib/privateInviteFields";
 import { BLIND_GROUP_INVITE_PREFIX } from "../src/lib/privateGroupInviteRoute";
+
+test("an idle host renews the advertised long polls until notified, while a guest scan returns immediately", async () => {
+  const waits: (string | null)[] = [];
+  const request = spyOn(globalThis, "fetch").mockImplementation(
+    async (_url, init) => {
+      waits.push(new Headers(init?.headers).get("prefer"));
+      return Response.json(
+        waits.length === 4
+          ? { available: true }
+          : { waiting: true, waitSeconds: 5 },
+      );
+    },
+  );
+  try {
+    const signal = AbortSignal.timeout(3000),
+      opening = checkoutKey();
+    expect(await groupOpeningStatus(opening, signal, false)).toBe("waiting");
+    expect(await groupOpeningStatus(opening, signal)).toBe("ready");
+    expect(waits).toEqual([null, null, "wait=5", "wait=5"]);
+  } finally {
+    request.mockRestore();
+  }
+});
 
 test("a guest waits across the UTC reset and claims the new window without another visit", async () => {
   const now = Date.now.bind(Date);

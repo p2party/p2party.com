@@ -6,7 +6,7 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## December 1 · Guests can still join after the host leaves
 
-Share the hosted group link once. Several friends can open it together, and later visitors can keep using it when the group changes hosts. The remaining members see a status banner. **Revoke group link** closes access for future guests. Completed introductions release their sponsored places immediately. If the daily allowance runs out, an arriving guest sees the next attempt in their own time zone and can leave the tab open to join automatically. [How hosting transfers](/protocol/#private-groups)
+Share the hosted group link once. Several friends can open it together, and later visitors can keep using it when the group changes hosts. The remaining members see a status banner. **Revoke group link** closes access for future guests. Idle hosts now send one lookup per admission window every five seconds. The previous client sent two. Completed introductions release their sponsored places immediately. If the daily allowance runs out, an arriving guest sees the next attempt in their own time zone and can leave the tab open to join automatically. [How hosting transfers](/protocol/#private-groups)
 
 ## December 1 · Open a link to join a private group
 
