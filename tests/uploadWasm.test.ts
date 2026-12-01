@@ -44,6 +44,8 @@ const runUpload = (prune: boolean): UploadResult => {
         "wallet/index.html": Buffer.from("<!doctype html><title>Wallet</title>"),
         "wallet/assets/signer-0123456789abcdefabcd.js": Buffer.from("void 0"),
         "wallet/restore-wallet.html": Buffer.from("<!doctype html><title>Offline</title>"),
+        "downloads/private-group.html": Buffer.from("<!doctype html><title>Private group</title>"),
+        "downloads/volunteer-invitation.html": Buffer.from("<!doctype html><title>Invitation reader</title>"),
         "wallet/SHA256SUMS": Buffer.from("test checksum"),
         "wallet/snapshot/worker.mjs": Buffer.from("void 0"),
         "wallet/help/index.html": Buffer.from("help"),
@@ -198,6 +200,12 @@ describe("self-hosted WASM upload", () => {
       result.puts.find((asset) => asset.key === "wallet/restore-wallet.html")
         ?.contentDisposition,
     ).toBe('attachment; filename="restore-wallet.html"');
+    for (const file of ["private-group.html", "volunteer-invitation.html"]) {
+      expect(
+        result.puts.find((asset) => asset.key === "downloads/" + file)
+          ?.contentDisposition,
+      ).toBe('attachment; filename="' + file + '"');
+    }
     expect(result.puts.at(-1)?.key).toBe("index.html");
     for (const asset of result.puts.filter((asset) => asset.key !== wasmKey)) {
       expect(asset.contentEncoding).toBeUndefined();

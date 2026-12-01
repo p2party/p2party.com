@@ -15,7 +15,7 @@ const Ul = ({ children }: { children: React.ReactNode }) => (
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-11-30'>
+    <LegalDocument title='Privacy Policy' updated='2026-12-01'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -290,6 +290,43 @@ const PrivacyPage = () => {
           commitment, purchase and access times can be correlated. The
           invitation’s room secret and the contents of the chat stay with the
           two browsers. You can also choose separately operated stores.
+        </Para>
+
+        <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
+          3.9 Volunteer introductions
+        </h3>
+        <Para>
+          Volunteering starts off. If you enable it in Account or room settings,
+          the browser saves this preference locally. You choose the two people
+          you invite and the forwarding limit. Opening a private invitation
+          requests the ordinary homepage. The part of the link after the hash
+          stays in the browser. A previously saved offline reader can inspect it
+          without contacting the website.
+        </Para>
+        <Para>
+          After you choose to connect, the volunteer and each directly connected
+          peer can observe your network address, timing and traffic size. This
+          introduction uses fresh public contact keys and certificates. It
+          registers no named room membership with the signaling server and makes
+          no ledger entry. If you select the optional STUN lookup, that service
+          receives your address and request time. Share the invitation, reply
+          and contact codes through private channels you trust.
+        </Para>
+
+        <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
+          3.10 Private groups
+        </h3>
+        <Para>
+          A host can invite two guests without creating signaling registrations
+          for the group. A host already in a named room keeps their existing
+          registration. The host participates in the conversation and can read
+          each group message. The guests may also allow a direct connection to
+          each other. Each directly connected peer can see the other's network
+          address. Opening an invitation on the website reveals an ordinary
+          visit. After you choose to join, requests for the group software can
+          reveal its use. Opening a previously saved group client lets you
+          participate without visiting the site. A STUN service receives your
+          address and request time only if you enable its lookup.
         </Para>
 
         {/* 4 */}

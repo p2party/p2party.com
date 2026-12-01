@@ -269,6 +269,7 @@ async function checkPair() {
   await host.page
     .getByRole("button", { name: "Create a room", exact: true })
     .click();
+  await host.page.getByText("Other ways to connect", { exact: true }).click();
   await host.page
     .getByRole("dialog")
     .getByRole("link", { name: "Try blind chat" })
@@ -430,10 +431,18 @@ async function checkPair() {
       "Both peers exchanged messages after the introduction expired with zero further store requests.",
     );
   }
-  for (const v of [host, guest])
-    await v.view
+  await host.view
+    .getByRole("button", { name: "End chat", exact: true })
+    .click();
+  if (process.env.BLIND_VERIFY_EXPIRY === "1") {
+    await guest.view
+      .getByRole("button", { name: "Start a new chat", exact: true })
+      .click({ timeout: 20000 });
+  } else {
+    await guest.view
       .getByRole("button", { name: /End chat|Discard invitation/ })
       .click();
+  }
   const timings = [...host.timings, ...guest.timings],
     http = {};
   for (const stage of ["descriptor", "reserve", "meet", "store"]) {

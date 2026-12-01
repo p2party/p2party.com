@@ -6,6 +6,7 @@ import { BrowserRouter } from "react-router";
 import { useDarkMode } from "usehooks-ts";
 import { UniversalLinkProvider } from "./hooks/useUniversalLink";
 import { AppRoutes } from "./routes";
+import PeerIntroductions from "./components/PeerIntroductions";
 import { lazyPages } from "./pages/registry";
 import { useVisualViewport } from "./hooks/useVisualViewport";
 import { NATIVE_BUILD } from "./lib/nativeShell";
@@ -60,6 +61,7 @@ const App = ({ pages = lazyPages }: { pages?: RoutePages }) => {
     <BrowserRouter>
       <UniversalLinkProvider>
         <AppRoutes pages={pages} />
+        <PeerIntroductions />
       </UniversalLinkProvider>
     </BrowserRouter>
   );

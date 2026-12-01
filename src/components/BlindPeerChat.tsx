@@ -375,7 +375,9 @@ export default function BlindPeerChat() {
           message.includes("invitation's time has ended"));
       setStatus(
         timedOut
-          ? "This introduction has ended. Create a fresh link to reconnect."
+          ? peer.current
+            ? "Your peer disconnected. The introduction has ended. Create a fresh link to reconnect."
+            : "This introduction has ended. Create a fresh link to reconnect."
           : error instanceof Error && error.name === "BlindChatConnectionError"
             ? message
             : message.includes("introduction pass") ||

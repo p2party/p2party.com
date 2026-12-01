@@ -716,6 +716,12 @@ const ChatPage = () => {
             onLeave={leaveRoom}
             connection={
               <RoomConnectionChoice
+                privateGroup={Boolean(
+                  roomId &&
+                  sharedRoomName(roomUrl) &&
+                  signalingServerConnectionState.isConnected &&
+                  signalingServerConnectionState.isVerified,
+                )}
                 reconnect={
                   !relayStatus &&
                   roomId &&

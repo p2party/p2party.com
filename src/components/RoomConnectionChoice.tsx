@@ -1,4 +1,5 @@
 import { useId, useState, useSyncExternalStore } from "react";
+import { openPrivateGroupHost } from "../lib/openPrivateGroup";
 import {
   onRoomConnection,
   relayOnly,
@@ -7,7 +8,8 @@ import {
 
 export function RoomConnectionChoice({
   reconnect,
-}: { reconnect?: () => Promise<void> } = {}) {
+  privateGroup = false,
+}: { reconnect?: () => Promise<void>; privateGroup?: boolean } = {}) {
   const name = useId();
   const [working, setWorking] = useState(false),
     [feedback, setFeedback] = useState("");
@@ -76,6 +78,21 @@ export function RoomConnectionChoice({
             {working ? "Reconnecting…" : "Reconnect this room"}
           </button>
           <span role='status'>{feedback}</span>
+        </div>
+      )}
+      {privateGroup && (
+        <div>
+          <button
+            className='room-advanced'
+            type='button'
+            onClick={() => openPrivateGroupHost(true)}
+          >
+            Host a private group
+          </button>
+          <p>
+            Invite two guests to a separate conversation. Their browsers do not
+            join this room’s signaling roster.
+          </p>
         </div>
       )}
     </details>

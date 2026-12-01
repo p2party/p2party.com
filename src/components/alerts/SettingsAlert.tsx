@@ -1,4 +1,5 @@
 import { RoomConnectionChoice } from "../RoomConnectionChoice";
+import { openVolunteerSettings } from "../../lib/openVolunteerSettings";
 import { FC, useState } from "react";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -98,6 +99,16 @@ const SettingsAlert: FC<SettingsAlertProps> = ({ isOpen, setIsOpen }) => {
       </AlertDescription>
       <AlertBody>
         <RoomConnectionChoice />
+        <button
+          type='button'
+          onClick={() => {
+            setIsOpen(false);
+            openVolunteerSettings();
+          }}
+          className='my-3 inline-block underline underline-offset-2'
+        >
+          Volunteer introductions
+        </button>
         <Divider className='mb-3' />
 
         <Fieldset>

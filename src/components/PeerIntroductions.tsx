@@ -1,0 +1,82 @@
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useLocation } from "react-router";
+import { PRIVATE_GROUP_HOST_EVENT } from "../lib/openPrivateGroup";
+import { isPrivateGroupInviteFragment } from "../lib/privateGroupInviteRoute";
+
+import {
+  isVolunteerInviteFragment,
+  VOLUNTEER_SETTINGS_EVENT,
+  VOLUNTEER_SETTINGS_FRAGMENT,
+} from "../lib/openVolunteerSettings";
+
+const loadDialog = () => import("./VolunteerDialog");
+const VolunteerDialog = lazy(loadDialog);
+const loadGroup = () => import("./PrivateGroupDialog");
+const GroupHost = lazy(async () => ({
+  default: (await loadGroup()).PrivateGroupHostDialog,
+}));
+const GroupGuest = lazy(async () => ({
+  default: (await loadGroup()).PrivateGroupGuestDialog,
+}));
+type GroupRequest =
+  { host: true; namedRoom: boolean } | { host: false; fragment: string };
+
+export default function PeerIntroductions() {
+  const { pathname, key } = useLocation();
+  const [request, setRequest] = useState<{ fragment?: string } | null>(null);
+  const [group, setGroup] = useState<GroupRequest | null>(null);
+  useEffect(() => {
+    // Reviewing either private fragment gives the website the same asset
+    // requests as an ordinary visit. No RTC connection starts on review.
+    if (pathname === "/") void Promise.allSettled([loadDialog(), loadGroup()]);
+  }, [pathname]);
+  useEffect(() => {
+    const show = () => setRequest({});
+    const host = (event: Event) => {
+      const { namedRoom } = (event as CustomEvent<{ namedRoom: boolean }>)
+        .detail;
+      setGroup({ host: true, namedRoom });
+    };
+    const readLocation = () => {
+      const { pathname, search, hash } = window.location;
+      if (isPrivateGroupInviteFragment(hash)) {
+        setGroup({ host: false, fragment: hash });
+      } else if (
+        isVolunteerInviteFragment(hash) ||
+        hash === VOLUNTEER_SETTINGS_FRAGMENT
+      ) {
+        setRequest(
+          hash === VOLUNTEER_SETTINGS_FRAGMENT ? {} : { fragment: hash },
+        );
+      } else return;
+      window.history.replaceState(window.history.state, "", pathname + search);
+    };
+    readLocation();
+    window.addEventListener(VOLUNTEER_SETTINGS_EVENT, show);
+    window.addEventListener(PRIVATE_GROUP_HOST_EVENT, host);
+    window.addEventListener("hashchange", readLocation);
+    return () => {
+      window.removeEventListener(VOLUNTEER_SETTINGS_EVENT, show);
+      window.removeEventListener(PRIVATE_GROUP_HOST_EVENT, host);
+      window.removeEventListener("hashchange", readLocation);
+    };
+  }, [key]);
+  return (
+    <Suspense fallback={null}>
+      {request && <VolunteerDialog request={request} />}
+      {group &&
+        (group.host ? (
+          <GroupHost
+            namedRoom={group.namedRoom}
+            onDismiss={() => setGroup(null)}
+          />
+        ) : (
+          <GroupGuest
+            key={group.fragment}
+            fragment={group.fragment}
+            onDismiss={() => setGroup(null)}
+          />
+        ))}
+    </Suspense>
+  );
+}

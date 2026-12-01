@@ -1,3 +1,4 @@
+import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
 declare const __NATIVE_BUILD__: boolean | undefined;
 
 /**
@@ -41,7 +42,5 @@ export const isNativeShell = (): boolean => nativePlatform() !== "web";
  */
 export const documentHref = (href: string, native = isNativeShell()) => {
   if (!native || !/^\/wallet(?:[/?#]|$)/u.test(href)) return href;
-  return (
-    "https://p2party.com" + href.replace(/^\/wallet(?=[?#]|$)/u, "/wallet/")
-  );
+  return PUBLIC_ORIGIN + href.replace(/^\/wallet(?=[?#]|$)/u, "/wallet/");
 };

@@ -49,7 +49,7 @@ const STATIC_ROUTES = [
     path: "/blind-chat",
     title: "Blind chat · p2party",
     description:
-      "Invite someone to a private one-to-one chat. Two participant-provided stores introduce your browsers so you can message directly.",
+      "Invite one person to chat. Two rendezvous stores introduce your browsers, then messages travel directly between you.",
   },
   {
     path: "/blind-chat/demo",

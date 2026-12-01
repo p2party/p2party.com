@@ -37,7 +37,7 @@
     "prerender": "node scripts/prerender.mjs",
     "render:diagrams": "node scripts/renderDiagrams.mjs",
     "render:share-preview": "node scripts/renderSharePreview.mjs",
-    "build:client": "npm run build:wallet && vite build",
+    "build:client": "npm run build:wallet && vite build && node scripts/buildVolunteerReader.mjs && node scripts/buildPrivateGroup.mjs",
     "build:native": "npm run build:wallet && vite build --mode native",
     "build:server": "vite build --ssr src/entry-server.tsx --outDir dist-ssr",
     "build:wallet": "node scripts/buildWallet.mjs"

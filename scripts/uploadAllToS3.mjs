@@ -12,7 +12,11 @@ import {
 import { getMimeTypeFromExtension } from "./getMimeTypeFromExtension.mjs";
 
 const buildDir = path.resolve("dist");
-const offlineWallet = "wallet/restore-wallet.html";
+const offlineDownloads = new Set([
+  "wallet/restore-wallet.html",
+  "downloads/volunteer-invitation.html",
+  "downloads/private-group.html",
+]);
 const walletAsset =
   /^wallet\/assets\/(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css|cat-[a-f0-9]{20}\.svg)$/u;
 
@@ -314,8 +318,11 @@ const main = async () => {
         Key: key,
         Body: body,
         ContentType: contentTypeForKey(key),
-        ...(key === offlineWallet
-          ? { ContentDisposition: 'attachment; filename="restore-wallet.html"' }
+        ...(offlineDownloads.has(key)
+          ? {
+              ContentDisposition:
+                'attachment; filename="' + path.posix.basename(key) + '"',
+            }
           : {}),
         ...(encoding ? { ContentEncoding: encoding } : {}),
         CacheControl: cacheControlForKey(key, source),

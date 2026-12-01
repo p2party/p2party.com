@@ -4,9 +4,17 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 1 · Three-person chat without a signaling registration
+
+Choose **Create a room → Other ways to connect → Host a private group**. Two guests can join a host, exchange authenticated text and connect directly to each other. The same action is under **Connection** in an open named room. You can also save a single HTML client, open it locally and paste an invitation. STUN is optional. [Private groups and network visibility](/protocol/#private-groups)
+
+## December 1 · Volunteer introductions in Account
+
+A volunteer can now help two people connect without registering their conversation with signaling. Volunteering starts off. A private invitation opens inside the ordinary homepage and can also be inspected with a saved offline reader. The participants exchange their own contact codes, then chat directly after the volunteer leaves. [How to try it, and what the volunteer can see](/blog/can-browsers-help-peers-reconnect/)
+
 ## December 1 · Keep chatting after the introduction
 
-A blind invitation covers one minute of help finding each other. When the minute ends, connected browsers can keep exchanging messages without another booking or payment. A fresh invitation reconnects peers who lose their link after expiry. We tested four pairs starting together, then a fifth joining while the other four continued. [Room capacity and measurements](/protocol/#blind-rendezvous) · [Open blind chat](/blind-chat/)
+A blind invitation covers one minute of help finding each other. When the minute ends, connected browsers can keep exchanging messages without another booking or payment. A fresh invitation reconnects peers who lose their link after expiry. We tested four pairs starting together, then a fifth joining while the other four continued. In a separate group-discovery experiment, three browsers each verified the other two contacts. [Room capacity and measurements](/protocol/#blind-rendezvous) · [Open blind chat](/blind-chat/)
 
 ## December 1 · Lighter pages and fewer requests to find a peer
 
@@ -26,7 +34,7 @@ The explorer now reads validator 2’s independently replayed copy by default. O
 
 ## November 30 · Create a blind chat with one link
 
-Choose **Create a room → Try blind chat → Create free invite link**. This creates a free one-minute chat for you and your guest. Choose Connect in either order. The shared minute begins when both people are ready. To support the operator, you can instead approve one test P2PARTY in your wallet. Your guest needs only the link. Both store addresses belong to one operator, who can observe both ends of a booking.
+Choose **Create a room → Other ways to connect → Try blind chat → Create free invite link**. This creates a free one-minute chat for you and your guest. Choose Connect in either order. The shared minute begins when both people are ready. To support the operator, you can instead approve one test P2PARTY in your wallet. Your guest needs only the link. Both store addresses belong to one operator, who can observe both ends of a booking.
 
 Two browsers on one machine used the public stores. Creating the invitation took 0.84 seconds. From **Connect**, they authenticated in 3.83 seconds and exchanged verified messages in both directions in 3.98 seconds. The 500 ms schedule uses about 34 MB per connected browser-minute. [Open blind chat](/blind-chat/) · [Protocol, measurements and privacy](/protocol/#blind-rendezvous)
 
@@ -34,7 +42,7 @@ In the published-site check, both messages arrived **3.45 seconds** after Connec
 
 ## November 30 · Smaller blind-chat downloads and faster payment verification
 
-Open **Create a room → Try blind chat** to invite someone. The host can use the sponsored Hazel pair in one click or enter an independent pair under **Use your own servers**. The guest opens the private invitation. The browser finds the matching signed settings automatically. The handshake code examples stay in the developer lab.
+Open **Create a room → Other ways to connect → Try blind chat** to invite someone. The host can use the sponsored Hazel pair in one click or enter an independent pair under **Use your own servers**. The guest opens the private invitation. The browser finds the matching signed settings automatically. The handshake code examples stay in the developer lab.
 
 The compact blind-chat profile uses 89.8% fewer carrier bytes per public scan and carries large offers across fixed slots. The on-device demonstration and participant-store chat both support it. [Try with a peer](/blind-chat/) · [Read the measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/)
 

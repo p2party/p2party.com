@@ -1737,6 +1737,189 @@
 .blind-page > .blind-secondary {
   margin-top: 1rem;
 }
+
+.room-alternatives {
+  margin-top: 1.25rem;
+  border-top: 1px solid currentColor;
+  padding-top: 0.8rem;
+  font-size: 0.9rem;
+}
+.room-alternatives summary,
+.room-alternatives button,
+.room-alternatives a {
+  cursor: pointer;
+  font-weight: 650;
+}
+.room-alternatives div {
+  margin-top: 0.8rem;
+}
+.room-alternatives a,
+.room-alternatives button {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.vol-dialog {
+  margin: auto;
+  width: min(40rem, calc(100% - 2rem));
+  max-height: min(90dvh, 52rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--site-ink);
+  background: var(--site-paper);
+  border: 2px solid var(--site-ink);
+  padding: clamp(1rem, 3vw, 2rem);
+  box-shadow: var(--shadow-brutal);
+}
+.vol-dialog::backdrop {
+  background: rgb(0 0 0 / 52%);
+}
+.vol-dialog-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.vol-dialog-header h2 {
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 850;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+.vol-card[hidden] {
+  display: none;
+}
+.vol-reader {
+  margin-top: 1rem;
+}
+.vol-reader .blind-secondary {
+  justify-self: start;
+}
+.vol-card,
+.vol-host,
+.vol-step,
+.vol-paste,
+.vol-field,
+.vol-options[open] {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+.vol-card {
+  line-height: 1.5;
+}
+.vol-card h2 {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+}
+.vol-card h3,
+.vol-field,
+.vol-check {
+  font-weight: 650;
+}
+.vol-step,
+.vol-options,
+.vol-options summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.vol-options summary + * {
+  margin-top: 0.65rem;
+}
+.vol-note {
+  color: var(--site-muted);
+  font-size: 0.92rem;
+}
+.vol-check {
+  display: flex;
+  gap: 0.7rem;
+  align-items: baseline;
+  cursor: pointer;
+}
+.vol-check input {
+  flex: 0 0 auto;
+  accent-color: var(--site-ink);
+}
+.vol-opt-in {
+  padding-block: 0.4rem;
+}
+.vol-secondary {
+  justify-self: start;
+  min-height: 2.5rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.vol-card .ex-button {
+  justify-self: start;
+}
+.vol-field {
+  min-width: 0;
+  gap: 0.35rem;
+}
+.vol-field textarea,
+.vol-field select {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--site-ink);
+  border-radius: 0;
+  background: var(--site-paper);
+  color: var(--site-ink);
+  font: inherit;
+  font-weight: 400;
+}
+.vol-field textarea {
+  resize: vertical;
+}
+.vol-limit {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.vol-limit select {
+  width: auto;
+}
+.vol-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  border-block: 1px solid var(--site-rule);
+  padding-block: 0.65rem;
+}
+.vol-facts dt {
+  font-size: 0.86rem;
+  color: var(--site-muted);
+}
+.vol-facts dd {
+  font-weight: 650;
+}
+.vol-feedback,
+.vol-error {
+  border-inline-start: 0.2rem solid var(--site-link);
+  padding-inline-start: 0.6rem;
+}
+.vol-compose {
+  display: flex;
+  align-items: end;
+  gap: 0.6rem;
+}
+.vol-compose .vol-field {
+  flex: 1;
+}
+.vol-messages {
+  overflow-wrap: anywhere;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+.vol-messages:empty {
+  display: none;
+}
+.vol-messages li {
+  padding-block: 0.25rem;
+  white-space: pre-wrap;
+}
 .blind-copy {
   display: flex;
   flex-wrap: wrap;

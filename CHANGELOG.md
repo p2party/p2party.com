@@ -1,5 +1,11 @@
 # Web client changelog
 
+## 1 December 2026 · Volunteer signaling and group discovery
+
+Three-person private groups exchange invitations and replies out of band. Guests can exchange signaling through the host, verify a direct connection and continue after the host leaves. The downloadable client embeds the application and its pinned WebAssembly module. [Protocol](https://p2party.com/protocol/#private-groups) · [Browser integration test](e2e/private-group.mjs)
+
+Account and room settings now let a volunteer introduce two people. A private invitation opens inside the ordinary homepage and can be inspected with a saved offline reader. The protocol and roadmap also record a three-member blind discovery trial and a selected-contact message exchange. The whitepaper describes what a future capped fee would buy. [Field note](https://p2party.com/blog/can-browsers-help-peers-reconnect/) · [Group experiment](https://p2party.com/protocol/#blind-rendezvous)
+
 ## 1 December 2026 · Direct chat continues when store access ends
 
 The one-minute booking covers blind discovery for both people. Afterwards an authenticated chat stays open while its WebRTC channel lasts. Eight local browsers started four conversations at once. A fifth pair reused the expired seats and all five conversations exchanged messages. The original four pairs made zero further store requests. [Reproduce the concurrency check](e2e/hosted-blind-chat.mjs) · [Capacity on Hazel](https://p2party.com/protocol/#blind-rendezvous)
@@ -26,7 +32,7 @@ A host can create a sponsored invitation, share a link and connect directly to a
 
 ## November 30 · Smaller blind-chat downloads and faster payment verification
 
-Open **Create a room → Try blind chat** to invite someone. The host supplies two store addresses. The guest opens the private invitation. The browser finds the matching signed settings automatically. The handshake code examples stay in the developer lab.
+Open **Create a room → Other ways to connect → Try blind chat** to invite someone. The host supplies two store addresses. The guest opens the private invitation. The browser finds the matching signed settings automatically. The handshake code examples stay in the developer lab.
 
 The compact blind-chat profile uses 89.8% fewer carrier bytes per public scan and carries large offers across fixed slots. The on-device demonstration and participant-store chat both support it. [Try with a peer](/blind-chat/) · [Read the measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/)
 
