@@ -714,6 +714,140 @@ async function sparseLoss(keepOnePath = false) {
     for (const peer of members) await peer.context.close();
   }
 }
+async function partialFounderLoss() {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    h = await newPeer(id, "Founder", true),
+    a = await newPeer(id, "First ranked"),
+    b = await newPeer(id, "Second ranked"),
+    c = await newPeer(id, "Surviving bridge");
+  let fresh;
+  const members = [h, a, b, c],
+    survivors = [a, b, c];
+  const reachable = (peers, timeout) =>
+    Promise.all(
+      peers.map((p) =>
+        p.p.waitForFunction(
+          (count) =>
+            window.current.canSend && window.current.members.length === count,
+          peers.length,
+          { timeout },
+        ),
+      ),
+    );
+  try {
+    // The two ranked guests never had a direct authenticated edge. This also
+    // exercises the later departure's independent, previously connected witness.
+    for (const [first, second] of [
+      [a, b],
+      [b, a],
+    ])
+      await first.p.evaluate(
+        (id) => window.blocked.add(id),
+        second.card.identity,
+      );
+    for (let i = 1; i < members.length; i++) {
+      await invite(h, members[i]);
+      await reachable(members.slice(0, i + 1), 12000);
+    }
+    const expected = [3, 2, 2, 3];
+    await Promise.all(
+      members.map((p, i) =>
+        p.p.waitForFunction(
+          (count) => window.current.connected.length === count,
+          expected[i],
+          { timeout: 19000 },
+        ),
+      ),
+    );
+    const before = await Promise.all(
+      members.map((p) => p.p.evaluate(() => window.current.connected.length)),
+    );
+    assert.deepEqual(before, [3, 2, 2, 3]);
+    await chat(members, "before-path/");
+    const t = performance.now();
+    await h.context.close();
+    try {
+      await reachable(survivors, 37000);
+    } catch (error) {
+      console.error(
+        "survivor graph",
+        await Promise.all(
+          survivors.map((p) =>
+            p.p.evaluate(() => ({
+              epoch: window.current.epoch,
+              phase: window.current.phase,
+              direct: window.current.connected.length,
+              roster: window.current.members.length,
+              ready: window.current.standbyReady,
+              coordinatorIsSelf:
+                window.current.coordinator === window.room.contact.identity,
+            })),
+          ),
+        ),
+      );
+      throw error;
+    }
+    const recoveryMs = elapsed(t);
+    assert.ok(await c.p.evaluate(() => window.current.canInvite));
+    const after = await chat(survivors, "after-path/");
+    const afterPhysical = await Promise.all(
+      survivors.map((p) => p.p.evaluate(() => window.current.connected.length)),
+    );
+    fresh = await newPeer(id, "Invited across the path");
+    await invite(c, fresh);
+    await reachable([...survivors, fresh], 20000);
+    const withGuest = await chat([...survivors, fresh], "path-newcomer/");
+    for (const peer of [a, b])
+      await peer.p.waitForFunction(
+        () => window.current.connected.length === 2,
+        null,
+        { timeout: 16000 },
+      );
+    const peripheralAt = performance.now();
+    await a.context.close();
+    const remaining = [b, c, fresh];
+    try {
+      await reachable(remaining, 38000);
+    } catch (e) {
+      console.error(
+        "peripheral",
+        await Promise.all(
+          remaining.map((p) =>
+            p.p.evaluate(() => ({
+              epoch: window.current.epoch,
+              direct: window.current.connected.length,
+              roster: window.current.members.length,
+              requests: window.probes.nonces.size,
+              witnessed: window.probes.loss.size,
+            })),
+          ),
+        ),
+      );
+      throw e;
+    }
+    const independentlyProbed = await b.p.evaluate(
+      () => window.probes.nonces.size > 0,
+    );
+    const ordinaryWitness = await fresh.p.evaluate(
+      () => window.probes.loss.size > 0,
+    );
+    assert.ok(independentlyProbed && ordinaryWitness);
+    return {
+      before,
+      afterPhysical,
+      recoveryMs,
+      confirmedAfterElection: after,
+      confirmedAfterAdmission: withGuest,
+      peripheralMs: elapsed(peripheralAt),
+      independentlyProbed,
+      ordinaryWitness,
+      confirmedAfterPeripheral: await chat(remaining, "final-path/"),
+    };
+  } finally {
+    for (const peer of [...members, fresh].filter(Boolean))
+      await peer.context.close();
+  }
+}
 async function run() {
   const id = crypto.randomUUID().replaceAll("-", ""),
     host = await newPeer(id, "Founder", true),
@@ -834,28 +968,30 @@ async function run() {
 }
 let deadline;
 try {
-  const scenarios = process.argv.includes("--sparse-leaf")
-    ? sparseLoss()
-    : process.argv.includes("--live-leaf")
-      ? sparseLoss(true)
-      : process.argv.includes("--auto-help")
-        ? automaticHelp()
-        : process.argv.includes("--partition")
-          ? partition()
-          : process.argv.includes("--history-only")
-            ? longHistory()
-            : process.argv.includes("--dual-loss")
-              ? dualLoss()
-              : process.argv.includes("--pair-leave")
-                ? pairLeave()
-                : process.argv.includes("--catch-up-only")
-                  ? missedCommit()
-                  : process.argv.includes("--hosted-only")
-                    ? (async () => ({
-                        optOut: await hosted(),
-                        blockedIce: await hosted(true),
-                      }))()
-                    : run();
+  const scenarios = process.argv.includes("--partial-host")
+    ? partialFounderLoss()
+    : process.argv.includes("--sparse-leaf")
+      ? sparseLoss()
+      : process.argv.includes("--live-leaf")
+        ? sparseLoss(true)
+        : process.argv.includes("--auto-help")
+          ? automaticHelp()
+          : process.argv.includes("--partition")
+            ? partition()
+            : process.argv.includes("--history-only")
+              ? longHistory()
+              : process.argv.includes("--dual-loss")
+                ? dualLoss()
+                : process.argv.includes("--pair-leave")
+                  ? pairLeave()
+                  : process.argv.includes("--catch-up-only")
+                    ? missedCommit()
+                    : process.argv.includes("--hosted-only")
+                      ? (async () => ({
+                          optOut: await hosted(),
+                          blockedIce: await hosted(true),
+                        }))()
+                      : run();
   const result = await Promise.race([
     scenarios,
     new Promise((_, reject) => {

@@ -1,3 +1,4 @@
+import { GroupElection } from "./dynamicGroupElection";
 import { GroupLossChecks } from "./dynamicGroupFailure";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 import { roomCryptoEnabled } from "./inviteProblems";
@@ -278,11 +279,25 @@ export async function createDynamicGroup(
     online,
     observedLoss,
     lossTime: (id) => lost.get(id),
-    witnesses: () => [...(view ? [view.host] : []), ...backups],
+    // On a partial mesh the actual bridge can be an ordinary member. Ask
+    // the already authenticated neighbors as well as the preferred hubs.
+    witnesses: () =>
+      [...(view ? [view.host] : []), ...backups, ...edges.keys()].filter(
+        (id) => !!member(id) && online(id),
+      ),
     send: route,
   });
   const checkingVotes = new Set<string>(),
     checkedVotes = new Map<string, RollingVote>();
+  const election = new GroupElection({
+    signer,
+    current: () => view,
+    online,
+    neighbors: () =>
+      [...edges].filter(([id, e]) => e.ready && !!member(id)).map(([id]) => id),
+    send: route,
+    changed: () => scheduleElection(40),
+  });
   function availableSuccessor() {
     return [
       ...new Set([
@@ -469,6 +484,20 @@ export async function createDynamicGroup(
             void receive(edge, data).catch(() =>
               edge.close("Invalid certified introduction."),
             );
+            return Promise.resolve();
+          }
+          if (
+            data.kind === "election-report" ||
+            data.kind === "election-prepare"
+          ) {
+            if (
+              edge.peer &&
+              edges.get(edge.peer.identity) === edge &&
+              member(edge.peer.identity) &&
+              localMember() &&
+              !closed
+            )
+              return election.receive(edge.peer.identity, data).catch(() => {});
             return Promise.resolve();
           }
           if (data.kind.startsWith("probe-")) {
@@ -825,6 +854,7 @@ export async function createDynamicGroup(
     viaCoordinator.clear();
     signedLeaves.clear();
     lossChecks.reset();
+    election.reset();
     checkingVotes.clear();
     checkedVotes.clear();
     protectedBackups.clear();
@@ -1173,42 +1203,50 @@ export async function createDynamicGroup(
     }, wait);
   }
   function maybeElect() {
-    if (leaveToken || closed || !view || !localMember() || online(view.host))
-      return;
+    const v = view;
     if (
-      view.members.length < 2 ||
-      (!delegation &&
-        view.members.filter((m) => online(m.identity)).length <
-          rollingMajority(view.members.length))
-    ) {
-      changed();
+      leaveToken ||
+      closed ||
+      !v ||
+      !localMember() ||
+      online(v.host) ||
+      v.members.length < 2
+    )
       return;
-    }
-    const nominee = availableSuccessor();
-    if (!nominee) return;
-    const proposal = rollingHandoff(view, nominee);
-    if (proposal.type !== "handoff" || proposal.successor !== self) {
-      changed();
-      return;
-    }
-    const task = serialized.then(async () => {
-      if (!view || online(view.host) || proposal.parent !== view.head) return;
-      await begin(proposal);
-    });
-    serialized = task.catch(() => {
-      unavailableElection = true;
-      changed();
-    });
-    void task
-      .finally(() => {
-        if (closed || !view || online(view.host)) return;
-        if (++electionTries < 8) scheduleElection(900);
-        else {
-          unavailableElection = true;
-          changed();
+    const evaluate = async () => {
+      if (v.members.length === 2) {
+        if (!delegation) return;
+      } else {
+        await election.refresh();
+        if (!election.prepared(v)) return;
+      }
+      if (view !== v || online(v.host)) return;
+      const task = serialized.then(async () => {
+        if (
+          view !== v ||
+          online(v.host) ||
+          (v.members.length > 2 && !election.prepared(v))
+        )
+          return;
+        await begin(rollingHandoff(v, self));
+      });
+      serialized = task.catch(() => {
+        unavailableElection = true;
+        changed();
+      });
+      try {
+        await task;
+      } finally {
+        if (!closed && view === v && !online(v.host)) {
+          if (++electionTries < 8) scheduleElection(900);
+          else {
+            unavailableElection = true;
+            changed();
+          }
         }
-      })
-      .catch(() => {});
+      }
+    };
+    void evaluate().catch(() => {});
   }
   function scheduleElection(delay = 200) {
     if (
@@ -1370,7 +1408,10 @@ export async function createDynamicGroup(
         )
           return;
         signedLeaves.set(notice.from, notice);
-      } else if (p.type === "handoff" && p.successor !== availableSuccessor())
+      } else if (
+        p.type === "handoff" &&
+        p.successor !== election.selected(view)
+      )
         return;
       const evidence = localLoss(p);
       if (!evidence) {
@@ -1553,6 +1594,7 @@ export async function createDynamicGroup(
     if (closed) return;
     closed = true;
     lossChecks.reset();
+    election.reset();
     clearTimeout(admissionTimer);
     clearTimeout(electionTimer);
     clearTimeout(removalTimer);
