@@ -360,12 +360,9 @@ async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
     await checkpoint();
   }
   if (!offline) {
-    const privacy = host.page.getByText("Privacy settings", { exact: true });
-    await privacy.click();
     await host.page
-      .getByRole("checkbox", { name: /Use blind rendezvous/ })
-      .uncheck();
-    await privacy.click();
+      .getByRole("radio", { name: /Exchange an invitation and reply/ })
+      .check();
   }
 }
 

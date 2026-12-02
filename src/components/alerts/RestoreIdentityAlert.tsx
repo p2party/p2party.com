@@ -15,6 +15,7 @@ import { Input } from "../input";
 import { Text } from "../text";
 import { Textarea } from "../textarea";
 
+import { IdentitySharing } from "./IdentitySharing";
 import { useRoom } from "../../hooks/useRoom";
 import { INVALID_RECOVERY_PHRASE_MESSAGE } from "../../protocol/identityBackup";
 
@@ -299,6 +300,7 @@ const RestoreIdentityAlert = ({
               </p>
             </div>
 
+            <IdentitySharing />
             <Field>
               <Label>Recovery phrase</Label>
               <Description>

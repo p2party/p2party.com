@@ -342,6 +342,7 @@ type Meet = {
   group: DynamicGroup;
   entry: GroupEntry;
   host: boolean;
+  lookup: boolean;
   signal: AbortSignal;
   hostSeat?: string;
   opening?: GroupOpening;
@@ -438,6 +439,7 @@ export async function meetGroup({
   group,
   entry,
   host,
+  lookup,
   signal,
   onStep,
   reconnect,
@@ -480,6 +482,7 @@ export async function meetGroup({
     peer = await connectBlindPeer({
       invite,
       seat,
+      lookup,
       signal: active,
       onProgress: onStep,
     });

@@ -22,6 +22,7 @@ const introductionProgress: Record<Exclude<Stage, "authenticated">, string> = {
 type Options = {
   invite: BlindChatInvite;
   seat?: string;
+  lookup?: boolean;
   signal: AbortSignal;
   onAdmission?: (end: number) => void;
   onProgress?: (message: string) => void;
@@ -46,7 +47,7 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
   const seat = options.seat ?? invite.guestPass;
   const access = seat ? await activateHosted(seat, signal) : undefined;
   signal.throwIfAborted();
-  const rtc = roomIceConfig(DEFAULT_STUN_URLS);
+  const rtc = roomIceConfig(options.lookup === false ? [] : DEFAULT_STUN_URLS);
   const end = access?.endsAt ?? Date.now() + pilot.seconds * 1000;
   options.onAdmission?.(end);
   const deadline = new AbortController();

@@ -4,7 +4,7 @@ export type BlindService =
   | { kind: "custom"; origins: [string, string]; windowMs: number }
   | { kind: "reserved"; host: string; guest: string };
 
-type PrivateOptions = {
+export type PrivateOptions = {
   discovery: "blind" | "exchange";
   directOnly: true;
   recovery: "peers" | "blind";
@@ -37,7 +37,7 @@ export function roomConfiguration(
   };
 }
 export function roomIceConfig(urls: string[]): RTCConfiguration {
-  return { iceServers: [{ urls }] };
+  return { iceServers: urls.length ? [{ urls }] : [] };
 }
 const key = "p2party.room-connection.v1";
 let tabPreference: boolean | undefined;

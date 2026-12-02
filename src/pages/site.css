@@ -1800,6 +1800,199 @@
   letter-spacing: -0.045em;
   line-height: 1.1;
 }
+.vol-dialog[open]:has(.group-setup) {
+  --dialog-gutter: clamp(1rem, 3vw, 2rem);
+  display: flex;
+  flex-direction: column;
+  width: min(57rem, calc(100% - 1.5rem));
+  padding: 0;
+  overflow: hidden;
+}
+.vol-dialog:has(.group-setup) .vol-dialog-header {
+  align-items: center;
+  flex: none;
+  margin: 0;
+  padding: var(--dialog-gutter) var(--dialog-gutter) 0.5rem;
+}
+.vol-dialog:has(.group-setup) > div:last-of-type,
+.vol-card.group-setup {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0;
+}
+.group-setup-scroll {
+  padding: 0 var(--dialog-gutter) 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.group-setup-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
+  grid-template-areas: "method disclosure" "fields disclosure";
+  align-items: start;
+  gap: 0.9rem 1.7rem;
+  margin-top: 1.1rem;
+}
+.group-setup-content > .group-invite-method {
+  grid-area: method;
+}
+.group-setup-content:not(:has(> .group-invite-method)) {
+  grid-template-areas: "fields disclosure";
+}
+.group-setup-fields {
+  grid-area: fields;
+  display: grid;
+  min-width: 0;
+  gap: 0.85rem;
+}
+.group-setup .group-sharing {
+  grid-area: disclosure;
+  background: var(--site-paper);
+}
+.group-setup .group-sharing dl > div {
+  display: block;
+}
+.group-setup .group-sharing dl {
+  gap: 0.7rem;
+}
+.group-setup-footer {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.7rem var(--dialog-gutter) 0.85rem;
+  border-top: 1px solid var(--site-rule);
+  background: var(--site-paper);
+}
+.group-sharing-jump {
+  display: none;
+}
+@media (max-width: 48rem) {
+  .group-setup-footer {
+    justify-content: space-between;
+    gap: 0.6rem;
+    align-items: center;
+  }
+  .group-sharing-jump {
+    display: inline;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+  .group-setup-content:not(:has(> .group-invite-method)) {
+    grid-template-areas: "disclosure" "fields";
+  }
+  .group-setup-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "method" "disclosure" "fields";
+    gap: 1.2rem;
+  }
+  .group-setup-footer .ex-button {
+    max-width: 60%;
+    justify-content: center;
+  }
+}
+.group-setup-intro,
+.group-introduction {
+  display: grid;
+  gap: 0.25rem;
+}
+.group-sharing {
+  border-inline-start: 3px solid var(--site-accent, #e85d24);
+  padding-inline-start: 0.8rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.group-sharing h3 {
+  margin-bottom: 0.35rem;
+}
+.group-sharing dl {
+  display: grid;
+  gap: 0.35rem;
+}
+.group-sharing dl > div {
+  display: grid;
+  grid-template-columns: minmax(6.6rem, 24%) 1fr;
+  gap: 0.5rem;
+}
+.group-sharing dt {
+  font-weight: 650;
+}
+.group-sharing dd {
+  margin: 0;
+  color: var(--site-muted);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 32rem) {
+  .group-sharing dl > div {
+    display: block;
+  }
+  .group-sharing dt,
+  .group-sharing dd {
+    display: inline;
+  }
+  .group-sharing dt {
+    margin-inline-end: 0.4rem;
+  }
+}
+.group-name small,
+.group-option small,
+.group-invite-method small {
+  color: var(--site-muted);
+  font-weight: 400;
+}
+.group-name input {
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--site-ink);
+  background: var(--site-paper);
+  font-weight: 400;
+}
+.group-setup fieldset {
+  min-width: 0;
+}
+.group-setup legend {
+  margin-bottom: 0.4rem;
+  font-weight: 700;
+}
+.group-option {
+  display: flex;
+  gap: 0.65rem;
+  align-items: baseline;
+  padding-block: 0.28rem;
+  cursor: pointer;
+}
+.group-option input {
+  flex: none;
+  accent-color: var(--site-ink);
+}
+.group-option strong,
+.group-option small {
+  display: block;
+}
+.group-option small {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.group-introduction .blind-paid,
+.group-introduction .blind-custom {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.group-introduction summary {
+  width: fit-content;
+  padding-block: 0.3rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.group-introduction bdi {
+  overflow-wrap: anywhere;
+}
 .vol-card[hidden] {
   display: none;
 }

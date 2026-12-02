@@ -37,12 +37,10 @@ const prepared =
 
 async function enterGroup(person, founder, offline) {
   const { page } = person;
-  await textbox(page, "Your display name").fill(person.name);
+  await textbox(page, "Your display name (optional)").fill(person.name);
   assert.equal(await page.evaluate(() => window.__groupConnectionCount()), 0);
-  const privacy = page
-    .locator("details")
-    .filter({ has: page.getByText("Privacy settings", { exact: true }) });
-  assert.equal(await privacy.evaluate((element) => element.open), false);
+  const privacy = page.getByRole("group", { name: "Connection settings" });
+  assert.equal(await privacy.isVisible(), true);
   const lookup = privacy.getByRole("checkbox", {
     name: "Allow an internet address lookup if needed",
     includeHidden: true,
@@ -51,7 +49,6 @@ async function enterGroup(person, founder, offline) {
   const explicitLookup =
     person.lookup !== undefined && person.lookup !== !offline;
   if (explicitLookup || person.inviterOnly) {
-    await privacy.locator("summary").click();
     if (explicitLookup) await lookup.setChecked(person.lookup);
     if (person.inviterOnly)
       await privacy

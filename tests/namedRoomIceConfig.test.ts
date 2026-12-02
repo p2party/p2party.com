@@ -15,6 +15,7 @@ test("rooms ignore saved relay endpoints and retain STUN lookups", () => {
   expect(
     directIceConfiguration(roomIceConfig(["turn:old.example:3478"])).iceServers,
   ).toEqual([]);
+  expect(roomIceConfig([]).iceServers).toEqual([]);
 });
 
 test("discovery and recovery are independent choices on the same direct transport", () => {

@@ -1,3 +1,4 @@
+import { PrivateGroupSharing } from "./PrivateGroupSharing";
 import {
   memo,
   lazy,
@@ -208,11 +209,6 @@ export default function RollingPrivateGroup({
   const { discovery, lookup: networkHelp, inviterOnly } = config;
   const recovery = config.recovery === "blind";
   const getService = useRef(config.service);
-  const [selectService, setSelectService] = useState(
-    () =>
-      typeof location !== "undefined" &&
-      location.hash.startsWith("#group-booking="),
-  );
   const chooseService = useCallback((service: BlindService) => {
     getService.current = service;
     setConfig((previous) => ({
@@ -220,7 +216,6 @@ export default function RollingPrivateGroup({
       service,
       recovery: service.kind === "custom" ? "peers" : previous.recovery,
     }));
-    setSelectService(false);
   }, []);
   const vault = useRef<GroupReload | undefined>(undefined);
   const [canRestore, setCanRestore] = useState(false);
@@ -230,6 +225,7 @@ export default function RollingPrivateGroup({
   const [step, setStep] = useState("");
   const introduction = useRef<AbortController | null>(null);
   const isGuest = !!(offer || entry);
+  const restrictDirect = (isGuest || !!handoff) && inviterOnly;
   const confirmHostChange = !!entry?.authority && inviterOnly;
   const autoStart = startOnOpen && !confirmHostChange;
   const choiceId = useId();
@@ -387,7 +383,7 @@ export default function RollingPrivateGroup({
         entry: card,
         host: true,
         hostSeat,
-
+        lookup: networkHelp,
         signal: controller.signal,
         onStep: (message) => {
           if (!controller.signal.aborted) setStep(message);
@@ -420,7 +416,7 @@ export default function RollingPrivateGroup({
           }
         });
     },
-    [],
+    [networkHelp],
   );
   const listeningFor = useRef<string | undefined>(undefined);
   const [unusableTicket, setUnusableTicket] = useState<string>();
@@ -615,7 +611,7 @@ export default function RollingPrivateGroup({
           setCanRestore(!!store);
           return store;
         },
-        allowDirect: (!isGuest && !handoff) || !inviterOnly,
+        allowDirect: !restrictDirect,
         useStun: networkHelp ? "auto" : false,
         ...(displayName ? { name: displayName } : {}),
         onState: (next) => {
@@ -737,7 +733,7 @@ export default function RollingPrivateGroup({
           group,
           entry,
           host: false,
-
+          lookup: networkHelp,
           signal: controller.signal,
           onStep: (message) => {
             if (version.current === token) setStep(message);
@@ -914,204 +910,247 @@ export default function RollingPrivateGroup({
         )}
       </section>
     );
+  const sharing = (
+    <PrivateGroupSharing
+      config={config}
+      restrictDirect={restrictDirect}
+      offline={offline}
+      paid={
+        config.service?.kind === "reserved" ||
+        entry?.service?.kind === "reserved"
+      }
+      namedRoom={namedRoom}
+      id={choiceId}
+    />
+  );
   if (!own && !starting && (!autoStart || needsPermission))
     return (
-      <section className='vol-card'>
-        <h3>{isGuest ? "Join a private group" : "Start a private group"}</h3>
-        {offer ? (
-          <p>
-            <strong>{label(offer.coordinator)}</strong> invited you to chat.
-            Choose Join group, then send your reply back in the conversation
-            where you got this link. The invitation expires at{" "}
-            {clockTime(offer.expiresAt)}.
-          </p>
-        ) : entry ? (
-          <p>Join the private group using the invitation you received.</p>
-        ) : (
-          <p>Share a link with the people you want in the group.</p>
-        )}
-        {namedRoom && (
-          <p className='vol-note'>
-            You keep your named-room connection. Joining the private group
-            creates no signaling registration for your guests.
-          </p>
-        )}
-        {offer && expired ? (
-          <p role='status'>
-            This invitation has expired. Ask the person who invited you for a
-            fresh one.
-          </p>
-        ) : (
-          <>
-            <label className='vol-field'>
-              Your display name
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={64}
-                autoComplete='off'
-                placeholder='Optional'
-                className='border border-current px-2 py-1 font-normal'
-              />
-            </label>
-            <p id={choiceId} className='vol-note'>
-              {confirmHostChange
-                ? "You usually connect only to your inviter. Joining with this link lets the group's elected host see your network address."
-                : offer && inviterOnly
-                  ? "Only the person who invited you can see your network address within this group."
-                  : "The people your browser connects to can see your network address."}{" "}
-              {networkHelp
-                ? "If needed, p2party helps your browser find its internet address."
-                : "Your browser will use the addresses it can find on this device."}
-            </p>
-            {entry?.service?.kind === "custom" && (
+      <section className='vol-card group-setup'>
+        <div className='group-setup-scroll'>
+          <div className='group-setup-intro'>
+            {offer ? (
               <p>
-                Your inviter chose{" "}
-                <bdi>{new URL(entry.service.origins[0]).hostname}</bdi> and{" "}
-                <bdi>{new URL(entry.service.origins[1]).hostname}</bdi> to
-                introduce you. Joining lets these servers see your address and
-                connection time.
+                <strong>{label(offer.coordinator)}</strong> invited you. Join,
+                then send them the reply before {clockTime(offer.expiresAt)}.
+              </p>
+            ) : entry ? (
+              <p>Your invitation connects you to the current group host.</p>
+            ) : (
+              <p>
+                Invite people to chat and share files directly between their
+                browsers.
               </p>
             )}
-            <details className='vol-options'>
-              <summary>Privacy settings</summary>
-              {!isGuest && !offline && (
+            {confirmHostChange && (
+              <p className='vol-note'>
+                This link connects you to the current host, who can see your IP
+                address. You usually share it only with your inviter.
+              </p>
+            )}
+          </div>
+          <div className='group-setup-content'>
+            {!isGuest && !offline && (
+              <fieldset className='group-invite-method'>
+                <legend>How people join</legend>
+                <div className='room-invite-method'>
+                  {(["blind", "exchange"] as const).map((method) => (
+                    <label key={method}>
+                      <input
+                        type='radio'
+                        name={choiceId + "-method"}
+                        value={method}
+                        checked={discovery === method}
+                        onChange={() =>
+                          setConfig({
+                            ...config,
+                            discovery: method,
+                            recovery:
+                              method === "blind" &&
+                              config.service?.kind !== "custom"
+                                ? "blind"
+                                : "peers",
+                          })
+                        }
+                      />
+                      <span>
+                        <strong>
+                          {method === "blind"
+                            ? "Open an invite link"
+                            : "Exchange an invitation and reply"}
+                        </strong>
+                        <small>
+                          {method === "blind"
+                            ? "Two servers introduce your browsers automatically."
+                            : "Send an invitation, then paste the reply your guest sends back."}
+                        </small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {sharing}
+            <div className='group-setup-fields'>
+              {offer && expired ? (
+                <p role='status'>
+                  This invitation has expired. Ask your inviter for a fresh one.
+                </p>
+              ) : (
                 <>
-                  <label className='vol-check'>
+                  <label className='vol-field group-name'>
+                    <span>
+                      Your display name <small>(optional)</small>
+                    </span>
                     <input
-                      type='checkbox'
-                      checked={discovery === "blind"}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          discovery: e.target.checked ? "blind" : "exchange",
-                          recovery:
-                            e.target.checked &&
-                            config.service?.kind !== "custom"
-                              ? "blind"
-                              : "peers",
-                        })
-                      }
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      maxLength={64}
+                      autoComplete='off'
+                      placeholder='Name shown to the group'
                     />
-                    Use blind rendezvous to join from a link
                   </label>
-                  <p className='vol-note'>
-                    Two stores exchange encrypted introductions. For a private
-                    exchange without stores, you and your guest pass a reply
-                    yourselves.
-                  </p>
+                  {!offline && !isGuest && discovery === "blind" && (
+                    <div className='group-introduction'>
+                      <p>
+                        {config.service?.kind === "custom" ? (
+                          <>
+                            Your introduction servers are{" "}
+                            <bdi>
+                              {new URL(config.service.origins[0]).hostname}
+                            </bdi>{" "}
+                            and{" "}
+                            <bdi>
+                              {new URL(config.service.origins[1]).hostname}
+                            </bdi>
+                            .
+                          </>
+                        ) : config.service?.kind === "reserved" ? (
+                          "Your first invitation uses the introduction you reserved."
+                        ) : (
+                          "Free introduction. No wallet or payment required."
+                        )}
+                      </p>
+                      <Suspense fallback={null}>
+                        <IntroductionOptions
+                          key={config.service?.kind ?? "sponsored"}
+                          group
+                          onPrepared={chooseService}
+                          onStatus={setNotice}
+                        />
+                      </Suspense>
+                    </div>
+                  )}
+                  <fieldset className='group-connection-options'>
+                    <legend>Connection settings</legend>
+                    {!offline && (
+                      <label className='group-option'>
+                        <input
+                          type='checkbox'
+                          checked={recovery}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              recovery: e.target.checked ? "blind" : "peers",
+                            })
+                          }
+                        />
+                        <span>
+                          <strong>Reconnect automatically</strong>
+                          <small>
+                            If every peer disconnects from you, try p2party’s
+                            two servers to find the group again.
+                          </small>
+                        </span>
+                      </label>
+                    )}
+                    {offer && (
+                      <label className='group-option'>
+                        <input
+                          type='checkbox'
+                          checked={inviterOnly}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              inviterOnly: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>
+                          <strong>
+                            Share my network address only with the person who
+                            invited me
+                          </strong>
+                          <small>
+                            If your inviter leaves, you may need a fresh
+                            invitation.
+                          </small>
+                        </span>
+                      </label>
+                    )}
+                    <label className='group-option'>
+                      <input
+                        type='checkbox'
+                        checked={networkHelp}
+                        onChange={(e) =>
+                          setConfig({ ...config, lookup: e.target.checked })
+                        }
+                      />
+                      <span>
+                        <strong>
+                          Allow an internet address lookup if needed
+                        </strong>
+                        <small>
+                          Helps peers on different networks reach each other.
+                        </small>
+                      </span>
+                    </label>
+                  </fieldset>
+                  {needsDirectConsent && (
+                    <>
+                      <p className='vol-note'>
+                        This device previously required a server relay.
+                        Connecting directly shares your network address with the
+                        peers you connect to.
+                      </p>
+                      <label className='vol-check'>
+                        <input
+                          type='checkbox'
+                          checked={allowDirectOnce}
+                          onChange={(e) => setAllowDirectOnce(e.target.checked)}
+                        />
+                        Allow direct connections for this group only
+                      </label>
+                    </>
+                  )}
                 </>
               )}
-              {!offline && (
-                <label className='vol-check'>
-                  <input
-                    type='checkbox'
-                    checked={recovery}
-                    onChange={(e) =>
-                      setConfig({
-                        ...config,
-                        recovery: e.target.checked ? "blind" : "peers",
-                      })
-                    }
-                  />
-                  Reconnect automatically through p2party’s blind stores after
-                  losing the last peer connection
-                </label>
-              )}
-              {offer && (
-                <label className='vol-check'>
-                  <input
-                    type='checkbox'
-                    checked={inviterOnly}
-                    onChange={(e) =>
-                      setConfig({ ...config, inviterOnly: e.target.checked })
-                    }
-                  />
-                  Share my network address only with the person who invited me
-                </label>
-              )}
-              {offer && inviterOnly && (
-                <p className='vol-note'>
-                  If you lose that connection, you may need a fresh invitation.
+              {notice && (
+                <p className='vol-error' role='alert'>
+                  {notice}
                 </p>
               )}
-              {discovery === "exchange" && (
-                <label className='vol-check'>
-                  <input
-                    type='checkbox'
-                    checked={networkHelp}
-                    onChange={(e) =>
-                      setConfig({ ...config, lookup: e.target.checked })
-                    }
-                  />
-                  Allow an internet address lookup if needed
-                </label>
-              )}
-              <p className='vol-note'>
-                The address service sees your internet address and the time of
-                the request. The lookup carries no invitation or member list.
-              </p>
-            </details>
-            {!offline && !isGuest && discovery === "blind" && (
-              <details
-                className='vol-options'
-                open={selectService}
-                onToggle={(e) => {
-                  if (e.target === e.currentTarget)
-                    setSelectService(e.currentTarget.open);
-                }}
-              >
-                <summary>Introduction service</summary>
-                <p className='vol-note'>
-                  {config.service?.kind === "custom"
-                    ? "Invitations use your two selected stores."
-                    : config.service?.kind === "reserved"
-                      ? "Your first invitation uses the reserved introduction."
-                      : "p2party sponsors each introduction. You can also use your own servers or pay once with test P2PARTY."}
-                </p>
-                {selectService && (
-                  <Suspense fallback={null}>
-                    <IntroductionOptions
-                      group
-                      onPrepared={chooseService}
-                      onStatus={setNotice}
-                    />
-                  </Suspense>
-                )}
-              </details>
-            )}
-            {needsDirectConsent && (
-              <>
-                <p className='vol-note'>
-                  This device previously required a server relay. Connecting
-                  directly shares your network address with the peers you
-                  connect to.
-                </p>
-                <label className='vol-check'>
-                  <input
-                    type='checkbox'
-                    checked={allowDirectOnce}
-                    onChange={(e) => setAllowDirectOnce(e.target.checked)}
-                  />
-                  Allow direct connections for this group only
-                </label>
-              </>
-            )}
+            </div>
+          </div>
+        </div>
+        {!(offer && expired) && (
+          <footer className='group-setup-footer'>
+            <button
+              type='button'
+              className='vol-secondary group-sharing-jump'
+              onClick={() => document.getElementById(choiceId)?.focus()}
+            >
+              Who sees my data?
+            </button>{" "}
             <button
               className='ex-button'
               type='button'
               disabled={needsPermission}
-              aria-describedby={choiceId}
+              aria-describedby={choiceId + "-data"}
               onClick={() => void begin()}
             >
               {isGuest ? "Join group" : "Start group"}
             </button>
-          </>
-        )}
-        {notice && (
-          <p className='vol-error' role='alert'>
-            {notice}
-          </p>
+          </footer>
         )}
       </section>
     );
@@ -1162,6 +1201,7 @@ export default function RollingPrivateGroup({
             {notice}
           </p>
         )}
+        {sharing}
       </section>
     );
   return (
@@ -1377,6 +1417,7 @@ export default function RollingPrivateGroup({
           {notice}
         </p>
       )}
+      {sharing}
       <p className='vol-note'>
         Leaving clears this browser’s group history.{" "}
         {!canRestore

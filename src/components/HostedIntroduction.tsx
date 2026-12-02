@@ -171,7 +171,8 @@ export function HostedIntroduction({
               Pay the servers’ operator{" "}
               <strong>{pilot.price} test P2PARTY total</strong> from your Hazel
               wallet. The price covers the introduction for both people. Your
-              guest pays nothing.
+              guest pays nothing. If you approve the payment, Hazel records a
+              public transfer and the operator can match it to this booking.
             </p>
             <label>
               Your spending limit (test P2PARTY)

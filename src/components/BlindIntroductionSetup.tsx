@@ -150,7 +150,8 @@ export default function BlindIntroductionSetup({
         <summary>Use your own servers</summary>
         <p>
           If you already run two compatible rendezvous stores, enter their HTTPS
-          addresses. Your guest still joins with one link.{" "}
+          addresses. Checking them sends each server your IP address and asks
+          for its signed settings. Your guest joins with one link.{" "}
           <a href='https://github.com/p2party/p2party-js/blob/aaa74c2138b2a477d894335577c251947f485051/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'>
             Store setup guide
           </a>
@@ -187,7 +188,11 @@ export default function BlindIntroductionSetup({
             className='ex-button'
             disabled={!hydrated || checking}
           >
-            {checking ? "Checking stores…" : "Verify servers and create link"}
+            {checking
+              ? "Checking stores…"
+              : group
+                ? "Use these servers"
+                : "Verify servers and create link"}
           </button>
         </form>
       </details>

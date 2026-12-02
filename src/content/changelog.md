@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 2 · See who receives your group data
+
+Private group settings explain how your peers, the introduction servers and the address lookup service receive data. Change the invitation, recovery or lookup setting to see the effect before you start. The same explanation is available inside the group. [How private groups connect](/protocol/#private-groups)
+
 ## December 2 · Joining by link or by name
 
 **Create a room** explains who keeps the member list for each invitation type. Guests can open a private group link or paste it under **Join a room**. If the booking service loses a reply, the browser retries with the same reservation. When a direct connection fails, the guest sees which step needs attention. [Room guide](/protocol/#private-groups)

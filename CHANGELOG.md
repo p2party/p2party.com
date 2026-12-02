@@ -1,5 +1,9 @@
 # Web client changelog
 
+## December 2 · What a private group shares
+
+The group dialog pairs each recipient with what they can learn and how the exchange works. Hosts can choose a reusable hosted link or exchange an offer and reply themselves. The address lookup switch also governs blind introductions and reconnections. Identity creation and recovery explain who receives a signing proof and where the recovery words stay. [Private group guide](https://p2party.com/protocol/#private-groups)
+
 ## December 2 · Opening a group invitation
 
 - A private group link opens from the address bar or either field in **Join a room**. Sponsored bookings retry transient failures with the original reservation. Guests see the actual join outcome and can retry a reusable link.

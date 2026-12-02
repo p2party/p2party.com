@@ -104,7 +104,6 @@ try {
   if (useSettings || !recovery) {
     await button(host, "Create a room").click();
     await chooseGroupSettings(host);
-    await host.getByText("Privacy settings", { exact: true }).click();
     await host
       .getByRole("checkbox", { name: /Reconnect automatically/ })
       .setChecked(recovery);

@@ -157,8 +157,8 @@ const HomePage = () => {
               className='home-feature-description'
               id='home-private-group-summary'
             >
-              Invite by link to chat, send files and record voice. The member
-              list stays on your devices.
+              Chat and files stay with members. Direct peers and p2party’s two
+              introduction servers see your IP address.
             </span>
             <ArrowUpRightIcon aria-hidden='true' />
           </button>

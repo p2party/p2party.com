@@ -126,8 +126,8 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
               <span>
                 <strong id={id + "-link"}>Private group link</strong>
                 <small id={id + "-link-info"}>
-                  Members keep the guest list. An online host admits newcomers
-                  automatically.
+                  An online host admits guests. Members keep the roster. Direct
+                  peers and the introduction servers see your IP address.
                 </small>
               </span>
             </label>

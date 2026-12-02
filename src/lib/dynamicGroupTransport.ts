@@ -821,6 +821,7 @@ export async function createDynamicGroup(
           group: api,
           entry,
           host: self === entry.coordinator,
+          lookup: Boolean(options.useStun),
           signal: controller.signal,
           reserve: returning,
           reconnect: id,

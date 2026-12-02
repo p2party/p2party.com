@@ -51,7 +51,7 @@ export default function SavedGroup() {
         </div>
         <p className='vol-note mt-5'>
           This file starts with internet address lookups turned off. You can
-          change that in Privacy settings. Share invitations and replies
+          change that in Connection settings. Share invitations and replies
           privately.
         </p>
       </main>

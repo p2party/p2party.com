@@ -15,6 +15,7 @@ import { Description, Field, Label } from "../fieldset";
 import { Input } from "../input";
 import { Text } from "../text";
 
+import { IdentitySharing } from "./IdentitySharing";
 import { useRoom } from "../../hooks/useRoom";
 
 import type {
@@ -345,6 +346,7 @@ const IdentityBackupAlert = ({
 
         {view === "create" && (
           <>
+            <IdentitySharing />
             <Text>
               A new identity is generated and adopted straight away, and its
               24-word recovery phrase is shown once, on the next screen. Write
