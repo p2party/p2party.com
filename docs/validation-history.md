@@ -5,6 +5,60 @@ SDK package, browser, native build, or production network. Raw browser reports
 under `logs/` are local and ignored because captures can contain sensitive data.
 The reproducible runners remain in `e2e/`; see [Browser testing](browser-testing.md).
 
+## Public website and field notes, 2 December 2026
+
+We tested the production HTTPS URLs from the sitemap. All 38 returned HTTP 200
+at their canonical address with one page title, description and main heading.
+Every page had an incoming link from another page. Each of the 17 field notes
+identified its author and publisher in its article metadata. A missing article
+returned the site's 404 document and `noindex`. The development hostname also
+sent `noindex`. A separate browser check followed a link into an article and
+back to verify that its canonical address and structured data changed with
+the visible page. [Public sitemap](https://p2party.com/sitemap.xml)
+
+On the final release, **37 of the 38 pages scored 100 in all four Lighthouse
+categories on both profiles**. This includes the homepage, blog index, all 17
+articles, protocol guide and changelog. Performance, Accessibility and Best
+Practices scored 100 on all 76 visits. The two lower SEO scores were on the
+signing wallet.
+
+The [Lighthouse measurements](lighthouse-2026-12-02.csv) include a pre-release
+sample and complete mobile and desktop runs of website revisions `7d1f9ba`
+and `4a8e89a`. Each row records a fresh browser session, its time, four
+category scores, paint and blocking times, layout shift, and the number of
+bytes transferred for scripts. Lighthouse 13.6.0 ran sequentially in Chrome
+for Testing 159 on one machine. We used its default simulated mobile profile
+(412 × 823, 150 ms RTT, 4× CPU slowdown) and desktop preset (1350 × 940,
+40 ms RTT, 1× CPU). The data describe these lab visits. Real visitors and
+search rankings require separate measurements.
+
+On the protocol guide, moving Markdown processing into the build reduced
+script transfer from 197.5 to 146.7 KiB in the paired mobile runs. Total
+blocking time went from 144 to 0 ms. Across three fresh mobile visits to the
+new guide, blocking time measured 0 ms in each and largest contentful paint
+ranged from 1.056 to 1.063 seconds. On the changelog, a browser could
+previously reach the signaling health endpoint but could not read the reply.
+The host now allows the official website to read the public response. A
+phone-size and a desktop browser both read signaling protocol 5 and Hazel
+height 3 following the change.
+
+The signing wallet declares `connect-src 'none'` in the document. Lighthouse
+tries to fetch `/robots.txt` from that document and records a CSP violation.
+Fetching the same robots file as a crawler succeeds. The wallet earned 92 for
+SEO on both profiles and 100 in each other category.
+[Production robots file](https://p2party.com/robots.txt)
+
+To repeat a mobile visit, run the following command with Chrome for Testing
+available to Lighthouse. Add `--preset=desktop` for the desktop run. The two
+full sweeps used this command for each URL in the sitemap.
+
+```sh
+npx --yes lighthouse@13.6.0 https://p2party.com/protocol/ \
+  --only-categories=performance,accessibility,best-practices,seo \
+  --chrome-flags="--headless=new --disable-extensions --mute-audio" \
+  --output=json --output-path=protocol-mobile.json
+```
+
 ## Public web release on November 27, 2026
 
 The web app served SDK 0.15.0 with protocol-5 signaling. The canonical Linux SDK archive has SHA-256 `d2eb1fbc40a585da0144413a0da9bbf5b17a03536cd5f982e0c20d429078353b`. Rebuilding the site with those exact archive bytes reproduced the same 100-file distribution deployed before this article was added. Website CI run `45984358051` · [SDK CI](https://github.com/p2party/p2party-js/actions/runs/45984544053)
