@@ -53,7 +53,7 @@ export default function BlindRendezvousTrial() {
         loadSessionWasmBinary(),
       ]);
       controller.signal.throwIfAborted();
-      if (!roomCryptoEnabled(trialRoomPolicy)) {
+      if (!roomCryptoEnabled(trialRoomPolicy, undefined, "Ed25519")) {
         setStatus(
           "Discovery is paused because this release retired a required algorithm.",
         );

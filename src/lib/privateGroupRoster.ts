@@ -1,3 +1,4 @@
+import { readSigningIdentityId } from "p2party/contact-verifier";
 export const PRIVATE_GROUP_SEATS = ["host", "guest1", "guest2"] as const;
 export type PrivateGroupSeat = (typeof PRIVATE_GROUP_SEATS)[number];
 export type PrivateGroupGuestSeat = Exclude<PrivateGroupSeat, "host">;
@@ -11,7 +12,7 @@ export type PrivateGroupContact = {
 export type PrivateGroupRoster = Readonly<
   Record<PrivateGroupSeat, Readonly<PrivateGroupContact>>
 >;
-const publicKey = /^[0-9a-f]{64}$/;
+const certificateFingerprint = /^[0-9a-f]{64}$/;
 export function validGroupId(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
 }
@@ -33,9 +34,9 @@ export function validatePrivateGroupContact(
     c.groupId !== groupId ||
     c.seat !== seat ||
     typeof c.identity !== "string" ||
-    !publicKey.test(c.identity) ||
+    !readSigningIdentityId(c.identity) ||
     typeof c.fingerprint !== "string" ||
-    !publicKey.test(c.fingerprint)
+    !certificateFingerprint.test(c.fingerprint)
   )
     throw new Error("Contact card does not match this group and seat.");
   return Object.freeze({
@@ -75,15 +76,15 @@ export function privateGroupRoster(
   return Object.freeze(roster);
 }
 
-// All fields following the fixed domain have fixed lengths and the roles have
-// a fixed order. The SDK authenticates these bytes as its channel identifier.
+// Each pin is 64 hex digits. A slash marks a 66-digit suite-qualified ID,
+// so the original fixed-width Ed25519 encoding and each new roster parse uniquely.
 export function privateGroupBinding(roster: PrivateGroupRoster) {
+  const members = PRIVATE_GROUP_SEATS.map((seat) => {
+    const { identity, fingerprint } = roster[seat];
+    const marker = readSigningIdentityId(identity)?.credential ? "/" : "";
+    return marker + identity + fingerprint;
+  });
   return new TextEncoder().encode(
-    "p2party-private-group-v1/" +
-      roster.host.groupId +
-      "/" +
-      PRIVATE_GROUP_SEATS.map(
-        (seat) => roster[seat].identity + roster[seat].fingerprint,
-      ).join(""),
+    "p2party-private-group-v1/" + roster.host.groupId + "/" + members.join(""),
   );
 }

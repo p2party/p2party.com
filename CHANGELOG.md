@@ -1,5 +1,9 @@
 # Web client changelog
 
+## December 2 · Choose how your chat identity signs
+
+Open **Account → Chat identity** to create or restore with Ed25519, ML-DSA-65 or SLH-DSA-SHA2-192s. Keep the algorithm name with your recovery words. Your browser can authenticate a peer who chose a different algorithm. Private groups use fresh keys for each group, and hosted blind introductions still use a temporary Ed25519 credential. [How room identity works](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
+
 ## December 2 · Learning about cryptography and representation
 
 The field notes now include a worked example of delegating and reclaiming one voting unit. The homepage identifies the official site and publisher for search engines, while each article names its own URL and author. File-card text is easier to read on the orange background in the room and in the homepage preview.

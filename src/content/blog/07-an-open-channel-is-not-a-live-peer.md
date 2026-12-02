@@ -30,7 +30,7 @@ tags:
 
 The [protocol-v4 security boundary](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md) opens with a list of three things that are easy to mistake for each other: a data channel becoming `open`, the handshake completing, and a receipt arriving. Only the second one means there is a peer on the other end who has proven anything.
 
-The WebRTC specification defines `open` as the data channel state in which data may be sent or received. Our application still needs evidence that the peer on the other end holds the expected key. This release is what it cost to honour that distinction. [W3C, *WebRTC: Real-Time Communication in Browsers*, Recommendation (2025), data channel states](https://www.w3.org/TR/2025/REC-webrtc-20250313/#dom-rtcdatachannel-readystate).
+The WebRTC specification defines `open` as the data channel state in which data may be sent or received. Our application still needs evidence that the peer on the other end holds the expected key. This release is what it cost to honour that distinction. [W3C, _WebRTC: Real-Time Communication in Browsers_, Recommendation (2025), data channel states](https://www.w3.org/TR/2025/REC-webrtc-20250313/#dom-rtcdatachannel-readystate).
 
 ## The bug, as a user sees it
 

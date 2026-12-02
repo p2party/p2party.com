@@ -8,6 +8,7 @@ export interface BlogPost {
   title: string;
   description: string;
   date: string;
+  updated?: string;
   commitAnchors: string[];
   author?: string;
   sdkVersion?: string;

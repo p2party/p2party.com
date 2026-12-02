@@ -136,7 +136,7 @@ export default function BlindPeerChat() {
   // Warm same-origin code when a visitor holds an invitation. Only Connect
   // authorizes this participant to check in or contact the stores.
   useEffect(() => {
-    if (invite && roomCryptoEnabled(profiles.roomPolicy))
+    if (invite && roomCryptoEnabled(profiles.roomPolicy, undefined, "Ed25519"))
       void Promise.all([
         import("../../vendor/blind-rendezvous/trial.mjs"),
         loadSessionWasmBinary(),

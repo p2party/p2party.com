@@ -33,7 +33,11 @@ const result = await build({
   legalComments: "none",
   target: "es2022",
   jsx: "automatic",
-  define: { __NATIVE_BUILD__: "false", "process.env.NODE_ENV": '"production"' },
+  define: {
+    __OFFLINE_GROUP__: "true",
+    __NATIVE_BUILD__: "false",
+    "process.env.NODE_ENV": '"production"',
+  },
   plugins: [
     {
       name: "embedded-session-wasm",

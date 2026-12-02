@@ -1,3 +1,11 @@
+import { readSigningIdentityId } from "p2party/contact-verifier";
+import type { SigningAlgorithm } from "../protocol/contactSigning";
+import {
+  freshGroupIdentity,
+  groupIdentityId,
+  groupPeerAuthentication,
+  wipeGroupIdentity,
+} from "./groupSigningIdentity";
 import type { P2PartySession } from "p2party/session";
 import { sendSdkMessage, readSdkMessage } from "./volunteerChannels";
 import { loadSessionWasmBinary } from "../protocol/wasm";
@@ -7,6 +15,7 @@ import {
   START,
   READY,
   HELLO,
+  MAX_HANDSHAKE_RECORD,
   ROOT,
   CHUNK,
   DONE,
@@ -19,7 +28,6 @@ import {
   validateContact,
   deferred,
   fingerprint,
-  hex,
   unhex,
   packet,
   until,
@@ -152,7 +160,7 @@ export function createVolunteerRelay(
     if (
       data[0] === HELLO &&
       data.length >= 2 &&
-      data.length <= 8192 &&
+      data.length <= MAX_HANDSHAKE_RECORD &&
       own.application === 0
     ) {
       // SDK handshake records are bounded by the aggregate byte and frame caps below.
@@ -257,6 +265,7 @@ export async function certificatePin(
 export async function createVolunteerEndpoint(
   options: VolunteerOptions & {
     role: VolunteerRole;
+    signingSuite?: SigningAlgorithm;
     onMessage?: (text: string) => void;
   },
 ): Promise<VolunteerEndpoint> {
@@ -276,11 +285,10 @@ export async function createVolunteerEndpoint(
   ]);
   const [ownPin, identity] = await Promise.all([
     certificatePin(certificate),
-    sdk.generateSessionIdentity({ wasmBinary }),
+    freshGroupIdentity(wasmBinary, options.signingSuite),
   ]);
   function forgetIdentity() {
-    identity.ed25519SecretKey.fill(0);
-    identity.x25519SecretKey.fill(0);
+    wipeGroupIdentity(identity);
   }
   if (expires <= Date.now()) {
     forgetIdentity();
@@ -289,7 +297,7 @@ export async function createVolunteerEndpoint(
   const contact: VolunteerContact = Object.freeze({
     version: 1,
     role,
-    identity: hex(identity.ed25519PublicKey),
+    identity: groupIdentityId(identity),
     fingerprint: ownPin,
   });
   let peer: VolunteerContact | undefined,
@@ -352,14 +360,19 @@ export async function createVolunteerEndpoint(
       // session. The SDK binds both signing keys, DTLS pins and suite again.
       const orderedKeys =
         role === "initiator"
-          ? contact.identity + contactPin.identity
-          : contactPin.identity + contact.identity;
+          ? [contact.identity, contactPin.identity]
+          : [contactPin.identity, contact.identity];
       const established = await sdk.createSession({
         role,
         identity,
-        peerIdentityEd25519PublicKey: unhex(contactPin.identity),
+        ...(await groupPeerAuthentication(identity, contactPin.identity)),
         channel: {
-          channelId: unhex(orderedKeys),
+          // Both 32-byte pins in role order; the SDK binds each suite in its transcript.
+          channelId: unhex(
+            orderedKeys
+              .map((id) => readSigningIdentityId(id)!.publicKey)
+              .join(""),
+          ),
           localFingerprint: unhex(ownPin),
           remoteFingerprint: unhex(contactPin.fingerprint),
         },

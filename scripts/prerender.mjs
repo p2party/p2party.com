@@ -263,6 +263,7 @@ const identities = Object.fromEntries(
           headline: meta.article.title,
           description: meta.article.description,
           datePublished: meta.article.date,
+          dateModified: meta.article.updated ?? meta.article.date,
           author: meta.article.author
             ? { "@type": "Organization", name: meta.article.author }
             : { "@type": "Person", name: manifest.series.author.name },
@@ -362,7 +363,7 @@ const urls = INDEXABLE.map((route) => {
   return [
     "  <url>",
     `    <loc>${ORIGIN}${servedPath(route)}</loc>`,
-    post ? `    <lastmod>${post.date}</lastmod>` : "",
+    post ? `    <lastmod>${post.updated ?? post.date}</lastmod>` : "",
     `    <changefreq>${route.startsWith("/blog/") ? "yearly" : "weekly"}</changefreq>`,
     `    <priority>${route === "/" ? "1.0" : route.startsWith("/blog") ? "0.8" : "0.5"}</priority>`,
     "  </url>",

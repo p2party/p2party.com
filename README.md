@@ -34,7 +34,7 @@ Read the [security policy](SECURITY.md) before relying on it for sensitive use.
 
 The protocol guide records a funded development ledger paying 1,024 recipient keys in one signed transaction. It includes local validator and replay timings and explains the public Hazel supply limit. [Payouts and measurements](https://p2party.com/protocol/#paying-a-thousand-recipients)
 
-The web client uses SDK **0.17.2** and signaling protocol **5**. Hazel switches its payment rules at height 4 while preserving the old genesis, balances and signed receipts. A wallet can spend an existing unit and pay an older request in one transaction. [Wallet and network rules](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
+The web client uses SDK **0.18.0** and signaling protocol **5**. Hazel switches its payment rules at height 4 while preserving the old genesis, balances and signed receipts. A wallet can spend an existing unit and pay an older request in one transaction. [Wallet and network rules](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
 
 The wallet derives both generations of commitments from the existing backup, verifies public receipts locally and checks the node’s pinned rules before submitting a payment. The explorer reads all supported formats. [Protocol references and wallet walkthrough](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#how-an-offline-wallet-crosses-an-upgrade) · [Measured costs](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 
@@ -146,9 +146,9 @@ The hosted blind chat pilot connects a pair of browsers through two stores run b
 
 ## Cryptography dependencies
 
-The release manifest identifies the SDK bundled with the browser. Its WebAssembly combines libsodium 1.0.22-stable and mlkem-native 2.1.0, compiled with Emscripten 7.0.1. The native ML-KEM implementation supports parameter sets 512, 768 and 1024. [Bundled release](src/content/releases.json) · [SDK build provenance](https://github.com/p2party/p2party-js/blob/v0.17.2/src/cryptography/libcrypto.provenance.json)
+The release manifest identifies the SDK bundled with the browser. Its WebAssembly combines libsodium 1.0.22-stable and mlkem-native 2.1.0, compiled with Emscripten 7.0.1. The native ML-KEM implementation supports parameter sets 512, 768 and 1024. [Bundled release](src/content/releases.json) · [SDK build provenance](https://github.com/p2party/p2party-js/blob/v0.18.0/src/cryptography/libcrypto.provenance.json)
 
-The signaling server verifies Ed25519 login challenges through `@ondemos/core` 0.2.11. That JavaScript package embeds a WebAssembly build of libdemos with libsodium 1.0.22. SwiftPM 0.2.4 pins the same native source for Swift clients. Hazel spending uses ML-DSA-65 or SLH-DSA-SHA2-192s with its native ledger verifier. [Signaling source](https://github.com/p2party/p2party-server/tree/4ce8f27146ddd7e1b4e0bc77c27be4d04a732eb7) · [Binding release](https://github.com/p2party/libdemos-ts/releases/tag/v0.2.11) · [Native C source](https://github.com/p2party/libdemos/tree/6f985d65e2f7bac33e919cc6c15e5248a181113d) · [Swift package](https://github.com/p2party/libdemos-swift/tree/v0.2.4)
+The signaling server verifies tagged ML-DSA-65 and SLH-DSA-SHA2-192s login proofs with its native verifier, and Ed25519 login challenges through `@ondemos/core` 0.2.11. That JavaScript package embeds a WebAssembly build of libdemos with libsodium 1.0.22. SwiftPM 0.2.4 pins the same native source for Swift clients. Hazel spending uses ML-DSA-65 or SLH-DSA-SHA2-192s with its native ledger verifier. [Signaling source](https://github.com/p2party/p2party-server/tree/master/src/utils) · [Binding release](https://github.com/p2party/libdemos-ts/releases/tag/v0.2.11) · [Native C source](https://github.com/p2party/libdemos/tree/6f985d65e2f7bac33e919cc6c15e5248a181113d) · [Swift package](https://github.com/p2party/libdemos-swift/tree/v0.2.4)
 
 ## SDK artifacts
 
@@ -298,7 +298,7 @@ To inspect the upload locally, run `node scripts/uploadAllToS3.mjs --dry-run` af
 
 ## Discovery and crypto agility
 
-Private groups and one-to-one blind chat share the SDK’s WASM-backed MLKEM768-X25519 introduction. The room session has a separate hybrid key exchange. Peer identity and membership still depend on Ed25519. The local demo runs both stores in the browser. The homepage’s **Start a blind chat** link opens the two-person text experiment. [Run the local discovery trial](https://p2party.com/blind-chat/demo/) · [SDK implementation and native HQC-3 measurements](https://github.com/p2party/p2party-js/tree/d13c94e4868a2f4f5da4d5e60569835de4c186b2/examples/browser-rendezvous#which-algorithms-protect-the-introduction) · [Research review](https://p2party.com/blog/ai-math-and-p2party-keys/)
+Private groups and one-to-one blind chat share the SDK’s WASM-backed MLKEM768-X25519 introduction. The room session has a separate hybrid key exchange. Members choose their signing algorithm when creating or restoring a chat identity. The outer blind introduction still requires a temporary Ed25519 credential. The local demo runs both stores in the browser. The homepage’s **Start a blind chat** link opens the two-person text experiment. [Run the local discovery trial](https://p2party.com/blind-chat/demo/) · [SDK implementation and native HQC-3 measurements](https://github.com/p2party/p2party-js/tree/d13c94e4868a2f4f5da4d5e60569835de4c186b2/examples/browser-rendezvous#which-algorithms-protect-the-introduction) · [Research review](https://p2party.com/blog/ai-math-and-p2party-keys/)
 
 The Firefox-host, Chromium-guest regression opens the same link a visitor copies from the homepage. It checks two-way delivery after a temporary gateway outage and a lost successful reservation response. With the local site and TLS store fixture running, set `APP_URL` and `BLIND_HOSTED_LOOPBACK_PORT`, then run `node e2e/private-group-invitation.mjs`.
 

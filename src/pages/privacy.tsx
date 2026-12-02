@@ -76,13 +76,17 @@ const PrivacyPage = () => {
         </Para>
         <Ul>
           <li>
-            <strong>One row per identity:</strong> your client&rsquo;s Ed25519
-            public key, the time it was first seen and last seen, and which
+            <strong>One row per identity:</strong> your chat signing identifier
+            (an Ed25519 public key or a post-quantum suite and public-key
+            fingerprint), the time it was first seen and last seen, and which
             server process currently holds its socket. Disconnecting clears the
             current owner. The row retains its last connection generation so the
             server can identify the right departure. Reconnecting with the same
             key reuses the row. New identity rows are created only after the
-            client proves possession of the key.
+            client proves possession of the key. During a post-quantum login,
+            the browser sends the public signing key and a signature on a fresh
+            challenge. The server verifies both against the stored identifier.
+            Recovery words and private signing keys stay on your device.
           </li>
           <li>
             <strong>One row per room:</strong> the room identifier and the
@@ -155,25 +159,23 @@ const PrivacyPage = () => {
           WebRTC data channels. Before either side can send anything, the two
           browsers run a handshake that combines an interactive Diffie-Hellman
           exchange over X25519 with a post-quantum ML-KEM exchange, and mixes
-          both into one key. Each side&rsquo;s Ed25519 identity key cross-signs
-          its own X25519 key, which ties the X25519 key used in the handshake to
-          the identity key the browser was given for that peer, so whoever
-          answers must hold that identity key; the handshake itself is
-          authenticated by three chained key-confirmation flights computed over
-          the mixed key. Identity keys are never used to encrypt. After the
-          handshake, every message is sealed with ChaCha20-Poly1305 under its
-          own key from a per-peer Double Ratchet, and split into fixed-size
-          65,490-byte cells that are padded to full whatever the payload was.
-          Your peers store the conversation on their devices. A network observer
-          cannot read its content. Each browser gets the other&rsquo;s identity
-          key through the signaling service, so a dishonest operator of that
-          service could give two people keys of its own and read what they send.
-          Comparing safety numbers in the app&rsquo;s Verify identity dialog
-          shows whether this happened in the session in which you compare. It
-          cannot undo what was read before, and the app does not warn you about
-          an unfamiliar key by default. To restrict later connections to saved
-          keys, enable &ldquo;Connect only with known peers&rdquo; in that room
-          after saving the verified contact.
+          both into one key. An Ed25519 identity signs its X25519 public key. An
+          ML-DSA or SLH-DSA identity signs a proof bound to this particular
+          handshake. Each browser checks the proof for the peer identity it
+          received. After the handshake, every message is sealed with
+          ChaCha20-Poly1305 under its own key from a per-peer Double Ratchet,
+          and split into fixed-size 65,490-byte cells that are padded to full
+          whatever the payload was. Your peers store the conversation on their
+          devices. A network observer cannot read its content. Each browser gets
+          the other&rsquo;s identity key through the signaling service, so a
+          dishonest operator of that service could give two people keys of its
+          own and read what they send. Comparing safety numbers in the
+          app&rsquo;s Verify identity dialog shows whether this happened in the
+          session in which you compare. It cannot undo what was read before, and
+          the app does not warn you about an unfamiliar key by default. To
+          restrict later connections to saved keys, enable &ldquo;Connect only
+          with known peers&rdquo; in that room after saving the verified
+          contact.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -482,9 +484,9 @@ const PrivacyPage = () => {
             End-to-end encryption of all user communications with
             ChaCha20-Poly1305, under per-message keys from a per-peer Double
             Ratchet, established by a handshake that mixes X25519 and ML-KEM,
-            with each side&rsquo;s X25519 key cross-signed by its Ed25519
-            identity and the handshake confirmed by three chained
-            key-confirmation flights.
+            with peer authentication under the signing algorithm each
+            participant selected. The blind introduction also uses a temporary
+            Ed25519 identity.
           </li>
           <li>
             Every message is split into fixed 65,490-byte cells, with the real

@@ -440,7 +440,9 @@ async function deliver(sender, name, recipients) {
     name: "Group conversation",
   });
   await textbox(conversation, "Message").fill(text);
-  await button(conversation, "Send message").click();
+  await conversation
+    .getByRole("button", { name: /^Send(?: message)?$/u })
+    .click();
   await Promise.all(
     recipients.map(async ({ page }) => {
       const item = page

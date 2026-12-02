@@ -1,4 +1,10 @@
 import {
+  freshGroupIdentity,
+  groupIdentityId,
+  groupPeerAuthentication,
+  wipeGroupIdentity,
+} from "./groupSigningIdentity";
+import {
   PrivateGroupReceiveWindow,
   groupPayload,
   groupSequence,
@@ -12,6 +18,7 @@ import {
   Inbox,
   START,
   HELLO,
+  MAX_HANDSHAKE_RECORD,
   ROOT,
   CHUNK,
   deadline,
@@ -133,11 +140,10 @@ export async function createPrivateGroup(
   ]);
   const [ownPin, identity] = await Promise.all([
     certificatePin(certificate),
-    sdk.generateSessionIdentity({ wasmBinary }),
+    freshGroupIdentity(wasmBinary),
   ]);
   function wipe() {
-    identity.ed25519SecretKey.fill(0);
-    identity.x25519SecretKey.fill(0);
+    wipeGroupIdentity(identity);
   }
   if (Date.now() >= expires) {
     wipe();
@@ -147,7 +153,7 @@ export async function createPrivateGroup(
     version: 1,
     groupId,
     seat,
-    identity: hex(identity.ed25519PublicKey),
+    identity: groupIdentityId(identity),
     fingerprint: ownPin,
   });
   const edges = new Map<PrivateGroupSeat, Edge>(),
@@ -283,7 +289,9 @@ export async function createPrivateGroup(
     if (
       (seat === "host" ? !edge.session : !edge.seenStart) ||
       !(
-        (tag === HELLO && record.length > 1 && record.length <= 8193) ||
+        (tag === HELLO &&
+          record.length > 1 &&
+          record.length <= MAX_HANDSHAKE_RECORD) ||
         (tag === ROOT && record.length === 65) ||
         (tag === CHUNK && record.length === sdk.WIRE_CHUNK_FRAME_LEN + 1)
       )
@@ -569,7 +577,7 @@ export async function createPrivateGroup(
             ? "initiator"
             : "responder",
         identity,
-        peerIdentityEd25519PublicKey: unhex(trusted.identity),
+        ...(await groupPeerAuthentication(identity, trusted.identity)),
         mode: PRIVATE_SESSION_POLICY.authMode,
         pqMode: PRIVATE_SESSION_POLICY.pqMode,
         channel: {

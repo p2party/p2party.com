@@ -2,12 +2,12 @@
   "protocol": {
     "title": "Protocol",
     "description": "Follow a message between browsers, a payment between wallets and a voting unit from a member to their delegate.",
-    "updated": "2026-12-01"
+    "updated": "2026-12-02"
   },
   "roadmap": {
     "title": "Roadmap",
     "description": "What you can use today, what the local timing and ledger tests measured, and what it will take to run an independently verified testnet.",
-    "updated": "2026-12-01"
+    "updated": "2026-12-02"
   },
   "whitepaper": {
     "title": "P2PARTY whitepaper",
@@ -22,7 +22,7 @@
   "security": {
     "title": "Security",
     "description": "How to report a vulnerability, what p2party protects and what it does not, and the state of independent review.",
-    "updated": "2026-11-29"
+    "updated": "2026-12-02"
   },
   "self-hosting": {
     "title": "Self-hosting",
@@ -45,7 +45,7 @@
   "changelog": {
     "title": "Changelog",
     "description": "What changed in each release of the p2party website, SDK and signaling server, newest first, with a line that checks from your browser whether the public services answer.",
-    "updated": "2026-12-01"
+    "updated": "2026-12-02"
   },
   "token": {
     "title": "P2PARTY on Hazel",

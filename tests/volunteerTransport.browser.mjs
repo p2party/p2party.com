@@ -87,6 +87,7 @@ const fetchState = (p) =>
   }));
 async function run(kind) {
   const [a, b, c] = await Promise.all([page(), page(), page()]);
+  const success = kind === "direct" || kind === "mixed";
   try {
     for (const p of [a, b, c]) assert.deepEqual((await fetchState(p)).ice, []);
     if (kind === "direct")
@@ -100,20 +101,32 @@ async function run(kind) {
       },
       kind === "low-budget" ? 1 : undefined,
     );
-    async function endpoint(p, role) {
-      return p.evaluate(async (role) => {
-        window.peer = await window.api.createVolunteerEndpoint({
-          role,
-          ...window.handlers,
-        });
-        return window.peer.contact;
-      }, role);
+    async function endpoint(p, role, signingSuite) {
+      return p.evaluate(
+        async ({ role, signingSuite }) => {
+          window.peer = await window.api.createVolunteerEndpoint({
+            role,
+            signingSuite,
+            ...window.handlers,
+          });
+          return window.peer.contact;
+        },
+        { role, signingSuite },
+      );
     }
     const [alice, carol] = await Promise.all([
-      endpoint(a, "initiator"),
-      endpoint(c, "responder"),
+      endpoint(a, "initiator", kind === "mixed" ? "ML-DSA-65" : "Ed25519"),
+      endpoint(
+        c,
+        "responder",
+        kind === "mixed" ? "SLH-DSA-SHA2-192s" : "Ed25519",
+      ),
     ]);
     assert.notEqual(alice.identity, carol.identity);
+    if (kind === "mixed") {
+      assert.match(alice.identity, /^01[0-9a-f]{64}$/);
+      assert.match(carol.identity, /^02[0-9a-f]{64}$/);
+    }
     const pinned = { ...carol };
     if (kind === "wrong-pin")
       pinned.identity =
@@ -131,7 +144,7 @@ async function run(kind) {
       call(c, "connect"),
     ]);
     const elapsedMs = Math.round(performance.now() - at);
-    if (kind !== "direct") {
+    if (!success) {
       assert.deepEqual(
         outcomes.map((o) => o.status),
         ["rejected", "rejected"],
@@ -186,7 +199,7 @@ try {
   const runs = await Promise.race([
     (async () => {
       const out = [];
-      for (const kind of ["direct", "wrong-pin", "low-budget"])
+      for (const kind of ["direct", "mixed", "wrong-pin", "low-budget"])
         out.push(await run(kind));
       return out;
     })(),

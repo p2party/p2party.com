@@ -95,6 +95,12 @@ const BlogPostPage = () => {
         <p className='site-meta'>
           {post.author ?? blogSeries.author.name} ·{" "}
           <time dateTime={post.date}>{post.date}</time>
+          {post.updated && (
+            <>
+              {" "}
+              · Updated <time dateTime={post.updated}>{post.updated}</time>
+            </>
+          )}
         </p>
       </header>
 

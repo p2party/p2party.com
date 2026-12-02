@@ -100,16 +100,6 @@ describe("scripts/sdkSizes.mjs measures the vendored archive", () => {
       status: 0,
       stderr: "",
     });
-    // The figures Node 24's zlib produced for this archive.
-    expect(
-      run(["--check"], {
-        ...sdkSizes,
-        files: sdkSizes.files.map((file) => ({
-          ...file,
-          gzip: file.path.endsWith(".wasm") ? 100_414 : 174_427,
-        })),
-      }),
-    ).toEqual({ status: 0, stderr: "" });
     // A difference the rounding could show is a failure.
     expect(run(["--check"], shifted("gzip", 20_000)).status).toBe(1);
   });

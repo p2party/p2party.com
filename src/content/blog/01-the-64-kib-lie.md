@@ -75,7 +75,7 @@ Uniform application writes hide application-level length differences inside an a
 - whether the browser went to sleep;
 - or the fact that no traffic was sent while everybody was idle.
 
-WebRTC carries data channel messages over SCTP and DTLS on the path established by ICE. We know the size of the buffer we hand to the browser. Whether two transfers produce distinguishable packet traces is a separate question we can test with captures from both ends. [R. Jesup, S. Loreto and M. Tüxen, *WebRTC Data Channels*, RFC 8831 (2021), §5](https://datatracker.ietf.org/doc/html/rfc8831#section-5).
+WebRTC carries data channel messages over SCTP and DTLS on the path established by ICE. We know the size of the buffer we hand to the browser. Whether two transfers produce distinguishable packet traces is a separate question we can test with captures from both ends. [R. Jesup, S. Loreto and M. Tüxen, _WebRTC Data Channels_, RFC 8831 (2021), §5](https://datatracker.ietf.org/doc/html/rfc8831#section-5).
 
 Current protocol-v3 cells are exactly 65,490 bytes, not the old shorthand "64 KiB." The difference matters because the frame budget now includes a typed ratchet header, random nonce, encrypted metadata, payload, and padding. Precision is cheap. We should use it.
 

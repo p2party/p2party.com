@@ -100,7 +100,7 @@ export default function BlindIntroductionSetup({
         import("../../vendor/blind-rendezvous/trial.mjs"),
         loadSessionWasmBinary(),
       ]);
-      if (!roomCryptoEnabled(sdk.trialRoomPolicy))
+      if (!roomCryptoEnabled(sdk.trialRoomPolicy, undefined, "Ed25519"))
         throw Error("policy retired");
       const windowMs = await sdk.inspectBrowserStores(
         wasm,

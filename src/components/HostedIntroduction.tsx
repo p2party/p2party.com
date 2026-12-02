@@ -71,7 +71,7 @@ export function HostedIntroduction({
             pilot.price +
             " or create a free link.",
         );
-      if (!roomCryptoEnabled(profiles.roomPolicy))
+      if (!roomCryptoEnabled(profiles.roomPolicy, undefined, "Ed25519"))
         throw Error("A required blind-chat algorithm has been retired.");
       // Paid checkout verifies the operators before offering a payment. Both participants
       // pin the signed descriptors again when connecting, including free guests.

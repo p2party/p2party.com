@@ -17,6 +17,12 @@ describe("a room keeps its authenticated suite", () => {
     ] as const)
       expect(roomCryptoEnabled({ ...room, pqMode })).toBe(true);
   });
+  test("retiring Ed25519 stops blind bootstrap but permits rooms with permitted signing identities", () => {
+    const allowed = { ...release.room, identity: ["ML-DSA-65"] };
+    expect(roomCryptoEnabled(room, allowed)).toBe(true);
+    expect(roomCryptoEnabled(room, allowed, "Ed25519")).toBe(false);
+    expect(roomCryptoEnabled(room, allowed, "ML-DSA-65")).toBe(true);
+  });
   test("one parameter set can be retired independently", () => {
     const allowed = {
       ...release.room,

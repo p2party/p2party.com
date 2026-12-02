@@ -158,6 +158,7 @@
       "title": "Do the new discrete-log and lattice papers change P2Party’s security?",
       "description": "A November 2026 review of what the papers establish and which assumptions protect rooms, relay receipts and wallet signatures.",
       "date": "2026-11-27",
+      "updated": "2026-12-02",
       "author": "P2Party",
       "sdkVersion": "0.15.1",
       "commitAnchors": []

@@ -38,6 +38,47 @@ try {
   }
   const a = await profile(false),
     b = await profile(true);
+  const mixedSigning = process.env.P2PARTY_TEST_SIGNING_SUITES === "1";
+  const proofs = new Map();
+  if (mixedSigning) {
+    for (const page of [a, b]) {
+      page.on("websocket", (socket) =>
+        socket.on("framesent", ({ payload }) => {
+          if (typeof payload !== "string" || !payload.startsWith("{")) return;
+          const frame = JSON.parse(payload);
+          if (frame.type === "challenge")
+            proofs.set(page, {
+              tag: frame.publicKey.slice(0, 2),
+              proofBytes: frame.signature.length / 2,
+            });
+        }),
+      );
+    }
+    async function createIdentity(page, suite) {
+      await page.goto(app + "/rooms/#chat-identity");
+      await page
+        .getByRole("button", {
+          name: "Create a recoverable identity",
+          exact: true,
+        })
+        .click();
+      await page.getByLabel("Signing algorithm").selectOption(suite);
+      await page
+        .getByRole("button", {
+          name: "Create recoverable identity",
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole("checkbox", { name: "I saved the algorithm and words." })
+        .check();
+      await page.getByRole("button", { name: "Done", exact: true }).click();
+    }
+    await Promise.all([
+      createIdentity(a, "ML-DSA-65"),
+      createIdentity(b, "SLH-DSA-SHA2-192s"),
+    ]);
+  }
   const pageErrors = [];
   for (const page of [a, b])
     page.on("pageerror", (error) =>
@@ -453,6 +494,19 @@ try {
   await b.reload();
   await restore.waitFor({ timeout: 30000 });
   assert.deepEqual(pageErrors, []);
+  if (mixedSigning) {
+    const { contactProofBytes, contactSuites } =
+      await import("p2party/contact-verifier");
+    for (const [page, suite] of [
+      [a, "ML-DSA-65"],
+      [b, "SLH-DSA-SHA2-192s"],
+    ]) {
+      assert.deepEqual(proofs.get(page), {
+        tag: contactSuites[suite].id.toString(16).padStart(2, "0"),
+        proofBytes: contactProofBytes(suite),
+      });
+    }
+  }
   if (process.env.P2PARTY_ROOM_PROFILE === "1")
     console.log(JSON.stringify({ stagesMs: stages }));
   console.log(

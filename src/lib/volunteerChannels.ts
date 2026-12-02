@@ -1,4 +1,8 @@
-import { hasRelayCandidate } from "p2party/session";
+import {
+  hasRelayCandidate,
+  MAX_SESSION_HANDSHAKE_FRAME_BYTES,
+  readSigningIdentityId,
+} from "p2party/session";
 import type { P2PartySession } from "p2party/session";
 import { DEFAULT_STUN_URLS } from "./roomConnection";
 import {
@@ -7,6 +11,7 @@ import {
   VOLUNTEER_MAX_BYTES,
   VOLUNTEER_MAX_SDP,
 } from "./volunteerLimits";
+export const MAX_HANDSHAKE_RECORD = 1 + MAX_SESSION_HANDSHAKE_FRAME_BYTES;
 export const MAX_RECORD = 65_536;
 export type VolunteerRole = "initiator" | "responder";
 export type VolunteerDescription = { type: "offer" | "answer"; sdp: string };
@@ -70,7 +75,7 @@ export function validateContact(value: VolunteerContact, role: VolunteerRole) {
     value.role !== role ||
     typeof value.identity !== "string" ||
     typeof value.fingerprint !== "string" ||
-    !/^[a-f0-9]{64}$/.test(value.identity) ||
+    !readSigningIdentityId(value.identity) ||
     !/^[a-f0-9]{64}$/.test(value.fingerprint)
   )
     throw new Error(
