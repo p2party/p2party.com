@@ -48,29 +48,26 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
   const access = seat ? await activateHosted(seat, signal) : undefined;
   signal.throwIfAborted();
   const rtc = roomIceConfig(options.lookup === false ? [] : DEFAULT_STUN_URLS);
-  const end = access?.endsAt ?? Date.now() + pilot.seconds * 1000;
-  options.onAdmission?.(end);
+  const remainingMs = access?.remainingMs ?? pilot.seconds * 1000;
+  options.onAdmission?.(Date.now() + remainingMs);
   const deadline = new AbortController();
   let peer: BrowserPeer | undefined;
   let stage: Stage = "discovery";
-  const timer = setTimeout(
-    () => {
-      if (peer) peer.finishIntroduction();
-      else {
-        const message =
-          stage === "route"
-            ? "The browsers found each other, but the direct connection timed out. Keep both tabs open and try another network."
-            : stage === "discovery"
-              ? "The browsers did not find each other before the introduction ended."
-              : "The browsers found each other, but the secure connection did not finish in time.";
-        const error = new Error(message);
-        error.name = "BlindIntroductionExpiredError";
-        deadline.abort(error);
-      }
-      options.onIntroductionEnd?.(!!peer);
-    },
-    Math.max(0, end - Date.now()),
-  );
+  const timer = setTimeout(() => {
+    if (peer) peer.finishIntroduction();
+    else {
+      const message =
+        stage === "route"
+          ? "The browsers found each other, but the direct connection timed out. Keep both tabs open and try another network."
+          : stage === "discovery"
+            ? "The browsers did not find each other before the introduction ended."
+            : "The browsers found each other, but the secure connection did not finish in time.";
+      const error = new Error(message);
+      error.name = "BlindIntroductionExpiredError";
+      deadline.abort(error);
+    }
+    options.onIntroductionEnd?.(!!peer);
+  }, remainingMs);
   try {
     peer = await sdk.connectBrowserPeer({
       wasm,
@@ -79,6 +76,7 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
       origins: invite.origins,
       windowMs: invite.windowMs,
       storeTickets: access?.tickets,
+      discoveryTimeoutMs: remainingMs,
       rtcConfig: rtc,
       onProgress: (next) => {
         stage = next;

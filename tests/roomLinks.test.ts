@@ -93,10 +93,9 @@ describe("internal links name the addresses the host serves directly", () => {
         "src/components/SharedWalletBalance.tsx",
       ].map((file) => [file, linkTargets(file).map(({ target }) => target)]),
     );
-    expect(checked.get("src/components/alerts/ServerNotice.tsx")).toEqual([
-      "/privacy-policy/",
-      "/terms-of-service/",
-    ]);
+    expect(
+      checked.get("src/components/alerts/ServerNotice.tsx")?.sort(),
+    ).toEqual(["/privacy-policy/", "/terms-of-service/"]);
     for (const targets of checked.values())
       expect(targets.length).toBeGreaterThan(0);
   });

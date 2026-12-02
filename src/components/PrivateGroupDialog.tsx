@@ -77,7 +77,7 @@ function GroupPanel({
     >
       <header className='vol-dialog-header'>
         <h2 id='private-group-title' ref={heading} tabIndex={-1}>
-          Private group
+          Peer-hosted group
         </h2>
         <button
           type='button'
@@ -190,7 +190,7 @@ function GuestEntry({
     | "retired";
   const read = (value: string): Invitation => {
     const input = privateGroupInviteFragment(value);
-    if (!input) throw Error("Paste the complete private group invitation.");
+    if (!input) throw Error("Paste the complete group invitation.");
     if (input.startsWith("#" + BLIND_GROUP_INVITE_PREFIX)) {
       if (offline) throw Error("Hosted invitations open on p2party.com.");
       return { blind: readGroupEntry(input) };
@@ -238,7 +238,7 @@ function GuestEntry({
     );
   return (
     <section className='vol-card'>
-      <h3>Read a private group invitation</h3>
+      <h3>Open a group invitation</h3>
       <p>
         Paste the invitation your host shared with you privately. Reading it
         stays on this device.
@@ -249,9 +249,9 @@ function GuestEntry({
         </p>
       )}
       <PastePrivateCode
-        label='Private group invitation'
+        label='Group invitation'
         action='Read invitation'
-        problem='Paste a complete private group invitation from your host.'
+        problem='Paste a complete group invitation from your host.'
         accept={(value) => setOffer(read(value))}
       />
     </section>
@@ -263,7 +263,8 @@ function RetiredInvitation() {
     <section className='vol-card'>
       <h3>This invitation uses an older room format</h3>
       <p>
-        Ask the person who sent it to start a new private group and invite you.
+        Ask the person who sent it to start a new peer-hosted group and invite
+        you.
       </p>
     </section>
   );

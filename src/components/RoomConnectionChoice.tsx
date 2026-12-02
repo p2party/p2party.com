@@ -70,8 +70,8 @@ export function RoomConnectionChoice({
               onChange={(event) => selectInviterOnly(event.target.checked)}
             />
             <span>
-              In private groups, connect only to my inviter. Other members send
-              through them.
+              In peer-hosted groups, connect only to my inviter. Other members
+              send through them.
             </span>
           </label>
         )}
@@ -124,16 +124,17 @@ export function PrivateGroupActions({
   };
   return (
     <div className='space-y-2 border-t border-current/20 pt-3'>
-      <h3 className='font-semibold'>Invite with a private link</h3>
+      <h3 className='font-semibold'>Let members host the group</h3>
       <p className='text-sm'>
-        Guests join automatically while a host is online. Only members keep the
-        list. Direct peers and the introduction servers see your IP address.
+        A member’s browser admits guests and members keep the list. p2party’s
+        two servers deliver encrypted introductions and see IP addresses and
+        timing. Chat and files travel between members.
         {namedRoom &&
           " Share the new link with anyone you want to bring over. The original room keeps its existing registration."}
       </p>
       <div className='flex flex-wrap items-center gap-x-4 gap-y-1'>
         <Button type='button' outline onClick={() => open(false)}>
-          Create private link
+          Create peer-hosted group
         </Button>
         <button
           type='button'

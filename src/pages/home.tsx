@@ -30,11 +30,11 @@ const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
 const roomSteps = [
   {
     title: "Create a room",
-    body: "Use the suggested name for a room you can share aloud, or choose a private link to keep the member list on your devices.",
+    body: "Use the suggested name for a room you can share aloud, or host the group in your browser and invite people by link.",
   },
   {
     title: "Invite someone",
-    body: "Send the whole invitation privately. For a named room, your friend opens the link and pastes the full invitation. A private group link joins them automatically while a host is online.",
+    body: "Send the whole invitation privately. For a named room, your friend opens the link and pastes the full invitation. In a peer-hosted group, they just open the link while a host is online.",
   },
   {
     title: "Talk and send files",
@@ -91,8 +91,7 @@ const HomePage = () => {
           </h1>
           <p className='home-hero-intro'>
             Chat and send files directly between browsers. Share a room name and
-            PIN, or keep the member list on your devices with a private group
-            link. A{" "}
+            PIN, or host the group in your browser and invite people by link. A{" "}
             <a href='/protocol/#how-browsers-agree-on-keys'>
               hybrid post-quantum handshake
             </a>{" "}
@@ -143,7 +142,7 @@ const HomePage = () => {
           aria-label='How p2party works'
         >
           <a href='/protocol/#private-groups'>
-            <span>Private groups</span>
+            <span>Peer-hosted groups</span>
             <strong>How browsers find each other</strong>
             <p>
               A secret in your link lets your browser recognize an encrypted

@@ -145,10 +145,10 @@ const PrivacyPage = () => {
         </h3>
         <Para>
           Your browser sends messages, files and voice over WebRTC to connected
-          peers. Those peers can see your network address. In a private group a
-          participating member can forward group traffic. If your network
-          prevents a direct connection to any eligible peer, delivery waits
-          until one is reachable.
+          peers. Those peers can see your network address. In a peer-hosted
+          group a participating member can forward group traffic. If your
+          network prevents a direct connection to any eligible peer, delivery
+          waits until one is reachable.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -305,7 +305,7 @@ const PrivacyPage = () => {
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
-          3.10 Private groups
+          3.10 Peer-hosted groups
         </h3>
         <Para>
           Members keep the signed group roster on their devices. Each guest
@@ -315,8 +315,8 @@ const PrivacyPage = () => {
           their inviter before joining. The coordinator can forward messages
           and, as a group member, can read group messages and attachments. Once
           admitted, a guest receives the signed roster history, including past
-          members’ group keys and display names. The private group creates no
-          signaling registration. A host in a named room keeps their named
+          members’ group keys and display names. The peer-hosted group creates
+          no signaling registration. A host in a named room keeps their named
           registration. Opening a hosted link starts a blind introduction. The
           booking gateway can associate the two check-ins. The stores see IP
           addresses and timing. A private exchange uses the offer and reply
@@ -324,7 +324,7 @@ const PrivacyPage = () => {
           off. A same-tab refresh can restore membership and local messages for
           15 minutes after activity. Hosted private links enable automatic
           recovery. Two previously connected members can use the stores again to
-          restore a lost connection. You can turn it off in private group
+          restore a lost connection. You can turn it off in peer-hosted group
           settings. Messages and resumable file parts are kept in browser
           storage. Leaving clears the local copy. Expired records are removed
           when group storage next opens.

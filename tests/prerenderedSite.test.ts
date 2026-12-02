@@ -733,7 +733,7 @@ describe("the landing page says what p2party is before anything else", () => {
     const intro = content.find((element) => element.tagName === "p")!;
     expect(text(intro)).toContain("No sign-up needed");
     expect(text(intro)).not.toContain("missing chunks");
-    expect(text(intro)).toContain("private group link");
+    expect(text(intro)).toContain("host the group in your browser");
     expect(text(intro)).toContain("room name and PIN");
     expect(text(intro)).toContain("hybrid post-quantum");
     expect(

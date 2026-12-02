@@ -85,8 +85,14 @@ try {
     page.on("pageerror", (error) =>
       pageErrors.push(error.name + ": " + error.message.split(";")[0]),
     );
-  let guestSockets = 0;
-  b.on("websocket", () => guestSockets++);
+  let hostSockets = 0,
+    guestSockets = 0;
+  a.on("websocket", (socket) => {
+    if (new URL(socket.url()).pathname === "/ws") hostSockets++;
+  });
+  b.on("websocket", (socket) => {
+    if (new URL(socket.url()).pathname === "/ws") guestSockets++;
+  });
   const navigate = performance.now();
   await a.goto(app + "/");
   const createRoom = a.getByRole("button", {
@@ -109,7 +115,14 @@ try {
   await expect(nameField).toHaveValue(/^[a-z]+ [a-z]+$/u);
   const suggestion = await nameField.inputValue();
   const create = performance.now();
-  await a.getByRole("button", { name: "Create room", exact: true }).click();
+  assert.equal(
+    hostSockets,
+    0,
+    "Opening the create dialog must not connect the host.",
+  );
+  await a
+    .getByRole("button", { name: "Agree and create room", exact: true })
+    .click();
   await a.locator("[data-room-invite-pin]").waitFor({ timeout: 30000 });
   finishStage("createToInvite", create);
   const name = await a.locator("[data-room-invite-name]").innerText();
@@ -194,9 +207,10 @@ try {
   await copyInvite.click();
   await a.getByText("Invitation copied.", { exact: true }).waitFor();
   const copied = await a.evaluate(() => window.testInviteCopy);
-  const [firstLine, sharedName, sharedPin, sharedCheck] = copied.split("\n");
+  const [firstLine, sharedName, sharedPin, ...extra] = copied.split("\n");
   assert.equal(sharedName, "Room: " + name);
   assert(sharedPin === "PIN: " + pin);
+  assert.deepEqual(extra, []);
   const invitationUrl = new URL(firstLine.slice("Join me at ".length));
   assert(!decodeURIComponent(invitationUrl.href).includes(pin));
   const tools = a
@@ -227,8 +241,6 @@ try {
     await scanInviteQr(a, "QR code for the room name"),
     invitationUrl.href,
   );
-  const check = await invite.locator("[data-room-check-word]").innerText();
-  assert.equal(sharedCheck, "Check word: " + check);
   await expect(
     invite.getByRole("link", { name: "Paste their full invitation" }),
   ).toHaveAttribute("href", invitationUrl.pathname + invitationUrl.hash);
@@ -259,12 +271,15 @@ try {
     .getByLabel("Two-word room name")
     .fill(name.toUpperCase().replace(" ", "—"));
   const pinField = b.getByLabel("Four-word PIN", { exact: true });
-  const enter = b.getByRole("button", { name: "Enter room", exact: true });
-  await pinField.fill(pin + " " + (check === "about" ? "able" : "about"));
-  await enter.click();
+  const consent = b.getByRole("button", {
+    name: "Agree and enter room",
+    exact: true,
+  });
+  await pinField.fill(pin.split(" ").slice(0, 3).join(" "));
+  await consent.click();
   await b
     .getByRole("alert")
-    .filter({ hasText: "check word does not match" })
+    .filter({ hasText: "Enter the four PIN words in order" })
     .waitFor();
   assert.equal(new URL(b.url()).pathname, "/rooms/");
   const pasteInvitation = (value) =>
@@ -283,6 +298,9 @@ try {
   assert.equal(await b.getByLabel("Two-word room name").inputValue(), name);
   await expect(pinField).toHaveValue("");
   await expect(pinField).toBeFocused();
+  await pasteInvitation(copied.replace("p2party.com", "example.org"));
+  await b.getByRole("alert").filter({ hasText: "could not be read" }).waitFor();
+  await expect(pinField).toHaveValue("");
   const otherName = name === "other room" ? "another room" : "other room";
   await pasteInvitation(
     copied
@@ -291,19 +309,8 @@ try {
   );
   await b.getByRole("alert").filter({ hasText: "different room" }).waitFor();
   assert.equal(await pinField.inputValue(), "");
-  const wrongCheck = check === "about" ? "able" : "about";
-  await pasteInvitation(
-    copied.replace(sharedCheck, "Check word: " + wrongCheck),
-  );
-  assert.equal(await pinField.inputValue(), pin + " " + wrongCheck);
-  await enter.click();
-  await b
-    .getByRole("alert")
-    .filter({ hasText: "check word does not match" })
-    .waitFor();
-  assert.equal(new URL(b.url()).pathname, "/rooms/");
   await pasteInvitation(copied);
-  assert.equal(await pinField.inputValue(), pin + " " + check);
+  assert.equal(await pinField.inputValue(), pin);
   assert.equal(await b.getByLabel("Two-word room name").inputValue(), name);
   assert(
     await b
@@ -322,20 +329,22 @@ try {
     const mistyped = pin.split(" ");
     mistyped[0] = mistyped[0] === "able" ? "about" : "able";
     await pinField.fill(mistyped.join(" "));
-    await enter.click();
+    await consent.click();
     const retryInvite = b.getByRole("link", {
       name: "Paste their full invitation",
     });
     await retryInvite.click({ timeout: 30000 });
     await pasteInvitation(copied);
-    await expect(pinField).toHaveValue(pin + " " + check);
+    await expect(pinField).toHaveValue(pin);
   }
   await b.evaluate(() => {
     window.roomTicks = 0;
     window.roomTimer = setInterval(() => window.roomTicks++, 15);
   });
   const derive = performance.now();
-  await enter.click();
+  await (
+    live ? consent : b.getByRole("button", { name: "Enter room", exact: true })
+  ).click();
   await b.waitForURL(/\/r\/#local\./u, { timeout: 30000 });
   finishStage("submitPinToRoom", derive);
   assert(
@@ -517,7 +526,7 @@ try {
     .getByRole("alert")
     .filter({ hasText: "do not match this saved room" })
     .waitFor();
-  await restore.fill(pin + " " + check);
+  await restore.fill(pin);
   const rejoin = performance.now();
   await b.getByRole("button", { name: "Connect", exact: true }).click();
   await Promise.all([connected(a), connected(b)]);

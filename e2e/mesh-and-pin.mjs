@@ -85,7 +85,7 @@ const run = async () => {
       for (const [i, { page }] of ctxs.entries()) {
         await page.goto(roomPath, { waitUntil: "domcontentloaded" });
         await page
-          .getByRole("button", { name: "Connect", exact: true })
+          .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
           .click({ timeout: 30000 });
         log(`peer ${String(i)} connected`);
       }
@@ -170,7 +170,7 @@ const run = async () => {
         await field.waitFor({ timeout: 30000 });
         await field.fill(pin);
         await page
-          .getByRole("button", { name: "Connect", exact: true })
+          .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
           .click();
       };
 

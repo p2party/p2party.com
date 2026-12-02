@@ -2018,8 +2018,6 @@
 .vol-check {
   font-weight: 650;
 }
-.vol-step,
-.vol-options,
 .vol-options summary {
   cursor: pointer;
   font-weight: 650;
@@ -2053,6 +2051,47 @@
 }
 .vol-card .ex-button {
   justify-self: start;
+}
+.vol-copy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+}
+.vol-copy-actions button {
+  min-height: 2.75rem;
+}
+.vol-copy .vol-field {
+  margin-top: 0.5rem;
+}
+.group-session {
+  gap: 0.6rem;
+}
+.group-session .group-invitation {
+  gap: 0.4rem;
+}
+.group-session .group-sharing {
+  border-inline-start: 0;
+  padding: 0.65rem 0 0;
+  border-top: 1px solid var(--site-rule);
+}
+.group-session .group-sharing h3 {
+  margin-bottom: 0.45rem;
+}
+.vol-dialog:has(.group-session) .vol-dialog-header {
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+@media (max-width: 32rem) {
+  .vol-dialog:has(.group-session) {
+    width: calc(100% - 1rem);
+    max-width: calc(100% - 1rem);
+    max-height: calc(100dvh - 1.5rem);
+    padding: 0.85rem;
+  }
+  .vol-dialog:has(.group-session) .vol-dialog-header h2 {
+    font-size: 1.4rem;
+  }
 }
 .vol-field {
   min-width: 0;

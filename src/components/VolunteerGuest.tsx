@@ -123,7 +123,7 @@ export default function VolunteerGuest({
             setNotice("Checking your peer’s contact code…");
           }
           if (status === "connecting")
-            setNotice("Exchanging the private group invitation…");
+            setNotice("Exchanging the peer-hosted group invitation…");
           if (["expired", "failed", "closed"].includes(status)) {
             setStep("ended");
             setNotice(

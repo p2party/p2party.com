@@ -1,13 +1,15 @@
 import { useId, useState } from "react";
 import { InviteQr } from "./room/InviteQr";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 
 export function CopyPrivateCode({
   value,
   label,
   qrLabel,
+  children,
 }: {
   qrLabel?: string;
+  children?: ReactNode;
   value: string;
   label: string;
 }) {
@@ -15,46 +17,46 @@ export function CopyPrivateCode({
   const qrId = useId();
   const [result, setResult] = useState<"idle" | "copied" | "manual">("idle");
   return (
-    <div>
-      <button
-        type='button'
-        className='vol-secondary'
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            setResult("copied");
-          } catch {
-            setResult("manual");
-          }
-        }}
-      >
-        {label}
-      </button>
-      {qrLabel && (
+    <div className='vol-copy'>
+      <div className='vol-copy-actions'>
         <button
           type='button'
-          className='vol-secondary'
-          aria-expanded={showQr}
-          aria-controls={showQr ? qrId : undefined}
-          onClick={() => setShowQr(!showQr)}
+          className={qrLabel ? "ex-button" : "vol-secondary"}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(value);
+              setResult("copied");
+            } catch {
+              setResult("manual");
+            }
+          }}
         >
-          {showQr ? "Hide QR code" : "Show QR code"}
+          {label}
+          {result === "copied" && <span aria-hidden='true'> ✓</span>}
         </button>
-      )}
+        {qrLabel && (
+          <button
+            type='button'
+            className='vol-secondary'
+            aria-expanded={showQr}
+            aria-controls={showQr ? qrId : undefined}
+            onClick={() => setShowQr(!showQr)}
+          >
+            {showQr ? "Hide QR code" : "Show QR code"}
+          </button>
+        )}
+        {children}
+        {result === "copied" && (
+          <span className='sr-only' role='status'>
+            Copied
+          </span>
+        )}
+      </div>
       {qrLabel && showQr && (
         <div id={qrId}>
           <InviteQr url={value} label={qrLabel} />
-          <p className='vol-note'>
-            Scan with the phone’s camera to join. Share this code only with
-            people you want in the group.
-          </p>
+          <p className='vol-note'>Scan with a phone camera to join.</p>
         </div>
-      )}
-      {result === "copied" && (
-        <span className='vol-note' role='status'>
-          {" "}
-          Copied
-        </span>
       )}
       {result === "manual" && (
         <label className='vol-field'>

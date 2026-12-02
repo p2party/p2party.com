@@ -434,16 +434,20 @@ export async function listenForGuest(options: Meet) {
         );
         await meetGroup({ ...options, opening });
         options.onStep?.("");
-      } catch {
+      } catch (error) {
         signal.throwIfAborted();
         try {
           group.cancelInvite();
         } catch {
           /* A signed ballot must finish. */
         }
-        options.onStep?.(
-          "Couldn’t confirm the guest joined. Keep this tab open. They can retry the same link.",
-        );
+        const cause =
+          error instanceof Error && error.name === "TimeoutError"
+            ? "The introduction timed out before the guest joined."
+            : error instanceof Error && error.message
+              ? error.message
+              : "The introduction stopped before the guest joined.";
+        options.onStep?.(`${cause} The same invitation is still open.`);
       }
     }
     return;

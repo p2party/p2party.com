@@ -477,7 +477,7 @@ try {
                   // the PIN room's dialog is the one that also says so.
                   "PIN Join",
                   "Join this room",
-                  ["Cancel", "Connect"],
+                  ["Cancel", "Agree and connect"],
                   "Cancel",
                 ],
                 [
@@ -491,8 +491,8 @@ try {
                   "Create a room",
                   [
                     "Cancel",
-                    "Create room",
-                    "Create private link",
+                    "Agree and create room",
+                    "Create peer-hosted group",
                     "Privacy settings",
                   ],
                   "Cancel",

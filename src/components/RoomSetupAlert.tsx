@@ -56,7 +56,7 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
     setError("");
     try {
       const path = await openNamedRoom({ create: true, name });
-      acknowledge();
+      if (!acknowledged) acknowledge();
       await navigate(path);
       setIsOpen(false);
     } catch (cause) {
@@ -79,8 +79,7 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
         </Button>
       </div>
       <AlertDescription className='text-left'>
-        Share a name and four PIN words to chat and send files. The room server
-        sees which devices join.
+        Share a name and four PIN words to chat and send files.
       </AlertDescription>
       <AlertBody className='space-y-5'>
         <form className='space-y-3' onSubmit={create}>
@@ -101,7 +100,7 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
             />
           </Field>
           <RoomConnectionChoice consentOnly />
-          {!acknowledged && <ServerNotice serverUrl={server} compact />}
+          <ServerNotice serverUrl={server} acknowledged={acknowledged} />
           {error && (
             <p
               role='alert'
@@ -111,7 +110,11 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
             </p>
           )}
           <Button type='submit' color='orange' disabled={creating}>
-            {creating ? "Creating…" : "Create room"}
+            {creating
+              ? "Creating…"
+              : acknowledged
+                ? "Create room"
+                : "Agree and create room"}
           </Button>
         </form>
         <fieldset disabled={creating}>

@@ -43,7 +43,9 @@ const newContext = async () => {
 };
 const join = async (page, cap) => {
   await page.goto(origin + "/r#v1." + cap.toString("base64url"));
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
+    .click();
   await page.waitForFunction(
     (hex) =>
       window.p2party?.store.getState().rooms.find((r) => r.url === hex)?.id,

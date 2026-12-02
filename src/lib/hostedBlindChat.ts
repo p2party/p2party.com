@@ -297,8 +297,11 @@ export async function activateHosted(key: string, signal: AbortSignal) {
     result.tickets[0] === result.tickets[1]
   )
     throw Error("Invalid access pass.");
+  const remainingMs = result.remainingMs ?? result.endsAt - Date.now();
+  if (!Number.isSafeInteger(remainingMs))
+    throw Error("Invalid introduction duration.");
   return {
-    endsAt: result.endsAt as number,
+    remainingMs: Math.max(0, Math.min(remainingMs, pilot.seconds * 1000)),
     tickets: result.tickets as [string, string],
   };
 }

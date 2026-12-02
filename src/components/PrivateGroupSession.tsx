@@ -89,7 +89,7 @@ export default function PrivateGroupSession({
     const leave = () => {
       stop();
       setPhase("ended");
-      setNotice("You left this private group.");
+      setNotice("You left this peer-hosted group.");
       setActive(false);
     };
     window.addEventListener("pagehide", leave);
@@ -201,7 +201,7 @@ export default function PrivateGroupSession({
           if (status === "closed")
             finish(
               generation,
-              "A group connection closed. To reconnect, start a new private group with fresh invitations.",
+              "A group connection closed. To reconnect, start a new peer-hosted group with fresh invitations.",
             );
         },
         onError: (reason) => {
@@ -401,7 +401,7 @@ export default function PrivateGroupSession({
                 className='ex-button'
                 onClick={() => void begin()}
               >
-                {isHost ? "Create two invitations" : "Join private group"}
+                {isHost ? "Create two invitations" : "Join peer-hosted group"}
               </button>
             </>
           ) : (
@@ -560,7 +560,7 @@ export default function PrivateGroupSession({
           {phase === "connected" && (
             <>This tab keeps the latest {GROUP_HISTORY_LIMIT} messages. </>
           )}
-          Closing this dialog leaves the private group.
+          Closing this dialog leaves the peer-hosted group.
         </p>
       )}
     </section>

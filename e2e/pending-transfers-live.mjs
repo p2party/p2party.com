@@ -212,7 +212,9 @@ async function join(page, invite, navigate = true) {
   await until(
     "room consent/admission",
     async () => {
-      const button = page.getByRole("button", { name: "Connect", exact: true });
+      const button = page.getByRole("button", {
+        name: /^(?:Agree and connect|Connect)$/,
+      });
       const state = await page.evaluate(snapshot, invite.capability);
       if (
         !accepted &&

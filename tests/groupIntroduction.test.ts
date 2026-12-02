@@ -16,6 +16,7 @@ import {
   readGroupEntry,
 } from "../src/lib/groupIntroduction";
 import {
+  activateHosted,
   checkoutKey,
   groupOpeningStatus,
   reserveHosted,
@@ -26,6 +27,20 @@ import {
   BLIND_GROUP_INVITE_PREFIX,
   privateGroupInviteFragment,
 } from "../src/lib/privateGroupInviteRoute";
+
+test("the introduction countdown uses the gateway's duration with a fast phone clock", async () => {
+  const tickets = [checkoutKey(), checkoutKey()];
+  const request = spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({ endsAt: Date.now() - 2000, remainingMs: 1800, tickets }),
+  );
+  try {
+    expect(
+      await activateHosted(checkoutKey(), AbortSignal.timeout(1000)),
+    ).toEqual({ remainingMs: 1800, tickets });
+  } finally {
+    request.mockRestore();
+  }
+});
 
 test("a sponsored reservation recovers a lost reply using the same opening and guest claim", async () => {
   const requests: {

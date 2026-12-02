@@ -286,7 +286,9 @@ async function join(context, invitation, pin) {
       .fill(pin, { timeout: 30000 });
   // A second tab may reuse the user's room consent and connect automatically.
   // Both paths are normal UI behavior; never invoke the SDK connect function.
-  const connect = page.getByRole("button", { name: "Connect", exact: true });
+  const connect = page.getByRole("button", {
+    name: /^(?:Agree and connect|Connect)$/,
+  });
   await waitFor(
     "join dialog or remembered room consent",
     async () => {
@@ -556,7 +558,9 @@ try {
     .click();
   const retryPin = joiner.getByLabel("Room PIN", { exact: true });
   await retryPin.fill("correct-horse-battery-staple");
-  await joiner.getByRole("button", { name: "Connect", exact: true }).click();
+  await joiner
+    .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
+    .click();
   await authenticatedPair(pinPages, pinInvitation.roomUrl);
   await sendThroughUi(
     joiner,

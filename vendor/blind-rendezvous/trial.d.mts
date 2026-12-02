@@ -31,6 +31,7 @@ export function connectBrowserPeer(options: {
   capability: Uint8Array;
   origins: readonly [string, string];
   storeTickets?: readonly [string, string];
+  discoveryTimeoutMs?: number;
   windowMs: number;
   rtcConfig: RTCConfiguration;
   signal: AbortSignal;

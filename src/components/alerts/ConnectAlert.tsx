@@ -46,7 +46,7 @@ export const JoinDetails = ({ roomPolicy }: { roomPolicy: RoomPolicyV1 }) => (
  * What the dialog says before its buttons, apart from the dialog: a closed
  * Headless UI dialog renders nothing on the server, so this is what a test
  * renders. The notice about the server is there only until this browser has
- * seen it for that server.
+ * accepted the terms for that server.
  */
 export const JoinRoomWords = ({
   serverUrl,
@@ -107,9 +107,8 @@ const ConnectAlert = ({
         );
       } else if (pinBytes) rememberRoomAccess(roomUrl, roomPolicy, pinBytes);
       else if (!pinRequired) rememberRoomAccess(roomUrl, roomPolicy);
-      // Pressing Connect is the answer to the notice above it.
+      if (!acknowledged) acknowledge();
       await connect(roomUrl);
-      acknowledge();
       setPin("");
       setIsOpen(false);
       setPressedCancel(false);
@@ -201,7 +200,11 @@ const ConnectAlert = ({
           onClick={handleConnectNow}
           disabled={isConnecting}
         >
-          {isConnecting ? "Connecting…" : "Connect"}
+          {isConnecting
+            ? "Connecting…"
+            : acknowledged
+              ? "Connect"
+              : "Agree and connect"}
         </Button>
       </AlertActions>
     </Alert>

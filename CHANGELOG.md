@@ -2,9 +2,11 @@
 
 ## December 2 · Inviting someone from another device
 
-In **Create a room**, use the suggested name or choose **Create private link**. **Show QR code** lets a phone open either invitation. The named-room code fills in the name, and the private-group code opens the reusable group link. The named room’s copied invitation includes a check word to catch transcription errors. Private groups keep one member list on the participants’ devices. [Joining a room](https://p2party.com/protocol/#joining-a-room) · [Private groups](https://p2party.com/protocol/#private-groups)
+In **Create a room**, use the suggested name or choose **Create peer-hosted group**. **Show QR code** lets a phone open either invitation. The named-room code fills in the name. The peer-hosted group code opens a reusable invitation. For a named room, **Copy invite** also includes the four PIN words. Members keep the peer-hosted group roster on their devices. A named room asks for explicit agreement to its server’s IP disclosure, Terms and Privacy Policy before connecting. [Joining a room](https://p2party.com/protocol/#joining-a-room) · [Peer-hosted groups](https://p2party.com/protocol/#private-groups)
 
-A volunteer can introduce two people into the same private group used for messages, files and voice. Volunteering is off by default. Both guests verify each other’s contact code, then their browsers finish the introduction. Three local browser profiles verified that files still arrived after the volunteer stopped forwarding. [How volunteer introductions work](https://p2party.com/blog/can-browsers-help-peers-reconnect/)
+Two browsers could both check in and still miss each other if their clocks disagreed. We reproduced this with a two-second offset. Browsers now use both introduction servers’ clocks to find the same batch of encrypted offers and can keep looking for the rest of the booked minute. The original phone test stopped during discovery, before either browser could test the direct connection. [Browser fix](https://github.com/p2party/p2party-js/commit/6268354ca926a13a42a005b2c2b0e05b4b5ad371) · [Introduction server fix](https://github.com/p2party/p2party-server/commit/7ca8b0217f82f3d0dcaa6143eb4e33cd3ea19abb)
+
+A volunteer can introduce two people into the same peer-hosted group used for messages, files and voice. Volunteering is off by default. Both guests verify each other’s contact code, then their browsers finish the introduction. Three local browser profiles verified that files still arrived after the volunteer stopped forwarding. [How volunteer introductions work](https://p2party.com/blog/can-browsers-help-peers-reconnect/)
 
 ## December 2 · Choose your account’s signing algorithm
 
@@ -40,7 +42,7 @@ The group dialog pairs each recipient with what they can learn and how the excha
 
 ## Private-group attachments
 
-- Use the existing room composer to send files and voice messages over the group's authenticated direct or coordinator-forwarded connections. Recipients verify the SDK's standard file cells and content hash before acknowledging completion. Membership changes stop an active transfer. [Private groups](https://p2party.com/protocol/#private-groups)
+- Use the existing room composer to send files and voice messages over the group's authenticated direct or coordinator-forwarded connections. Recipients verify the SDK's standard file cells and content hash before acknowledging completion. Membership changes stop an active transfer. [Peer-hosted groups](https://p2party.com/protocol/#private-groups)
 - Tested file delivery across Chromium, Firefox and WebKit with default address lookup, and through an inviter on the offline Chromium client. Turning off STUN prevented the mixed-browser group from forming in one local run. [Browser results](docs/rolling-group-membership.md#forwarding-group-messages-and-receipts)
 
 ## 1 December 2026 · Volunteer signaling and group discovery
@@ -111,7 +113,7 @@ The composer gives each line of a draft the full field width. Send stays in the 
 
 Check the room’s effective ICE configuration before switching a message to TURN. When no TURN URL is configured, the sender keeps the draft and can continue on the established connection.
 
-The homepage puts **Create a room** and **Join a room** together on phones and desktops. Creating a room opens with an editable, randomly generated name. In an empty room, **Copy invite** copies the name and PIN together. **More sharing options** holds the QR code, name link and read-aloud check word. Selecting a topic in the protocol walkthrough brings its chart into view. [Rooms](https://p2party.com/rooms/) · [Walkthrough](https://p2party.com/protocol/#walkthrough)
+The homepage puts **Create a room** and **Join a room** together on phones and desktops. Creating a room opens with an editable, randomly generated name. In an empty room, **Copy invite** copies the name and PIN together. **More sharing options** holds the QR code and name link. Selecting a topic in the protocol walkthrough brings its chart into view. [Rooms](https://p2party.com/rooms/) · [Walkthrough](https://p2party.com/protocol/#walkthrough)
 
 Every new room now uses a two-word name and a browser-generated four-word PIN. QR codes and links prefill the name and guests still enter the PIN. The website, SDK and browser examples use the same creation path. SDK integrations create invitations with `createNamedRoom()`. [Room guide](https://p2party.com/protocol/#joining-a-room)
 

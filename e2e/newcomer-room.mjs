@@ -162,7 +162,9 @@ try {
   await A.page.goto(app + "/r/#v1." + randomBytes(32).toString("base64url"), {
     waitUntil: "networkidle",
   });
-  await A.page.getByRole("button", { name: "Connect", exact: true }).click();
+  await A.page
+    .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
+    .click();
   await until(A.page, bodyHas, "Your room is ready", "existing room is ready");
   await A.page
     .getByRole("button", { name: "Rename on this device", exact: true })
@@ -199,7 +201,9 @@ try {
   await B.page.goto(app + copied.slice(new URL(copied).origin.length), {
     waitUntil: "networkidle",
   });
-  await B.page.getByRole("button", { name: "Connect", exact: true }).click();
+  await B.page
+    .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
+    .click();
   await until(A.page, authenticated, capability, "A authenticates B");
   await until(B.page, authenticated, capability, "B authenticates A");
   await until(

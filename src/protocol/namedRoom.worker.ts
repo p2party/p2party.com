@@ -9,21 +9,22 @@ import type { NamedInviteRequest } from "./namedRoom";
 setWasmSourceUrl(new URL(SELF_HOSTED_WASM_PATH, self.location.href));
 self.onmessage = async ({ data }: MessageEvent<NamedInviteRequest>) => {
   try {
-    const result = data.create
-      ? await createNamedRoom(data.name)
-      : {
-          ...(await deriveNamedRoom(data.name, data.words)),
-          words: data.words
-            .normalize("NFKC")
-            .toLowerCase()
-            .trim()
-            .split(/[\s\p{Pd}_]+/u)
-            .slice(0, 4)
-            .join(" "),
-        };
-    const { capability, pin, checkWord, name: canonical, words: four } = result;
+    let result;
+    if (data.create) {
+      result = await createNamedRoom(data.name);
+    } else {
+      const words = data.words
+        .normalize("NFKC")
+        .toLowerCase()
+        .trim()
+        .split(/[\s\p{Pd}_]+/u);
+      if (words.length !== 4) throw Error("Enter the four PIN words in order.");
+      const phrase = words.join(" ");
+      result = { ...(await deriveNamedRoom(data.name, phrase)), words: phrase };
+    }
+    const { capability, pin, name, words } = result;
     self.postMessage(
-      { name: canonical, words: four, checkWord, capability, pin },
+      { name, words, capability, pin },
       { transfer: [capability.buffer, pin.buffer] },
     );
   } catch (error) {

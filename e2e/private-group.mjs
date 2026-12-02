@@ -47,7 +47,7 @@ export async function exercisePrivateGroup({
     // New groups use the current protocol. This archived host issues genuine
     // independent-contact invitations to guests opening the current client.
     await host.page.goto(pathToFileURL(resolve(legacyFile)).href);
-    await button(host.page, "Host a private group").click();
+    await button(host.page, "Host a peer-hosted group").click();
     await checkpoint();
     await host.page
       .getByText("Verify contacts separately (3 people)", { exact: true })
@@ -76,7 +76,7 @@ export async function exercisePrivateGroup({
       if (directGuests) await direct.check();
       else await direct.uncheck();
       await chooseStun(guest.page, useStun);
-      await button(guest.page, "Join private group").click();
+      await button(guest.page, "Join peer-hosted group").click();
       contacts.push(await copy(guest.page, "Copy my contact"));
     }
     // Pass each public card independently to its verifier. Only the Playwright

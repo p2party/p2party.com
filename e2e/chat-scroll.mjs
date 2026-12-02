@@ -37,7 +37,7 @@ const keyPair = {peerId:"local-peer",publicKey:""};
 // The fixture's server counts as one this browser was told about, as it is
 // for anyone who has joined a room before; otherwise the room waits on the
 // join dialog and shows no status.
-localStorage.setItem("signalingServersAcknowledged",JSON.stringify(["wss://fixture.invalid/ws"]));
+localStorage.setItem("namedRoomServerConsent.v1",JSON.stringify(["wss://fixture.invalid/ws"]));
 const roomPolicy = {version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
 const store = {getState:()=>({keyPair}),subscribe:()=>()=>{},dispatch:()=>{}};
 window.payloads = JSON.parse(sessionStorage.getItem("fixture-payloads")??"{}");

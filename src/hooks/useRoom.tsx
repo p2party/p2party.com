@@ -38,6 +38,7 @@ import {
   type InviteProblem,
   type PolicyConflict,
 } from "../lib/inviteProblems";
+import { hasServerConsent } from "../lib/serverNotice";
 import { useConfiguredSignalingServer } from "./useServerNotice";
 
 import type { Message, Room, State } from "p2party";
@@ -185,6 +186,10 @@ export const useRoom = ({
 
   const connectToRoom = useCallback(
     async (roomUrl: string) => {
+      if (!hasServerConsent(signalingServerUrl))
+        throw Error(
+          "Accept the Terms of Service and Privacy Policy for this room server before connecting.",
+        );
       if (requiresDirectConsent())
         throw Error(
           "Open Connection and allow direct connections before joining.",

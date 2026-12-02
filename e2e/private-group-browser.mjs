@@ -379,7 +379,7 @@ async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
     await button(connection, "Privacy settings").click();
   } else {
     const setup = offline ? host.page : host.page.getByRole("dialog");
-    if (offline) await button(setup, "Host a private group").click();
+    if (offline) await button(setup, "Host a peer-hosted group").click();
     else {
       await chooseGroupSettings(host.page);
     }
@@ -397,7 +397,7 @@ async function openInvitation(guest, invitation, { origin, entry, fileUrl }) {
   if (offline) {
     await guest.page.goto(fileUrl);
     await button(guest.page, "Read a private invitation").click();
-    await textbox(guest.page, "Private group invitation").fill(invitation.href);
+    await textbox(guest.page, "Group invitation").fill(invitation.href);
     await button(guest.page, "Read invitation").click();
   } else {
     await guest.page.goto(origin + "/" + invitation.hash);

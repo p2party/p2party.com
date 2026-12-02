@@ -46,7 +46,16 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
       return;
     }
     const invite = readCopiedRoomInvitation(text);
-    if (!invite) return;
+    if (!invite) {
+      if (text.trimStart().startsWith("Join me at ")) {
+        event.preventDefault();
+        setPin("");
+        setError(
+          "This invitation could not be read. Ask your friend to copy and send it again.",
+        );
+      }
+      return;
+    }
     event.preventDefault();
     if (invitedName && invite.name !== invitedName) {
       setPin("");
@@ -69,7 +78,7 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
       const { openNamedRoom } = await import("../protocol/namedRoom");
       const path = await openNamedRoom({ create: false, name, words: pin });
       if (!active.current) return;
-      acknowledge();
+      if (!acknowledged) acknowledge();
       setName(undefined);
       setPin("");
       await navigate(path);
@@ -81,11 +90,10 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
   };
   return (
     <section className='room-entry' aria-label='Enter a room'>
-      {!invitedName && <h2>Enter a room</h2>}
       <p>
         {invitedName
-          ? "Paste your friend’s invitation into the PIN field, or enter the four PIN words followed by the check word if you have it."
-          : "Paste your invitation into either field. If you have spoken words, enter the room name, then the four PIN words and any check word."}
+          ? "Enter the four PIN words your friend shared, or paste their invitation below."
+          : "Paste your invitation into either field, or type the room name and four PIN words."}
       </p>
       <form className='named-room-form' onSubmit={enter}>
         <div className='room-entry-line named-room-entry'>
@@ -121,10 +129,14 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
           </label>
         </div>
         <RoomConnectionChoice consentOnly />
-        {!acknowledged && <ServerNotice serverUrl={server} />}
+        <ServerNotice serverUrl={server} acknowledged={acknowledged} />
         {error && <p role='alert'>{error}</p>}
         <button className='ex-button' type='submit' disabled={busy}>
-          {busy ? "Opening…" : "Enter room"}
+          {busy
+            ? "Opening…"
+            : acknowledged
+              ? "Enter room"
+              : "Agree and enter room"}
         </button>
       </form>
     </section>

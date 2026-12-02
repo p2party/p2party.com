@@ -55,7 +55,7 @@ export function NamedRoomInvitation({
       await navigator.clipboard.writeText(namedRoomInvitation(invite));
       setCopied("Invitation copied.");
     } catch {
-      setCopied("Select and copy the room name, PIN and check word below.");
+      setCopied("Select and copy the room name and PIN below.");
     }
   };
   const Heading = inDialog ? AlertTitle : "h2";
@@ -91,13 +91,7 @@ export function NamedRoomInvitation({
         {invite && (
           <div>
             <dt>Four-word PIN</dt>
-            <dd>
-              <span data-room-invite-pin>{invite.words}</span>
-              <span className='block text-sm font-normal'>
-                Check word{" "}
-                <strong data-room-check-word>{invite.checkWord}</strong>
-              </span>
-            </dd>
+            <dd data-room-invite-pin>{invite.words}</dd>
           </div>
         )}
       </dl>
@@ -131,10 +125,7 @@ export function NamedRoomInvitation({
         ))}
       {showQr && (
         <div className='invite-sharing-body'>
-          <p>
-            Scan to fill in the room name. Then enter the PIN and check word
-            from the invitation.
-          </p>
+          <p>Scan for the room name, then enter the four PIN words.</p>
           <input
             aria-label='Room name link'
             readOnly
@@ -150,8 +141,8 @@ export function NamedRoomInvitation({
           Friend already waiting?{" "}
           <Link className='underline' href={namedRoomPath(canonical)}>
             Paste their full invitation
-          </Link>{" "}
-          to check the words.
+          </Link>
+          .
         </p>
       )}
       <p role='status' className='invite-feedback'>

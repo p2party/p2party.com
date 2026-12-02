@@ -99,14 +99,38 @@ const GroupRoster = memo(function GroupRoster({
   state,
   ownId,
   handoffHost,
-  web,
 }: {
   state: ChatState;
   ownId: string;
   handoffHost: string | null;
-  web: boolean;
 }) {
   const { members, coordinator } = state;
+  if (
+    members.length === 1 &&
+    coordinator === ownId &&
+    !handoffHost &&
+    state.phase !== "electing"
+  )
+    return (
+      <ul
+        aria-label='Group members'
+        data-membership-epoch={state.epoch}
+        className='vol-note'
+      >
+        <li>
+          <span role='status' aria-label='Group coordinator'>
+            {members[0].name ? (
+              <>
+                <strong>{members[0].name}</strong> · You
+              </>
+            ) : (
+              "Only you are here"
+            )}
+          </span>
+          . Keep this tab open until someone joins.
+        </li>
+      </ul>
+    );
   return (
     <>
       <p className='vol-note' role='status' aria-label='Group coordinator'>
@@ -135,52 +159,65 @@ const GroupRoster = memo(function GroupRoster({
           </li>
         ))}
       </ul>
-      <details className='vol-options'>
-        <summary>Connection details</summary>
-        <p className='vol-note'>
-          Members check who sent each message and confirm when it arrives. When
-          two members need help reaching each other, another person in the group
-          can pass it on.
-        </p>
-        <ul aria-label='Member connections'>
-          {members
-            .filter((m) => m.identity !== ownId)
-            .map((m) => (
-              <li key={m.identity}>
-                {readableLabel(m.identity, state)} ·{" "}
-                {state.directIds.has(m.identity)
-                  ? "Direct"
-                  : state.relayedIds.has(m.identity)
-                    ? "Via coordinator"
-                    : "Waiting for connection"}
-              </li>
-            ))}
-        </ul>
-        {state.standbyReady && (
-          <p className='vol-note'>
-            This browser is prepared for the person managing invitations to
-            leave.
-          </p>
-        )}
-        {state.standbyReady && state.standby && (
-          <p className='vol-note'>
-            <span aria-label='Prepared successor'>
-              {readableLabel(state.standby, state)}
-            </span>{" "}
-            is first in line to manage invitations.
-          </p>
-        )}
-        {web && (
-          <button
-            type='button'
-            className='vol-secondary'
-            onClick={openVolunteerSettings}
-          >
-            Volunteer introductions
-          </button>
-        )}
-      </details>
     </>
+  );
+});
+
+const GroupConnections = memo(function GroupConnections({
+  state,
+  ownId,
+  web,
+}: {
+  state: ChatState;
+  ownId: string;
+  web: boolean;
+}) {
+  const { members } = state;
+  return (
+    <details className='vol-options'>
+      <summary>Connection details</summary>
+      <p className='vol-note'>
+        Members check who sent each message and confirm when it arrives. When
+        two members need help reaching each other, another person in the group
+        can pass it on.
+      </p>
+      <ul aria-label='Member connections'>
+        {members
+          .filter((m) => m.identity !== ownId)
+          .map((m) => (
+            <li key={m.identity}>
+              {readableLabel(m.identity, state)} ·{" "}
+              {state.directIds.has(m.identity)
+                ? "Direct"
+                : state.relayedIds.has(m.identity)
+                  ? "Via coordinator"
+                  : "Waiting for connection"}
+            </li>
+          ))}
+      </ul>
+      {state.standbyReady && (
+        <p className='vol-note'>
+          This browser is prepared for the person managing invitations to leave.
+        </p>
+      )}
+      {state.standbyReady && state.standby && (
+        <p className='vol-note'>
+          <span aria-label='Prepared successor'>
+            {readableLabel(state.standby, state)}
+          </span>{" "}
+          is first in line to manage invitations.
+        </p>
+      )}
+      {web && (
+        <button
+          type='button'
+          className='vol-secondary'
+          onClick={openVolunteerSettings}
+        >
+          Volunteer introductions
+        </button>
+      )}
+    </details>
   );
 });
 
@@ -910,7 +947,7 @@ export default function RollingPrivateGroup({
     return (
       <section className='vol-card'>
         <h3>This tab left the group</h3>
-        <p role='status'>{notice || "You have left this private group."}</p>
+        <p role='status'>{notice || "You left the group."}</p>
       </section>
     );
   if (startFailure)
@@ -932,10 +969,7 @@ export default function RollingPrivateGroup({
         )}
         {entry && reusableGroupEntry(entry) && !expired && (
           <>
-            <p>
-              Keep this tab and a group host’s tab open. You can try the same
-              invitation again.
-            </p>
+            <p>You can reuse this invitation.</p>
             <button
               type='button'
               className='ex-button'
@@ -965,27 +999,22 @@ export default function RollingPrivateGroup({
     return (
       <section className='vol-card group-setup'>
         <div className='group-setup-scroll'>
-          <div className='group-setup-intro'>
-            {offer ? (
-              <p>
-                <strong>{label(offer.coordinator)}</strong> invited you. Join,
-                then send them the reply before {clockTime(offer.expiresAt)}.
-              </p>
-            ) : entry ? (
-              <p>Your invitation connects you to the current group host.</p>
-            ) : (
-              <p>
-                Invite people to chat and share files directly between their
-                browsers.
-              </p>
-            )}
-            {confirmHostChange && (
-              <p className='vol-note'>
-                This link connects you to the current host, who can see your IP
-                address. You usually share it only with your inviter.
-              </p>
-            )}
-          </div>
+          {(offer || confirmHostChange) && (
+            <div className='group-setup-intro'>
+              {offer && (
+                <p>
+                  <strong>{label(offer.coordinator)}</strong> invited you. Join,
+                  then send them the reply before {clockTime(offer.expiresAt)}.
+                </p>
+              )}
+              {confirmHostChange && (
+                <p className='vol-note'>
+                  This link connects you to the current host, who can see your
+                  IP address. You usually share it only with your inviter.
+                </p>
+              )}
+            </div>
+          )}
           <div className='group-setup-content'>
             {!isGuest && !offline && (
               <fieldset className='group-invite-method'>
@@ -1209,7 +1238,7 @@ export default function RollingPrivateGroup({
     (starting && (volunteer || (entry && reusableGroupEntry(entry))))
   )
     return (
-      <section className='vol-card'>
+      <section className='vol-card group-session'>
         <h3>
           {guestReply
             ? "Send your reply"
@@ -1247,15 +1276,10 @@ export default function RollingPrivateGroup({
       </section>
     );
   return (
-    <section className='vol-card'>
-      <h3>
-        {members.length === 1
-          ? "Your group is ready"
-          : members.length + " group members"}
-      </h3>
+    <section className='vol-card group-session'>
+      {members.length > 1 && <h3>{members.length} group members</h3>}
       <GroupRoster
         handoffHost={handoffHost}
-        web={!offline}
         state={snapshot!}
         ownId={own.identity}
       />
@@ -1325,55 +1349,45 @@ export default function RollingPrivateGroup({
           </button>
         )}
       {invitation && (
-        <InvitationPanel className={compactLink ? "vol-options" : "vol-step"}>
-          {compactLink ? (
-            <summary>Group link</summary>
-          ) : (
-            <h3>{reusableLink ? "Group invitation" : "Invite one person"}</h3>
-          )}
+        <InvitationPanel
+          className={compactLink ? "vol-options" : "vol-step group-invitation"}
+        >
+          {compactLink && <summary>Group link</summary>}
           {reusableLink ? (
-            <p>
-              Share this link with everyone you want in the group. Anyone with
-              it can join until you revoke it.
-            </p>
+            <p>Anyone with this link can join until you revoke it.</p>
           ) : (
             <p>
               Share this link privately. The first person to open it can join.
               It expires at {clockTime(invitation.expires)}.
             </p>
           )}
-          {invitation.authority ? (
+          {members.length > 1 && invitation.authority && (
             <p className='vol-note'>
               {snapshot?.standbyReady
                 ? "A backup is ready to accept this link if the host leaves."
-                : members.length === 1
-                  ? "Keep this tab open until another member joins."
-                  : "This host can accept the link now. The group is waiting for a backup connection."}
-            </p>
-          ) : (
-            <p className='vol-note'>
-              Keep this tab open until your guest joins.
+                : "This host can accept guests while the group connects a backup."}
             </p>
           )}
           <CopyPrivateCode
             key={invitation.key}
             qrLabel={
-              reusableLink ? "QR code for the private group link" : undefined
+              reusableLink ? "QR code for the group invitation" : undefined
             }
             value={groupEntryLink(invitation)}
             label='Copy invitation'
-          />
-          {step && <p role='status'>{step}</p>}
-          <button
-            type='button'
-            className='vol-secondary'
-            disabled={busy}
-            onClick={() => void cancel()}
           >
-            {reusableLink ? "Revoke group link" : "Cancel invitation"}
-          </button>
+            <button
+              type='button'
+              className='vol-secondary'
+              disabled={busy}
+              onClick={() => void cancel()}
+            >
+              {reusableLink ? "Revoke group link" : "Cancel invitation"}
+            </button>
+          </CopyPrivateCode>
         </InvitationPanel>
       )}
+      {invitation && step && <p role='status'>{step}</p>}
       {pending && (
         <section className='vol-step'>
           <h3>{staleInvite ? "Invitation closed" : "Invite one person"}</h3>
@@ -1465,13 +1479,11 @@ export default function RollingPrivateGroup({
         </p>
       )}
       {sharing}
+      <GroupConnections state={snapshot!} ownId={own.identity} web={!offline} />
       <p className='vol-note'>
-        Leaving clears this browser’s group history.{" "}
-        {!canRestore
-          ? "Keep this tab open while you chat."
-          : recovery
-            ? "This tab can return after a refresh for 15 minutes. The blind stores help if every peer link closes."
-            : "This tab keeps your history through a refresh for 15 minutes. Automatic introductions after a disconnect are off."}
+        {canRestore
+          ? "Refreshing restores this tab’s history for up to 15 minutes. Leaving clears it."
+          : "Leaving or refreshing clears this tab’s group history."}
       </p>
     </section>
   );

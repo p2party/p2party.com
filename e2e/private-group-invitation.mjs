@@ -1,5 +1,6 @@
 // A public run uses one sponsored introduction. Faults run only on loopback.
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { chromium, firefox } from "playwright";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 import { button, copy, scanInviteQr } from "./private-group-browser.mjs";
@@ -7,6 +8,17 @@ import { button, copy, scanInviteQr } from "./private-group-browser.mjs";
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const port = process.env.BLIND_HOSTED_LOOPBACK_PORT;
 const local = new URL(origin).hostname === "127.0.0.1";
+const guestSkewMs = Number(process.env.BLIND_GUEST_CLOCK_SKEW_MS ?? 0);
+const guestDelayMs = Number(process.env.BLIND_GUEST_START_DELAY_MS ?? 0);
+assert.ok(
+  Number.isSafeInteger(guestSkewMs) &&
+    Number.isSafeInteger(guestDelayMs) &&
+    guestDelayMs >= 0,
+);
+assert.ok(
+  local || (!guestSkewMs && !guestDelayMs),
+  "Timing scenarios use local stores",
+);
 assert(
   local
     ? /^\d{4,5}$/.test(port ?? "")
@@ -15,6 +27,7 @@ assert(
 const browsers = [];
 const expected = [];
 let reservations = 0;
+let heldGuest = false;
 async function visitor(engine, isHost) {
   const browser = await engine.launch();
   browsers.push(browser);
@@ -23,6 +36,8 @@ async function visitor(engine, isHost) {
     ignoreHTTPSErrors: local,
   });
   const page = await context.newPage();
+  if (!isHost && guestSkewMs)
+    await page.clock.setSystemTime(Date.now() + guestSkewMs);
   page.setDefaultTimeout(75000);
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {
@@ -56,6 +71,19 @@ async function visitor(engine, isHost) {
             headers: { ...request.headers(), host: url.host },
             maxRedirects: 0,
           });
+          // Both seats are live. A late guest starts discovery after the host,
+          // then samples the two store clocks at their ordinary request latency.
+          if (
+            !isHost &&
+            !heldGuest &&
+            guestDelayMs &&
+            url.pathname === "/service/meet" &&
+            response.ok() &&
+            "endsAt" in (await response.json())
+          ) {
+            heldGuest = true;
+            await delay(guestDelayMs);
+          }
           if (reservation && reservations === 4 && response.ok()) {
             // The gateway committed the booking, but the client did not receive it.
             await route.abort("connectionreset");
@@ -75,14 +103,29 @@ try {
   const host = await visitor(firefox, true);
   await host.goto(origin);
   await button(host, "Create a room").click();
-  await button(host.getByRole("dialog"), "Create private link").click();
+  await button(host.getByRole("dialog"), "Create peer-hosted group").click();
   const link = await copy(host, "Copy invitation");
   assert(new URL(link).hash.startsWith("#p2party-group-blind-v1."));
+  const hostDialog = host.getByRole("dialog", { name: "Peer-hosted group" });
+  for (const width of [320, 390, 768, 1100]) {
+    await host.setViewportSize({ width, height: 844 });
+    const [copyBox, qrBox] = await Promise.all(
+      ["Copy invitation", "Show QR code"].map((name) =>
+        button(hostDialog, name).boundingBox(),
+      ),
+    );
+    assert.ok(copyBox.height >= 44 && qrBox.height >= 44);
+    assert.ok(
+      qrBox.x >= copyBox.x + copyBox.width + 4 ||
+        qrBox.y >= copyBox.y + copyBox.height + 4,
+      "Copy and QR must have distinct touch targets on phones and desktops",
+    );
+    assert.ok(
+      await hostDialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+  }
   await button(host, "Show QR code").click();
-  const scanned = await scanInviteQr(
-    host,
-    "QR code for the private group link",
-  );
+  const scanned = await scanInviteQr(host, "QR code for the group invitation");
   assert.ok(
     scanned === link,
     "Scanning the QR must recover the exact copied invitation.",
@@ -121,6 +164,15 @@ try {
       null,
       { timeout: 75000 },
     );
+    const dialog = p.getByRole("dialog", { name: "Peer-hosted group" });
+    assert.ok(
+      await dialog
+        .getByRole("region", { name: "Who receives what" })
+        .isVisible(),
+    );
+    assert.ok(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
   }
   for (const [sender, recipient, message] of [
     [host, guest, "Message from Firefox"],
@@ -134,6 +186,7 @@ try {
       .waitFor();
   }
   if (local) {
+    assert.equal(heldGuest, guestDelayMs > 0);
     assert.equal(expected.length, 2);
     assert(
       expected[0][0] === expected[1][0] && expected[0][1] === expected[1][1],

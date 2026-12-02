@@ -110,7 +110,7 @@ try {
     await button(host, "Start group").click();
   } else {
     await button(host, "Create a room").click();
-    await button(host.getByRole("dialog"), "Create private link").click();
+    await button(host.getByRole("dialog"), "Create peer-hosted group").click();
   }
   const readLink = async (source) => {
     const groupLink = source

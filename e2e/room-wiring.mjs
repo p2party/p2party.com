@@ -36,7 +36,7 @@ import RoomsPage from "./src/pages/rooms";
 import {RoomContext} from "./src/hooks/useRoom";
 // The fixture's server is one this browser was told about, as a joined
 // room's would be; otherwise the room waits on its join dialog.
-localStorage.setItem("signalingServersAcknowledged", JSON.stringify(["wss://fixture.invalid/ws"]));
+localStorage.setItem("namedRoomServerConsent.v1", JSON.stringify(["wss://fixture.invalid/ws"]));
 const roomPolicy = {version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
 // One state object: a selector given a new one on every read never settles.
 const state = {keyPair:{peerId:"local-peer",publicKey:"11".repeat(32)}};

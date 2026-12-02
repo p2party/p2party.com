@@ -16,7 +16,7 @@ import { roomCryptoEnabled, inviteProblemMessage } from "../lib/inviteProblems";
 export type NamedInviteRequest =
   | { create: true; name: string }
   | { create: false; name: string; words: string };
-export type SpokenInvite = { name: string; words: string; checkWord: string };
+export type SpokenInvite = { name: string; words: string };
 type Derived = SpokenInvite & { capability: Uint8Array; pin: Uint8Array };
 
 function derive(request: NamedInviteRequest): Promise<Derived> {

@@ -72,7 +72,7 @@ export function IdentitySharing({
           </dd>
         </div>
         <div>
-          <dt className='font-semibold'>Private group members</dt>
+          <dt className='font-semibold'>Peer-hosted group members</dt>
           <dd>
             Your browser creates a fresh signing key for each group with this
             algorithm. Members check its signatures when they admit peers and

@@ -60,7 +60,9 @@ async function openProfile() {
   }, signaling.href);
   const page = await context.newPage();
   await page.goto(invitation);
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
+    .click();
   return page;
 }
 async function until(label, check, ms = 90000) {

@@ -33,22 +33,20 @@ export function PrivateGroupSharing({
         <div>
           <dt>Group members</dt>
           <dd>
-            Members sign and share a list of names and group keys. New members
-            see that history. Encrypted peer connections deliver chat and files
-            to current members, including the host.{" "}
+            Members admit guests, sign and share the history of names and keys,
+            and exchange encrypted chat and files in their browsers.{" "}
             {restrictDirect
-              ? "Your browser skips extra direct connections. The member you connect through can see your IP address."
-              : "Each peer you connect to directly sees your IP address."}
+              ? "The peer you connect through sees your IP. Extra direct connections are off."
+              : "Direct peers see your IP address."}
           </dd>
         </div>
         {volunteer && (
           <div>
             <dt>The volunteer</dt>
             <dd>
-              Your two browsers verify the contact codes you exchanged
-              privately. The volunteer passes one encrypted group invitation and
-              its reply, and can see your network addresses and when you
-              connect. Only the group receives your messages and files.
+              Sees both IP addresses and the connection time while forwarding
+              the encrypted invitation and reply. You verify each other using
+              the contact codes you exchanged privately.
             </dd>
           </div>
         )}
@@ -56,9 +54,9 @@ export function PrivateGroupSharing({
           <div>
             <dt>The person you invite and the app you use</dt>
             <dd>
-              You copy an offer and a reply between browsers. These contain
-              group keys and connection details, which can include IP addresses.
-              Anyone who can read what you share can see those details.
+              You pass an offer and reply through the app you choose. Anyone who
+              can read them sees group keys and connection details, which can
+              include IP addresses.
             </dd>
           </div>
         )}
@@ -68,8 +66,8 @@ export function PrivateGroupSharing({
             <dd>
               <bdi>{new URL(custom.origins[0]).host}</bdi> and{" "}
               <bdi>{new URL(custom.origins[1]).host}</bdi> see your IP and when
-              you connect. Each browser downloads the same set of encrypted
-              introductions and uses the link’s secret to find its match.
+              you connect. Your link’s secret picks out your encrypted
+              introduction from a shared batch.
             </dd>
           </div>
         )}
@@ -82,10 +80,9 @@ export function PrivateGroupSharing({
             </dt>
             <dd>
               {hosted
-                ? "Each browser downloads the same set of encrypted introductions. The secret in your link lets it find its match."
-                : "If all peer connections close, a secret the two browsers shared earlier lets them find each other again."}{" "}
-              One operator runs both servers and the booking service. It sees IP
-              addresses and times and can match the two visits for a booking. It
+                ? "Your link’s secret finds your encrypted introduction in a shared batch."
+                : "A shared secret helps disconnected peers find each other again."}{" "}
+              One operator can match the two visits by booking, IP and time. It
               receives no chat, files or member list.
             </dd>
           </div>
@@ -94,9 +91,8 @@ export function PrivateGroupSharing({
           <div>
             <dt>p2party’s address lookup (STUN)</dt>
             <dd>
-              This service tells your browser the IP address and port it sees on
-              your request. It also sees the time. It receives no room name or
-              member list.
+              Returns your IP address and port so peers can reach you. It sees
+              the request time and receives no room name or member list.
             </dd>
           </div>
         ) : (
@@ -119,9 +115,8 @@ export function PrivateGroupSharing({
           <div>
             <dt>Named-room signaling</dt>
             <dd>
-              The signaling server keeps your existing named-room registration.
-              Members approve private-group guests in their browsers, so those
-              guests send no named-room registration.
+              Keeps your existing named-room registration. The group admits its
+              guests directly, without registering them there.
             </dd>
           </div>
         )}

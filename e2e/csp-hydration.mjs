@@ -236,7 +236,7 @@ try {
     }
     if (pathname === "/r/") {
       await page
-        .getByRole("button", { name: "Connect", exact: true })
+        .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
         .waitFor();
       // No click: creating production signaling state is outside this fixture.
     }

@@ -28,7 +28,9 @@ export default function SavedGroup() {
         </div>
       </header>
       <main className='mx-auto w-full max-w-2xl px-6 py-12'>
-        <h1 className='text-4xl font-black tracking-tight'>Private group</h1>
+        <h1 className='text-4xl font-black tracking-tight'>
+          Peer-hosted group
+        </h1>
         <p className='my-5'>
           Start a group or paste the invitation someone sent you. Everyone can
           use a copy of this file without visiting p2party.com.
@@ -39,7 +41,7 @@ export default function SavedGroup() {
             className='ex-button'
             onClick={() => setDialog("host")}
           >
-            Host a private group
+            Host a peer-hosted group
           </button>
           <button
             type='button'

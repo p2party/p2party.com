@@ -1,15 +1,7 @@
-/**
- * Which signaling servers this browser has been told about.
- *
- * Joining a room means the browser contacts a signaling server, which sees
- * its IP address. That is said once, where the visitor decides to make or
- * join a room, and remembered per server address: the same server does not
- * ask again, and a different server (set in Settings) does.
- *
- * Stored in localStorage as a JSON array of server addresses, the way
- * usehooks-ts stores the hook below. Nothing about any room is in it.
- */
-export const SERVER_NOTICE_KEY = "signalingServersAcknowledged";
+/** Explicit agreement to use a named room server on this device. Earlier
+ * versions recorded only that a notice was displayed. */
+export const SERVER_NOTICE_KEY = "namedRoomServerConsent.v1";
+const tabOnly = new Set<string>();
 
 /** The server a browser uses until Settings names another. */
 export const DEFAULT_SIGNALING_URL = "wss://signaling.p2party.com/ws";
@@ -55,7 +47,39 @@ export const withServerAcknowledged = (
     ? [...acknowledged]
     : [...acknowledged, canonicalServer(serverUrl)];
 
-/** A full purge forgets that anything was ever said. */
-export const forgetServerNotices = (storage: Storage): void => {
+function storedApprovals(): string[] {
+  try {
+    return acknowledgedServers(
+      JSON.parse(window.localStorage.getItem(SERVER_NOTICE_KEY) ?? "[]"),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function hasServerConsent(serverUrl: string) {
+  return (
+    tabOnly.has(canonicalServer(serverUrl)) ||
+    isServerAcknowledged(storedApprovals(), serverUrl)
+  );
+}
+
+export function acceptServerTerms(serverUrl: string) {
+  try {
+    window.localStorage.setItem(
+      SERVER_NOTICE_KEY,
+      JSON.stringify(withServerAcknowledged(storedApprovals(), serverUrl)),
+    );
+  } catch {
+    tabOnly.add(canonicalServer(serverUrl));
+  }
+  window.dispatchEvent(new Event(SERVER_NOTICE_KEY));
+}
+
+export function forgetServerNotices(storage: Storage) {
+  tabOnly.clear();
   storage.removeItem(SERVER_NOTICE_KEY);
-};
+  storage.removeItem("signalingServersAcknowledged");
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new Event(SERVER_NOTICE_KEY));
+}
