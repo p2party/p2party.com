@@ -1,7 +1,7 @@
 // bun --no-env-file tests/dynamicGroup.browser.mjs [--members=8 | --hosted-only | --catch-up-only]
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { chromium } from "playwright";
+import { chromium, firefox } from "playwright";
 import { SELF_HOSTED_WASM_PATH } from "../src/protocol/wasm.ts";
 
 const root = resolve(import.meta.dir, "..");
@@ -43,6 +43,14 @@ const browser = await chromium.launch({
     "--allow-loopback-in-peer-connection",
   ],
 });
+const firefoxHost = process.argv.includes("--firefox-host")
+  ? await firefox.launch({
+      firefoxUserPrefs: {
+        "media.peerconnection.ice.obfuscate_host_addresses": false,
+        "media.peerconnection.ice.loopback": true,
+      },
+    })
+  : undefined;
 const origin = server.url.origin,
   requests = new Set();
 async function newPeer(
@@ -53,8 +61,11 @@ async function newPeer(
   blockExtraIce = false,
   autoFixture = false,
   failScout = false,
+  signingSuite,
 ) {
-  const context = await browser.newContext();
+  const context = await (
+    founder && firefoxHost ? firefoxHost : browser
+  ).newContext();
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) throw new Error("Unexpected external request");
@@ -143,6 +154,22 @@ async function newPeer(
         }
       };
       if (window.pcs.length) throw Error("Import created a peer connection");
+      if (a.signingSuite) {
+        const created = await api.createRecoverableIdentity({
+          signingSuite: a.signingSuite,
+        });
+        const restored = await api.restoreIdentityFromMnemonic(
+          created.mnemonic,
+          undefined,
+          a.signingSuite,
+        );
+        if (
+          restored.publicKey !== created.publicKey ||
+          api.identityAlgorithm(restored.publicKey) !== a.signingSuite
+        )
+          throw Error("The recovered named-room identity did not match.");
+        window.namedKey = restored.publicKey;
+      }
       window.room = await api.createDynamicGroup({
         ...a,
         useStun: a.autoFixture ? "auto" : false,
@@ -152,6 +179,15 @@ async function newPeer(
         onMessage: (m) => window.chat.push(m),
         onError: (m) => window.errors.push(m),
       });
+      if (
+        a.signingSuite &&
+        (api.identityAlgorithm(window.room.contact.identity) !==
+          a.signingSuite ||
+          window.room.contact.identity === window.namedKey)
+      )
+        throw Error(
+          "Expected an unlinkable group key using the chosen algorithm.",
+        );
       return window.room.contact;
     },
     {
@@ -162,6 +198,7 @@ async function newPeer(
       blockExtraIce,
       autoFixture,
       failScout,
+      signingSuite,
     },
   );
   return { p, card, context };
@@ -966,32 +1003,51 @@ async function run() {
     stunOrTurn: 0,
   };
 }
+async function mixedSigningGroup() {
+  const groupId = crypto.randomUUID().replaceAll("-", "");
+  const suites = ["ML-DSA-65", "Ed25519", "SLH-DSA-SHA2-192s"];
+  const peers = await Promise.all(
+    suites.map((suite, index) =>
+      newPeer(groupId, suite, index === 0, true, false, false, false, suite),
+    ),
+  );
+  try {
+    for (const guest of peers.slice(1)) await invite(peers[0], guest);
+    await ready(peers, 45000);
+    await chat(peers, "mixed-suite message ");
+    return { accountRecoveryAndGroupSignatures: suites, members: peers.length };
+  } finally {
+    await Promise.all(peers.map((peer) => peer.context.close()));
+  }
+}
 let deadline;
 try {
-  const scenarios = process.argv.includes("--partial-host")
-    ? partialFounderLoss()
-    : process.argv.includes("--sparse-leaf")
-      ? sparseLoss()
-      : process.argv.includes("--live-leaf")
-        ? sparseLoss(true)
-        : process.argv.includes("--auto-help")
-          ? automaticHelp()
-          : process.argv.includes("--partition")
-            ? partition()
-            : process.argv.includes("--history-only")
-              ? longHistory()
-              : process.argv.includes("--dual-loss")
-                ? dualLoss()
-                : process.argv.includes("--pair-leave")
-                  ? pairLeave()
-                  : process.argv.includes("--catch-up-only")
-                    ? missedCommit()
-                    : process.argv.includes("--hosted-only")
-                      ? (async () => ({
-                          optOut: await hosted(),
-                          blockedIce: await hosted(true),
-                        }))()
-                      : run();
+  const scenarios = process.argv.includes("--identity")
+    ? mixedSigningGroup()
+    : process.argv.includes("--partial-host")
+      ? partialFounderLoss()
+      : process.argv.includes("--sparse-leaf")
+        ? sparseLoss()
+        : process.argv.includes("--live-leaf")
+          ? sparseLoss(true)
+          : process.argv.includes("--auto-help")
+            ? automaticHelp()
+            : process.argv.includes("--partition")
+              ? partition()
+              : process.argv.includes("--history-only")
+                ? longHistory()
+                : process.argv.includes("--dual-loss")
+                  ? dualLoss()
+                  : process.argv.includes("--pair-leave")
+                    ? pairLeave()
+                    : process.argv.includes("--catch-up-only")
+                      ? missedCommit()
+                      : process.argv.includes("--hosted-only")
+                        ? (async () => ({
+                            optOut: await hosted(),
+                            blockedIce: await hosted(true),
+                          }))()
+                        : run();
   const result = await Promise.race([
     scenarios,
     new Promise((_, reject) => {
@@ -1004,6 +1060,6 @@ try {
   console.log(JSON.stringify(result, null, 2));
 } finally {
   clearTimeout(deadline);
-  await browser.close();
+  await Promise.all([browser.close(), firefoxHost?.close()]);
   await server.stop(true);
 }

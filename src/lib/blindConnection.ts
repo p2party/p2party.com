@@ -38,7 +38,7 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
     loadSessionWasmBinary(),
   ]);
   signal.throwIfAborted();
-  if (!roomCryptoEnabled(sdk.trialRoomPolicy))
+  if (!roomCryptoEnabled(sdk.trialRoomPolicy, undefined, "Ed25519"))
     throw Error(
       "This release has retired an algorithm required by blind chat.",
     );

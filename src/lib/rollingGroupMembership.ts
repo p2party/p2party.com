@@ -41,6 +41,7 @@ export {
 } from "./rollingGroupLiveness";
 import { hex } from "./volunteerChannels";
 import {
+  isGroupIdentity,
   isKey,
   isSignature,
   rollingBytes,
@@ -471,7 +472,7 @@ export async function verifyRollingStandby(
   if (
     view.members.length !== 2 ||
     from !== view.host ||
-    !isKey(to) ||
+    !isGroupIdentity(to) ||
     !isSignature(signature)
   )
     throw Error("Invalid two-person coordinator delegation.");

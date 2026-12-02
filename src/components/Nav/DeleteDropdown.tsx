@@ -1,3 +1,4 @@
+import { readSigningIdentityId } from "p2party/contact-verifier";
 import {
   Dropdown,
   DropdownButton,
@@ -51,7 +52,7 @@ const DeleteDropdown = () => {
           <TrashIcon />
         </DropdownButton>
         <DropdownMenu className='min-w-64' anchor='bottom start'>
-          {keyPair.publicKey.length === 64 && (
+          {readSigningIdentityId(keyPair.publicKey) && (
             <DropdownItem onClick={() => run("identity")}>
               <UserMinusIcon />
               Purge Identity

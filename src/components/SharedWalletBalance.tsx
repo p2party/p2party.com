@@ -190,11 +190,11 @@ export function AccountMenu({
             <div className='account-room'>
               <h2>Room identity</h2>
               <Link
-                href='/rooms/#restore-room-identity'
+                href='/rooms/#chat-identity'
                 {...newTab}
                 onClick={() => close()}
               >
-                Restore chat identity
+                Chat identity
               </Link>
               <button
                 type='button'

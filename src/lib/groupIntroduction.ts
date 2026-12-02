@@ -1,7 +1,22 @@
+import {
+  contactSuites,
+  generateContactSigningKey,
+  readSigningIdentityId,
+  signingIdentityId,
+} from "p2party/session";
+import {
+  nativeContactProvider,
+  requireSigningAlgorithm,
+} from "../protocol/contactSigning";
 import { connectBlindPeer } from "./blindConnection";
-import { blindSecretBytes, makeBlindInvite } from "./blindChatInvite";
+import {
+  blindSecretBytes,
+  validSecretEncoding,
+  makeBlindInvite,
+} from "./blindChatInvite";
 import {
   checkoutKey,
+  encodePass,
   finishGroupOpening,
   hostedStores,
   passPattern,
@@ -21,6 +36,7 @@ import {
 import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
 import {
   createRollingSigner,
+  isGroupIdentity,
   isKey,
   rollingBytes,
   rollingHash,
@@ -127,7 +143,7 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
   );
   if (
     !validRollingRoomId(groupId) ||
-    !isKey(coordinator) ||
+    !isGroupIdentity(coordinator) ||
     typeof key !== "string" ||
     !passPattern.test(key) ||
     typeof secret !== "string" ||
@@ -153,13 +169,17 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
     if (!Array.isArray(authority) || authority.length !== 5)
       throw Error("Invalid invitation authority.");
     const [anchor, parent, verifier, seed, hostSeatHash] = authority;
+    const credential = readSigningIdentityId(verifier)?.credential;
     if (
       !isKey(anchor) ||
       !isKey(parent) ||
-      !isKey(verifier) ||
+      !isGroupIdentity(verifier) ||
       (hostCopy && expires !== 0
         ? seed !== null
-        : typeof seed !== "string" || !passPattern.test(seed)) ||
+        : !validSecretEncoding(
+            seed,
+            credential ? contactSuites[credential.suite].seed : 32,
+          )) ||
       (hostSeatHash !== null && !isKey(hostSeatHash))
     )
       throw Error("Invalid invitation authority.");
@@ -208,24 +228,44 @@ export async function protectGroupEntry(
   hostSeat?: string,
   reusable = false,
 ) {
-  const keys = (await crypto.subtle.generateKey("Ed25519", true, [
-    "sign",
-    "verify",
-  ])) as CryptoKeyPair;
-  const [jwk, raw] = await Promise.all([
-    crypto.subtle.exportKey("jwk", keys.privateKey),
-    crypto.subtle.exportKey("raw", keys.publicKey),
-  ]);
-  if (!jwk.d || !isKey(anchor))
-    throw Error("Could not create an invitation credential.");
+  if (!isKey(anchor) || !isKey(parent))
+    throw Error("Invalid invitation authority.");
+  const coordinator = readSigningIdentityId(entry.coordinator);
+  if (!coordinator) throw Error("Invalid group coordinator.");
+  requireSigningAlgorithm(coordinator.credential?.suite ?? "Ed25519");
+  let verifier: string, seed: string;
+  if (coordinator.credential) {
+    const key = await generateContactSigningKey(
+      coordinator.credential.suite,
+      await nativeContactProvider(),
+    );
+    try {
+      verifier = signingIdentityId(key);
+      seed = encodePass(key.seed);
+    } finally {
+      key.seed.fill(0);
+    }
+  } else {
+    const keys = (await crypto.subtle.generateKey("Ed25519", true, [
+      "sign",
+      "verify",
+    ])) as CryptoKeyPair;
+    const [jwk, raw] = await Promise.all([
+      crypto.subtle.exportKey("jwk", keys.privateKey),
+      crypto.subtle.exportKey("raw", keys.publicKey),
+    ]);
+    if (!jwk.d) throw Error("Could not create an invitation credential.");
+    verifier = hex(new Uint8Array(raw));
+    seed = jwk.d;
+  }
   return {
     ...entry,
     expires: reusable ? 0 : entry.expires,
     authority: {
       anchor,
       parent,
-      verifier: hex(new Uint8Array(raw)),
-      seed: jwk.d,
+      verifier,
+      seed,
       ...(hostSeat
         ? {
             hostSeatHash: await rollingHash("invitation-host-seat", [hostSeat]),
@@ -307,20 +347,34 @@ export async function signGuestReply(
   const a = entry.authority;
   if (!a?.seed)
     throw Error("Open the full invitation from the person who shared it.");
-  const pub = unhex(a.verifier),
-    seed = blindSecretBytes(a.seed),
-    secret = new Uint8Array(64);
+  const parsed = readSigningIdentityId(a.verifier);
+  if (!parsed) throw Error("Invalid invitation verifier.");
+  const credential = parsed.credential;
+  const seed = blindSecretBytes(
+    a.seed,
+    credential ? contactSuites[credential.suite].seed : 32,
+  );
   try {
-    secret.set(seed);
-    secret.set(pub, 32);
-    const signer = await createRollingSigner({
-      ed25519PublicKey: pub,
-      ed25519SecretKey: secret,
-    });
+    let signer;
+    if (credential) {
+      signer = await createRollingSigner({ contact: { ...credential, seed } });
+    } else {
+      const pub = unhex(parsed.publicKey);
+      const secret = new Uint8Array(64);
+      try {
+        secret.set(seed);
+        secret.set(pub, 32);
+        signer = await createRollingSigner({
+          ed25519PublicKey: pub,
+          ed25519SecretKey: secret,
+        });
+      } finally {
+        secret.fill(0);
+      }
+    }
     return (await signer.sign(guestProofBytes(ticket, reply))) + "\n" + reply;
   } finally {
     seed.fill(0);
-    secret.fill(0);
   }
 }
 export async function verifyGuestReply(
@@ -328,13 +382,14 @@ export async function verifyGuestReply(
   ticket: string,
   message: string,
 ) {
-  if (!entry.authority || message[128] !== "\n")
+  const separator = message.indexOf("\n");
+  if (!entry.authority || separator < 0)
     throw Error("The guest did not prove ownership of this link.");
-  const reply = message.slice(129);
+  const reply = message.slice(separator + 1);
   await verifyRollingSignature(
     entry.authority.verifier,
     guestProofBytes(ticket, reply),
-    message.slice(0, 128),
+    message.slice(0, separator),
   );
   return reply;
 }

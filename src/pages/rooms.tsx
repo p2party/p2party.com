@@ -10,6 +10,7 @@ import CatAvatar from "../components/avatars/cat";
 import RoomListItem from "../components/RoomItem";
 import { RoomEntry } from "../components/RoomEntry";
 import RoomSetupAlert from "../components/RoomSetupAlert";
+import IdentityBackupAlert from "../components/alerts/IdentityBackupAlert";
 import RestoreIdentityAlert from "../components/alerts/RestoreIdentityAlert";
 import { writeSavedRoomCount } from "../lib/savedRoomCount";
 
@@ -65,6 +66,13 @@ const RoomsPage = () => {
         : `${String(rooms.length)} saved room${rooms.length === 1 ? "" : "s"} · p2party`;
   }, [invitedName, rooms]);
 
+  function closeIdentity(open: React.SetStateAction<boolean>) {
+    if (!open)
+      void navigate(
+        { pathname: location.pathname, search: location.search },
+        { replace: true },
+      );
+  }
   return (
     <div className='relative flex min-h-0 flex-1 flex-col overflow-y-auto scroll-smooth'>
       <div className='pointer-events-none fixed inset-0 z-0 flex items-center justify-center lg:ml-64'>
@@ -142,19 +150,23 @@ const RoomsPage = () => {
       )}
 
       <RoomSetupAlert isOpen={roomSetupOpen} setIsOpen={setRoomSetupOpen} />
-      {location.hash === "#restore-room-identity" &&
-        identityBackupIsAvailable() && (
-          <RestoreIdentityAlert
+      {identityBackupIsAvailable() &&
+        (location.hash === "#chat-identity" ||
+          location.hash === "#restore-room-identity") &&
+        (location.hash === "#chat-identity" ? (
+          <IdentityBackupAlert
             isOpen
-            setIsOpen={(open) => {
-              if (!open)
-                void navigate(
-                  { pathname: location.pathname, search: location.search },
-                  { replace: true },
-                );
-            }}
+            setIsOpen={closeIdentity}
+            onRestore={() =>
+              void navigate(
+                { hash: "#restore-room-identity", search: location.search },
+                { replace: true },
+              )
+            }
           />
-        )}
+        ) : (
+          <RestoreIdentityAlert isOpen setIsOpen={closeIdentity} />
+        ))}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import {
-  isKey,
+  isGroupIdentity,
   isSignature,
   rollingBytes,
   verifyRollingSignature,
@@ -34,7 +34,7 @@ export async function checkDirect(
   const c = value as Partial<DirectConsent> | undefined;
   if (
     c?.head !== view.head ||
-    !isKey(c.from) ||
+    !isGroupIdentity(c.from) ||
     !isSignature(c.signature) ||
     !view.members.some((m) => m.identity === c.from)
   )

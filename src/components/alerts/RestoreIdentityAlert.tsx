@@ -15,6 +15,12 @@ import { Input } from "../input";
 import { Text } from "../text";
 import { Textarea } from "../textarea";
 
+import {
+  defaultSigningAlgorithm,
+  shortSigningIdentity,
+  readRecoveryDetails,
+  type SigningAlgorithm,
+} from "../../protocol/contactSigning";
 import { IdentitySharing } from "./IdentitySharing";
 import { useRoom } from "../../hooks/useRoom";
 import { INVALID_RECOVERY_PHRASE_MESSAGE } from "../../protocol/identityBackup";
@@ -38,13 +44,6 @@ export interface RestoreIdentityAlertProps {
    */
   setIsOpen: Dispatch<SetStateAction<boolean>>;
 }
-
-/**
- * The same abbreviation the backup dialog and the diagnostics panel use: enough
- * prefix to compare two keys at a glance, short enough to read on a phone.
- */
-const abbreviateKey = (publicKey: string): string =>
-  publicKey.length > 16 ? `${publicKey.slice(0, 16)}…` : publicKey;
 
 /**
  * How many words the user has typed, for the counter beside the input.
@@ -95,6 +94,9 @@ const RestoreIdentityAlert = ({
   } = useRoom({ subscribeToMessages: false });
 
   const [phrase, setPhrase] = useState("");
+  const [signingSuite, setSigningSuite] = useState<SigningAlgorithm>(
+    defaultSigningAlgorithm,
+  );
   const [password, setPassword] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [rejectedReason, setRejectedReason] = useState("");
@@ -164,7 +166,9 @@ const RestoreIdentityAlert = ({
   }, [setIsOpen]);
 
   const handlePhraseChange = (value: string) => {
-    setPhrase(value);
+    const details = readRecoveryDetails(value);
+    if (details.suite) setSigningSuite(details.suite);
+    setPhrase(details.words);
     // The rejection described the phrase that was submitted, not this one.
     setRejectedReason("");
     setError("");
@@ -178,6 +182,7 @@ const RestoreIdentityAlert = ({
       const identity = await restoreIdentityFromMnemonic(
         phrase,
         password.length > 0 ? password : undefined,
+        signingSuite,
       );
       setRestored(identity);
     } catch (cause) {
@@ -280,7 +285,7 @@ const RestoreIdentityAlert = ({
           </p>
           <p className='mt-1 font-mono text-sm break-all text-zinc-950 dark:text-white'>
             {shownPublicKey.length > 0
-              ? abbreviateKey(shownPublicKey)
+              ? shortSigningIdentity(shownPublicKey)
               : "None on this device yet"}
           </p>
         </div>
@@ -300,12 +305,18 @@ const RestoreIdentityAlert = ({
               </p>
             </div>
 
-            <IdentitySharing />
+            <IdentitySharing
+              suite={signingSuite}
+              onChange={setSigningSuite}
+              disabled={isWorking}
+              restoring
+            />
             <Field>
               <Label>Recovery phrase</Label>
               <Description>
-                Between 12 and 48 words, in the order they were given to you.
-                Line breaks, extra spaces and capitals do not matter.
+                Paste your copied recovery details to fill in the algorithm, or
+                enter your 12 to 48 words in order and select the algorithm
+                yourself.
               </Description>
               <Textarea
                 autoFocus

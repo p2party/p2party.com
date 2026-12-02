@@ -149,7 +149,7 @@ describe("identity backup adapter against an SDK build that ships it", () => {
     expect(seen).toEqual(["zzz one two"]);
   });
 
-  test("forwards the restore arguments, phrase and password, unchanged", async () => {
+  test("forwards the phrase, password and selected signing suite unchanged", async () => {
     const calls: unknown[][] = [];
     install("restoreIdentityFromMnemonic", (...args: unknown[]) => {
       calls.push(args);
@@ -157,9 +157,9 @@ describe("identity backup adapter against an SDK build that ships it", () => {
     });
 
     await expect(
-      restoreIdentityFromMnemonic("phrase words here", "hunter2"),
+      restoreIdentityFromMnemonic("phrase words here", "hunter2", "ML-DSA-65"),
     ).resolves.toEqual({ publicKey: "ab".repeat(32) });
-    expect(calls).toEqual([["phrase words here", "hunter2"]]);
+    expect(calls).toEqual([["phrase words here", "hunter2", "ML-DSA-65"]]);
   });
 
   test("forwards the create options and returns the phrase once", async () => {

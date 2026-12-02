@@ -1,4 +1,5 @@
 import p2party from "./sdk";
+import { requireSigningAlgorithm } from "./contactSigning";
 
 import type {
   CreatedRecoverableIdentity,
@@ -128,8 +129,10 @@ export const identityIsRecoverable = (status: IdentityBackupStatus): boolean =>
  */
 export const createRecoverableIdentity = async (
   options?: CreateRecoverableIdentityOptions,
-): Promise<CreatedRecoverableIdentity> =>
-  await identityBackupCall("createRecoverableIdentity")(options);
+): Promise<CreatedRecoverableIdentity> => {
+  requireSigningAlgorithm(options?.signingSuite ?? "Ed25519");
+  return await identityBackupCall("createRecoverableIdentity")(options);
+};
 
 /**
  * Adopt the identity a phrase encodes, in place of the current one. An invalid
@@ -139,8 +142,15 @@ export const createRecoverableIdentity = async (
 export const restoreIdentityFromMnemonic = async (
   mnemonic: string,
   password?: string,
-): Promise<RestoredIdentity> =>
-  await identityBackupCall("restoreIdentityFromMnemonic")(mnemonic, password);
+  signingSuite?: CreateRecoverableIdentityOptions["signingSuite"],
+): Promise<RestoredIdentity> => {
+  requireSigningAlgorithm(signingSuite ?? "Ed25519");
+  return await identityBackupCall("restoreIdentityFromMnemonic")(
+    mnemonic,
+    password,
+    signingSuite,
+  );
+};
 
 /**
  * What to show for a bad phrase anywhere the error's own message must not go.

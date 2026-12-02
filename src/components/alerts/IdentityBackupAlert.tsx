@@ -15,6 +15,13 @@ import { Description, Field, Label } from "../fieldset";
 import { Input } from "../input";
 import { Text } from "../text";
 
+import {
+  identityAlgorithm,
+  defaultSigningAlgorithm,
+  shortSigningIdentity,
+  recoveryDetails,
+  type SigningAlgorithm,
+} from "../../protocol/contactSigning";
 import { IdentitySharing } from "./IdentitySharing";
 import { useRoom } from "../../hooks/useRoom";
 
@@ -25,6 +32,7 @@ import type {
 import type { Dispatch, SetStateAction } from "react";
 
 export interface IdentityBackupAlertProps {
+  onRestore?: () => void;
   isOpen: boolean;
   /**
    * Closing through the dialog's own buttons drops the recovery phrase from
@@ -49,13 +57,6 @@ export interface IdentityBackupAlertProps {
 type View = "status" | "create" | "phrase";
 
 /**
- * The same abbreviation the diagnostics panel uses for a peer's key: enough
- * prefix to compare two keys at a glance, short enough to read on a phone.
- */
-const abbreviateKey = (publicKey: string): string =>
-  publicKey.length > 16 ? `${publicKey.slice(0, 16)}…` : publicKey;
-
-/**
  * Back up the identity on this device, or replace it with one that can be.
  *
  * The library derives an identity from a recovery phrase one way only, so an
@@ -74,6 +75,7 @@ const abbreviateKey = (publicKey: string): string =>
 const IdentityBackupAlert = ({
   isOpen,
   setIsOpen,
+  onRestore,
 }: IdentityBackupAlertProps) => {
   const {
     connect,
@@ -88,6 +90,9 @@ const IdentityBackupAlert = ({
   const [view, setView] = useState<View>("status");
   const [status, setStatus] = useState<IdentityBackupStatus | null>(null);
   const [loadError, setLoadError] = useState("");
+  const [signingSuite, setSigningSuite] = useState<SigningAlgorithm>(
+    defaultSigningAlgorithm,
+  );
   const [password, setPassword] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [created, setCreated] = useState<CreatedRecoverableIdentity | null>(
@@ -150,6 +155,7 @@ const IdentityBackupAlert = ({
     try {
       const identity = await createRecoverableIdentity({
         strength: 256,
+        signingSuite,
         password: password.length > 0 ? password : undefined,
       });
       setCreated(identity);
@@ -175,7 +181,9 @@ const IdentityBackupAlert = ({
   const handleCopy = async () => {
     if (!created) return;
     try {
-      await navigator.clipboard.writeText(created.mnemonic);
+      await navigator.clipboard.writeText(
+        recoveryDetails(identityAlgorithm(created.publicKey), created.mnemonic),
+      );
       setCopyMessage(
         "Copied. Paste it somewhere you control, and clear the clipboard afterwards.",
       );
@@ -272,7 +280,13 @@ const IdentityBackupAlert = ({
       }}
       size='xl'
     >
-      <AlertTitle>Back up identity</AlertTitle>
+      <AlertTitle>
+        {view === "create"
+          ? "Create chat identity"
+          : onRestore
+            ? "Chat identity"
+            : "Back up identity"}
+      </AlertTitle>
       <AlertDescription>
         A recovery phrase is the only way to bring an identity back, on this
         device or any other. It is shown once and stored nowhere.
@@ -285,7 +299,7 @@ const IdentityBackupAlert = ({
           </p>
           <p className='mt-1 font-mono text-sm break-all text-zinc-950 dark:text-white'>
             {shownPublicKey.length > 0
-              ? abbreviateKey(shownPublicKey)
+              ? shortSigningIdentity(shownPublicKey)
               : "None on this device yet"}
           </p>
         </div>
@@ -346,7 +360,11 @@ const IdentityBackupAlert = ({
 
         {view === "create" && (
           <>
-            <IdentitySharing />
+            <IdentitySharing
+              suite={signingSuite}
+              onChange={setSigningSuite}
+              disabled={isWorking}
+            />
             <Text>
               A new identity is generated and adopted straight away, and its
               24-word recovery phrase is shown once, on the next screen. Write
@@ -417,7 +435,8 @@ const IdentityBackupAlert = ({
           <>
             <div className='border-2 border-red-500 bg-red-50 p-3 text-sm dark:bg-red-950/40'>
               <p className='font-semibold text-red-700 dark:text-red-200'>
-                Write these {words.length} words down now.
+                Write down {identityAlgorithm(created.publicKey)} and these{" "}
+                {words.length} words.
               </p>
               <p className='mt-1 text-red-700 dark:text-red-300'>
                 This is the only time they are shown. They are not stored
@@ -444,7 +463,7 @@ const IdentityBackupAlert = ({
 
             <div className='flex flex-wrap items-center gap-3'>
               <Button outline onClick={handleCopy}>
-                Copy
+                Copy recovery details
               </Button>
               <p
                 aria-live='polite'
@@ -468,7 +487,7 @@ const IdentityBackupAlert = ({
                 checked={writtenDown}
                 onChange={setWrittenDown}
               />
-              <Label>I have written these words down.</Label>
+              <Label>I saved the algorithm and words.</Label>
             </CheckboxField>
 
             {error.length > 0 && (
@@ -486,6 +505,11 @@ const IdentityBackupAlert = ({
       <AlertActions>
         {view === "status" && (
           <>
+            {onRestore && (
+              <Button outline onClick={onRestore}>
+                Restore an identity
+              </Button>
+            )}
             {status !== null && (
               <Button
                 outline

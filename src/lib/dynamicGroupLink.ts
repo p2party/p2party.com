@@ -1,4 +1,8 @@
-import type { GeneratedSessionIdentity, P2PartySession } from "p2party/session";
+import type { P2PartySession } from "p2party/session";
+import {
+  groupPeerAuthentication,
+  type GroupIdentity,
+} from "./groupSigningIdentity";
 import type { RollingMember } from "./rollingGroupMembership";
 import { ROLLING_VERSION } from "./rollingGroupProtocol";
 import {
@@ -32,7 +36,7 @@ const encoder = new TextEncoder();
 export type { DynamicFrame } from "./dynamicGroupWire";
 type Runtime = {
   sdk: typeof import("p2party/session");
-  identity: GeneratedSessionIdentity;
+  identity: GroupIdentity;
   own: RollingMember;
   certificate: RTCCertificate;
   wasmBinary: ArrayBuffer;
@@ -200,7 +204,7 @@ export class DynamicGroupLink {
       const session = await r.sdk.createSession({
         role: this.offerer ? "initiator" : "responder",
         identity: r.identity,
-        peerIdentityEd25519PublicKey: unhex(remote.identity),
+        ...(await groupPeerAuthentication(r.identity, remote.identity)),
         channel: {
           channelId: encoder.encode(
             `p2party/incremental-group/v${ROLLING_VERSION}/${r.groupId}/${r.anchor}`,

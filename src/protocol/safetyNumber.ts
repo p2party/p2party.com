@@ -1,7 +1,7 @@
 /**
  * Out-of-band identity verification ("safety numbers").
  *
- * The handshake proves each peer holds the private key for the Ed25519
+ * The handshake proves each peer holds the private key for the signing
  * identity it presented. It cannot prove that identity belongs to the person
  * you think it does — in a no-PIN room a malicious signaling operator can
  * present a different identity to each side and mediate both. The only defence

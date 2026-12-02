@@ -1,7 +1,11 @@
-import type {
-  GeneratedSessionIdentity,
-  RoomFileProgress,
-} from "p2party/session";
+import type { RoomFileProgress } from "p2party/session";
+import {
+  freshGroupIdentity,
+  groupIdentityId,
+  wipeGroupIdentity,
+  type GroupIdentity,
+} from "./groupSigningIdentity";
+import { isGroupIdentity, isKey } from "./rollingGroupKeys";
 import {
   restoreVoteCheckpoint,
   voteCheckpoint,
@@ -128,10 +132,10 @@ export type DynamicGroupOptions = {
   restored?: {
     state: GroupCheckpoint;
     certificate: RTCCertificate;
-    identity: GeneratedSessionIdentity;
+    identity: GroupIdentity;
   };
   storage?: (
-    identity: GeneratedSessionIdentity,
+    identity: GroupIdentity,
     certificate: RTCCertificate,
   ) => Promise<GroupReload | undefined>;
   onState?: (state: DynamicGroupState) => void;
@@ -194,8 +198,6 @@ export type DynamicGroup = {
 };
 export const newDynamicGroupId = () =>
   hex(crypto.getRandomValues(new Uint8Array(16)));
-const key = (value: unknown): value is string =>
-  typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const same = (a: RollingMember, b: RollingMember) =>
   a.identity === b.identity &&
   a.fingerprint === b.fingerprint &&
@@ -245,10 +247,10 @@ export async function createDynamicGroup(
   ]);
   const [pin, identity] = await Promise.all([
     certificatePin(certificate),
-    options.restored?.identity ?? sdk.generateSessionIdentity({ wasmBinary }),
+    options.restored?.identity ?? freshGroupIdentity(wasmBinary),
   ]);
   const contact = rollingMember({
-    identity: hex(identity.ed25519PublicKey),
+    identity: groupIdentityId(identity),
     fingerprint: pin,
     name: options.restored?.state.contact.name ?? options.name,
   });
@@ -1097,9 +1099,9 @@ export async function createDynamicGroup(
       !view ||
       f.head !== view.head ||
       !localMember() ||
-      !key(f.from) ||
-      !key(f.to) ||
-      !key(f.via) ||
+      !isGroupIdentity(f.from) ||
+      !isGroupIdentity(f.to) ||
+      !isGroupIdentity(f.via) ||
       !validRollingRoomId(f.token) ||
       !member(f.from) ||
       !member(f.to) ||
@@ -1740,7 +1742,7 @@ export async function createDynamicGroup(
         typeof f.epoch === "number" &&
         Number.isSafeInteger(f.epoch) &&
         f.epoch > view.epoch &&
-        key(f.head)
+        isKey(f.head)
       )
         await requestHistory(edge, f.head, f.epoch);
       return;
@@ -2068,7 +2070,7 @@ export async function createDynamicGroup(
     const v = view;
     if (!v || f.head !== v.head || !localMember()) return;
     const raw = f.payload as RollingReceipt;
-    if (!raw || !key(raw.from) || !key(raw.to)) return;
+    if (!raw || !isGroupIdentity(raw.from) || !isGroupIdentity(raw.to)) return;
     if (raw.to === self) {
       const record = pending.get(raw.id);
       const wait = record?.members.get(raw.from);
@@ -2359,8 +2361,7 @@ export async function createDynamicGroup(
     sponsor?.edge.close();
     for (const edge of edges.values()) edge.close();
     edges.clear();
-    identity.ed25519SecretKey.fill(0);
-    identity.x25519SecretKey.fill(0);
+    wipeGroupIdentity(identity);
     changed();
   }
   changed();
@@ -2561,8 +2562,8 @@ export async function createDynamicGroup(
         invite.version !== ROLLING_VERSION ||
         invite.groupId !== groupId ||
         !validRollingRoomId(invite.id) ||
-        !key(invite.anchor) ||
-        !key(invite.head) ||
+        !isKey(invite.anchor) ||
+        !isKey(invite.head) ||
         !same(rollingMember(invite.coordinator), issuer) ||
         issuer.identity === self ||
         fingerprint(invite.description, "offer") !== issuer.fingerprint

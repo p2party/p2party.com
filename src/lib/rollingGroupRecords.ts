@@ -1,5 +1,10 @@
 import { validGroupId } from "./privateGroupRoster";
-import { isKey, isSignature, rollingHash } from "./rollingGroupKeys";
+import {
+  isGroupIdentity,
+  isKey,
+  isSignature,
+  rollingHash,
+} from "./rollingGroupKeys";
 import { VOLUNTEER_INTRO_MS } from "./volunteerLimits";
 
 export { validGroupId as validRollingRoomId };
@@ -93,7 +98,7 @@ export function rollingMember(value: unknown): RollingMember {
     "fingerprint",
     "name",
   ]);
-  if (!isKey(identity) || !isKey(fingerprint))
+  if (!isGroupIdentity(identity) || !isKey(fingerprint))
     throw Error("Invalid room identity or certificate pin.");
   const normalized = rollingDisplayName(name);
   return Object.freeze(
@@ -149,7 +154,7 @@ export function grantRecord(value: unknown): RollingGrant {
   ]);
   const { host, member, nonce, issuedAt, expiresAt, signature } = raw;
   if (
-    !isKey(host) ||
+    !isGroupIdentity(host) ||
     !validGroupId(nonce) ||
     !validRollingTime(issuedAt) ||
     !validRollingTime(expiresAt) ||
@@ -216,11 +221,12 @@ export function proposalRecord(value: unknown): RollingProposal {
   }
   if (value.type === "remove") {
     const raw = exact(value, [...positionKeys, "type", "departed"]);
-    if (!isKey(raw.departed)) throw Error("Invalid departed room member.");
+    if (!isGroupIdentity(raw.departed))
+      throw Error("Invalid departed room member.");
     return { ...position(raw), type: "remove", departed: raw.departed };
   }
   const raw = exact(value, [...positionKeys, "type", "successor"]);
-  if (raw.type !== "handoff" || !isKey(raw.successor))
+  if (raw.type !== "handoff" || !isGroupIdentity(raw.successor))
     throw Error("Invalid host succession.");
   return { ...position(raw), type: "handoff", successor: raw.successor };
 }
@@ -249,7 +255,7 @@ export function voteRecord(value: unknown): RollingVote {
     "signature",
   ]);
   if (
-    !isKey(voter) ||
+    !isGroupIdentity(voter) ||
     !isKey(proposal) ||
     !validRollingTime(at) ||
     !isSignature(signature)

@@ -1,3 +1,15 @@
+import { isSigningProofHex } from "p2party/contact-verifier";
+import {
+  readSigningIdentityId,
+  signingIdentityId,
+  signContactDigest,
+  verifyContactDigest,
+  type ContactSigningKey,
+} from "p2party/session";
+import {
+  nativeContactProvider,
+  requireSigningAlgorithm,
+} from "../protocol/contactSigning";
 import type { GeneratedSessionIdentity } from "p2party/session";
 import { hex, unhex } from "./volunteerChannels";
 import { ROLLING_VERSION } from "./rollingGroupProtocol";
@@ -11,8 +23,9 @@ const domain = "p2party/rolling-membership/v" + ROLLING_VERSION;
 const text = new TextEncoder();
 export const isKey = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
-export const isSignature = (value: unknown): value is string =>
-  typeof value === "string" && /^[0-9a-f]{128}$/.test(value);
+export const isGroupIdentity = (value: unknown): value is string =>
+  !!readSigningIdentityId(value);
+export const isSignature = isSigningProofHex;
 
 // Protocol inputs consist only of ordered arrays, normalized strings and safe
 // integers. No object-key order enters any signature or digest.
@@ -32,8 +45,22 @@ export async function verifyRollingSignature(
   bytes: Uint8Array<ArrayBuffer>,
   signature: string,
 ) {
-  if (!isKey(identity) || !isSignature(signature))
+  const credential = readSigningIdentityId(identity);
+  if (!credential || !isSigningProofHex(signature))
     throw Error("Invalid membership signing fields.");
+  requireSigningAlgorithm(credential.credential?.suite ?? "Ed25519");
+  if (credential.credential) {
+    await verifyContactDigest(
+      "group",
+      unhex(signature),
+      credential.credential,
+      new Uint8Array(await crypto.subtle.digest("SHA-512", bytes)),
+      await nativeContactProvider(),
+    );
+    return;
+  }
+  if (signature.length !== 128)
+    throw new Error("Invalid Ed25519 membership signature length.");
   const key = await crypto.subtle.importKey(
     "raw",
     unhex(identity),
@@ -53,8 +80,28 @@ type Identity = Pick<
 
 /** Reuse the fresh SDK channel identity in a nonextractable native signing key. */
 export function createRollingSigner(
-  identity: Identity,
+  identity: Identity | { contact: ContactSigningKey },
 ): Promise<RollingSigner> {
+  requireSigningAlgorithm(
+    "contact" in identity ? identity.contact.suite : "Ed25519",
+  );
+  if ("contact" in identity) {
+    const key = identity.contact;
+    return Promise.resolve({
+      identity: signingIdentityId(key),
+      sign: async (bytes: Uint8Array) =>
+        hex(
+          await signContactDigest(
+            "group",
+            key,
+            new Uint8Array(
+              await crypto.subtle.digest("SHA-512", Uint8Array.from(bytes)),
+            ),
+            await nativeContactProvider(),
+          ),
+        ),
+    });
+  }
   const { ed25519SecretKey: secret, ed25519PublicKey: pub } = identity;
   if (
     secret.length !== 64 ||

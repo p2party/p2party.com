@@ -13,10 +13,21 @@ export type BlindChatInvite = {
   secret: Uint8Array;
   guestPass?: string;
 };
-export function blindSecretBytes(key: string) {
-  if (!passPattern.test(key)) throw Error("Incomplete introduction secret.");
+export function validSecretEncoding(
+  value: unknown,
+  byteLength: number,
+): value is string {
+  return (
+    typeof value === "string" &&
+    value.length === Math.ceil((byteLength * 4) / 3) &&
+    /^[A-Za-z0-9_-]+$/u.test(value)
+  );
+}
+export function blindSecretBytes(key: string, byteLength = 32) {
+  if (!validSecretEncoding(key, byteLength))
+    throw Error("Incomplete introduction secret.");
   return Uint8Array.from(
-    atob(key.replaceAll("-", "+").replaceAll("_", "/") + "="),
+    atob(key.replaceAll("-", "+").replaceAll("_", "/")),
     (value) => value.charCodeAt(0),
   );
 }

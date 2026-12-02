@@ -1,3 +1,8 @@
+import {
+  contactSuites,
+  isContactPqSuite,
+  signingIdentityId,
+} from "p2party/contact-verifier";
 import { expect, spyOn, test } from "bun:test";
 import {
   groupEntryLink,
@@ -327,3 +332,43 @@ test("a new host can share the identical permanent group link", async () => {
     "Guest two",
   );
 });
+
+for (const suite of Object.keys(contactSuites).filter(isContactPqSuite)) {
+  test(
+    suite + " invitation signs a fresh guest reply after the host changes",
+    async () => {
+      const coordinator = signingIdentityId({
+        suite,
+        fingerprint: "c".repeat(64),
+      });
+      const room = newGroupEntry("a".repeat(32), coordinator, true);
+      const anchor = "b".repeat(64),
+        parent = "d".repeat(64);
+      const entry = await protectGroupEntry(
+        room,
+        anchor,
+        parent,
+        undefined,
+        true,
+      );
+      const guest = readGroupEntry(new URL(groupEntryLink(entry)).hash);
+      const contact = introductionContact(entry);
+      const ticket = await introductionCommitment(contact);
+      const successor = await readIntroductionContact(
+        contact,
+        room.groupId,
+        anchor,
+        ticket,
+        parent,
+      );
+      const signed = await signGuestReply(guest, ticket, "guest answer");
+      expect(await verifyGuestReply(successor.entry, ticket, signed)).toBe(
+        "guest answer",
+      );
+      await expect(
+        verifyGuestReply(successor.entry, ticket, signed + "?"),
+      ).rejects.toThrow();
+    },
+    30000,
+  );
+}

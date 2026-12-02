@@ -1,3 +1,5 @@
+import { contactSuites, isContactPqSuite } from "p2party/session";
+import type { GroupIdentity } from "./groupSigningIdentity";
 import type { GeneratedSessionIdentity } from "p2party/session";
 import {
   freshRoomReload,
@@ -109,10 +111,7 @@ export class GroupReload {
     private row: VaultRow,
     private secret: Uint8Array<ArrayBuffer>,
   ) {}
-  static async create(
-    identity: GeneratedSessionIdentity,
-    certificate: RTCCertificate,
-  ) {
+  static async create(identity: GroupIdentity, certificate: RTCCertificate) {
     const db = await open(),
       secret = crypto.getRandomValues(new Uint8Array(32)),
       iv = crypto.getRandomValues(new Uint8Array(12));
@@ -120,7 +119,17 @@ export class GroupReload {
       "encrypt",
     ]);
     const plain = new TextEncoder().encode(
-      JSON.stringify(fields.map((f) => hex(identity[f]))),
+      JSON.stringify(
+        "contact" in identity
+          ? {
+              suite: identity.contact.suite,
+              fingerprint: identity.contact.fingerprint,
+              seed: hex(identity.contact.seed),
+              agreementPublic: hex(identity.x25519PublicKey),
+              agreementSecret: hex(identity.x25519SecretKey),
+            }
+          : fields.map((f) => hex(identity[f])),
+      ),
     );
     try {
       const sealed = await crypto.subtle.encrypt(
@@ -170,10 +179,49 @@ export class GroupReload {
       ),
     );
     try {
-      const values = JSON.parse(new TextDecoder().decode(plain)) as string[];
-      const identity = Object.fromEntries(
-        fields.map((f, i) => [f, unhex(values[i])]),
-      ) as unknown as GeneratedSessionIdentity;
+      const values = JSON.parse(new TextDecoder().decode(plain)) as unknown;
+      let identity: GroupIdentity;
+      if (Array.isArray(values)) {
+        const bytes = [32, 64, 32, 32, 64];
+        if (
+          values.length !== fields.length ||
+          !values.every(
+            (x, i) =>
+              typeof x === "string" &&
+              x.length === 2 * bytes[i] &&
+              /^[0-9a-f]+$/.test(x),
+          )
+        )
+          throw Error("Invalid saved group signing identity.");
+        identity = Object.fromEntries(
+          fields.map((f, i) => [f, unhex(values[i] as string)]),
+        ) as unknown as GeneratedSessionIdentity;
+      } else {
+        const v = values as Record<string, unknown> | null;
+        if (
+          !v ||
+          !isContactPqSuite(v.suite) ||
+          typeof v.fingerprint !== "string" ||
+          !/^[0-9a-f]{64}$/.test(v.fingerprint) ||
+          typeof v.agreementPublic !== "string" ||
+          !/^[0-9a-f]{64}$/.test(v.agreementPublic) ||
+          typeof v.agreementSecret !== "string" ||
+          !/^[0-9a-f]{64}$/.test(v.agreementSecret) ||
+          typeof v.seed !== "string" ||
+          v.seed.length !== 2 * contactSuites[v.suite].seed ||
+          !/^[0-9a-f]+$/.test(v.seed)
+        )
+          throw Error("Invalid saved group signing identity.");
+        identity = {
+          contact: {
+            suite: v.suite,
+            fingerprint: v.fingerprint,
+            seed: unhex(v.seed),
+          },
+          x25519PublicKey: unhex(v.agreementPublic),
+          x25519SecretKey: unhex(v.agreementSecret),
+        };
+      }
       return {
         vault: new GroupReload(db, row, secret),
         identity,

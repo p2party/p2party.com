@@ -1,4 +1,4 @@
-import { isKey, type RollingSigner } from "./rollingGroupKeys";
+import { isGroupIdentity, isKey, type RollingSigner } from "./rollingGroupKeys";
 import type {
   RollingMember,
   RollingView,
@@ -103,7 +103,7 @@ export function rollingContextFields(c: RollingEpochContext) {
   return [c.roomId, c.anchor, c.epoch, c.head];
 }
 export function requireRollingMember(view: RollingView, id: unknown): string {
-  if (!isKey(id) || !history(view).active.has(id))
+  if (!isGroupIdentity(id) || !history(view).active.has(id))
     throw Error("The record names an uncertified member.");
   return id;
 }
