@@ -12,5 +12,5 @@ export function renderBlogArticle(
   options?: { native?: boolean },
 ): string;
 
-/** The Vite plugin behind `virtual:blog-articles`. */
-export function blogArticles(options: { native: boolean }): Plugin;
+/** Build the HTML for field notes and guides from their Markdown. */
+export function siteArticles(options: { native: boolean }): Plugin;

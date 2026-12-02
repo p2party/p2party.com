@@ -4,6 +4,8 @@
 
 The field notes now include a worked example of delegating and reclaiming one voting unit. The homepage identifies the official site and publisher for search engines, while each article names its own URL and author. File-card text is easier to read on the orange background in the room and in the homepage preview.
 
+The protocol, wallet help and other guides now render their prose at build time. Readers can use the interactive walkthrough and check live data without downloading the Markdown parser. The earlier field notes on packet sizes, key storage and reconnection now link directly to the relevant standards.
+
 ## December 2 · What a private group shares
 
 The group dialog pairs each recipient with what they can learn and how the exchange works. Hosts can choose a reusable hosted link or exchange an offer and reply themselves. The address lookup switch also governs blind introductions and reconnections. Identity creation and recovery explain who receives a signing proof and where the recovery words stay. [Private group guide](https://p2party.com/protocol/#private-groups)

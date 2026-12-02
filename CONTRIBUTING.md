@@ -2,6 +2,26 @@
 
 Thank you for helping with p2party.com.
 
+## Writing a field note
+
+Start with a question someone outside the project might ask. Follow a person, a
+message or a vote through a worked example. Introduce the technical term when
+the reader needs it. A reader who wants to verify the result should be able to
+follow a nearby link to the original paper, specification, code or measurement.
+For a paper, give the authors, title, year and venue or preprint identifier.
+
+Tell the reader what supports each conclusion. A proof has assumptions, a
+benchmark has a workload, and a proposed feature needs to be identified as a
+proposal. For a claim about representation, explain who can participate,
+who can learn or influence what, and which questions the cryptography leaves
+to the people using it.
+
+Make uncertainty concrete. Which observation could change your mind? What
+experiment or counterexample would help? If you write “to our knowledge”,
+explain which work you compared and how the claim is bounded. An honest
+open question is a worthwhile ending. The [delegation field note](https://p2party.com/blog/how-to-delegate-one-vote/)
+illustrates this approach.
+
 ## Before changing code
 
 1. Open an issue for protocol, privacy, persistence, signaling, or room-policy

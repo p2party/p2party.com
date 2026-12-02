@@ -1,5 +1,5 @@
 // ============================================================================
-// Field notes as HTML, made when the site is built.
+// Field notes and public guides as HTML, made when the site is built.
 //
 // A post's page used to download the Markdown engine, every post's text and
 // every post's diagrams, then parse its own Markdown again to hydrate prose
@@ -13,6 +13,9 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { guideHeadingId } from "../src/lib/guideHeadingId.ts";
+import { documentHref } from "../src/lib/nativeShell.ts";
+import { withReleaseValues } from "../src/lib/releases.ts";
 
 import {
   BLOG_DIRECTORY,
@@ -45,14 +48,15 @@ const renderedDiagrams = () =>
       }),
   );
 
-/**
- * In the apps the wallet's pages are the website's (src/lib/nativeShell.ts
- * documentHref, which the page used to apply as it rendered).
- */
-const appHref = (href) =>
-  /^\/wallet(?:[/?#]|$)/u.test(href)
-    ? "https://p2party.com" + href.replace(/^\/wallet(?=[?#]|$)/u, "/wallet/")
-    : href;
+const renderMarkdown = (markdown, native, components) =>
+  renderToStaticMarkup(
+    h(ReactMarkdown, {
+      remarkPlugins: [remarkGfm],
+      urlTransform: (url) => documentHref(defaultUrlTransform(url), native),
+      components,
+      children: markdown,
+    }),
+  );
 
 /** react-markdown's syntax-tree `node` is not a DOM attribute. */
 const withoutNode = ({ node: _node, ...attributes }) => attributes;
@@ -111,61 +115,73 @@ export const renderBlogArticle = (post, { native = false } = {}) => {
     headingIds.add(id);
     return h(node.tagName, { id }, children);
   };
-  return renderToStaticMarkup(
-    h(ReactMarkdown, {
-      urlTransform: (url) => {
-        const safe = defaultUrlTransform(url);
-        return native ? appHref(safe) : safe;
-      },
-      remarkPlugins: [remarkGfm],
-      components: {
-        h2: heading,
-        h3: heading,
-        a: ({ href = "", children, ...props }) => {
-          // These IDs describe the original development history, which is
-          // retained privately and is not a public GitHub reference.
-          if (
-            post.date < "2026-09-09" &&
-            /^https:\/\/github\.com\/p2party\/p2party-js\/commit\/[0-9a-f]{7,40}$/u.test(
-              href,
-            )
-          )
-            return h("span", null, children);
-          const external = /^https?:\/\//u.test(href);
-          return h(
-            "a",
-            {
-              ...withoutNode(props),
-              href,
-              ...(external
-                ? { target: "_blank", rel: "noopener noreferrer" }
-                : {}),
-            },
-            children,
-          );
+  return renderMarkdown(markdown, native, {
+    h2: heading,
+    h3: heading,
+    a: ({ href = "", children, ...props }) => {
+      // These IDs describe the original development history, which is
+      // retained privately and is not a public GitHub reference.
+      if (
+        post.date < "2026-09-09" &&
+        /^https:\/\/github\.com\/p2party\/p2party-js\/commit\/[0-9a-f]{7,40}$/u.test(
+          href,
+        )
+      )
+        return h("span", null, children);
+      const external = /^https?:\/\//u.test(href);
+      return h(
+        "a",
+        {
+          ...withoutNode(props),
+          href,
+          ...(external ? { target: "_blank", rel: "noopener noreferrer" } : {}),
         },
-        pre: ({ children, ...props }) => {
-          // A ```mermaid block is shown as the SVG rendered from it.
-          const code = props.node?.children[0];
-          const source =
-            code?.type === "element" &&
-            code.tagName === "code" &&
-            String(code.properties.className) === "language-mermaid" &&
-            code.children[0]?.type === "text"
-              ? code.children[0].value
-              : undefined;
-          const rendered =
-            source === undefined
-              ? undefined
-              : diagrams.get(diagramHash(source));
-          if (source !== undefined && rendered !== undefined)
-            return diagram(source, rendered);
-          return h("pre", withoutNode(props), children);
-        },
-      },
-      children: markdown,
+        children,
+      );
+    },
+    pre: ({ children, ...props }) => {
+      // A ```mermaid block is shown as the SVG rendered from it.
+      const code = props.node?.children[0];
+      const source =
+        code?.type === "element" &&
+        code.tagName === "code" &&
+        String(code.properties.className) === "language-mermaid" &&
+        code.children[0]?.type === "text"
+          ? code.children[0].value
+          : undefined;
+      const rendered =
+        source === undefined ? undefined : diagrams.get(diagramHash(source));
+      if (source !== undefined && rendered !== undefined)
+        return diagram(source, rendered);
+      return h("pre", withoutNode(props), children);
+    },
+  });
+};
+
+// Named parts remain live React controls. The surrounding prose and its
+// table of contents come from the same parsed headings.
+const renderGuide = (file, native) => {
+  const sections = [];
+  const components = {
+    h2: ({ node, children }) => {
+      const title = headingText(node);
+      const id = guideHeadingId(title);
+      sections.push({ id, title });
+      return h("h2", { id }, children);
+    },
+    ...(file.endsWith("/security.md") && {
+      table: ({ children }) => h("table", { role: "table" }, children),
     }),
-  );
+  };
+  const pieces = withReleaseValues(readFileSync(file, "utf8"))
+    .split(/^\{\{part:([a-z-]+)\}\}$/mu)
+    .map((text, index) =>
+      index % 2
+        ? { part: text }
+        : { html: renderMarkdown(text, native, components) },
+    )
+    .filter((piece) => piece.part || piece.html);
+  return { sections, pieces };
 };
 
 const LIST = "virtual:blog-articles";
@@ -176,14 +192,20 @@ const ONE = "virtual:blog-article/";
  * imports `virtual:blog-article/<slug>`, whose default export is that post's
  * HTML: one small chunk per post. `native` renders links as the apps need.
  */
-export const blogArticles = ({ native }) => ({
-  name: "blog-articles",
+export const siteArticles = ({ native }) => ({
+  name: "site-articles",
+  enforce: "pre",
   resolveId(id) {
     if (id === LIST || id.startsWith(ONE))
       return { id: `\0${id}`, moduleSideEffects: false };
     return undefined;
   },
   load(id) {
+    if (id.endsWith(".md?guide")) {
+      const file = id.slice(0, -"?guide".length);
+      this.addWatchFile(file);
+      return `export default ${JSON.stringify(renderGuide(file, native))};`;
+    }
     if (id === `\0${LIST}`) {
       const posts = manifest().posts;
       for (const post of posts) this.addWatchFile(fileURLToPathname(post));

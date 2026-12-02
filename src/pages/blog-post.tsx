@@ -9,7 +9,7 @@ import { NOT_FOUND_VIEW } from "../lib/prerenderedRoute";
 
 /**
  * Each post's body is HTML rendered when the site was built
- * (scripts/blogArticles.mjs), one chunk per post. The page never parses
+ * (scripts/siteArticles.mjs), one chunk per post. The page never parses
  * Markdown and never downloads another post's text or diagrams.
  */
 const loading = new Map<string, Promise<string>>();

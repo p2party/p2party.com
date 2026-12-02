@@ -26,12 +26,7 @@ const readHealth = async (url: string) => {
     : null;
 };
 
-/**
- * The signaling host's /health does not yet allow other sites to read it, so
- * today the browser refuses the answer and this reports "unknown": the page
- * cannot tell a running service from a stopped one. Once the host allows
- * p2party.com to read it, the same request shows the protocol version.
- */
+/** Report the signaling protocol only when the browser can read its health report. */
 export const checkSignaling = async (): Promise<Signaling> => {
   try {
     const body = await readHealth(SIGNALING_HEALTH);

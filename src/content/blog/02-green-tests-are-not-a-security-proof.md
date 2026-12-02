@@ -143,7 +143,7 @@ Both layers were individually defensible. Together they encrypted the state twic
 
 Commit [`d35045c`](https://github.com/p2party/p2party-js/commit/d35045c) made the worker the single wrapping boundary. The session state is sealed under a non-extractable WebCrypto AES-GCM key before IndexedDB receives it.
 
-This protection has an honest limit. Non-extractable means JavaScript cannot export the raw wrapping key and copy it elsewhere. It does not stop malicious code already executing with the same origin and device access from asking the key to decrypt. At-rest wrapping is a useful boundary, not a magic endpoint defense.
+What if the page itself is compromised? Marking the wrapping key non-extractable prevents JavaScript from exporting its raw bytes. Code running with access to the key can still ask it to decrypt if its permitted usages include decryption. That distinction determines what protection a stolen browser database gets. [W3C, *Web Cryptography API*, Recommendation (2017), security considerations](https://www.w3.org/TR/2017/REC-WebCryptoAPI-20170126/#security-considerations).
 
 ## What tests are good for
 

@@ -1386,9 +1386,13 @@ describe("/changelog/ lists releases with a live status line on top", () => {
   });
 
   test("each release has a date heading above it and three to six lines", () => {
-    const children = (article.childNodes ?? []).filter(
-      (child) => child.tagName,
-    );
+    const children = (article.childNodes ?? [])
+      .flatMap((child) =>
+        attribute(child, "class") === "guide-prose-block"
+          ? (child.childNodes ?? [])
+          : [child],
+      )
+      .filter((child) => child.tagName);
     let date = "";
     const releases: { date: string; title: string; lines: number }[] = [];
     children.forEach((child, index) => {

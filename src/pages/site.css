@@ -935,14 +935,17 @@
 .site-paper.blog-prose a {
   color: var(--site-link);
 }
-.site-paper.blog-prose > :first-child {
+.site-paper.blog-prose > :first-child,
+.site-paper.blog-prose > .guide-prose-block:first-child > :first-child {
   margin-top: 0;
 }
-.site-paper.blog-prose > h2:first-child {
+.site-paper.blog-prose > h2:first-child,
+.site-paper.blog-prose > .guide-prose-block:first-child > h2:first-child {
   border-top: 0;
   padding-top: 0;
 }
-.site-paper.blog-prose > :last-child {
+.site-paper.blog-prose > :last-child,
+.site-paper.blog-prose > .guide-prose-block:last-child > :last-child {
   margin-bottom: 0;
 }
 .site-post-list {

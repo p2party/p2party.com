@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 2 · Follow a vote through a delegation
+
+The [new field note](/blog/how-to-delegate-one-vote/) follows a cooperative member who hands someone her vote and later wants it back. It explains what the ledger can verify and asks whether the timing could reveal her choice. The reading guides now prepare their text before it reaches your browser. The diagrams, wallet lookup and live checks remain interactive.
+
 ## December 2 · See who receives your group data
 
 Private group settings explain how your peers, the introduction servers and the address lookup service receive data. Change the invitation, recovery or lookup setting to see the effect before you start. The same explanation is available inside the group. [How private groups connect](/protocol/#private-groups)

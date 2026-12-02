@@ -1,21 +1,25 @@
 import type { GuidePage } from "../pages/registry";
 
-export type ArticlePage = Exclude<GuidePage, "wallet/help">;
+export interface GuideArticle {
+  sections: { id: string; title: string }[];
+  pieces: ({ html: string } | { part: string })[];
+}
 
 const sources = {
-  protocol: () => import("../content/protocol.md?raw"),
-  roadmap: () => import("../content/roadmap.md?raw"),
-  whitepaper: () => import("../content/whitepaper.md?raw"),
-  developers: () => import("../content/developers.md?raw"),
-  security: () => import("../content/security.md?raw"),
-  "self-hosting": () => import("../content/self-hosting.md?raw"),
-  about: () => import("../content/about.md?raw"),
-  changelog: () => import("../content/changelog.md?raw"),
-  token: () => import("../content/token.md?raw"),
-} satisfies Record<ArticlePage, () => Promise<{ default: string }>>;
+  protocol: () => import("../content/protocol.md?guide"),
+  roadmap: () => import("../content/roadmap.md?guide"),
+  whitepaper: () => import("../content/whitepaper.md?guide"),
+  developers: () => import("../content/developers.md?guide"),
+  security: () => import("../content/security.md?guide"),
+  "self-hosting": () => import("../content/self-hosting.md?guide"),
+  about: () => import("../content/about.md?guide"),
+  changelog: () => import("../content/changelog.md?guide"),
+  token: () => import("../content/token.md?guide"),
+  "wallet/help": () => import("../content/wallet.md?guide"),
+} satisfies Record<GuidePage, () => Promise<{ default: GuideArticle }>>;
 
-const loaded = new Map<ArticlePage, Promise<string>>();
-export function loadArticle(page: ArticlePage): Promise<string> {
+const loaded = new Map<GuidePage, Promise<GuideArticle>>();
+export function loadArticle(page: GuidePage): Promise<GuideArticle> {
   const existing = loaded.get(page);
   if (existing) return existing;
   const article = sources[page]()
@@ -28,7 +32,7 @@ export function loadArticle(page: ArticlePage): Promise<string> {
   return article;
 }
 
-export function articleAt(route: string): ArticlePage | undefined {
+export function articleAt(route: string): GuidePage | undefined {
   const name = route.slice(1);
-  return Object.hasOwn(sources, name) ? (name as ArticlePage) : undefined;
+  return Object.hasOwn(sources, name) ? (name as GuidePage) : undefined;
 }

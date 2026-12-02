@@ -47,8 +47,7 @@ describe("the signaling service's status", () => {
   });
 
   test("a blocked request says the page cannot check it", async () => {
-    // What the live service does today: /health has no CORS header, so the
-    // browser refuses the answer as it would a network failure.
+    // A cross-origin refusal and a network failure both reach fetch as a TypeError.
     const requests = answering(new TypeError("Failed to fetch"));
     const status = await checkSignaling();
     expect(requests.length).toBe(1);

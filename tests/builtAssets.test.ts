@@ -282,6 +282,17 @@ describe("the entry carries only what every page uses", () => {
   const entry =
     Object.values(chunks).find((chunk) => chunk.isEntry)?.file ?? "";
 
+  test("the Markdown parser runs only at build time", () => {
+    const parsers = Object.values(modules)
+      .flat()
+      .filter((id) =>
+        /node_modules\/(?:react-markdown|remark-|micromark|mdast-|unified)/u.test(
+          id,
+        ),
+      );
+    expect(parsers).toEqual([]);
+  });
+
   test("no Headless UI, framer-motion or Capacitor module is in it", () => {
     expect(modules[entry].length).toBeGreaterThan(50);
     expect(
@@ -317,9 +328,6 @@ describe("the entry carries only what every page uses", () => {
 });
 
 describe("a field note ships as HTML, with only its own diagrams", () => {
-  const modules = JSON.parse(
-    readFileSync(file(".vite/chunk-modules.json"), "utf8"),
-  ) as Record<string, string[]>;
   const posts = (
     JSON.parse(
       readFileSync(
@@ -367,18 +375,10 @@ describe("a field note ships as HTML, with only its own diagrams", () => {
   });
 
   test.each(posts.map((post) => [post.slug, post] as const))(
-    "%s: no Markdown engine and no other post's text or diagram",
+    "%s: no other post's text or diagram",
     (_, post) => {
       const files = loads(post);
       expect(files.length).toBeGreaterThan(1);
-      const engine = files.flatMap((path) =>
-        (modules[path] ?? []).filter((id) =>
-          /node_modules\/(?:react-markdown|remark-|micromark|mdast-|unified)/u.test(
-            id,
-          ),
-        ),
-      );
-      expect(engine).toEqual([]);
       const code = files.map((path) => site.read(path)).join("\n");
       for (const other of withDiagrams.filter((entry) => entry !== post))
         expect({

@@ -1,13 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useLocation } from "react-router";
-import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
-import { guideHeadingId } from "../lib/guideHeadingId";
 import { documentHref } from "../lib/nativeShell";
 import { WalletBalance } from "../components/WalletBalance";
 import { Link } from "../components/link";
-import help from "../content/wallet.md?raw";
 
-export function WalletGuide() {
+export function WalletGuide({ children }: { children: ReactNode }) {
   const { hash } = useLocation();
   useEffect(() => {
     if (hash && !hash.startsWith("#watch="))
@@ -64,16 +61,7 @@ export function WalletGuide() {
             See how offline payments work
           </a>
         </p>
-        <ReactMarkdown
-          components={{
-            h2: ({ children }) => (
-              <h2 id={guideHeadingId(String(children))}>{children}</h2>
-            ),
-          }}
-          urlTransform={(url) => documentHref(defaultUrlTransform(url))}
-        >
-          {help}
-        </ReactMarkdown>
+        {children}
       </article>
       <section className='my-8' aria-labelledby='watch-public-request'>
         <h2 id='watch-public-request' className='mb-3'>

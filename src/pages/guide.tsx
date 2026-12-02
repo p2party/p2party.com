@@ -1,12 +1,7 @@
 import { longDate } from "../lib/longDate";
 import { Fragment, use, useEffect, type ReactNode } from "react";
-import { guideHeadingId } from "../lib/guideHeadingId";
 import { ArticleContents } from "../components/ArticleContents";
 import { WalletGuide } from "./wallet";
-import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { documentHref } from "../lib/nativeShell";
-import { withReleaseValues } from "../lib/releases";
 
 import { ProtocolWalkthrough } from "../components/protocol-walkthrough/Walkthrough";
 import { CapabilityList } from "../components/guide/CapabilityList";
@@ -16,7 +11,7 @@ import { ServiceStatus } from "../components/guide/ServiceStatus";
 import { TwoBrowserExample } from "../components/guide/TwoBrowserExample";
 import { VersionTable } from "../components/guide/VersionTable";
 import guides from "../content/guides.json";
-import { loadArticle } from "../lib/guideArticles";
+import { loadArticle, type GuideArticle } from "../lib/guideArticles";
 import type { GuidePage } from "./registry";
 
 /**
@@ -33,19 +28,20 @@ const parts: Record<string, ReactNode> = {
   "service-status": <ServiceStatus />,
 };
 
-/**
- * The guide's Markdown, with release values filled in, cut into text and the
- * parts between it. An unknown part fails the build like an unknown value.
- */
-const pieces = (markdown: string) =>
-  withReleaseValues(markdown)
-    .split(/^\{\{part:([a-z-]+)\}\}$/mu)
-    .map((piece, index) => {
-      if (index % 2 === 0) return { markdown: piece };
-      if (!(piece in parts))
-        throw new Error(`Unknown guide part {{part:${piece}}}`);
-      return { part: parts[piece] };
-    });
+const GuideBody = ({ article }: { article: GuideArticle }) =>
+  article.pieces.map((piece, index) => {
+    if ("html" in piece)
+      return (
+        <div
+          key={index}
+          className='guide-prose-block'
+          dangerouslySetInnerHTML={{ __html: piece.html }}
+        />
+      );
+    if (!Object.hasOwn(parts, piece.part))
+      throw new Error(`Unknown guide part {{part:${piece.part}}}`);
+    return <Fragment key={index}>{parts[piece.part]}</Fragment>;
+  });
 
 const Guide = ({ page }: { page: GuidePage }) => {
   const { title, description } = guides[page];
@@ -57,19 +53,17 @@ const Guide = ({ page }: { page: GuidePage }) => {
     };
   }, [title]);
 
-  if (page === "wallet/help") return <WalletGuide />;
   const article = use(loadArticle(page));
+  const body = <GuideBody article={article} />;
+  if (page === "wallet/help") return <WalletGuide>{body}</WalletGuide>;
   const { updated } = guides[page];
-
-  const headings = [...article.matchAll(/^## (.+)$/gm)].map(
-    (match) => match[1],
-  );
-  const sections = headings.map((title) => ({
-    id: guideHeadingId(title),
-    title,
-  }));
-  if (page === "protocol")
-    sections.unshift({ id: "walkthrough", title: "Walk through the protocol" });
+  const sections =
+    page === "protocol"
+      ? [
+          { id: "walkthrough", title: "Walk through the protocol" },
+          ...article.sections,
+        ]
+      : article.sections;
   return (
     <main className='site-reading'>
       <header
@@ -102,29 +96,7 @@ const Guide = ({ page }: { page: GuidePage }) => {
         <ArticleContents sections={sections} />
         <div className='site-article-column'>
           <article className='site-paper blog-prose' data-guide={page}>
-            {pieces(article).map((piece, index) =>
-              "part" in piece ? (
-                <Fragment key={index}>{piece.part}</Fragment>
-              ) : (
-                <ReactMarkdown
-                  key={index}
-                  remarkPlugins={[remarkGfm]}
-                  urlTransform={(url) => documentHref(defaultUrlTransform(url))}
-                  components={{
-                    ...(page === "security" && {
-                      table: ({ children }) => (
-                        <table role='table'>{children}</table>
-                      ),
-                    }),
-                    h2: ({ children }) => (
-                      <h2 id={guideHeadingId(String(children))}>{children}</h2>
-                    ),
-                  }}
-                >
-                  {piece.markdown}
-                </ReactMarkdown>
-              ),
-            )}
+            {body}
           </article>
         </div>
       </div>
