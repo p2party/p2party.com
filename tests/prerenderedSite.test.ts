@@ -731,11 +731,23 @@ describe("the landing page says what p2party is before anything else", () => {
       "Privacy that fights back.",
     );
     const intro = content.find((element) => element.tagName === "p")!;
-    expect(text(intro)).toContain("No sign-up needed");
-    expect(text(intro)).not.toContain("missing chunks");
-    expect(text(intro)).toContain("host the group in your browser");
-    expect(text(intro)).toContain("room name and PIN");
-    expect(text(intro)).toContain("hybrid post-quantum");
+    expect(text(intro)).toBe(
+      "Chat and send files straight from one browser to another. No account, nothing to install, and encryption built to make watching expensive.",
+    );
+    const cards = content.find(
+      (element) => attribute(element, "class") === "home-protocols",
+    )!;
+    expect(
+      elements(cards)
+        .filter((element) => element.tagName === "strong")
+        .map(text),
+    ).toEqual([
+      "How browsers find each other",
+      "How a wallet verifies a payment",
+    ]);
+    expect(elements(cards).some((element) => element.tagName === "span")).toBe(
+      false,
+    );
     expect(
       content.some(
         (item) =>
@@ -785,7 +797,7 @@ describe("the landing page says what p2party is before anything else", () => {
     }
   });
 
-  test("rooms, the proposed economy and community voting each have a short list", () => {
+  test("the research and audit status precede the room features, voting and Hazel", () => {
     const groups = inMain.filter(
       (element) =>
         element.tagName === "section" &&
@@ -798,10 +810,25 @@ describe("the landing page says what p2party is before anything else", () => {
         (group) =>
           elements(group).filter((child) => child.tagName === "li").length,
       ),
-    ).toEqual([3, 3, 3]);
-    expect(text(groups[1])).toContain("The guest needs no wallet.");
-    expect(text(groups[1])).toContain("In local trials");
-    expect(text(groups[2])).toContain("Community ballots are a proposed use");
+    ).toEqual([4, 3, 3]);
+    expect(groups.map((group) => attribute(group, "aria-labelledby"))).toEqual([
+      "home-goals",
+      "home-voting",
+      "home-economy",
+    ]);
+    expect(text(groups[0])).toContain(
+      "Nothing here has been independently audited yet.",
+    );
+    expect(text(groups[0])).toContain(
+      "Messages and files are cut into encrypted cells",
+    );
+    expect(
+      elements(groups[0]).find((item) => item.tagName === "a")?.attrs,
+    ).toContainEqual({ name: "href", value: "/security/" });
+    expect(text(groups[1])).toContain("Community ballots are a proposed use");
+    expect(text(groups[2])).toContain("Its test units have no value.");
+    expect(text(groups[2])).toContain("the guest needs no wallet.");
+    expect(text(groups[2])).toContain("In local trials");
   });
 
   test("three steps: start a room, send the link, talk", () => {

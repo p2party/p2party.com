@@ -1,7 +1,7 @@
 {
   "name": "p2party",
   "short_name": "p2party",
-  "description": "Encrypted WebRTC mesh messaging and file sharing",
+  "description": "Private rooms between browsers: chat and files. An open research project.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
