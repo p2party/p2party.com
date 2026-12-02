@@ -751,7 +751,7 @@ describe("the landing page says what p2party is before anything else", () => {
     expect(attribute(buttons[1], "aria-expanded")).toBe("false");
     expect(
       buttons.some((item) => text(item).includes("Host a private group")),
-    ).toBe(true);
+    ).toBe(false);
     expect(content.indexOf(intro)).toBeLessThan(content.indexOf(buttons[0]));
     expect(
       inMain.findIndex(
@@ -761,7 +761,7 @@ describe("the landing page says what p2party is before anything else", () => {
     const links = content.filter((element) => element.tagName === "a");
     expect(links.map((link) => attribute(link, "href"))).toEqual([
       "/protocol/#how-browsers-agree-on-keys",
-      "/blind-chat/",
+      "/protocol/#private-groups",
       "/protocol/#the-public-testnet",
     ]);
     for (const link of links) {
@@ -814,7 +814,7 @@ describe("the landing page says what p2party is before anything else", () => {
       (steps?.childNodes ?? [])
         .filter((child) => child.tagName === "li")
         .map((li) => text(elements(li).find((e) => e.tagName === "h3")!)),
-    ).toEqual(["Name your room", "Invite someone", "Talk and send files"]);
+    ).toEqual(["Create a room", "Invite someone", "Talk and send files"]);
   });
 
   test("it names the engine the automated browser tests run in", () => {

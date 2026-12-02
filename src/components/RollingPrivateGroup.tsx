@@ -1,3 +1,5 @@
+import type { VolunteerGroup } from "./PrivateGroupDialog";
+import { openVolunteerSettings } from "../lib/openVolunteerSettings";
 import { PrivateGroupSharing } from "./PrivateGroupSharing";
 import {
   memo,
@@ -97,10 +99,12 @@ const GroupRoster = memo(function GroupRoster({
   state,
   ownId,
   handoffHost,
+  web,
 }: {
   state: ChatState;
   ownId: string;
   handoffHost: string | null;
+  web: boolean;
 }) {
   const { members, coordinator } = state;
   return (
@@ -166,6 +170,15 @@ const GroupRoster = memo(function GroupRoster({
             is first in line to manage invitations.
           </p>
         )}
+        {web && (
+          <button
+            type='button'
+            className='vol-secondary'
+            onClick={openVolunteerSettings}
+          >
+            Volunteer introductions
+          </button>
+        )}
       </details>
     </>
   );
@@ -175,6 +188,7 @@ export default function RollingPrivateGroup({
   offer,
   entry,
   handoff,
+  volunteer,
   namedRoom = false,
   offline = false,
   startOnOpen = false,
@@ -184,6 +198,7 @@ export default function RollingPrivateGroup({
   offer?: DynamicGroupInvite;
   entry?: GroupEntry;
   handoff?: GroupHandoff;
+  volunteer?: VolunteerGroup;
   namedRoom?: boolean;
   offline?: boolean;
   startOnOpen?: boolean;
@@ -193,13 +208,14 @@ export default function RollingPrivateGroup({
   const [name, setName] = useState("");
   const [config, setConfig] = useState(() => {
     const discovery =
-      handoff?.discovery ?? (offline || offer ? "exchange" : "blind");
+      handoff?.discovery ??
+      (offline || offer || volunteer ? "exchange" : "blind");
     const savedRecovery = handoff?.recovery ?? entry?.recovery;
     return roomConfiguration(discovery, {
       ...(savedRecovery === undefined
         ? {}
         : { recovery: savedRecovery ? "blind" : "peers" }),
-      lookup: handoff?.lookup ?? !offline,
+      lookup: handoff?.lookup ?? volunteer?.lookup ?? !offline,
       inviterOnly: handoff?.inviterOnly ?? inviterOnlyPreference(),
       service:
         handoff?.custom ??
@@ -282,13 +298,14 @@ export default function RollingPrivateGroup({
       const handle = session.current;
       session.current = null;
       handle?.close();
+      if (handle || working.current) volunteer?.channel.close();
       resumingFile.current?.abort();
       vault.current?.close(keep);
       vault.current = undefined;
       latest.current = null;
       clearHistory();
     },
-    [clearHistory],
+    [clearHistory, volunteer],
   );
   const saveTab = useEffectEvent(() => {
     const state = session.current?.checkpoint();
@@ -739,10 +756,24 @@ export default function RollingPrivateGroup({
             if (version.current === token) setStep(message);
           },
         });
+      } else if (volunteer && !offer) {
+        setStep("Exchanging the invitation through the volunteer…");
+        const card = await group.createInvite();
+        await volunteer.channel.send(rollingInviteLink(card));
+        const answer = readRollingReply(
+          await volunteer.channel.receive(),
+          card,
+        );
+        await group.acceptAnswer(answer, answer.member);
       } else if (offer) {
         const answer = await group.answerInvite(offer, offer.coordinator);
-        if (version.current === token)
-          setGuestReply(rollingReplyText(answer, offer));
+        if (version.current === token) {
+          const reply = rollingReplyText(answer, offer);
+          if (volunteer) {
+            setStep("Connecting directly to the group…");
+            await volunteer.channel.send(reply);
+          } else setGuestReply(reply);
+        }
       } else {
         await prepareInvite(group, token);
       }
@@ -893,6 +924,12 @@ export default function RollingPrivateGroup({
               : "Couldn’t open the group"}
         </h3>
         <p role='alert'>{startFailure}</p>
+        {volunteer && (
+          <p>
+            Ask the volunteer for a fresh invitation. Keep both tabs open and
+            allow address lookup if you’re on different networks.
+          </p>
+        )}
         {entry && reusableGroupEntry(entry) && !expired && (
           <>
             <p>
@@ -914,6 +951,7 @@ export default function RollingPrivateGroup({
     <PrivateGroupSharing
       config={config}
       restrictDirect={restrictDirect}
+      volunteer={!!volunteer}
       offline={offline}
       paid={
         config.service?.kind === "reserved" ||
@@ -1165,7 +1203,11 @@ export default function RollingPrivateGroup({
         </p>
       </section>
     );
-  if (!own || !joined || (starting && entry && reusableGroupEntry(entry)))
+  if (
+    !own ||
+    !joined ||
+    (starting && (volunteer || (entry && reusableGroupEntry(entry))))
+  )
     return (
       <section className='vol-card'>
         <h3>
@@ -1213,6 +1255,7 @@ export default function RollingPrivateGroup({
       </h3>
       <GroupRoster
         handoffHost={handoffHost}
+        web={!offline}
         state={snapshot!}
         ownId={own.identity}
       />
@@ -1313,6 +1356,10 @@ export default function RollingPrivateGroup({
             </p>
           )}
           <CopyPrivateCode
+            key={invitation.key}
+            qrLabel={
+              reusableLink ? "QR code for the private group link" : undefined
+            }
             value={groupEntryLink(invitation)}
             label='Copy invitation'
           />

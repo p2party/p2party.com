@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import { InviteQr } from "./room/InviteQr";
 import type { FormEvent } from "react";
 
 export function CopyPrivateCode({
   value,
   label,
+  qrLabel,
 }: {
+  qrLabel?: string;
   value: string;
   label: string;
 }) {
+  const [showQr, setShowQr] = useState(false);
+  const qrId = useId();
   const [result, setResult] = useState<"idle" | "copied" | "manual">("idle");
   return (
     <div>
@@ -25,6 +30,26 @@ export function CopyPrivateCode({
       >
         {label}
       </button>
+      {qrLabel && (
+        <button
+          type='button'
+          className='vol-secondary'
+          aria-expanded={showQr}
+          aria-controls={showQr ? qrId : undefined}
+          onClick={() => setShowQr(!showQr)}
+        >
+          {showQr ? "Hide QR code" : "Show QR code"}
+        </button>
+      )}
+      {qrLabel && showQr && (
+        <div id={qrId}>
+          <InviteQr url={value} label={qrLabel} />
+          <p className='vol-note'>
+            Scan with the phone’s camera to join. Share this code only with
+            people you want in the group.
+          </p>
+        </div>
+      )}
       {result === "copied" && (
         <span className='vol-note' role='status'>
           {" "}
@@ -114,22 +139,23 @@ export function NetworkChoice({
   enabled: boolean;
   change: (value: boolean) => void;
 }) {
+  const detail = useId();
   return (
-    <details className='vol-options'>
-      <summary>Connecting from different networks?</summary>
+    <div className='vol-options'>
       <label className='vol-check'>
         <input
           type='checkbox'
           checked={enabled}
+          aria-describedby={detail}
           onChange={(event) => change(event.target.checked)}
         />
-        Ask p2party’s STUN service for my public address
+        Help this device connect across different networks
       </label>
-      <p className='vol-note'>
-        This lookup helps other devices reach this browser across networks. The
-        service sees your address and the time. Each person chooses for their
-        own device. Some networks require a relay and cannot connect here.
+      <p className='vol-note' id={detail}>
+        If you’re on different Wi-Fi or mobile networks, each person can enable
+        this before connecting. p2party’s address service (STUN) sees your IP
+        address and the time of the lookup. Chat and files stay with the peers.
       </p>
-    </details>
+    </div>
   );
 }

@@ -1,3 +1,5 @@
+import { BLIND_CHAT_PATH, isBlindInvite } from "./blindChatRoute";
+import { isVolunteerInviteFragment } from "./openVolunteerSettings";
 import { ROLLING_VERSION } from "./rollingGroupProtocol";
 import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
 import { VOLUNTEER_MAX_SDP } from "./volunteerLimits";
@@ -18,7 +20,7 @@ export function isPrivateGroupInviteFragment(hash: string): boolean {
 }
 
 /** Route the invite locally. The individual decoders validate its contents. */
-export function privateGroupInviteFragment(input: string): string | undefined {
+export function peerInviteFragment(input: string): string | undefined {
   if (input.length > MAX_GROUP_CODE + 100) return;
   const value = input.trim();
   let hash: string;
@@ -29,13 +31,22 @@ export function privateGroupInviteFragment(input: string): string | undefined {
     const url = new URL(value);
     if (
       url.origin !== PUBLIC_ORIGIN ||
-      url.pathname !== "/" ||
       url.search ||
       url.username ||
       url.password
     )
       return;
     hash = url.hash;
+    if (url.pathname !== (isBlindInvite(hash) ? BLIND_CHAT_PATH : "/")) return;
   }
-  return isPrivateGroupInviteFragment(hash) ? hash : undefined;
+  return isPrivateGroupInviteFragment(hash) ||
+    isVolunteerInviteFragment(hash) ||
+    isBlindInvite(hash)
+    ? hash
+    : undefined;
+}
+
+export function privateGroupInviteFragment(input: string) {
+  const hash = peerInviteFragment(input);
+  return hash && isPrivateGroupInviteFragment(hash) ? hash : undefined;
 }

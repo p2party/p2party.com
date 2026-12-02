@@ -17,6 +17,10 @@ import {
   VOLUNTEER_INVITE_INPUT_LIMIT,
   VOLUNTEER_MAX_BYTES,
 } from "../src/lib/volunteerInvite";
+import {
+  peerInviteFragment,
+  privateGroupInviteFragment,
+} from "../src/lib/privateGroupInviteRoute";
 import { VOLUNTEER_MAX_SDP } from "../src/lib/volunteerLimits";
 
 const start = Date.UTC(2026, 11, 1, 10);
@@ -47,6 +51,17 @@ test("the public website receives the same path for every invitation; the fragme
   expect(isVolunteerInviteFragment("#protocol")).toBe(false);
   for (const input of [link.href, link.hash, volunteerInviteText(offer)])
     expect(readVolunteerInvite(input)).toEqual(offer);
+  expect(peerInviteFragment(link.href)).toBe(link.hash);
+  expect(privateGroupInviteFragment(link.href)).toBeUndefined();
+  for (const prefix of [
+    "https://elsewhere.test/",
+    "http://p2party.com/",
+    "https://p2party.com/wallet/",
+    "https://p2party.com/?track=1",
+    "https://user@p2party.com/",
+  ]) {
+    expect(peerInviteFragment(prefix + link.hash)).toBeUndefined();
+  }
   expect(readVolunteerInvite(volunteerInviteLink(second))).toEqual(second);
   expect(second.jobId).toBe(offer.jobId);
   expect(makeVolunteerJob().jobId).not.toBe(job.jobId);

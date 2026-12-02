@@ -2,6 +2,7 @@ import type { PrivateOptions } from "../lib/roomConnection";
 
 type Props = {
   config: PrivateOptions;
+  volunteer?: boolean;
   restrictDirect: boolean;
   namedRoom: boolean;
   offline: boolean;
@@ -11,6 +12,7 @@ type Props = {
 
 export function PrivateGroupSharing({
   config,
+  volunteer = false,
   restrictDirect,
   namedRoom,
   offline,
@@ -39,7 +41,18 @@ export function PrivateGroupSharing({
               : "Each peer you connect to directly sees your IP address."}
           </dd>
         </div>
-        {discovery === "exchange" && (
+        {volunteer && (
+          <div>
+            <dt>The volunteer</dt>
+            <dd>
+              Your two browsers verify the contact codes you exchanged
+              privately. The volunteer passes one encrypted group invitation and
+              its reply, and can see your network addresses and when you
+              connect. Only the group receives your messages and files.
+            </dd>
+          </div>
+        )}
+        {discovery === "exchange" && !volunteer && (
           <div>
             <dt>The person you invite and the app you use</dt>
             <dd>
@@ -95,7 +108,7 @@ export function PrivateGroupSharing({
             </dt>
             <dd>
               {discovery === "exchange" && !usesHostedStores
-                ? "You exchange the details yourself. Your browser sends no introductions or address lookups to p2party."
+                ? "Your browser sends no introductions or address lookups to p2party."
                 : "Your browser tries the addresses it already has and sends no STUN requests."}
               {!offline &&
                 " Loading p2party.com itself shares your IP with the website."}

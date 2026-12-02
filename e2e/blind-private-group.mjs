@@ -108,7 +108,10 @@ try {
       .getByRole("checkbox", { name: /Reconnect automatically/ })
       .setChecked(recovery);
     await button(host, "Start group").click();
-  } else await button(host, "Host a private group").click();
+  } else {
+    await button(host, "Create a room").click();
+    await button(host.getByRole("dialog"), "Create private link").click();
+  }
   const readLink = async (source) => {
     const groupLink = source
       .locator("details:not([open]) > summary")

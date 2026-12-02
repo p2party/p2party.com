@@ -7,7 +7,12 @@ const browser = await engine.launch();
 try {
   const page = await browser.newPage({ reducedMotion: "reduce" });
   await page.goto(origin);
-  await page.getByRole("link", { name: /Start a blind chat/ }).click();
+  await page
+    .getByRole("link", { name: /How browsers find each other/ })
+    .click();
+  await page
+    .getByRole("link", { name: "Open blind chat", exact: true })
+    .click();
   await page.getByRole("link", { name: /Try the demo on this device/ }).click();
   assert.equal(new URL(page.url()).pathname, "/blind-chat/demo/");
   const trial = page.locator("#blind-rendezvous");

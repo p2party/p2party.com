@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useHydrated } from "../hooks/useHydrated";
 import VolunteerHost from "./VolunteerHost";
 import VolunteerGuest from "./VolunteerGuest";
+import type { VolunteerGroup } from "./PrivateGroupDialog";
 import { PastePrivateCode } from "./VolunteerControls";
 import {
   readVolunteerInvite,
+  volunteerInviteLink,
   VOLUNTEER_READER_PATH,
   type VolunteerOffer,
 } from "../lib/volunteerInvite";
@@ -30,8 +32,12 @@ function incoming(fragment?: string): {
 
 export default function VolunteerDialog({
   request,
+  groupOpen,
+  onIntroduced,
 }: {
   request: { fragment?: string };
+  groupOpen: boolean;
+  onIntroduced: (group: VolunteerGroup) => void;
 }) {
   const panel = useRef<HTMLDialogElement>(null);
   const hydrated = useHydrated();
@@ -57,6 +63,9 @@ export default function VolunteerDialog({
       ref={panel}
       className='vol-dialog site-tokens'
       aria-labelledby='vol-dialog-title'
+      onClose={() => {
+        if (offer) setCard(incoming());
+      }}
     >
       <header className='vol-dialog-header'>
         <h2 id='vol-dialog-title'>Volunteer introductions</h2>
@@ -68,10 +77,31 @@ export default function VolunteerDialog({
           Close
         </button>
       </header>
-      {offer && (
+      {offer && groupOpen && (
+        <section className='vol-card'>
+          <p>
+            Keep this tab open for your current group. Open the invitation in
+            another tab to meet the other person.
+          </p>
+          <a
+            className='ex-button'
+            href={volunteerInviteLink(offer)}
+            target='_blank'
+            rel='noopener noreferrer'
+          >
+            Open invitation in a new tab
+          </a>
+        </section>
+      )}
+      {offer && !groupOpen && (
         <VolunteerGuest
           key={offer.jobId + offer.role}
           offer={offer}
+          onIntroduced={(room) => {
+            setCard(incoming());
+            panel.current?.close();
+            onIntroduced(room);
+          }}
           dismiss={() => setCard(incoming())}
         />
       )}
@@ -100,8 +130,8 @@ export default function VolunteerDialog({
         )}
         {invalid && (
           <p className='vol-error' role='alert'>
-            This invitation could not be read. Ask the volunteer to copy the
-            whole link.
+            This invitation could not be read. Ask the volunteer for a fresh
+            link.
           </p>
         )}
         <details className='vol-options' open={invalid || undefined}>

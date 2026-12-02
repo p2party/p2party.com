@@ -1,7 +1,13 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
-import { namedRoomInvitation, namedRoomLink } from "../../lib/namedRoomLink";
-import { drawInviteQr, INVITE_QR_PIXELS } from "../../lib/inviteQr";
+import { recoverSpokenInvite } from "../../protocol/namedRoom";
+import { useId, useState, type FormEvent } from "react";
+import {
+  namedRoomInvitation,
+  namedRoomLink,
+  namedRoomPath,
+} from "../../lib/namedRoomLink";
+import { InviteQr } from "./InviteQr";
 import { Button } from "../button";
+import { Link } from "../link";
 import { AlertTitle } from "../alert";
 import { getSpokenInvite } from "../../protocol/roomAccess";
 import { sharedRoomName } from "../../protocol/roomUiKeys";
@@ -19,19 +25,7 @@ export function NamedRoomInvitation({
   const canonical = invite?.name ?? sharedRoomName(room) ?? "";
   const name = canonical.replace("-", " ");
   const url = namedRoomLink(canonical);
-  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [showQr, setShowQr] = useState(false);
-  useEffect(() => {
-    if (!canvas || !showQr) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    let active = true;
-    void drawInviteQr(canvas, ctx, url, () => active).catch(() => {});
-    return () => {
-      active = false;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    };
-  }, [canvas, showQr, url]);
   const [copied, setCopied] = useState("");
   const [entering, setEntering] = useState(false);
   const [words, setWords] = useState("");
@@ -44,7 +38,6 @@ export function NamedRoomInvitation({
     setChecking(true);
     setError("");
     try {
-      const { recoverSpokenInvite } = await import("../../protocol/namedRoom");
       setRevealed(await recoverSpokenInvite(room, canonical, words));
       setWords("");
       setEntering(false);
@@ -59,12 +52,10 @@ export function NamedRoomInvitation({
   const copy = async () => {
     if (!invite) return;
     try {
-      await navigator.clipboard.writeText(
-        namedRoomInvitation(invite.name, invite.words),
-      );
-      setCopied("Name and PIN copied.");
+      await navigator.clipboard.writeText(namedRoomInvitation(invite));
+      setCopied("Invitation copied.");
     } catch {
-      setCopied("Select the name and four words to copy them.");
+      setCopied("Select and copy the room name, PIN and check word below.");
     }
   };
   const Heading = inDialog ? AlertTitle : "h2";
@@ -72,16 +63,24 @@ export function NamedRoomInvitation({
     <section aria-label='Room invitation' className='named-invitation'>
       <div className='invite-heading'>
         <Heading>Invite someone</Heading>
-        {invite && (
-          <Button color='orange' onClick={copy}>
-            Copy invite
+        <div className='flex flex-wrap gap-2'>
+          {invite && (
+            <Button color='orange' onClick={copy}>
+              Copy invite
+            </Button>
+          )}
+          <Button
+            outline
+            aria-expanded={showQr}
+            onClick={() => setShowQr(!showQr)}
+          >
+            {showQr ? "Hide QR code" : "Show QR code"}
           </Button>
-        )}
+        </div>
       </div>
       {invite && (
         <p className='invite-instructions'>
-          Send the invite privately. Your guest opens the link and enters the
-          four PIN words.
+          Send the whole invitation privately. Your guest can paste it to join.
         </p>
       )}
       <dl className='invite-credentials'>
@@ -92,7 +91,13 @@ export function NamedRoomInvitation({
         {invite && (
           <div>
             <dt>Four-word PIN</dt>
-            <dd data-room-invite-pin>{invite.words}</dd>
+            <dd>
+              <span data-room-invite-pin>{invite.words}</span>
+              <span className='block text-sm font-normal'>
+                Check word{" "}
+                <strong data-room-check-word>{invite.checkWord}</strong>
+              </span>
+            </dd>
           </div>
         )}
       </dl>
@@ -124,21 +129,11 @@ export function NamedRoomInvitation({
             Enter your PIN to copy the full invite
           </button>
         ))}
-      <details
-        className='invite-sharing'
-        onToggle={(e) => setShowQr(e.currentTarget.open)}
-      >
-        <summary>More sharing options</summary>
+      {showQr && (
         <div className='invite-sharing-body'>
-          {invite && (
-            <p>
-              Reading the PIN aloud? Add{" "}
-              <strong data-room-check-word>{invite.checkWord}</strong> as an
-              optional fifth word to catch a mistake.
-            </p>
-          )}
           <p>
-            The link and QR code share the room name. Send the PIN privately.
+            Scan to fill in the room name. Then enter the PIN and check word
+            from the invitation.
           </p>
           <input
             aria-label='Room name link'
@@ -147,18 +142,18 @@ export function NamedRoomInvitation({
             onFocus={(e) => e.currentTarget.select()}
             className='my-2 block w-full border-2 px-2 py-1 font-mono text-sm'
           />
-          {showQr && (
-            <canvas
-              ref={setCanvas}
-              role='img'
-              aria-label='QR code for the room name'
-              width={INVITE_QR_PIXELS}
-              height={INVITE_QR_PIXELS}
-              className='size-40'
-            />
-          )}
+          <InviteQr url={url} label='QR code for the room name' />
         </div>
-      </details>
+      )}
+      {!inDialog && (
+        <p className='invite-instructions'>
+          Friend already waiting?{" "}
+          <Link className='underline' href={namedRoomPath(canonical)}>
+            Paste their full invitation
+          </Link>{" "}
+          to check the words.
+        </p>
+      )}
       <p role='status' className='invite-feedback'>
         {copied}
       </p>

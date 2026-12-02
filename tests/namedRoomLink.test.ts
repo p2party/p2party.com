@@ -27,19 +27,40 @@ describe("name-only room links", () => {
   });
   test("a complete copied invite fills both fields locally and keeps the PIN outside the URL", () => {
     const words = "apple blue cloud window";
-    const message = namedRoomInvitation("café-σπίτι", words);
+    const checkWord = "tide";
+    const message = namedRoomInvitation({
+      name: "café-σπίτι",
+      words,
+      checkWord,
+    });
     const link = message.split("\n")[0].slice("Join me at ".length);
     expect(link).toBe(namedRoomLink("café-σπίτι"));
     expect(readCopiedRoomInvitation(message.replaceAll("\n", "\r\n"))).toEqual({
       name: "café σπίτι",
+      words: words + " " + checkWord,
+    });
+    expect(
+      readCopiedRoomInvitation(message.slice(0, message.lastIndexOf("\n"))),
+    ).toEqual({
+      name: "café σπίτι",
       words,
+    });
+    expect(readCopiedRoomInvitation(link)).toEqual({
+      name: "café σπίτι",
+      words: "",
     });
     for (const other of [
       message.replace("Room: café σπίτι", "Room: different place"),
       message.replace("p2party.com", "example.org"),
       message + "\nextra",
+      message.replace("Check word: tide", "Check word: tide tide"),
+      message.replace("Check word: tide", "Check word: "),
+      message.replace(link, link + "&pin=" + words),
       words,
-      link,
+      link.replace("p2party.com", "example.org"),
+      link.replace("p2party.com", "example.org@p2party.com"),
+      link.replace("/rooms/", "/another/"),
+      link + "&secret=foo",
     ]) {
       expect(readCopiedRoomInvitation(other)).toBeUndefined();
     }

@@ -45,7 +45,7 @@ const RoomStatusBar = ({
             <>
               <span className='room-waiting-label'>{status.text}</span>
               <span className='room-short-label' aria-hidden='true'>
-                Only you
+                Waiting for others
               </span>
             </>
           ) : (

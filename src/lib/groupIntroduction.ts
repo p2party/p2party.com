@@ -429,7 +429,11 @@ export async function listenForGuest(options: Meet) {
         continue;
       }
       try {
+        options.onStep?.(
+          "A guest opened the link. Setting up the introduction…",
+        );
         await meetGroup({ ...options, opening });
+        options.onStep?.("");
       } catch {
         signal.throwIfAborted();
         try {
@@ -437,8 +441,10 @@ export async function listenForGuest(options: Meet) {
         } catch {
           /* A signed ballot must finish. */
         }
+        options.onStep?.(
+          "Couldn’t confirm the guest joined. Keep this tab open. They can retry the same link.",
+        );
       }
-      options.onStep?.("");
     }
     return;
   }
@@ -541,7 +547,9 @@ export async function meetGroup({
       signal: active,
       onProgress: onStep,
     });
-    onStep?.("Peer found. Checking group membership…");
+    onStep?.(
+      "Secure connection ready. Your browsers are confirming group membership…",
+    );
     const ticket = entry.authority
       ? await introductionCommitment(introductionContact(entry))
       : undefined;

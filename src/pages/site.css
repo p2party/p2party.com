@@ -51,11 +51,11 @@
 .home-protocols {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   background: var(--site-paper);
   border-block: 1px solid var(--site-ink);
 }
-.home-protocols > :is(a, button) {
+.home-protocols > a {
   position: relative;
   display: grid;
   align-content: start;
@@ -72,7 +72,7 @@
   font-size: 0.8rem;
   color: var(--site-muted);
 }
-.home-protocols :is(p, .home-feature-description) {
+.home-protocols p {
   color: var(--site-muted);
   font-size: 0.85rem;
   line-height: 1.35;
@@ -89,7 +89,7 @@
   inset-inline-end: 0.9rem;
   top: calc(50% - 0.55rem);
 }
-.home-protocols > :is(a, button):is(:hover, :focus-visible) strong {
+.home-protocols > a:is(:hover, :focus-visible) strong {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -289,7 +289,7 @@
     grid-row: 2;
     grid-template-columns: minmax(0, 1fr);
   }
-  .home-protocols > :is(a, button) {
+  .home-protocols > a {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
     padding: 0.65rem 1.4rem 0.65rem 0;
@@ -304,7 +304,7 @@
     grid-row: 1;
     font-size: 0.7rem;
   }
-  .home-protocols :is(p, .home-feature-description) {
+  .home-protocols p {
     grid-column: 1 / -1;
   }
   .home-protocols > * + * {
@@ -1372,20 +1372,12 @@
   justify-content: space-between;
   gap: 0.35rem 0.65rem;
 }
-.invite-heading > button {
+.invite-heading button {
   min-height: 2.75rem;
 }
-.invite-sharing summary,
 .sidebar-tools summary,
 .sidebar-connection-info summary {
   cursor: pointer;
-}
-.invite-sharing summary {
-  min-height: 2.75rem;
-  align-content: center;
-  color: var(--site-ink, CanvasText);
-  font-size: 0.86rem;
-  font-weight: 650;
 }
 .invite-sharing-body {
   display: grid;
@@ -1744,8 +1736,7 @@
 .room-invite-method {
   border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
 }
-.room-invite-method label,
-.room-customize {
+.room-invite-method label {
   display: flex;
   align-items: baseline;
   gap: 0.65rem;
@@ -1761,8 +1752,7 @@
   box-shadow: inset 3px 0 #e85d24;
   background: color-mix(in srgb, #e85d24 7%, transparent);
 }
-.room-invite-method input,
-.room-customize input {
+.room-invite-method input {
   flex: none;
   accent-color: #b93e0f;
 }
@@ -1770,8 +1760,7 @@
 .room-invite-method small {
   display: block;
 }
-.room-invite-method small,
-.room-customize {
+.room-invite-method small {
   font-size: 0.875rem;
   line-height: 1.4;
 }

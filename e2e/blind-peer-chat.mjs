@@ -206,7 +206,12 @@ try {
     /\S+ \S+/u,
   );
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await host.page.getByRole("link", { name: /Start a blind chat/ }).click();
+  await host.page
+    .getByRole("link", { name: /How browsers find each other/ })
+    .click();
+  await host.page
+    .getByRole("link", { name: "Open blind chat", exact: true })
+    .click();
   await host.view.waitFor();
   assert.equal(new URL(host.page.url()).pathname, "/blind-chat/");
   assert.equal(await host.view.getByRole("combobox").count(), 0);

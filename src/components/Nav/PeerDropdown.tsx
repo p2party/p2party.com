@@ -35,6 +35,7 @@ const PeerDropdown: FC<PeerDropdownProps> = ({
     roomUrl,
     peers,
     reachablePeers,
+    connectingPeers,
     signalingServerConnectionState,
     connect,
     disconnectFromPeer,
@@ -69,10 +70,7 @@ const PeerDropdown: FC<PeerDropdownProps> = ({
               {PEOPLE_HERE_LABEL}
             </div>
             <div className='text-sm/7 font-semibold text-zinc-800 dark:text-white'>
-              {peopleHere(
-                reachablePeers.length,
-                peers.length - reachablePeers.length,
-              )}
+              {peopleHere(reachablePeers.length, connectingPeers)}
             </div>
           </div>
         </DropdownHeader>

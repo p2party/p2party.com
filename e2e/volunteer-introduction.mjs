@@ -1,6 +1,8 @@
 // Three real browser contexts. Invitations and contact codes are passed in memory.
 // APP_URL may be a loopback preview or the public HTTPS site. No public reservation or payment.
 import assert from "node:assert/strict";
+import { randomBytes, createHash } from "node:crypto";
+import { downloadHash } from "./private-group-browser.mjs";
 import { chromium } from "playwright";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
@@ -21,7 +23,7 @@ async function visitor(width) {
     viewport: { width, height: 844 },
     serviceWorkers: "block",
   });
-  await context.addInitScript(() => {
+  await context.addInitScript((loopback) => {
     window.__copied = "";
     window.__rtc = [];
     window.__links = [];
@@ -36,13 +38,25 @@ async function visitor(width) {
     const Real = window.RTCPeerConnection;
     window.RTCPeerConnection = new Proxy(Real, {
       construct(target, args) {
-        window.__rtc.push((args[0]?.iceServers ?? []).length);
+        const servers = args[0]?.iceServers ?? [];
+        window.__rtc.push(servers.length);
+        if (loopback && servers.length) {
+          if (
+            servers.some(({ urls }) =>
+              [urls].flat().some((u) => u !== "stun:stun.p2party.com:3478"),
+            )
+          )
+            throw Error("Unexpected ICE server in volunteer introduction.");
+          // Exercise the selected configuration without sending an IP address
+          // to an external service during a loopback test.
+          args[0] = { ...args[0], iceServers: [] };
+        }
         const connection = Reflect.construct(target, args);
         window.__links.push(connection);
         return connection;
       },
     });
-  });
+  }, testLoopback);
   const paths = new Set();
   context.on("request", (r) => {
     const url = new URL(r.url());
@@ -52,7 +66,7 @@ async function visitor(width) {
       url.origin !== origin ||
       r.method() !== "GET" ||
       url.search ||
-      /\/service\/|\/rpc\b|\/ws\b|p2party-volunteer-(offer|answer|contact)-v1/.test(
+      /\/service\/|\/rpc\b|\/ws\b|p2party-volunteer-(offer|answer|contact)-v\d+/.test(
         url.pathname + JSON.stringify(r.headers()),
       )
     ) {
@@ -80,12 +94,30 @@ async function copy(page, button) {
   assert.ok(result.length > 30, "The copy action did not produce a code.");
   return result;
 }
-async function openLink(visitor, invitation) {
+async function openLink(visitor, invitation, paste) {
   const url = new URL(invitation);
   assert.equal(url.origin, "https://p2party.com");
   assert.equal(url.pathname, "/");
   assert.ok(url.hash.length > 100 && !url.search);
-  await visitor.page.goto(origin + url.pathname + url.hash);
+  if (paste) {
+    await visitor.page.goto(origin);
+    await visitor.page
+      .getByRole("button", { name: "Join a room", exact: true })
+      .click();
+    await visitor.page
+      .getByLabel("Two-word room name")
+      .evaluate((input, text) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", text);
+        input.dispatchEvent(
+          new ClipboardEvent("paste", {
+            bubbles: true,
+            cancelable: true,
+            clipboardData,
+          }),
+        );
+      }, invitation);
+  } else await visitor.page.goto(origin + url.pathname + url.hash);
   await visitor.page
     .getByRole("heading", { name: "Someone offered to introduce you" })
     .waitFor();
@@ -99,13 +131,12 @@ async function openLink(visitor, invitation) {
   );
 }
 async function chooseNetwork(page) {
-  if (!explicitStun) return;
-  await page
-    .getByText("Connecting from different networks?", { exact: true })
-    .click();
-  await page
-    .getByRole("checkbox", { name: /Ask p2party’s STUN service/ })
-    .check();
+  const lookup = page.getByRole("checkbox", {
+    name: "Help this device connect across different networks",
+  });
+  assert(await lookup.isVisible());
+  assert.equal(await lookup.isChecked(), false);
+  if (explicitStun) await lookup.check();
 }
 try {
   const host = await visitor(1100),
@@ -138,7 +169,7 @@ try {
       host.page,
       region.getByRole("button", { name: "Copy invitation" }),
     );
-    await openLink(person, invitation);
+    await openLink(person, invitation, index === 1);
     const baseline = await visitor(index === 0 ? 390 : 760);
     await baseline.page.goto(origin + "/");
     await Promise.all(
@@ -184,14 +215,14 @@ try {
       .fill(codes[1 - index].contact);
   await Promise.all(
     people.map(({ page }) =>
-      page.getByRole("button", { name: "Verify and open chat" }).click(),
+      page.getByRole("button", { name: "Verify and join group" }).click(),
     ),
   );
   try {
     await Promise.all(
       people.map(({ page }) =>
         page
-          .getByRole("heading", { name: "Your direct chat" })
+          .getByRole("heading", { name: "2 group members" })
           .waitFor({ timeout: 40000 }),
       ),
     );
@@ -217,17 +248,63 @@ try {
       index === 0
         ? "First direct message after the volunteer left"
         : "Direct reply after the volunteer left";
+    await person.page.getByPlaceholder("Write a message…").fill(message);
     await person.page
-      .getByRole("textbox", { name: "Message", exact: true })
-      .fill(message);
-    await person.page
-      .getByRole("button", { name: "Send", exact: true })
+      .getByRole("button", { name: "Send message", exact: true })
       .click();
     await people[1 - index].page
-      .getByRole("list", { name: "Conversation" })
+      .getByRole("list", { name: "Group messages" })
       .getByText(message, { exact: false })
       .waitFor();
   }
+  const file = randomBytes(140193),
+    filename = "introduced.bin";
+  await left.page
+    .locator('section[aria-label="Group conversation"] input[type="file"]')
+    .setInputFiles({
+      name: filename,
+      buffer: file,
+      mimeType: "application/octet-stream",
+    });
+  assert.equal(
+    await downloadHash(right.page, filename),
+    createHash("sha256").update(file).digest("hex"),
+  );
+  // Joining a second room must not remove someone from the first.
+  await left.page.getByText("Connection details", { exact: true }).click();
+  await left.page
+    .getByRole("button", { name: "Volunteer introductions", exact: true })
+    .click();
+  const settingsDialog = left.page.getByRole("dialog", {
+    name: "Volunteer introductions",
+    exact: true,
+  });
+  await settingsDialog
+    .getByText("Already have an invitation?", { exact: true })
+    .click();
+  await settingsDialog
+    .getByLabel("Volunteer invitation")
+    .fill(codes[0].invitation);
+  await settingsDialog
+    .getByRole("button", { name: "Read invitation on this device" })
+    .click();
+  const nextTab = settingsDialog.getByRole("link", {
+    name: "Open invitation in a new tab",
+  });
+  assert.ok(
+    (await nextTab.getAttribute("href")) === codes[0].invitation,
+    "The new tab must receive the reviewed invitation.",
+  );
+  await settingsDialog
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+  assert.equal(
+    await left.page
+      .getByRole("list", { name: "Group members" })
+      .getByRole("listitem")
+      .count(),
+    2,
+  );
   const peers = await Promise.all(
     [host, left, right].map(({ page }) => page.evaluate(() => window.__rtc)),
   );
@@ -243,7 +320,7 @@ try {
   assert.deepEqual(badRequests, []);
   assert.equal(sockets, 0);
   console.log(
-    "The endpoints verified independently shared contact codes and exchanged messages after opt-out. Optional STUN selected: " +
+    "The endpoints verified independently shared contact codes and exchanged messages and a byte-identical file in the regular private group after opt-out. Optional STUN selected: " +
       explicitStun,
   );
   await preference.check();

@@ -331,11 +331,37 @@ function groupBrowser(
   );
 }
 
+// Read at the displayed size so a test catches codes too dense or obscured to scan.
+export async function scanInviteQr(page, label) {
+  const { decodeQR } = await import("qr/decode.js");
+  const image = page.getByRole("img", { name: label, exact: true });
+  await image.waitFor();
+  await page.waitForFunction(
+    (name) =>
+      [...document.querySelectorAll("canvas")].some(
+        (canvas) =>
+          canvas.getAttribute("aria-label") === name && canvas.width > 1,
+      ),
+    label,
+  );
+  const { size, pixels } = await image.evaluate((canvas) => {
+    const size = Math.floor(canvas.getBoundingClientRect().width);
+    const display = document.createElement("canvas");
+    display.width = display.height = size;
+    const context = display.getContext("2d");
+    context.drawImage(canvas, 0, 0, size, size);
+    const { data } = context.getImageData(0, 0, size, size);
+    return { size, pixels: new Uint8Array(data.buffer).toBase64() };
+  });
+  return decodeQR({
+    width: size,
+    height: size,
+    data: Buffer.from(pixels, "base64"),
+  });
+}
+
 async function chooseGroupSettings(page) {
-  const setup = page.getByRole("dialog");
-  await setup.getByRole("radio", { name: "Private group link" }).check();
-  await setup.getByLabel("Choose introduction and recovery settings").check();
-  await button(setup, "Continue to group settings").click();
+  await button(page.getByRole("dialog"), "Privacy settings").click();
 }
 
 async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
@@ -350,7 +376,7 @@ async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
     const connection = host.page.locator("details.room-connection");
     if (!(await connection.evaluate((d) => d.open)))
       await connection.locator("summary").click();
-    await button(connection, "Private group settings").click();
+    await button(connection, "Privacy settings").click();
   } else {
     const setup = offline ? host.page : host.page.getByRole("dialog");
     if (offline) await button(setup, "Host a private group").click();
@@ -380,11 +406,8 @@ async function openInvitation(guest, invitation, { origin, entry, fileUrl }) {
 
 async function chooseStun(page, useStun) {
   if (!useStun) return;
-  await page
-    .getByText("Connecting from different networks?", { exact: true })
-    .click();
   const checkbox = page.getByRole("checkbox", {
-    name: "Ask p2party’s STUN service for my public address",
+    name: "Help this device connect across different networks",
     exact: true,
   });
   assert.equal(

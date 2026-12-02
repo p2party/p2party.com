@@ -31,10 +31,17 @@ export type VolunteerStatus =
   | "closed"
   | "expired"
   | "failed";
-export type VolunteerOptions = {
+export type VolunteerEndpointStatus =
+  | VolunteerStatus
+  | "contacting-volunteer"
+  | "volunteer-unconfirmed"
+  | "waiting-for-person";
+export type VolunteerOptions<
+  Status extends VolunteerEndpointStatus = VolunteerStatus,
+> = {
   expiresAt?: number;
   useStun?: boolean;
-  onStatus?: (value: VolunteerStatus) => void;
+  onStatus?: (value: Status) => void;
   onError?: (message: string) => void;
 };
 

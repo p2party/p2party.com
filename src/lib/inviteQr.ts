@@ -1,9 +1,8 @@
 import { LOGO } from "./logo";
-import QRCode from "qrcode";
 
 /**
- * The room invitation as a QR code, drawn the one way the site draws it: the
- * orange code on a gradient with the cat in the middle. The share dialog and
+ * The room invitation as a QR code, drawn the one way the site draws it: a
+ * high-contrast code on white with a small cat emblem. The share dialog and
  * the panel a room shows while its creator is alone both draw with this, so a
  * code scanned from either is the same picture.
  */
@@ -26,10 +25,12 @@ const drawCanvas = (
   const qrSize = canvas.width * 0.96;
   const qrX = (canvas.width - qrSize) / 2;
   const qrY = (canvas.height - qrSize) / 2;
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+  ctx.imageSmoothingEnabled = true;
 
   const center = canvas.width / 2;
-  const logoSize = canvas.width * 0.5;
+  const logoSize = canvas.width * 0.09;
   ctx.drawImage(
     logoImage,
     center - logoSize / 2,
@@ -65,15 +66,18 @@ export const drawInviteQr = async (
 ): Promise<boolean> => {
   const qrCanvas = document.createElement("canvas");
   const [, logoImage] = await Promise.all([
-    QRCode.toCanvas(qrCanvas, inviteUrl, {
-      margin: 4,
-      width: QR_SIZE,
-      errorCorrectionLevel: "H",
-      color: { dark: "#eb5e28", light: "#fff" },
-    }),
+    import("qrcode").then(({ toCanvas }) =>
+      toCanvas(qrCanvas, inviteUrl, {
+        margin: 4,
+        width: QR_SIZE,
+        errorCorrectionLevel: "M",
+        color: { dark: "#252422", light: "#fff" },
+      }),
+    ),
     loadImage(LOGO, "room logo"),
   ]);
   if (!stillWanted()) return false;
+  canvas.width = canvas.height = QR_SIZE;
   drawCanvas(canvas, ctx, qrCanvas, logoImage);
   return true;
 };

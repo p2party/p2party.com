@@ -34,8 +34,8 @@ export type {
 export const VOLUNTEER_READER_PATH = "/downloads/volunteer-invitation.html";
 const linkPrefix = PUBLIC_ORIGIN + "/#";
 
-const answerPrefix = "p2party-volunteer-answer-v1.";
-const contactPrefix = "p2party-volunteer-contact-v1.";
+const answerPrefix = "p2party-volunteer-answer-v2.";
+const contactPrefix = "p2party-volunteer-contact-v2.";
 
 // JSON can escape each ASCII SDP character into two bytes, before base64.
 const descriptionLimit = 4 * Math.ceil((2 * VOLUNTEER_MAX_SDP + 256) / 3);

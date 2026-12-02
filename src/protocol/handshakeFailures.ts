@@ -17,6 +17,7 @@ const REASON_PRIORITY: HandshakeFailureReason[] = [
   "pin-throttled",
   "pin-mismatch",
   "policy",
+  "transport-exhausted",
   "transport",
 ];
 

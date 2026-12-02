@@ -4,13 +4,8 @@ import { Badge } from "../badge";
 import { Button } from "../button";
 
 import { useConnectDialog } from "../../hooks/useConnectDialog";
-import { useRoom } from "../../hooks/useRoom";
 import { forgetRoomPin } from "../../protocol/roomAccess";
-import {
-  handshakeRetry,
-  unresolvedHandshakeFailures,
-  worstHandshakeFailure,
-} from "../../protocol/handshakeFailures";
+import { handshakeRetry } from "../../protocol/handshakeFailures";
 
 import type { PeerHandshakeStatus } from "../../protocol/v4";
 
@@ -49,11 +44,17 @@ const describe = (
         detail:
           "This peer's room settings differ from yours — the ML-KEM suite, PIN requirement, or cover schedule. Room settings are fixed when the room is created, so both sides must open the same invitation link.",
       };
+    case "transport-exhausted":
+      return {
+        text: "Direct connection failed",
+        detail:
+          "Keep both tabs open. If retrying fails, switch one device to another network and retry with the same invitation.",
+      };
     default:
       return {
         text: "Could not reach this peer securely",
         detail:
-          "The encrypted channel closed before it was authenticated. This is usually a network drop; reconnecting will retry.",
+          "The connection closed before it could be verified. Keep both tabs open and use the same invitation if you reconnect.",
       };
   }
 };
@@ -65,18 +66,20 @@ const describe = (
  * when a throttled PIN can be retried — and, for the failures the user can
  * actually do something about, the way back to the join dialog.
  */
-const HandshakeStatusBanner = () => {
-  const { handshakeStatusByPeer, peers, roomUrl } = useRoom({
-    subscribeToMessages: false,
-  });
-  const { open: openConnectDialog } = useConnectDialog(roomUrl);
+const HandshakeStatusBanner = ({
+  failure,
+  room,
+  reconnect,
+}: {
+  failure: PeerHandshakeStatus;
+  room: string;
+  reconnect: () => Promise<void>;
+}) => {
+  const { open: openConnectDialog } = useConnectDialog(room);
   const [now, setNow] = useState(() => Date.now());
-
-  const failures = unresolvedHandshakeFailures(handshakeStatusByPeer, peers);
-  const worst = worstHandshakeFailure(failures);
-  const retry = worst
-    ? handshakeRetry(worst.status, now)
-    : { offered: false, waitUntil: undefined };
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState("");
+  const retry = handshakeRetry(failure, now);
   const waiting = retry.waitUntil !== undefined;
 
   // Only run a timer while a countdown is actually on screen; it is what
@@ -91,15 +94,13 @@ const HandshakeStatusBanner = () => {
     };
   }, [waiting]);
 
-  if (!worst) return null;
-
-  const { text, detail } = describe(worst.status, now);
+  const { text, detail } = describe(failure, now);
 
   // The held PIN is the one the room just rejected, so a retry that reuses it
   // is not a retry. Dropping it forces the dialog to ask for a new one; the
   // room policy stays, which is what keeps the PIN field on screen at all.
   const handleRetry = () => {
-    if (roomUrl) forgetRoomPin(roomUrl);
+    forgetRoomPin(room);
     openConnectDialog();
   };
 
@@ -127,6 +128,30 @@ const HandshakeStatusBanner = () => {
             : "Enter the PIN again"}
         </Button>
       )}
+      {failure.reason === "transport-exhausted" && (
+        <Button
+          type='button'
+          disabled={restarting}
+          onClick={async () => {
+            setRestarting(true);
+            setRestartError("");
+            try {
+              await reconnect();
+            } catch (error) {
+              setRestartError(
+                error instanceof Error
+                  ? error.message
+                  : "Could not restart the connection.",
+              );
+            } finally {
+              setRestarting(false);
+            }
+          }}
+        >
+          {restarting ? "Retrying…" : "Retry connection"}
+        </Button>
+      )}
+      {restartError && <p role='alert'>{restartError}</p>}
     </div>
   );
 };

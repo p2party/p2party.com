@@ -4,6 +4,12 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 2 · Inviting someone from another device
+
+In **Create a room**, use the suggested name or choose **Create private link**. **Show QR code** lets a phone open either invitation. The named-room code fills in the name, and the private-group code opens the reusable group link. The named room’s copied invitation includes a check word to catch transcription errors. Private groups keep one member list on the participants’ devices. [Joining a room](https://p2party.com/protocol/#joining-a-room) · [Private groups](https://p2party.com/protocol/#private-groups)
+
+A volunteer can introduce two people into the same private group used for messages, files and voice. Volunteering is off by default. Both guests verify each other’s contact code, then their browsers finish the introduction. Three local browser profiles verified that files still arrived after the volunteer stopped forwarding. [How volunteer introductions work](https://p2party.com/blog/can-browsers-help-peers-reconnect/)
+
 ## December 2 · Choose your account’s signing algorithm
 
 Open **Account** to create or restore your account with Ed25519, ML-DSA-65 or SLH-DSA-SHA2-192s. Keep the algorithm name with your recovery words. Your browser can authenticate a peer who chose a different algorithm. Private groups use fresh keys for each group, and hosted blind introductions still use a temporary Ed25519 credential. [How account signing works](https://p2party.com/protocol/#retiring-cryptographic-algorithms)

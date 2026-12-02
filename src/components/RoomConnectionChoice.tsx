@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
+import { Button } from "./button";
 import { openPrivateGroupHost } from "../lib/openPrivateGroup";
 import {
   onRoomConnection,
@@ -105,28 +106,43 @@ export function RoomConnectionChoice({
           <span role='status'>{feedback}</span>
         </div>
       )}
-      {privateGroup && (
-        <div>
-          <button
-            className='room-advanced'
-            type='button'
-            onClick={() => openPrivateGroupHost(true)}
-          >
-            Host a private group
-          </button>
-          <button
-            type='button'
-            className='room-advanced'
-            onClick={() => openPrivateGroupHost(true, true)}
-          >
-            Private group settings
-          </button>
-          <p>
-            Invite people privately to chat, send files and record voice
-            messages. The member list stays on their devices.
-          </p>
-        </div>
-      )}
+      {privateGroup && <PrivateGroupActions namedRoom />}
     </details>
+  );
+}
+
+export function PrivateGroupActions({
+  namedRoom = false,
+  onOpen,
+}: {
+  namedRoom?: boolean;
+  onOpen?: () => void;
+}) {
+  const open = (configure: boolean) => {
+    onOpen?.();
+    openPrivateGroupHost(namedRoom, configure);
+  };
+  return (
+    <div className='space-y-2 border-t border-current/20 pt-3'>
+      <h3 className='font-semibold'>Invite with a private link</h3>
+      <p className='text-sm'>
+        Guests join automatically while a host is online. Only members keep the
+        list. Direct peers and the introduction servers see your IP address.
+        {namedRoom &&
+          " Share the new link with anyone you want to bring over. The original room keeps its existing registration."}
+      </p>
+      <div className='flex flex-wrap items-center gap-x-4 gap-y-1'>
+        <Button type='button' outline onClick={() => open(false)}>
+          Create private link
+        </Button>
+        <button
+          type='button'
+          className='min-h-11 cursor-pointer text-sm underline underline-offset-2'
+          onClick={() => open(true)}
+        >
+          Privacy settings
+        </button>
+      </div>
+    </div>
   );
 }

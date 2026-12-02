@@ -33,13 +33,25 @@ export interface RoomStatusInput {
 
 export const roomStatus = (input: RoomStatusInput): RoomStatus | null => {
   if (!input.joined) return null;
-  if (input.unreachable) return { text: "Not connected", tone: "bad" };
-  if (!input.connected) return { text: "Connecting…", tone: "pending" };
+  if (input.reachable > 0)
+    return {
+      text: peopleHere(input.reachable, input.connecting),
+      tone: "good",
+    };
+  if (input.unreachable)
+    return { text: "Room server unavailable", tone: "bad" };
+  if (!input.connected)
+    return { text: "Connecting to the room server…", tone: "pending" };
   if (!input.verified)
     return { text: "Checking in with the server…", tone: "pending" };
-  if (input.reachable === 0 && input.failed)
-    return { text: "Could not connect to the others", tone: "bad" };
-  if (input.reachable + input.connecting === 0)
-    return { text: "Waiting for others to join", tone: "waiting" };
-  return { text: peopleHere(input.reachable, input.connecting), tone: "good" };
+  if (input.connecting > 0)
+    return {
+      text:
+        input.connecting === 1
+          ? "Peer found. Connecting…"
+          : "Peers found. Connecting…",
+      tone: "pending",
+    };
+  if (input.failed) return { text: "Peer connection failed", tone: "bad" };
+  return { text: "Waiting for others to join", tone: "waiting" };
 };

@@ -8,7 +8,8 @@ import {
 } from "react";
 import { useNavigate } from "react-router";
 import { readCopiedRoomInvitation } from "../lib/namedRoomLink";
-import { privateGroupInviteFragment } from "../lib/privateGroupInviteRoute";
+import { BLIND_CHAT_PATH, isBlindInvite } from "../lib/blindChatRoute";
+import { peerInviteFragment } from "../lib/privateGroupInviteRoute";
 import {
   useConfiguredSignalingServer,
   useServerNotice,
@@ -26,6 +27,7 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const active = useRef(true);
+  const pinInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -35,11 +37,12 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
   const name = typedName ?? invitedName;
   const paste = (event: ClipboardEvent<HTMLInputElement>) => {
     const text = event.clipboardData.getData("text/plain");
-    const group = privateGroupInviteFragment(text);
-    if (group) {
+    const fragment = peerInviteFragment(text);
+    if (fragment) {
       event.preventDefault();
       setError("");
-      window.location.hash = group;
+      if (isBlindInvite(fragment)) void navigate(BLIND_CHAT_PATH + fragment);
+      else window.location.hash = fragment;
       return;
     }
     const invite = readCopiedRoomInvitation(text);
@@ -55,6 +58,7 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
     setName(invite.name);
     setPin(invite.words);
     setError("");
+    if (!invite.words) pinInput.current?.focus();
   };
   const enter = async (event: FormEvent) => {
     event.preventDefault();
@@ -80,8 +84,8 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
       {!invitedName && <h2>Enter a room</h2>}
       <p>
         {invitedName
-          ? "The link filled in the room name. Enter the four PIN words your friend sent, or paste their whole invitation."
-          : "Enter a room name and four PIN words, or paste a private group link or a complete room invitation into either field."}
+          ? "Paste your friend’s invitation into the PIN field, or enter the four PIN words followed by the check word if you have it."
+          : "Paste your invitation into either field. If you have spoken words, enter the room name, then the four PIN words and any check word."}
       </p>
       <form className='named-room-form' onSubmit={enter}>
         <div className='room-entry-line named-room-entry'>
@@ -103,6 +107,7 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
             Four-word PIN
             <input
               id={id + "-pin"}
+              ref={pinInput}
               value={pin}
               onChange={(e) => setPin(e.target.value)}
               onPaste={paste}

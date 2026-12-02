@@ -98,12 +98,30 @@ export const useRoom = ({
         room?.onlyConnectWithKnownAddresses ?? false,
       policy: room?.policy,
       peers: room?.peers ?? EMPTY_PEERS,
+      peerPresence: room?.peerPresence,
       channels: room?.channels ?? EMPTY_CHANNELS,
       coverStatusByPeer: room?.coverStatusByPeer ?? EMPTY_COVER_STATUS,
       handshakeStatusByPeer:
         room?.handshakeStatusByPeer ?? EMPTY_HANDSHAKE_STATUS,
     };
   }, shallowEqual);
+  // A failed handle can outlive its roster entry. Count each current peer by
+  // its own handshake so an older failure never hides a new connection.
+  const { reachablePeers, connectingPeers } = useMemo(() => {
+    const reachablePeers: Room["peers"] = [];
+    let connectingPeers = 0;
+    for (const peer of roomView.peers) {
+      const status = roomView.handshakeStatusByPeer[peer.peerId]?.status;
+      if (status === "authenticated") reachablePeers.push(peer);
+      else if (
+        status === "authenticating" ||
+        (status !== "failed" &&
+          !roomView.peerPresence?.[peer.peerId]?.departure)
+      )
+        connectingPeers++;
+    }
+    return { reachablePeers, connectingPeers };
+  }, [roomView.peers, roomView.handshakeStatusByPeer, roomView.peerPresence]);
   const messages = useSelector((state: State) => {
     if (!subscribeToMessages) return EMPTY_MESSAGES;
     return (
@@ -263,20 +281,8 @@ export const useRoom = ({
     setStunServerUrls,
     signalingServerConnectionState: signalingServerConnection,
     peers: roomView.peers,
-    /**
-     * The peers a message would actually reach right now.
-     *
-     * `peers` is the signaling roster: who the server says is in the room. The
-     * library refuses to send to a peer whose protocol-v4 handshake has not
-     * completed, so a roster count answers "who is here" while a send answers
-     * "who can hear me", and the two disagree whenever an edge is still
-     * handshaking or has dropped. Counting the roster told people two peers
-     * were connected and then failed the send with `not-connected`.
-     */
-    reachablePeers: roomView.peers.filter(
-      (peer) =>
-        roomView.handshakeStatusByPeer[peer.peerId]?.status === "authenticated",
-    ),
+    reachablePeers,
+    connectingPeers,
     channels: roomView.channels,
     coverStatusByPeer: roomView.coverStatusByPeer,
     handshakeStatusByPeer: roomView.handshakeStatusByPeer,

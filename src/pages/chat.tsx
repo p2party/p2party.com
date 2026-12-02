@@ -17,7 +17,10 @@ import { useRoom } from "../hooks/useRoom";
 import HandshakeStatusBanner from "../components/custom/HandshakeStatusBanner";
 import PendingTransfers from "../components/custom/PendingTransfers";
 import { guardReceiptAfterPurge } from "../protocol/roomUiStorage";
-import { unresolvedHandshakeFailures } from "../protocol/handshakeFailures";
+import {
+  unresolvedHandshakeFailures,
+  worstHandshakeFailure,
+} from "../protocol/handshakeFailures";
 import {
   captureMessageReadingAnchor,
   restoreMessageReadingAnchor,
@@ -86,16 +89,17 @@ const ChatPage = () => {
     handshakeStatusByPeer,
     signalingServerUrl,
     reachablePeers,
+    connectingPeers,
     // purgeRoom,
   } = useRoom();
 
-  // A failed handshake is reported by its own banner; showing "waiting for
-  // peers" alongside it would contradict the real state. This has to ask the
-  // same question the banner asks, or a failure the banner has decided is
-  // stale still suppresses "waiting for peers" and the room says nothing at
-  // all.
-  const hasHandshakeFailure =
-    unresolvedHandshakeFailures(handshakeStatusByPeer, peers).length > 0;
+  const failure = useMemo(
+    () =>
+      worstHandshakeFailure(
+        unresolvedHandshakeFailures(handshakeStatusByPeer, peers),
+      ),
+    [handshakeStatusByPeer, peers],
+  );
 
   // The visitor pressed Cancel in the join dialog: say so, and offer the way
   // back in, instead of a badge about the signaling server.
@@ -127,11 +131,6 @@ const ChatPage = () => {
   });
 
   // What the room says about itself, and the separate control that leaves.
-  const failures = unresolvedHandshakeFailures(handshakeStatusByPeer, peers);
-  const connectingPeers = Math.max(
-    0,
-    peers.length - reachablePeers.length - failures.length,
-  );
   const status = roomStatus({
     joined,
     connected: signalingServerConnectionState.isConnected,
@@ -139,7 +138,7 @@ const ChatPage = () => {
     unreachable: recovery.view.visible,
     reachable: reachablePeers.length,
     connecting: connectingPeers,
-    failed: failures.length > 0,
+    failed: Boolean(failure),
   });
   const [transfers, setTransfers] = useState<TrackedTransfer[]>([]);
   const recentTransfers = useRef<TrackedTransfer[]>([]);
@@ -349,12 +348,7 @@ const ChatPage = () => {
   // Alone in a room with nothing in it yet: the room's first job is to be
   // shared, so the link is the page rather than a menu item.
   const isAloneInEmptyRoom =
-    roomUrl !== undefined &&
-    signalingServerConnectionState.isConnected &&
-    signalingServerConnectionState.isVerified &&
-    peers.length === 0 &&
-    !hasHandshakeFailure &&
-    selectedMessages.length === 0;
+    status?.tone === "waiting" && selectedMessages.length === 0;
   const inviteUrl = useMemo(
     () =>
       isAloneInEmptyRoom && roomUrl
@@ -529,12 +523,7 @@ const ChatPage = () => {
             onLeave={leaveRoom}
             connection={
               <RoomConnectionChoice
-                privateGroup={Boolean(
-                  roomId &&
-                  sharedRoomName(roomUrl) &&
-                  signalingServerConnectionState.isConnected &&
-                  signalingServerConnectionState.isVerified,
-                )}
+                privateGroup={Boolean(sharedRoomName(roomUrl))}
                 reconnect={
                   roomId && signalingServerConnectionState.isConnected
                     ? async () => {
@@ -557,7 +546,16 @@ const ChatPage = () => {
           aria-label='Room status'
           className='max-h-[25%] shrink-0 overflow-y-auto overscroll-contain empty:hidden'
         >
-          <HandshakeStatusBanner />
+          {failure && roomUrl && (
+            <HandshakeStatusBanner
+              key={
+                failure.peerId + "-" + (failure.status.reason ?? "transport")
+              }
+              failure={failure.status}
+              room={roomUrl}
+              reconnect={() => connectRoom(roomUrl)}
+            />
+          )}
 
           {sendError && (
             <div

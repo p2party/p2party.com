@@ -18,6 +18,7 @@ const PeerDropdown = () => {
     roomUrl,
     peers,
     reachablePeers,
+    connectingPeers,
     signalingServerConnectionState,
     connect,
     disconnectFromPeer,
@@ -44,10 +45,7 @@ const PeerDropdown = () => {
               {/* A peer in the roster whose handshake has not finished cannot
                   receive anything yet. Saying so is better than a number that
                   quietly disagrees with what a send will do. */}
-              {peopleHere(
-                reachablePeers.length,
-                peers.length - reachablePeers.length,
-              )}
+              {peopleHere(reachablePeers.length, connectingPeers)}
             </span>
           </span>
         </span>

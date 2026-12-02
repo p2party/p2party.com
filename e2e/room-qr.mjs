@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium, firefox, webkit, expect } from "@playwright/test";
+import { scanInviteQr } from "./private-group-browser.mjs";
 
 // Real production React, HeadlessUI portal and QRCodeAlert. The unused SDK and
 // native filesystem boundary are controlled; no identity or room is created.
@@ -33,7 +34,7 @@ QRCode.toCanvas = (...args) => {
 function Fixture() {
   const [open, setOpen] = useState(new URLSearchParams(location.search).get("initial") === "open");
   const [inviteUrl, setInviteUrl] = useState(location.origin + "/r#v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
-  useEffect(() => {window.changeFixtureInvite = suffix => setInviteUrl(location.origin + "/r#v1." + suffix);}, []);
+  useEffect(() => {window.changeFixtureInvite = (value, prefix = location.origin + "/r#v1.") => setInviteUrl(prefix + value);}, []);
   return <><button onClick={() => setOpen(true)}>Open room QR</button><QRCodeAlert inviteUrl={inviteUrl} roomPolicy={roomPolicy} isOpen={open} setIsOpen={setOpen}/></>;
 }
 createRoot(document.getElementById("root")).render(<Fixture/>);
@@ -48,11 +49,19 @@ const bundled = await build({
   write: false,
   format: "iife",
   jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: { "process.env.NODE_ENV": '"production"', __NATIVE_BUILD__: "true" },
   plugins: [
     {
       name: "no-signaling-sdk",
       setup(plugin) {
+        // The isolated dialog has no other page to prefetch or Vite route manifest.
+        plugin.onResolve({ filter: /\/routePrefetch$/ }, () => ({
+          path: "navigation",
+          namespace: "fixture",
+        }));
+        plugin.onLoad({ filter: /^navigation$/, namespace: "fixture" }, () => ({
+          contents: "export const linkPath=()=>null, prefetchRoute=()=>0;",
+        }));
         plugin.onResolve({ filter: /(?:^|\/)sdk$/ }, () => ({
           path: "sdk",
           namespace: "fixture",
@@ -65,7 +74,7 @@ const bundled = await build({
         plugin.onResolve(
           {
             filter:
-              /^@capacitor\/(core|filesystem)$|^@capawesome-team\/capacitor-file-opener$/,
+              /^@capacitor\/filesystem$|^@capawesome-team\/capacitor-file-opener$/,
           },
           (args) => ({
             path: args.path,
@@ -82,14 +91,6 @@ const bundled = await build({
             export const FileOpener = {openFile: options => {
               window.nativeOpens.push(options); return Promise.resolve();
             }};`,
-            loader: "js",
-          }),
-        );
-        plugin.onLoad(
-          { filter: /^@capacitor\/core$/, namespace: "fixture" },
-          () => ({
-            contents:
-              'export const Capacitor = {getPlatform: () => window.fixtureNative ? "ios" : "web", isNativePlatform: () => Boolean(window.fixtureNative)};',
             loader: "js",
           }),
         );
@@ -535,13 +536,16 @@ async function exerciseFailures(browser, browserName) {
       `stale-native-write-${completion}`,
       async (page, _context, result) => {
         await page.evaluate(() => {
-          window.fixtureNative = true;
+          window.Capacitor = {
+            getPlatform: () => "ios",
+            isNativePlatform: () => true,
+          };
         });
         await openDialog(page);
         await expectReady(page);
         const png = await canvasPng(page);
         await button(page, "Download QR").click();
-        await page.waitForFunction(() => window.nativeWrites.length === 1);
+        await page.waitForFunction(() => window.nativeWrites?.length === 1);
         const options = await page.evaluate(
           () => window.nativeWrites[0].options,
         );
@@ -740,6 +744,38 @@ try {
           `/?initial=${initiallyOpen ? "open" : "closed"}`,
         );
       }
+      await controlledCase(
+        browser,
+        browserName,
+        "dense-private-link-scan",
+        async (page) => {
+          for (const variant of [0, 1, 2]) {
+            let link = "https://p2party.com/#p2party-group-blind-v1.";
+            for (let block = 0; link.length < 659; block++)
+              link += createHash("sha256")
+                .update(`room-qr/${variant}/${block}`)
+                .digest("base64url");
+            link = link.slice(0, 659);
+            await page.evaluate(
+              (url) => window.changeFixtureInvite(url, ""),
+              link,
+            );
+            await openDialog(page);
+            await expectReady(page);
+            for (const size of [224, 288]) {
+              await page.locator("canvas").evaluate((node, px) => {
+                node.style.width = node.style.height = px + "px";
+              }, size);
+              assert.equal(
+                await scanInviteQr(page, "Room invitation QR code"),
+                link,
+                `variant ${variant} at ${size}px`,
+              );
+            }
+            await closeDialog(page);
+          }
+        },
+      );
       await exerciseFailures(browser, browserName);
     } finally {
       await browser.close();

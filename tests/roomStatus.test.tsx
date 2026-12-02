@@ -20,17 +20,17 @@ describe("the room says where it stands in words", () => {
   test("each state has its sentence", () => {
     expect(roomStatus({ ...joined, joined: false })).toBeNull();
     expect(roomStatus({ ...joined, connected: false })?.text).toBe(
-      "Connecting…",
+      "Connecting to the room server…",
     );
     expect(
       roomStatus({ ...joined, connected: false, unreachable: true })?.text,
-    ).toBe("Not connected");
+    ).toBe("Room server unavailable");
     expect(roomStatus({ ...joined, verified: false })?.text).toBe(
       "Checking in with the server…",
     );
     expect(roomStatus(joined)?.text).toBe("Waiting for others to join");
     expect(roomStatus({ ...joined, failed: true })?.text).toBe(
-      "Could not connect to the others",
+      "Peer connection failed",
     );
     expect(roomStatus({ ...joined, reachable: 1 })?.text).toBe(
       "You and 1 other",
@@ -38,6 +38,28 @@ describe("the room says where it stands in words", () => {
     expect(roomStatus({ ...joined, reachable: 2, connecting: 1 })?.text).toBe(
       "You and 2 others · 1 connecting",
     );
+    expect(roomStatus({ ...joined, connecting: 1, failed: true })).toEqual({
+      text: "Peer found. Connecting…",
+      tone: "pending",
+    });
+    expect(roomStatus({ ...joined, connecting: 2 })?.text).toBe(
+      "Peers found. Connecting…",
+    );
+  });
+
+  test("a working peer connection survives an introduction server outage", () => {
+    expect(
+      roomStatus({
+        ...joined,
+        connected: false,
+        verified: false,
+        unreachable: true,
+        reachable: 1,
+      }),
+    ).toEqual({
+      text: "You and 1 other",
+      tone: "good",
+    });
   });
 });
 

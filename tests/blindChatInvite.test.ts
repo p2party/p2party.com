@@ -5,6 +5,7 @@ import {
   readBlindInvite,
   blindChatMBPerMinute,
 } from "../src/lib/blindChatInvite";
+import { peerInviteFragment } from "../src/lib/privateGroupInviteRoute";
 import { legacyBlindChatPath } from "../src/lib/blindChatRoute";
 
 test("the two-store invitation round trips only in the fragment", () => {
@@ -15,6 +16,13 @@ test("the two-store invitation round trips only in the fragment", () => {
     new Uint8Array(32).fill(222),
   );
   const link = new URL(blindInviteLink(invite, "https://p2party.com"));
+  expect(peerInviteFragment(link.href)).toBe(link.hash);
+  expect(
+    peerInviteFragment("https://p2party.com/" + link.hash),
+  ).toBeUndefined();
+  expect(
+    peerInviteFragment("https://example.org/blind-chat/" + link.hash),
+  ).toBeUndefined();
   expect(link.search).toBe("");
   expect(link.pathname).toBe("/blind-chat/");
   expect(legacyBlindChatPath("/session-lab/", link.hash)).toBe(

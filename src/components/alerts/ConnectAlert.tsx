@@ -1,3 +1,4 @@
+import { openNamedRoom } from "../../protocol/namedRoom";
 import { sharedRoomName } from "../../protocol/roomUiKeys";
 import { ROOM_RELOAD_MINUTES } from "../../protocol/roomReload";
 import { RoomConnectionChoice } from "../RoomConnectionChoice";
@@ -100,7 +101,6 @@ const ConnectAlert = ({
         : undefined;
     try {
       if (sharedName && !pinIsLoaded) {
-        const { openNamedRoom } = await import("../../protocol/namedRoom");
         await openNamedRoom(
           { create: false, name: sharedName, words: pin },
           roomUrl,

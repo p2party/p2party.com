@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   makeVolunteerAnswer,
   readVolunteerContact,
@@ -13,7 +7,8 @@ import {
   volunteerInviteStatus,
   type VolunteerOffer,
 } from "../lib/volunteerInvite";
-import { VOLUNTEER_MAX_TEXT_BYTES } from "../lib/volunteerLimits";
+import { readRollingInvite } from "../lib/rollingGroupInvite";
+import type { VolunteerGroup } from "./PrivateGroupDialog";
 import type { createVolunteerEndpoint } from "../lib/volunteerTransport";
 import { requiresDirectConsent } from "../lib/roomConnection";
 import {
@@ -24,16 +19,24 @@ import {
 
 type Endpoint = Awaited<ReturnType<typeof createVolunteerEndpoint>>;
 type Step =
-  "review" | "preparing" | "exchange" | "connecting" | "chat" | "ended";
+  | "review"
+  | "preparing"
+  | "exchange"
+  | "contacting-volunteer"
+  | "waiting-for-person"
+  | "connecting"
+  | "ended";
 const otherRole = (offer: VolunteerOffer) =>
   offer.role === "initiator" ? "responder" : "initiator";
 
 export default function VolunteerGuest({
   offer,
   dismiss,
+  onIntroduced,
 }: {
   offer: VolunteerOffer;
   dismiss: () => void;
+  onIntroduced: (group: VolunteerGroup) => void;
 }) {
   const [step, setStep] = useState<Step>("review");
   const [validity, setValidity] = useState(() => volunteerInviteStatus(offer));
@@ -41,11 +44,6 @@ export default function VolunteerGuest({
   const [reply, setReply] = useState("");
   const [contact, setContact] = useState("");
   const [notice, setNotice] = useState("");
-  const [messages, setMessages] = useState<{ mine: boolean; text: string }[]>(
-    [],
-  );
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
   const endpoint = useRef<Endpoint | null>(null);
   const generation = useRef(0);
   const close = useCallback(() => {
@@ -102,16 +100,30 @@ export default function VolunteerGuest({
         role: offer.role,
         expiresAt: offer.expiresAt,
         useStun,
-        onMessage: (text) => {
-          if (run === generation.current)
-            setMessages((old) => [...old.slice(-49), { mine: false, text }]);
-        },
         onStatus: (status) => {
           if (run !== generation.current) return;
-          if (status === "authenticating")
+          if (status === "contacting-volunteer") {
+            setStep(status);
+            setNotice(
+              "Connecting to the volunteer. Make sure they paste your reply code.",
+            );
+          }
+          if (status === "volunteer-unconfirmed")
+            setNotice(
+              "Your browser hasn’t reached the volunteer. If they’re still pasting your reply, keep this tab open. If they already accepted it, ask for a fresh invitation and enable the address check on both devices, or try another network.",
+            );
+          if (status === "waiting-for-person") {
+            setStep(status);
+            setNotice(
+              "You’re connected to the volunteer. Waiting for the other person to finish connecting. If they need your contact code, send it to them privately.",
+            );
+          }
+          if (status === "authenticating") {
+            setStep("connecting");
             setNotice("Checking your peer’s contact code…");
+          }
           if (status === "connecting")
-            setNotice("Opening the direct connection…");
+            setNotice("Exchanging the private group invitation…");
           if (["expired", "failed", "closed"].includes(status)) {
             setStep("ended");
             setNotice(
@@ -123,13 +135,14 @@ export default function VolunteerGuest({
         },
         onError: (reason) => {
           if (run === generation.current) {
+            close();
             setStep("ended");
             setNotice(
               reason.includes("expired")
                 ? "This introduction has expired. Ask the volunteer for a fresh invitation."
                 : reason.includes("direct connection") ||
                     reason.includes("reach")
-                  ? "The browsers could not reach each other directly. Across different networks, try a fresh invitation with the optional STUN address check. Try another network if direct connections are blocked."
+                  ? "Your browser could not keep a direct connection to the volunteer. Ask for a fresh invitation and enable the address check on both devices, or try another network."
                   : "The connection closed. Make sure both people exchanged their contact codes directly and kept their tabs open.",
             );
           }
@@ -159,16 +172,18 @@ export default function VolunteerGuest({
     const peer = endpoint.current;
     if (!peer || volunteerInviteStatus(offer) !== "available") throw Error();
     peer.pinPeer(readVolunteerContact(value, offer.jobId, otherRole(offer)));
-    setStep("connecting");
-    setNotice("Waiting for both replies and the other person’s contact check…");
     try {
-      await peer.connect();
-      if (endpoint.current === peer) {
-        setStep("chat");
-        setNotice("");
-        setReply("");
-        setContact("");
-      }
+      const channel = await peer.connect();
+      const groupOffer =
+        offer.role === "responder"
+          ? readRollingInvite(await channel.receive())
+          : undefined;
+      if (endpoint.current !== peer) return;
+      // The room now owns the short-lived channel. Its verified membership and
+      // messages use the regular group implementation.
+      endpoint.current = null;
+      generation.current++;
+      onIntroduced({ channel, offer: groupOffer, lookup: useStun });
     } catch {
       if (endpoint.current === peer) {
         close();
@@ -179,45 +194,20 @@ export default function VolunteerGuest({
       }
     }
   };
-  const send = async (event: FormEvent) => {
-    event.preventDefault();
-    const peer = endpoint.current;
-    const text = draft.trim();
-    if (!text || !peer || sending) return;
-    if (new TextEncoder().encode(text).length > VOLUNTEER_MAX_TEXT_BYTES) {
-      setNotice("This message is too long. Send it in shorter parts.");
-      return;
-    }
-    setSending(true);
-    try {
-      await peer.send(text);
-      if (endpoint.current === peer) {
-        setMessages((old) => [...old.slice(-49), { mine: true, text }]);
-        setDraft("");
-        setNotice("");
-      }
-    } catch {
-      if (endpoint.current === peer)
-        setNotice("Your message could not be sent.");
-    } finally {
-      setSending(false);
-    }
-  };
   return (
     <section className='vol-card'>
       <h2>
-        {step === "chat"
-          ? "Your direct chat"
-          : step === "review"
-            ? "Someone offered to introduce you"
-            : "Your introduction"}
+        {step === "review"
+          ? "Someone offered to introduce you"
+          : "Your introduction"}
       </h2>
       {step === "review" && (
         <>
           <p>
-            A volunteer offered to connect you with one other person. Reading
-            this invitation hasn’t contacted the volunteer or p2party’s
-            signaling service.
+            A volunteer offered to introduce you to one person in a private
+            group. You can chat and share files after the volunteer leaves.
+            Opening p2party.com shares your IP with the website. The invitation
+            stays in this browser until you connect.
           </p>
           <dl className='vol-facts'>
             <div>
@@ -282,50 +272,23 @@ export default function VolunteerGuest({
             <CopyPrivateCode value={contact} label='Copy my contact code' />
             <PastePrivateCode
               label='Other person’s contact code'
-              action='Verify and open chat'
+              action='Verify and join group'
               problem='This contact code does not match the other participant in this introduction.'
               accept={connect}
             />
           </section>
         </>
       )}
-      {step === "chat" && (
-        <>
-          <p>
-            Your peer’s contact code matched. Messages now travel directly
-            between your browsers.
-          </p>
-          <ol
-            className='vol-messages'
-            aria-label='Conversation'
-            aria-live='polite'
-          >
-            {messages.map((message, index) => (
-              <li key={index}>
-                <b>{message.mine ? "You" : "Peer"}</b> {message.text}
-              </li>
-            ))}
-          </ol>
-          <form className='vol-compose' onSubmit={send}>
-            <label className='vol-field'>
-              Message
-              <textarea
-                rows={2}
-                maxLength={VOLUNTEER_MAX_TEXT_BYTES}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-              />
-            </label>
-            <button className='ex-button' disabled={sending || !draft.trim()}>
-              Send
-            </button>
-          </form>
-        </>
-      )}
       {notice && (
         <p className='vol-feedback' role='status'>
           {notice}
         </p>
+      )}
+      {step === "contacting-volunteer" && (
+        <CopyPrivateCode value={reply} label='Copy reply code' />
+      )}
+      {step === "waiting-for-person" && (
+        <CopyPrivateCode value={contact} label='Copy my contact code' />
       )}
       <button
         type='button'
@@ -335,11 +298,9 @@ export default function VolunteerGuest({
           dismiss();
         }}
       >
-        {step === "chat"
-          ? "End chat"
-          : step === "review" || step === "ended"
-            ? "Close invitation"
-            : "Cancel introduction"}
+        {step === "review" || step === "ended"
+          ? "Close invitation"
+          : "Cancel introduction"}
       </button>
     </section>
   );

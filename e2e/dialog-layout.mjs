@@ -489,7 +489,12 @@ try {
                 [
                   "Room setup",
                   "Create a room",
-                  ["Cancel", "Create room"],
+                  [
+                    "Cancel",
+                    "Create room",
+                    "Create private link",
+                    "Privacy settings",
+                  ],
                   "Cancel",
                 ],
                 [

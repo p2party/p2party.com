@@ -12,11 +12,11 @@ type Stage = Parameters<
   Parameters<typeof connectBrowserPeer>[0]["onProgress"]
 >[0];
 const introductionProgress: Record<Exclude<Stage, "authenticated">, string> = {
-  discovery: "Looking for the other browser’s introduction…",
-  identity: "Found the other browser’s introduction. Checking the invitation…",
+  discovery: "Looking for the other browser. Keep both tabs open…",
+  identity: "Found the other browser. Checking the invitation…",
   exchange: "Invitation verified. Exchanging connection details…",
-  route: "Opening the connection between your browsers…",
-  certificate: "Connection open. Checking its certificate…",
+  route: "Opening the direct connection between your browsers…",
+  certificate: "Direct connection open. Checking its certificate…",
   handshake: "Certificate verified. Setting up encryption…",
 };
 type Options = {
@@ -52,15 +52,21 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
   options.onAdmission?.(end);
   const deadline = new AbortController();
   let peer: BrowserPeer | undefined;
+  let stage: Stage = "discovery";
   const timer = setTimeout(
     () => {
       if (peer) peer.finishIntroduction();
-      else
-        deadline.abort(
-          Error(
-            "The introduction ended before a direct connection opened. Keep both tabs online, or try a different network.",
-          ),
-        );
+      else {
+        const message =
+          stage === "route"
+            ? "The browsers found each other, but the direct connection timed out. Keep both tabs open and try another network."
+            : stage === "discovery"
+              ? "The browsers did not find each other before the introduction ended."
+              : "The browsers found each other, but the secure connection did not finish in time.";
+        const error = new Error(message);
+        error.name = "BlindIntroductionExpiredError";
+        deadline.abort(error);
+      }
       options.onIntroductionEnd?.(!!peer);
     },
     Math.max(0, end - Date.now()),
@@ -74,9 +80,10 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
       windowMs: invite.windowMs,
       storeTickets: access?.tickets,
       rtcConfig: rtc,
-      onProgress: (stage) => {
-        if (!signal.aborted && stage !== "authenticated")
-          options.onProgress?.(introductionProgress[stage]);
+      onProgress: (next) => {
+        stage = next;
+        if (!signal.aborted && next !== "authenticated")
+          options.onProgress?.(introductionProgress[next]);
       },
     });
     const connected = peer;

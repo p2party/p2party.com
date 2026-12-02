@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { chromium, firefox } from "playwright";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
-import { button, copy } from "./private-group-browser.mjs";
+import { button, copy, scanInviteQr } from "./private-group-browser.mjs";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const port = process.env.BLIND_HOSTED_LOOPBACK_PORT;
@@ -74,9 +74,19 @@ async function visitor(engine, isHost) {
 try {
   const host = await visitor(firefox, true);
   await host.goto(origin);
-  await button(host, "Host a private group").click();
+  await button(host, "Create a room").click();
+  await button(host.getByRole("dialog"), "Create private link").click();
   const link = await copy(host, "Copy invitation");
   assert(new URL(link).hash.startsWith("#p2party-group-blind-v1."));
+  await button(host, "Show QR code").click();
+  const scanned = await scanInviteQr(
+    host,
+    "QR code for the private group link",
+  );
+  assert.ok(
+    scanned === link,
+    "Scanning the QR must recover the exact copied invitation.",
+  );
   const guest = await visitor(chromium, false);
   await guest.goto(origin);
   await button(guest, "Join a room").click();
@@ -91,7 +101,7 @@ try {
         clipboardData,
       }),
     );
-  }, link);
+  }, scanned);
   if (local) {
     await guest
       .getByRole("heading", { name: "Couldn’t join the group" })

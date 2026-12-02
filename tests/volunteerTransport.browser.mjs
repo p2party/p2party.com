@@ -52,7 +52,6 @@ async function page() {
   await p.goto(origin);
   await p.evaluate(async () => {
     window.stats = { bytes: 0, frames: 0 };
-    window.messages = [];
     window.states = [];
     window.ice = [];
     const Native = window.RTCPeerConnection;
@@ -65,7 +64,6 @@ async function page() {
     window.api = await import("/adapter.js");
     window.handlers = {
       onStatus: (s) => window.states.push(s),
-      onMessage: (s) => window.messages.push(s),
       onStats: (s) => {
         window.stats = s;
       },
@@ -82,13 +80,15 @@ const fetchState = (p) =>
   p.evaluate(() => ({
     stats: window.stats,
     states: window.states,
-    messages: window.messages,
     ice: window.ice,
   }));
 async function run(kind) {
   const [a, b, c] = await Promise.all([page(), page(), page()]);
-  const success = kind === "direct" || kind === "mixed";
+  const delayed = kind === "late-answer" || kind === "unanswered";
+  const success =
+    kind === "direct" || kind === "mixed" || kind === "late-answer";
   try {
+    if (delayed) await Promise.all([a.clock.install(), c.clock.install()]);
     for (const p of [a, b, c]) assert.deepEqual((await fetchState(p)).ice, []);
     if (kind === "direct")
       assert.deepEqual([...routes].sort(), ["/", "/adapter.js"]);
@@ -132,17 +132,67 @@ async function run(kind) {
       pinned.identity =
         (carol.identity[0] === "f" ? "e" : "f") + carol.identity.slice(1);
     await Promise.all([call(a, "pinPeer", pinned), call(c, "pinPeer", alice)]);
-    async function link(p, role) {
+    async function answer(p, role) {
       const offer = await call(b, "createOffer", role);
-      const answer = await call(p, "answerOffer", offer);
-      await call(b, "acceptAnswer", role, answer);
+      return [role, await call(p, "answerOffer", offer)];
     }
-    await Promise.all([link(a, "initiator"), link(c, "responder")]);
-    const at = performance.now();
-    const outcomes = await Promise.allSettled([
-      call(a, "connect"),
-      call(c, "connect"),
+    const answers = await Promise.all([
+      answer(a, "initiator"),
+      answer(c, "responder"),
     ]);
+    if (!delayed)
+      await Promise.all(
+        answers.map((value) => call(b, "acceptAnswer", ...value)),
+      );
+    const at = performance.now();
+    const pending = Promise.allSettled([
+      a.evaluate(async () => {
+        window.exchange = await window.peer.connect();
+      }),
+      c.evaluate(async () => {
+        window.exchange = await window.peer.connect();
+      }),
+    ]);
+    if (delayed) {
+      for (const guest of [a, c]) {
+        await guest.waitForFunction(() =>
+          window.states.includes("contacting-volunteer"),
+        );
+        await guest.clock.fastForward(21_000);
+        assert.equal(
+          (await fetchState(guest)).states.at(-1),
+          "volunteer-unconfirmed",
+        );
+      }
+      if (kind === "unanswered") {
+        // No reply was accepted and the helper path never opened. Only the
+        // offer's real deadline ends the guest's chance of accepting a late reply.
+        await Promise.all([a, c].map((p) => p.clock.fastForward(10 * 60_000)));
+        assert.ok(
+          (await pending).every(
+            (o) =>
+              o.status === "rejected" && String(o.reason).includes("expired"),
+          ),
+        );
+        for (const guest of [a, c])
+          assert.equal((await fetchState(guest)).states.at(-1), "expired");
+        return { kind };
+      }
+      await call(b, "acceptAnswer", ...answers[0]);
+      await a.waitForFunction(() =>
+        window.states.includes("waiting-for-person"),
+      );
+      // Human time spent pasting the second reply doesn't consume the
+      // authentication timeout. The first guest knows their own link opened.
+      await a.clock.fastForward(31_000);
+      assert.equal((await fetchState(a)).states.at(-1), "waiting-for-person");
+      assert.equal(
+        (await fetchState(c)).states.at(-1),
+        "volunteer-unconfirmed",
+      );
+      await call(b, "acceptAnswer", ...answers[1]);
+    }
+    const outcomes = await pending;
     const elapsedMs = Math.round(performance.now() - at);
     if (!success) {
       assert.deepEqual(
@@ -159,37 +209,28 @@ async function run(kind) {
       outcomes.every((o) => o.status === "fulfilled"),
       "Both endpoint sessions must authenticate and open",
     );
+    await a.evaluate(() => window.exchange.send("signed room invitation"));
+    assert.equal(
+      await c.evaluate(() => window.exchange.receive()),
+      "signed room invitation",
+    );
+    await c.evaluate(() => window.exchange.send("signed membership reply"));
+    assert.equal(
+      await a.evaluate(() => window.exchange.receive()),
+      "signed membership reply",
+    );
     await b.waitForFunction(
       () => window.states.includes("complete"),
       {},
-      { timeout: 2000 },
+      { timeout: 5000 },
     );
     const { stats } = await fetchState(b);
+    await assert.rejects(a.evaluate(() => window.exchange.send("extra")));
     await call(b, "close");
-    await call(a, "send", "Alice after the volunteer left");
-    await c.waitForFunction(
-      () => window.messages.length === 1,
-      {},
-      { timeout: 2000 },
-    );
-    await call(c, "send", "Carol on the direct connection");
-    await a.waitForFunction(
-      () => window.messages.length === 1,
-      {},
-      { timeout: 2000 },
-    );
-    assert.deepEqual((await fetchState(a)).messages, [
-      "Carol on the direct connection",
-    ]);
-    assert.deepEqual((await fetchState(c)).messages, [
-      "Alice after the volunteer left",
-    ]);
-    assert.deepEqual((await fetchState(b)).stats, stats);
-    assert.deepEqual((await fetchState(b)).messages, []);
     for (const p of [a, b, c])
       for (const servers of (await fetchState(p)).ice)
         assert.deepEqual(servers, []);
-    return { kind, elapsedMs, ...stats, verifiedDirectMessages: 2 };
+    return { kind, elapsedMs, ...stats, encryptedAdmissionMessages: 2 };
   } finally {
     await Promise.all([a, b, c].map((p) => p.context().close()));
   }
@@ -199,7 +240,14 @@ try {
   const runs = await Promise.race([
     (async () => {
       const out = [];
-      for (const kind of ["direct", "mixed", "wrong-pin", "low-budget"])
+      for (const kind of [
+        "direct",
+        "late-answer",
+        "unanswered",
+        "mixed",
+        "wrong-pin",
+        "low-budget",
+      ])
         out.push(await run(kind));
       return out;
     })(),

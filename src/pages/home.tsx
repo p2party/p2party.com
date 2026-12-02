@@ -2,8 +2,6 @@
 
 import { useHydrated } from "../hooks/useHydrated";
 import { useInvitedRoomName } from "../hooks/useInvitedRoomName";
-import { BLIND_CHAT_PATH } from "../lib/blindChatRoute";
-import { openPrivateGroupHost } from "../lib/openPrivateGroup";
 
 import {
   useEffect,
@@ -31,12 +29,12 @@ const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
 
 const roomSteps = [
   {
-    title: "Name your room",
-    body: "Use the suggested two-word name or type your own. Your browser generates a four-word PIN.",
+    title: "Create a room",
+    body: "Use the suggested name for a room you can share aloud, or choose a private link to keep the member list on your devices.",
   },
   {
     title: "Invite someone",
-    body: "Choose Copy invite and send it privately. Your guest opens the link and enters the four PIN words. You can also read the name and PIN aloud.",
+    body: "Send the whole invitation privately. For a named room, your friend opens the link and pastes the full invitation. A private group link joins them automatically while a host is online.",
   },
   {
     title: "Talk and send files",
@@ -142,32 +140,15 @@ const HomePage = () => {
         <div
           role='group'
           className='home-protocols'
-          aria-label='More ways to use p2party'
+          aria-label='How p2party works'
         >
-          <button
-            type='button'
-            disabled={!hydrated}
-            onClick={() => openPrivateGroupHost(false)}
-            aria-labelledby='home-private-group-action'
-            aria-describedby='home-private-group-summary'
-          >
-            <span>Peer-hosted rooms</span>
-            <strong id='home-private-group-action'>Host a private group</strong>
-            <span
-              className='home-feature-description'
-              id='home-private-group-summary'
-            >
-              Chat and files stay with members. Direct peers and p2party’s two
-              introduction servers see your IP address.
-            </span>
-            <ArrowUpRightIcon aria-hidden='true' />
-          </button>
-          <a href={BLIND_CHAT_PATH}>
-            <span>One-to-one text</span>
-            <strong>Start a blind chat</strong>
+          <a href='/protocol/#private-groups'>
+            <span>Private groups</span>
+            <strong>How browsers find each other</strong>
             <p>
-              Share one link and connect while you’re both online. Two servers
-              introduce you without a room name.
+              A secret in your link lets your browser recognize an encrypted
+              introduction. Group members keep the guest list on their own
+              devices.
             </p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>

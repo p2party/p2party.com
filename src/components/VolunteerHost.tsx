@@ -91,7 +91,7 @@ export default function VolunteerHost() {
             setFinished(true);
             setNotice(
               status === "complete"
-                ? "Introduction finished. The two people can continue directly."
+                ? "The two browsers exchanged their connection details. Your part is finished."
                 : status === "expired"
                   ? "The time limit has been reached. Forwarding has stopped."
                   : "The volunteer connection has closed.",

@@ -5,6 +5,7 @@ import {
   GROUP_HANDOFF_KEY,
   isPrivateGroupInviteFragment,
 } from "../lib/privateGroupInviteRoute";
+import type { VolunteerGroup } from "./PrivateGroupDialog";
 import type { GroupHandoff } from "../lib/groupReload";
 
 import {
@@ -28,6 +29,7 @@ type GroupRequest =
       namedRoom: boolean;
       configure: boolean;
       handoff?: GroupHandoff;
+      volunteer?: VolunteerGroup;
     }
   | { host: false; fragment: string };
 
@@ -94,13 +96,27 @@ export default function PeerIntroductions() {
   }, [key]);
   return (
     <Suspense fallback={null}>
-      {request && <VolunteerDialog request={request} />}
+      {request && (
+        <VolunteerDialog
+          request={request}
+          groupOpen={!!group}
+          onIntroduced={(volunteer) => {
+            setGroup({
+              host: true,
+              namedRoom: false,
+              configure: false,
+              volunteer,
+            });
+          }}
+        />
+      )}
       {group &&
         (group.host ? (
           <GroupHost
             namedRoom={group.namedRoom}
             configure={group.configure}
             handoff={group.handoff}
+            volunteer={group.volunteer}
             onDismiss={() => setGroup(null)}
           />
         ) : (

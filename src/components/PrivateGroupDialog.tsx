@@ -11,12 +11,19 @@ import {
   isRetiredRollingInvite,
   readRollingInvite,
 } from "../lib/rollingGroupInvite";
+import type { VolunteerExchange } from "../lib/volunteerTransport";
 import type { DynamicGroupInvite } from "../lib/dynamicGroupTransport";
 import { PastePrivateCode } from "./VolunteerControls";
 import PrivateGroupSession from "./PrivateGroupSession";
 import RollingPrivateGroup, {
   type PrivateGroupLeaveRef,
 } from "./RollingPrivateGroup";
+
+export interface VolunteerGroup {
+  channel: VolunteerExchange;
+  offer?: DynamicGroupInvite;
+  lookup: boolean;
+}
 
 function GroupPanel({
   onDismiss,
@@ -109,21 +116,30 @@ export function PrivateGroupHostDialog({
   offline = false,
   configure = offline,
   handoff,
+  volunteer,
 }: {
   onDismiss: () => void;
   namedRoom?: boolean;
   offline?: boolean;
   configure?: boolean;
   handoff?: GroupHandoff;
+  volunteer?: VolunteerGroup;
 }) {
   return (
-    <GroupPanel onDismiss={onDismiss}>
+    <GroupPanel
+      onDismiss={() => {
+        volunteer?.channel.close();
+        onDismiss();
+      }}
+    >
       {(setActive, leaveAction) => (
         <RollingPrivateGroup
           namedRoom={namedRoom}
           offline={offline}
           startOnOpen={!configure}
           handoff={handoff}
+          volunteer={volunteer}
+          offer={volunteer?.offer}
           setActive={setActive}
           leaveAction={leaveAction}
         />

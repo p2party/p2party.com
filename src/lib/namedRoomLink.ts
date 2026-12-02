@@ -1,34 +1,39 @@
 import { INVITE_ORIGIN } from "./inviteOrigin";
+import type { SpokenInvite } from "../protocol/namedRoom";
+
+export const namedRoomPath = (canonicalName: string) =>
+  "/rooms/#name=" + encodeURIComponent(canonicalName);
 
 export const namedRoomLink = (canonicalName: string) =>
-  new URL("/rooms/#name=" + encodeURIComponent(canonicalName), INVITE_ORIGIN)
-    .href;
+  new URL(namedRoomPath(canonicalName), INVITE_ORIGIN).href;
 
-/** The link carries the public name. The four PIN words travel in the message body. */
-export function namedRoomInvitation(name: string, words: string): string {
-  return `Join me at ${namedRoomLink(name)}\nRoom: ${name.replace("-", " ")}\nPIN: ${words}`;
+/** Only the private message carries the PIN and its check word. */
+export function namedRoomInvitation({
+  name,
+  words,
+  checkWord,
+}: SpokenInvite): string {
+  return `Join me at ${namedRoomLink(name)}\nRoom: ${name.replace("-", " ")}\nPIN: ${words}\nCheck word: ${checkWord}`;
 }
 
 export function readCopiedRoomInvitation(text: string) {
   if (text.length > 1024) return;
   const match =
-    /^Join me at (\S+)\r?\nRoom: ([^\r\n]+)\r?\nPIN: ([a-z]+(?: [a-z]+){3})$/u.exec(
+    /^Join me at (\S+)\r?\nRoom: ([^\r\n]+)\r?\nPIN: ([a-z]+(?: [a-z]+){3})(?:\r?\nCheck word: ([a-z]+))?$/u.exec(
       text.trim(),
     );
-  if (!match) return;
-  const [, link, name, words] = match;
   let url: URL;
   try {
-    url = new URL(link);
+    url = new URL(match ? match[1] : text.trim());
   } catch {
     return;
   }
-  if (
-    nameFromRoomLink(url.hash) !== name ||
-    url.href !== namedRoomLink(name.replace(" ", "-"))
-  )
-    return;
-  return { name, words };
+  const name = nameFromRoomLink(url.hash);
+  if (!name || url.href !== namedRoomLink(name.replace(" ", "-"))) return;
+  if (!match) return { name, words: "" };
+  const [, , printedName, words, checkWord] = match;
+  if (printedName !== name) return;
+  return { name, words: checkWord ? words + " " + checkWord : words };
 }
 
 /** Only the public name is prefilled. Never accept a PIN in an address. */

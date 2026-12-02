@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { chromium, expect } from "@playwright/test";
+import { scanInviteQr } from "./private-group-browser.mjs";
 
 const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5840").origin;
 const live =
@@ -191,9 +192,9 @@ try {
     });
   });
   await copyInvite.click();
-  await a.getByText("Name and PIN copied.", { exact: true }).waitFor();
+  await a.getByText("Invitation copied.", { exact: true }).waitFor();
   const copied = await a.evaluate(() => window.testInviteCopy);
-  const [firstLine, sharedName, sharedPin] = copied.split("\n");
+  const [firstLine, sharedName, sharedPin, sharedCheck] = copied.split("\n");
   assert.equal(sharedName, "Room: " + name);
   assert(sharedPin === "PIN: " + pin);
   const invitationUrl = new URL(firstLine.slice("Join me at ".length));
@@ -219,8 +220,18 @@ try {
     .getByRole("region", { name: "Room invitation", exact: true });
   assert(!(await invite.getByLabel("Room name link").isVisible()));
   assert(!(await a.getByRole("button", { name: "Relay once" }).isVisible()));
-  await invite.getByText("More sharing options", { exact: true }).click();
+  await invite
+    .getByRole("button", { name: "Show QR code", exact: true })
+    .click();
+  assert.equal(
+    await scanInviteQr(a, "QR code for the room name"),
+    invitationUrl.href,
+  );
   const check = await invite.locator("[data-room-check-word]").innerText();
+  assert.equal(sharedCheck, "Check word: " + check);
+  await expect(
+    invite.getByRole("link", { name: "Paste their full invitation" }),
+  ).toHaveAttribute("href", invitationUrl.pathname + invitationUrl.hash);
   const nameUrl = new URL(
     await invite.getByLabel("Room name link").inputValue(),
   );
@@ -268,6 +279,10 @@ try {
         }),
       );
     }, value);
+  await pasteInvitation(invitationUrl.href);
+  assert.equal(await b.getByLabel("Two-word room name").inputValue(), name);
+  await expect(pinField).toHaveValue("");
+  await expect(pinField).toBeFocused();
   const otherName = name === "other room" ? "another room" : "other room";
   await pasteInvitation(
     copied
@@ -276,8 +291,19 @@ try {
   );
   await b.getByRole("alert").filter({ hasText: "different room" }).waitFor();
   assert.equal(await pinField.inputValue(), "");
+  const wrongCheck = check === "about" ? "able" : "about";
+  await pasteInvitation(
+    copied.replace(sharedCheck, "Check word: " + wrongCheck),
+  );
+  assert.equal(await pinField.inputValue(), pin + " " + wrongCheck);
+  await enter.click();
+  await b
+    .getByRole("alert")
+    .filter({ hasText: "check word does not match" })
+    .waitFor();
+  assert.equal(new URL(b.url()).pathname, "/rooms/");
   await pasteInvitation(copied);
-  assert((await pinField.inputValue()) === pin);
+  assert.equal(await pinField.inputValue(), pin + " " + check);
   assert.equal(await b.getByLabel("Two-word room name").inputValue(), name);
   assert(
     await b
@@ -290,6 +316,20 @@ try {
     0,
     "Opening or pasting the invitation must not connect the guest.",
   );
+  // Four manually entered words can still identify a different, empty room.
+  // Exercise that recovery on the disposable signaling stack only.
+  if (!live) {
+    const mistyped = pin.split(" ");
+    mistyped[0] = mistyped[0] === "able" ? "about" : "able";
+    await pinField.fill(mistyped.join(" "));
+    await enter.click();
+    const retryInvite = b.getByRole("link", {
+      name: "Paste their full invitation",
+    });
+    await retryInvite.click({ timeout: 30000 });
+    await pasteInvitation(copied);
+    await expect(pinField).toHaveValue(pin + " " + check);
+  }
   await b.evaluate(() => {
     window.roomTicks = 0;
     window.roomTimer = setInterval(() => window.roomTicks++, 15);

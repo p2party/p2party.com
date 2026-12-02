@@ -10,7 +10,7 @@ import type { P2PartySession } from "p2party/session";
 import { sendSdkMessage, readSdkMessage } from "./volunteerChannels";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 import { roomCryptoEnabled } from "./inviteProblems";
-import { VOLUNTEER_MAX_TEXT_BYTES } from "./volunteerLimits";
+import { MAX_GROUP_CODE } from "./privateGroupInviteRoute";
 import {
   START,
   READY,
@@ -34,6 +34,7 @@ import {
   type VolunteerOptions,
   type VolunteerRole,
   type VolunteerStatus,
+  type VolunteerEndpointStatus,
   type VolunteerDescription,
   type VolunteerContact,
 } from "./volunteerChannels";
@@ -51,6 +52,7 @@ export const PRIVATE_SESSION_POLICY = {
   pqMode: "hybrid-mlkem768",
 } as const;
 const NEGOTIATION_MS = 30_000;
+const VOLUNTEER_LINK_MS = 20_000;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -218,7 +220,7 @@ export function createVolunteerRelay(
             fail(
               "The endpoint could not reach the volunteer within 20 seconds.",
             ),
-          20_000,
+          VOLUNTEER_LINK_MS,
         );
         void until(leg.link.opened.promise, life.signal).then(
           () => clearTimeout(timer),
@@ -239,10 +241,16 @@ export type VolunteerEndpoint = {
   readonly contact: VolunteerContact;
   pinPeer(contact: VolunteerContact): void;
   answerOffer(offer: VolunteerDescription): Promise<VolunteerDescription>;
-  connect(): Promise<void>;
-  send(text: string): Promise<void>;
+  connect(): Promise<VolunteerExchange>;
   close(): void;
 };
+
+/** One authenticated group invitation in one direction and its answer in the other. */
+export interface VolunteerExchange {
+  send(value: string): Promise<void>;
+  receive(): Promise<string>;
+  close(): void;
+}
 
 export async function certificatePin(
   certificate: RTCCertificate,
@@ -263,10 +271,9 @@ export async function certificatePin(
 }
 
 export async function createVolunteerEndpoint(
-  options: VolunteerOptions & {
+  options: VolunteerOptions<VolunteerEndpointStatus> & {
     role: VolunteerRole;
     signingSuite?: SigningAlgorithm;
-    onMessage?: (text: string) => void;
   },
 ): Promise<VolunteerEndpoint> {
   const role = options.role;
@@ -300,58 +307,47 @@ export async function createVolunteerEndpoint(
     identity: groupIdentityId(identity),
     fingerprint: ownPin,
   });
-  let peer: VolunteerContact | undefined,
-    hop: VolunteerLink | undefined,
-    direct: VolunteerLink | undefined;
+  let peer: VolunteerContact | undefined, hop: VolunteerLink | undefined;
   let session: P2PartySession | undefined,
-    connecting: Promise<void> | undefined;
-  let negotiated = false,
-    connected = false,
-    sending = false,
-    started = false,
-    sawReady = false;
+    connecting: Promise<VolunteerExchange> | undefined;
+  let started = false,
+    sawReady = false,
+    sent = false,
+    received = false,
+    finished = false;
   const ready = deferred<void>(),
-    routed = new Inbox(),
-    chat = new Inbox();
+    routed = new Inbox();
   const life = introductionLifecycle({ ...options, expiresAt: expires }, () => {
     hop?.close();
-    direct?.close();
     routed.clear();
-    chat.clear();
     forgetIdentity();
     if (session) void session.destroy().catch(() => {});
   });
   const fail = (message: string) => life.stop("failed", message);
 
-  async function sendSealed(link: VolunteerLink, bytes: Uint8Array) {
-    return sendSdkMessage(session!, link, bytes, life.check);
-  }
-  async function receiveSealed(inbox: Inbox, signal: AbortSignal) {
-    return readSdkMessage(session!, inbox, signal, sdk.WIRE_CHUNK_FRAME_LEN);
-  }
-  async function receiveChat() {
-    try {
-      while (!life.closed) {
-        const bytes = await receiveSealed(chat, life.signal);
-        life.check();
-        if (!bytes.length || bytes.length > VOLUNTEER_MAX_TEXT_BYTES)
-          throw new Error();
-        options.onMessage?.(decoder.decode(bytes));
-      }
-    } catch {
-      if (!life.closed) fail("The direct message could not be authenticated.");
-    }
-  }
-
   async function negotiate(contactPin: VolunteerContact, relay: VolunteerLink) {
-    await until(relay.opened.promise, life.signal);
+    options.onStatus?.("contacting-volunteer");
+    // Only the volunteer knows when they pasted this answer. Give the guest
+    // a recovery hint while keeping a late answer usable until offer expiry.
+    const waiting = setTimeout(
+      () => options.onStatus?.("volunteer-unconfirmed"),
+      VOLUNTEER_LINK_MS,
+    );
+    try {
+      await until(relay.opened.promise, life.signal);
+    } finally {
+      clearTimeout(waiting);
+    }
     life.check();
     started = true;
     relay.send(packet(START, Uint8Array.of(role === "initiator" ? 0 : 1)));
+    options.onStatus?.("waiting-for-person");
     await until(ready.promise, life.signal);
     const timer = setTimeout(
       () =>
-        fail("The peers could not open a direct connection within 30 seconds."),
+        fail(
+          "The two people could not authenticate their introduction within 30 seconds.",
+        ),
       NEGOTIATION_MS,
     );
     try {
@@ -395,47 +391,49 @@ export async function createVolunteerEndpoint(
       forgetIdentity();
       life.check();
       options.onStatus?.("connecting");
-      const initiator = role === "initiator";
-      direct = new VolunteerLink({
-        useStun: options.useStun,
-        certificate,
-        initiator,
-        onRecord: (record) => chat.push(record),
-        onFailure: fail,
-      });
-      async function sendDescription(type: "offer" | "answer") {
-        const description = await direct!.local(type, life.signal);
-        await sendSealed(relay, encoder.encode(description.sdp));
-      }
-      async function readDescription(type: "offer" | "answer") {
-        const sdp = decoder.decode(await receiveSealed(routed, life.signal));
-        await direct!.remote(
-          { type, sdp },
-          type,
-          life.signal,
-          contactPin.fingerprint,
-        );
-      }
-      if (initiator) {
-        await sendDescription("offer");
-        await readDescription("answer");
-      } else {
-        await readDescription("offer");
-        await sendDescription("answer");
-      }
-      negotiated = true;
-      await until(direct.opened.promise, life.signal);
-      life.direct();
-      connected = true;
-      // A late volunteer disconnect cannot interrupt an already negotiated
-      // path. DONE only releases the two introduction links.
-      try {
-        relay.send(packet(DONE));
-      } catch {
-        relay.close();
-      }
-      options.onStatus?.("connected");
-      void receiveChat();
+      const complete = () => {
+        if (sent && received && !finished) {
+          finished = true;
+          relay.send(packet(DONE));
+        }
+      };
+      let reading = false,
+        writing = false;
+      return {
+        async send(value: string) {
+          life.check();
+          if (writing || !value || value.length > MAX_GROUP_CODE + 100)
+            throw Error("Invalid introduction message.");
+          writing = true;
+          await sendSdkMessage(
+            established,
+            relay,
+            encoder.encode(value),
+            life.check,
+          );
+          sent = true;
+          complete();
+        },
+        async receive() {
+          life.check();
+          if (reading) throw Error("This invitation has already been read.");
+          reading = true;
+          const bytes = await readSdkMessage(
+            established,
+            routed,
+            life.signal,
+            sdk.WIRE_CHUNK_FRAME_LEN,
+          );
+          if (!bytes.length || bytes.length > MAX_GROUP_CODE + 100)
+            throw Error("Invalid introduction message.");
+          received = true;
+          complete();
+          return decoder.decode(bytes);
+        },
+        close() {
+          life.stop("closed");
+        },
+      };
     } finally {
       clearTimeout(timer);
     }
@@ -464,6 +462,7 @@ export async function createVolunteerEndpoint(
         throw new Error("This endpoint already answered a volunteer link.");
       hop = new VolunteerLink({
         useStun: options.useStun,
+        certificate,
         initiator: false,
         onRecord(data) {
           life.check();
@@ -474,15 +473,16 @@ export async function createVolunteerEndpoint(
           }
           if (
             !sawReady ||
-            negotiated ||
+            finished ||
             (data[0] !== HELLO && data[0] !== ROOT && data[0] !== CHUNK)
           )
             throw new Error("Unexpected volunteer record.");
           routed.push(data);
         },
         onFailure(reason) {
-          if (!negotiated) fail(reason);
-          else hop?.close();
+          if (!started) fail("The direct connection to the volunteer closed.");
+          else if (!finished) fail(reason);
+          else life.stop("complete");
         },
       });
       try {
@@ -501,31 +501,10 @@ export async function createVolunteerEndpoint(
         );
       connecting ??= negotiate(peer, hop).catch((error: unknown) => {
         if (!life.closed)
-          fail("The contact check or direct connection failed.");
+          fail("The peers could not authenticate their introduction.");
         throw error;
       });
       return connecting;
-    },
-    async send(text) {
-      life.check();
-      if (!connected || !direct)
-        throw new Error("The direct channel is not ready.");
-      if (!text || text.length > VOLUNTEER_MAX_TEXT_BYTES)
-        throw new Error("Choose a shorter nonempty message.");
-      const bytes = encoder.encode(text);
-      if (bytes.length > VOLUNTEER_MAX_TEXT_BYTES)
-        throw new Error("The message exceeds the UTF-8 byte limit.");
-      if (sending) throw new Error("Wait for the previous message to send.");
-      sending = true;
-      try {
-        await sendSealed(direct, bytes);
-      } catch (error) {
-        if (!life.closed)
-          fail("The direct channel could not send the message.");
-        throw error;
-      } finally {
-        sending = false;
-      }
     },
     close() {
       life.stop("closed");

@@ -1,3 +1,4 @@
+import { openNamedRoom } from "../protocol/namedRoom";
 import {
   useId,
   useRef,
@@ -11,19 +12,15 @@ import {
   useConfiguredSignalingServer,
   useServerNotice,
 } from "../hooks/useServerNotice";
-import { openPrivateGroupHost } from "../lib/openPrivateGroup";
 import sdk from "../protocol/sdk";
-import {
-  Alert,
-  AlertActions,
-  AlertBody,
-  AlertDescription,
-  AlertTitle,
-} from "./alert";
+import { Alert, AlertBody, AlertDescription, AlertTitle } from "./alert";
 import { Button } from "./button";
 import { Field, Label } from "./fieldset";
 import { Input } from "./input";
-import { RoomConnectionChoice } from "./RoomConnectionChoice";
+import {
+  PrivateGroupActions,
+  RoomConnectionChoice,
+} from "./RoomConnectionChoice";
 import { ServerNotice } from "./alerts/ServerNotice";
 
 interface RoomSetupAlertProps {
@@ -45,8 +42,6 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   const [name, setName] = useState(() =>
     sdk.generateNamedRoomName().replace("-", " "),
   );
-  const [privateLink, setPrivateLink] = useState(false);
-  const [configure, setConfigure] = useState(false);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const pending = useRef(false);
@@ -56,16 +51,10 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   const create = async (event: FormEvent) => {
     event.preventDefault();
     if (pending.current) return;
-    if (privateLink) {
-      setIsOpen(false);
-      openPrivateGroupHost(false, configure);
-      return;
-    }
     pending.current = true;
     setCreating(true);
     setError("");
     try {
-      const { openNamedRoom } = await import("../protocol/namedRoom");
       const path = await openNamedRoom({ create: true, name });
       acknowledge();
       await navigate(path);
@@ -81,87 +70,38 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   };
   return (
     <Alert open onClose={close} size='md'>
-      <AlertTitle className='text-left text-xl/6 font-bold sm:text-xl/6'>
-        Create a room
-      </AlertTitle>
+      <div className='flex items-center justify-between gap-4'>
+        <AlertTitle className='text-left text-xl/6 font-bold sm:text-xl/6'>
+          Create a room
+        </AlertTitle>
+        <Button plain type='button' onClick={close} disabled={creating}>
+          Cancel
+        </Button>
+      </div>
       <AlertDescription className='text-left'>
-        Both room types support chat, files and voice. Choose how friends join.
+        Share a name and four PIN words to chat and send files. The room server
+        sees which devices join.
       </AlertDescription>
-      <form onSubmit={create}>
-        <AlertBody className='space-y-4'>
-          <fieldset className='room-invite-method' disabled={creating}>
-            <legend className='sr-only'>How friends join</legend>
-            <label>
-              <input
-                type='radio'
-                name={id}
-                checked={!privateLink}
-                onChange={() => {
-                  setPrivateLink(false);
-                  setError("");
-                }}
-                aria-labelledby={id + "-named"}
-                aria-describedby={id + "-named-info"}
-              />
-              <span>
-                <strong id={id + "-named"}>Room name and PIN</strong>
-                <small id={id + "-named-info"}>
-                  Share the words aloud or by message. The server sees which
-                  devices join.
-                </small>
-              </span>
-            </label>
-            <label>
-              <input
-                type='radio'
-                name={id}
-                checked={privateLink}
-                onChange={() => {
-                  setPrivateLink(true);
-                  setError("");
-                }}
-                aria-labelledby={id + "-link"}
-                aria-describedby={id + "-link-info"}
-              />
-              <span>
-                <strong id={id + "-link"}>Private group link</strong>
-                <small id={id + "-link-info"}>
-                  An online host admits guests. Members keep the roster. Direct
-                  peers and the introduction servers see your IP address.
-                </small>
-              </span>
-            </label>
-          </fieldset>
-          {privateLink ? (
-            <label className='room-customize'>
-              <input
-                type='checkbox'
-                checked={configure}
-                onChange={(e) => setConfigure(e.target.checked)}
-              />{" "}
-              Choose introduction and recovery settings
-            </label>
-          ) : (
-            <>
-              <Field>
-                <Label htmlFor={id + "-name"}>Two-word room name</Label>
-                <Input
-                  id={id + "-name"}
-                  maxLength={160}
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setError("");
-                  }}
-                  placeholder='e.g. Friday Poker'
-                  autoComplete='off'
-                  spellCheck={false}
-                />
-              </Field>
-              <RoomConnectionChoice consentOnly />
-              {!acknowledged && <ServerNotice serverUrl={server} compact />}
-            </>
-          )}
+      <AlertBody className='space-y-5'>
+        <form className='space-y-3' onSubmit={create}>
+          <Field>
+            <Label htmlFor={id + "-name"}>Two-word room name</Label>
+            <Input
+              id={id + "-name"}
+              maxLength={160}
+              value={name}
+              disabled={creating}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError("");
+              }}
+              placeholder='e.g. Friday Poker'
+              autoComplete='off'
+              spellCheck={false}
+            />
+          </Field>
+          <RoomConnectionChoice consentOnly />
+          {!acknowledged && <ServerNotice serverUrl={server} compact />}
           {error && (
             <p
               role='alert'
@@ -170,22 +110,14 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
               {error}
             </p>
           )}
-        </AlertBody>
-        <AlertActions>
-          <Button type='button' plain onClick={close} disabled={creating}>
-            Cancel
-          </Button>
           <Button type='submit' color='orange' disabled={creating}>
-            {creating
-              ? "Creating…"
-              : privateLink
-                ? configure
-                  ? "Continue to group settings"
-                  : "Create private group"
-                : "Create room"}
+            {creating ? "Creating…" : "Create room"}
           </Button>
-        </AlertActions>
-      </form>
+        </form>
+        <fieldset disabled={creating}>
+          <PrivateGroupActions onOpen={close} />
+        </fieldset>
+      </AlertBody>
     </Alert>
   );
 }
