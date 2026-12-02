@@ -1,3 +1,4 @@
+import { connectionAttempt } from "./connectionTimeline";
 import type { P2PartySession } from "p2party/session";
 import {
   groupPeerAuthentication,
@@ -45,6 +46,7 @@ type Runtime = {
   useStun: boolean | "auto";
 };
 export class DynamicGroupLink {
+  private readonly report = connectionAttempt();
   peer?: RollingMember;
   link: VolunteerLink;
   private readonly inbox = new Inbox(
@@ -60,6 +62,7 @@ export class DynamicGroupLink {
   private rxSequence = 0;
   private readonly scout?: AbortController;
   private readonly stopped = new AbortController();
+  private sampleAuthenticatedPair?: () => Promise<void>;
   private session?: P2PartySession;
   private acceptsFiles = false;
   private acceptsTransferableInvites = false;
@@ -102,7 +105,7 @@ export class DynamicGroupLink {
     initiator = this.offerer,
     scout?: AbortController,
   ) {
-    return new VolunteerLink({
+    const link = new VolunteerLink({
       label: "p2party-incremental-group-v" + ROLLING_VERSION,
       useStun,
       certificate: this.runtime.certificate,
@@ -129,6 +132,14 @@ export class DynamicGroupLink {
       disconnectGraceMs: () => this.callbacks.disconnectGraceMs(this),
       onFailure: (why) => (scout ? scout.abort(Error(why)) : this.close(why)),
     });
+    if (!scout && !this.report.signal.aborted) {
+      this.sampleAuthenticatedPair = this.runtime.sdk.observeIceConnection(
+        link.pc,
+        ({ stage, detail }) => this.report.update(stage, detail),
+        AbortSignal.any([this.report.signal, this.stopped.signal]),
+      );
+    }
+    return link;
   }
   async description(type: "offer" | "answer") {
     const signal = this.stopped.signal;
@@ -228,6 +239,8 @@ export class DynamicGroupLink {
         signal.throwIfAborted();
       }
       this.session = session;
+      this.report.record("session-ready");
+      void this.sampleAuthenticatedPair?.();
       void this.listen().catch(() =>
         this.close("The peer's group message could not be verified."),
       );

@@ -1,3 +1,4 @@
+import { openedNamedRoom } from "../lib/roomConnection";
 import { useHydrated } from "./useHydrated";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router";
@@ -74,6 +75,11 @@ export const RoomInviteProvider = ({ children }: PropsWithChildren) => {
         ? lookedUp.resolution
         : PENDING;
 
+  const openedRoom =
+    resolution.kind === "valid" ? resolution.roomUrl : undefined;
+  useEffect(() => {
+    if (openedRoom) openedNamedRoom(openedRoom);
+  }, [openedRoom]);
   return (
     <RoomInviteContext.Provider value={resolution}>
       {children}

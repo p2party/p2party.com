@@ -1,11 +1,11 @@
 {
-  "version": "0.18.0",
-  "archive": 913649,
+  "version": "0.18.3",
+  "archive": 918246,
   "files": [
     {
       "path": "lib/index.min.js",
-      "bytes": 588087,
-      "gzip": 178545
+      "bytes": 590482,
+      "gzip": 179433
     },
     {
       "path": "lib/libcrypto.wasm",

@@ -1,36 +1,18 @@
+import { hostedFixture, localStunService } from "./hosted-loopback.mjs";
 // The TLS proxy maps both store names to isolated local workers.
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit } from "playwright";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
-const loopback = process.env.BLIND_HOSTED_LOOPBACK_PORT;
+const { proxy: loopback, stun: localStun } = hostedFixture(app);
 const joinDelay = Number(process.env.BLIND_JOIN_DELAY_MS ?? 5000);
 assert(Number.isInteger(joinDelay) && joinDelay >= 0 && joinDelay <= 95000);
-if (
-  !/^\d{4,5}$/.test(loopback ?? "") ||
-  Number(loopback) <= 5000 ||
-  Number(loopback) > 65535 ||
-  new URL(app).hostname !== "127.0.0.1" ||
-  Number(new URL(app).port) <= 5000
-)
-  throw Error("Use a loopback site and BLIND_HOSTED_LOOPBACK_PORT above 5000.");
 const rules = pilot.stores
   .map((s) => "MAP " + new URL(s).hostname + ":443 127.0.0.1:" + loopback)
   .join(",");
 const engines = { chromium, firefox, webkit };
 const hostEngine = process.env.BROWSER ?? "chromium";
 const guestEngine = process.env.BLIND_GUEST_BROWSER ?? hostEngine;
-const localStun = process.env.BLIND_HOSTED_LOOPBACK_STUN_PORT;
-if (
-  localStun !== undefined &&
-  (!loopback ||
-    !/^\d{4,5}$/.test(localStun) ||
-    Number(localStun) <= 5000 ||
-    Number(localStun) > 65535)
-)
-  throw Error(
-    "The STUN fixture requires the loopback website and a local port above 5000.",
-  );
 assert(engines[hostEngine] && engines[guestEngine]);
 if (loopback && [hostEngine, guestEngine].some((name) => name !== "chromium"))
   throw Error("The local hosted fixture uses Chromium's hostname mapping.");
@@ -56,28 +38,7 @@ async function visitor(width, name) {
   });
   if (loopback)
     await context.grantPermissions(["local-network-access"], { origin: app });
-  if (localStun) {
-    await context.addInitScript((port) => {
-      const PeerConnection = RTCPeerConnection;
-      window.RTCPeerConnection = class extends PeerConnection {
-        constructor(configuration) {
-          super({
-            ...configuration,
-            iceServers: configuration?.iceServers?.map((server) => ({
-              ...server,
-              urls: [server.urls]
-                .flat()
-                .map((url) =>
-                  url === "stun:stun.p2party.com:3478"
-                    ? "stun:127.0.0.1:" + port
-                    : url,
-                ),
-            })),
-          });
-        }
-      };
-    }, localStun);
-  }
+  await context.addInitScript(localStunService, localStun);
   const page = await context.newPage(),
     requests = [],
     statuses = [],
@@ -508,7 +469,7 @@ async function checkPair() {
       authenticatedMs,
       bothMessagesMs,
       windowMs: pilot.windowMs,
-      storeEnvironment: loopback ? "loopback" : "public",
+      storeEnvironment: "loopback",
       http,
       phases,
       reads: Object.fromEntries(

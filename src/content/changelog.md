@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 3 · See where a room invitation stopped
+
+Choose **Copy connection report** on each device before retrying. In a named room, open **Connection** to find it. The report shows when the browsers found each other, which connection they selected and whether the other person’s browser acknowledged a message. For a room kept by its members, it also shows booking refusals and how much data the introduction took. You can compare the reports without sharing the invitation, names or network addresses. [Two-person retest](https://github.com/p2party/p2party.com/blob/master/docs/validation/2026-12-03-room-retest.md)
+
 ## December 2 · Inviting someone from another device
 
 In **Create a room**, use the suggested name or choose **Create peer-hosted group**. **Show QR code** lets a phone open either invitation. The named-room code fills in the name. The peer-hosted group code opens a reusable invitation. For a named room, **Copy invite** also includes the four PIN words. Members keep the peer-hosted group roster on their devices. A named room asks for explicit agreement to its server’s IP disclosure, Terms and Privacy Policy before connecting. [Joining a room](https://p2party.com/protocol/#joining-a-room) · [Peer-hosted groups](https://p2party.com/protocol/#private-groups)

@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "./button";
+import { ConnectionReport } from "./VolunteerControls";
 import { openPrivateGroupHost } from "../lib/openPrivateGroup";
 import {
   onRoomConnection,
@@ -13,10 +14,12 @@ export function RoomConnectionChoice({
   reconnect,
   privateGroup = false,
   consentOnly = false,
+  showReport = false,
 }: {
   reconnect?: () => Promise<void>;
   privateGroup?: boolean;
   consentOnly?: boolean;
+  showReport?: boolean;
 } = {}) {
   const [working, setWorking] = useState(false),
     [feedback, setFeedback] = useState("");
@@ -107,6 +110,7 @@ export function RoomConnectionChoice({
         </div>
       )}
       {privateGroup && <PrivateGroupActions namedRoom />}
+      {showReport && <ConnectionReport />}
     </details>
   );
 }

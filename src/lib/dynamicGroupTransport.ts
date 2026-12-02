@@ -1,3 +1,4 @@
+import { connectionAttempt } from "./connectionTimeline";
 import type { RoomFileProgress } from "p2party/session";
 import {
   freshGroupIdentity,
@@ -231,6 +232,7 @@ export async function createDynamicGroup(
   options: DynamicGroupOptions,
 ): Promise<DynamicGroup> {
   const { groupId } = options;
+  const report = connectionAttempt();
   const allowDirect = options.allowDirect ?? true;
   if (!validRollingRoomId(groupId) || typeof allowDirect !== "boolean")
     throw new Error(
@@ -1175,6 +1177,11 @@ export async function createDynamicGroup(
     // once instead of copying every old certificate on each new admission.
     for (const certificate of appended) chain!.certificates.push(certificate);
     view = verified;
+    if (
+      admission ||
+      (!previous.members.some((m) => m.identity === self) && localMember())
+    )
+      report.record("admitted");
     for (const ticket of contacts.keys())
       if (ticket !== verified.invitation) contacts.delete(ticket);
     if (
@@ -2079,6 +2086,7 @@ export async function createDynamicGroup(
       await verifyRollingReceipt(v, raw, record.text, raw.from);
       if (view === v) {
         record.members.delete(raw.from);
+        report.record("first-ack");
         record.confirmed?.(raw.from);
         wait.resolve(true);
       }

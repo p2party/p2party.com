@@ -1,4 +1,5 @@
 import pilot from "../../vendor/rendezvous-pilot.json";
+import { connectionAttempt } from "./connectionTimeline";
 
 export const hostedStores: [string, string] = [
   pilot.stores[0],
@@ -53,6 +54,8 @@ async function call(
     retryUnavailable?: boolean;
   } = {},
 ) {
+  const report = connectionAttempt();
+  if (path === "reserve") report.record("reservation");
   const init: RequestInit = {
     method: "POST",
     headers: {
@@ -75,6 +78,10 @@ async function call(
         ...init,
         signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
       });
+      if (path === "reserve" || (path === "pending" && !response.ok))
+        report.update("reservation", { httpStatus: response.status });
+      if (path === "meet" && !response.ok)
+        report.record("store-checkin", { httpStatus: response.status });
       if (response.ok) return await response.json();
     } catch (error) {
       signal.throwIfAborted();

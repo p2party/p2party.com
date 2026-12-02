@@ -1,5 +1,19 @@
 # Recorded validation history
 
+## December 3 · Where a room invitation stopped
+
+Both people can copy a report from their own browser with SDK 0.18.3. The following runs used one Mac, a loopback signaling server, two local stores and local STUN.
+
+| Room               | Browsers                             | Observed on loopback                                                                                                                                                                                                                                                                              |
+| ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kept by members    | Chromium 159 on both sides           | Three HTTP 503 replies appeared before either browser attempted ICE. After a later booking reply was lost, retrying recovered the same booking. Both people received text and one downloaded the matching 140,193-byte file. Their first receipts came at 7,337 and 4,099 ms.                     |
+| Kept by members    | Firefox 159 host, Chromium 159 guest | Both found a peer through the stores. Firefox reported zero local candidates and ICE failed. Neither side reached admission. An isolated Firefox peer connection also returned zero candidates under the Mac’s loopback restriction.                                                              |
+| Kept by the server | Chromium 159 on both sides           | Both people received text and could copy their reports. First receipts came at 3,077 and 430 ms. The guest downloaded the matching 140,193-byte file before and after refreshing. Initial authentication after entering the room took 104 ms, refresh 217 ms and PIN re-entry 507 ms in this run. |
+
+An earlier SDK, 0.18.2, sampled WebRTC statistics as soon as ICE connected. Chromium’s subsequent certificate check repeatedly reported a missing or mismatched remote certificate. Refresh timed out in three runs. In a separate comparison, disabling just the extra statistics call gave 89 ms for initial authentication and 165 ms for refresh. The previous website release, 0.18.1, gave 83 and 163 ms on the same local setup. Version 0.18.3 reads the selected pair from the handshake’s existing sample. The tagged build passed the browser certificate checks. [SDK change](https://github.com/p2party/p2party-js/commit/dcbedecbba98d4ff61715d3ffae7c227b7c8c8a8)
+
+The 2 December home Wi-Fi and mobile-data attempt stopped during store discovery. The physical-device retest is outstanding. [Two-person retest and how to read the report](validation/2026-12-03-room-retest.md)
+
 ## December 2 · SDK 0.18.0 on the public service
 
 Two fresh Chromium profiles signed in to the public named-room service using ML-DSA-65 and SLH-DSA-SHA2-192s. The browser test checked each suite tag and signature-frame length, exchanged text and downloaded the original 140,193 bytes before and after refreshing. In this single run, the room-to-authenticated waits were 5.11 seconds on entry, 5.20 seconds on refresh and 5.40 seconds after entering the PIN again when the session expired. Both profiles used one device and internet connection. [Browser test](../e2e/named-room.mjs) · [Public account and signing guide](https://p2party.com/protocol/#retiring-cryptographic-algorithms)

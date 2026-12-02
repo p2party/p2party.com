@@ -1,3 +1,4 @@
+import { hostedFixture } from "./hosted-loopback.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { randomBytes, createHash } from "node:crypto";
@@ -10,12 +11,7 @@ import {
 } from "./private-group-browser.mjs";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
-const port = process.env.BLIND_HOSTED_LOOPBACK_PORT;
-if (
-  port &&
-  (!/^\d{4,5}$/.test(port) || new URL(origin).hostname !== "127.0.0.1")
-)
-  throw Error("Use a local website and TLS gateway for the fixture.");
+const { proxy: port, stun: testStunPort } = hostedFixture(origin);
 const rules = pilot.stores
   .map((s) => "MAP " + new URL(s).hostname + ":443 127.0.0.1:" + port)
   .join(",");
@@ -31,7 +27,6 @@ const browser = await chromium.launch({
 });
 const pages = [];
 let namedRequests = 0;
-const testStunPort = port && process.env.BLIND_HOSTED_LOOPBACK_STUN_PORT;
 if (testStunPort && !/^\d{4,5}$/.test(testStunPort))
   throw Error("Invalid loopback STUN port.");
 const visitor = async () => {

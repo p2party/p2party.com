@@ -1,3 +1,8 @@
+import {
+  beginConnectionTimeline,
+  openConnectionInvitation,
+} from "../lib/connectionTimeline";
+import { ConnectionReport } from "./VolunteerControls";
 import type { VolunteerGroup } from "./PrivateGroupDialog";
 import { openVolunteerSettings } from "../lib/openVolunteerSettings";
 import { PrivateGroupSharing } from "./PrivateGroupSharing";
@@ -278,6 +283,9 @@ export default function RollingPrivateGroup({
   const [step, setStep] = useState("");
   const introduction = useRef<AbortController | null>(null);
   const isGuest = !!(offer || entry);
+  useEffect(() => {
+    openConnectionInvitation("members");
+  }, [offer, entry]);
   const restrictDirect = (isGuest || !!handoff) && inviterOnly;
   const confirmHostChange = !!entry?.authority && inviterOnly;
   const autoStart = startOnOpen && !confirmHostChange;
@@ -597,6 +605,7 @@ export default function RollingPrivateGroup({
   };
   const begin = async () => {
     if (working.current || session.current || stopped) return;
+    beginConnectionTimeline("members");
     if (!offline && requiresDirectConsent() && !allowDirectOnce) {
       setNotice("Allow a direct connection for this group to continue.");
       return;
@@ -961,6 +970,7 @@ export default function RollingPrivateGroup({
               : "Couldn’t open the group"}
         </h3>
         <p role='alert'>{startFailure}</p>
+        <ConnectionReport />
         {volunteer && (
           <p>
             Ask the volunteer for a fresh invitation. Keep both tabs open and
@@ -1225,6 +1235,7 @@ export default function RollingPrivateGroup({
     return (
       <section className='vol-card'>
         <h3>{expired ? "Invitation expired" : "Admission interrupted"}</h3>
+        <ConnectionReport />
         <p role='status'>
           {expired
             ? "Ask the person who invited you for a fresh invitation and open it to join."
@@ -1273,6 +1284,7 @@ export default function RollingPrivateGroup({
           </p>
         )}
         {sharing}
+        <ConnectionReport />
       </section>
     );
   return (
@@ -1388,6 +1400,7 @@ export default function RollingPrivateGroup({
         </InvitationPanel>
       )}
       {invitation && step && <p role='status'>{step}</p>}
+      <ConnectionReport />
       {pending && (
         <section className='vol-step'>
           <h3>{staleInvite ? "Invitation closed" : "Invite one person"}</h3>

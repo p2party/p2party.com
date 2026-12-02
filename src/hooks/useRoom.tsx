@@ -7,6 +7,7 @@ import {
   DEFAULT_STUN_URLS,
   roomIceConfig,
   roomConfiguration,
+  beginNamedConnection,
 } from "../lib/roomConnection";
 
 import p2party from "../protocol/sdk";
@@ -186,6 +187,7 @@ export const useRoom = ({
 
   const connectToRoom = useCallback(
     async (roomUrl: string) => {
+      const report = beginNamedConnection(roomUrl);
       if (!hasServerConsent(signalingServerUrl))
         throw Error(
           "Accept the Terms of Service and Privacy Policy for this room server before connecting.",
@@ -197,6 +199,14 @@ export const useRoom = ({
       if (roomInviteProblem)
         throw new Error(inviteProblemMessage(roomInviteProblem));
       const canonicalRoomUrl = p2party.normalizeRoomCapability(roomUrl);
+      p2party.observeRoomConnection(
+        canonicalRoomUrl,
+        (event) => {
+          if ("detail" in event) report.update(event.stage, event.detail);
+          else report.record(event.stage);
+        },
+        report.signal,
+      );
       const config = roomConfiguration("named");
       const rtcConfig = roomIceConfig(stunServerUrls);
       const policy =

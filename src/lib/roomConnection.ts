@@ -1,4 +1,29 @@
+import {
+  beginConnectionTimeline,
+  connectionAttempt,
+  openConnectionInvitation,
+} from "./connectionTimeline";
+
 export const DEFAULT_STUN_URLS = ["stun:stun.p2party.com:3478"];
+
+// The create dialog can join before navigation resolves its local /r alias.
+// Keep that one attempt across the handoff. The report receives no room key.
+let observedNamedRoom: { url?: string; signal: AbortSignal } | undefined;
+export function openedNamedRoom(url?: string) {
+  if (url && observedNamedRoom && !observedNamedRoom.signal.aborted) {
+    // A name link opens before entering its PIN yields the room capability.
+    observedNamedRoom.url ??= url;
+    if (observedNamedRoom.url === url) return;
+  }
+  openConnectionInvitation("named");
+  observedNamedRoom = { url, signal: connectionAttempt().signal };
+}
+export function beginNamedConnection(url: string) {
+  openedNamedRoom(url);
+  const report = beginConnectionTimeline("named");
+  observedNamedRoom = { url, signal: report.signal };
+  return report;
+}
 
 export type BlindService =
   | { kind: "custom"; origins: [string, string]; windowMs: number }

@@ -9,6 +9,7 @@ import {
   requireSigningAlgorithm,
 } from "../protocol/contactSigning";
 import { connectBlindPeer } from "./blindConnection";
+import { connectionAttempt } from "./connectionTimeline";
 import {
   blindSecretBytes,
   validSecretEncoding,
@@ -513,6 +514,7 @@ export async function meetGroup({
   hostSeat,
   reserve = !host,
 }: Meet) {
+  const report = connectionAttempt();
   const life = reusableGroupEntry(entry)
     ? VOLUNTEER_INTRO_MS
     : Math.min(VOLUNTEER_INTRO_MS, entry.expires - Date.now());
@@ -521,6 +523,7 @@ export async function meetGroup({
   let seat: string | undefined;
   const service = entry.service;
   const checkout = opening?.key ?? entry.key;
+  if (opening || service?.kind === "reserved") report.update("reservation", {});
   if (opening?.guestSeat && !host) seat = opening.guestSeat;
   else if (service?.kind === "reserved") {
     seat = host ? hostSeat : service.guest;

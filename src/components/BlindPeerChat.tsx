@@ -1,3 +1,8 @@
+import {
+  beginConnectionTimeline,
+  openConnectionInvitation,
+} from "../lib/connectionTimeline";
+import { ConnectionReport } from "./VolunteerControls";
 import profiles from "../../vendor/blind-rendezvous/profiles.json";
 import BlindIntroductionSetup, {
   ConnectionTerms,
@@ -61,6 +66,7 @@ export default function BlindPeerChat() {
       ownPass.current = service.host;
       next.guestPass = service.guest;
     }
+    openConnectionInvitation("blind");
     inviteRef.current = next;
     setGuest(false);
     setInvite(next);
@@ -94,6 +100,7 @@ export default function BlindPeerChat() {
       setStatus("");
       try {
         inviteRef.current = readBlindInvite(hash);
+        openConnectionInvitation("blind");
         setInvite(inviteRef.current);
         setGuest(true);
       } catch {
@@ -146,6 +153,7 @@ export default function BlindPeerChat() {
     setMessages((old) => [...old, { mine, text }]);
   const start = async () => {
     if (!invite || active.current) return;
+    beginConnectionTimeline("blind");
     const controller = new AbortController();
     active.current = controller;
     setPhase("waiting");
@@ -279,6 +287,7 @@ export default function BlindPeerChat() {
       <p role='status' className='blind-feedback'>
         {status}
       </p>
+      {invite && <ConnectionReport />}
       {!invite ? (
         <>
           <BlindIntroductionSetup onPrepared={prepare} onStatus={setStatus} />

@@ -1,3 +1,4 @@
+import { ConnectionReport } from "../VolunteerControls";
 import { openNamedRoom } from "../../protocol/namedRoom";
 import { sharedRoomName } from "../../protocol/roomUiKeys";
 import { ROOM_RELOAD_MINUTES } from "../../protocol/roomReload";
@@ -182,6 +183,7 @@ const ConnectAlert = ({
           roomPolicy={roomPolicy}
         />
 
+        {error && <ConnectionReport />}
         {error && (
           <p
             role='alert'

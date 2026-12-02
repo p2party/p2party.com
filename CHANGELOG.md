@@ -1,5 +1,9 @@
 # Web client changelog
 
+## December 3 · Copy a room's connection report
+
+Both people can copy a timeline from their own browser. It records when the other person was found, which connection the browsers selected and when the other browser acknowledged a message. For an invitation kept by members, it also records booking refusals and how many bytes the two stores sent. [Measurements](docs/validation-history.md) · [Two-person retest](docs/validation/2026-12-03-room-retest.md)
+
 ## December 2 · Inviting someone from another device
 
 In **Create a room**, use the suggested name or choose **Create peer-hosted group**. **Show QR code** lets a phone open either invitation. The named-room code fills in the name. The peer-hosted group code opens a reusable invitation. For a named room, **Copy invite** also includes the four PIN words. Members keep the peer-hosted group roster on their devices. A named room asks for explicit agreement to its server’s IP disclosure, Terms and Privacy Policy before connecting. [Joining a room](https://p2party.com/protocol/#joining-a-room) · [Peer-hosted groups](https://p2party.com/protocol/#private-groups)

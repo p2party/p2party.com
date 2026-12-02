@@ -1,5 +1,7 @@
 "use client";
 
+import { ConnectionReport } from "../components/VolunteerControls";
+
 import { NamedRoomInvitation } from "../components/room/NamedRoomInvitation";
 import { sharedRoomName } from "../protocol/roomUiKeys";
 
@@ -523,6 +525,7 @@ const ChatPage = () => {
             onLeave={leaveRoom}
             connection={
               <RoomConnectionChoice
+                showReport
                 privateGroup={Boolean(sharedRoomName(roomUrl))}
                 reconnect={
                   roomId && signalingServerConnectionState.isConnected
@@ -557,6 +560,7 @@ const ChatPage = () => {
             />
           )}
 
+          {failure && <ConnectionReport />}
           {sendError && (
             <div
               role='alert'

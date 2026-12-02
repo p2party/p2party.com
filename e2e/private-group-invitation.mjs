@@ -1,4 +1,4 @@
-// A public run uses one sponsored introduction. Faults run only on loopback.
+import { hostedFixture, localStunService } from "./hosted-loopback.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -12,8 +12,9 @@ import {
 } from "./private-group-browser.mjs";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
-const port = process.env.BLIND_HOSTED_LOOPBACK_PORT;
-const local = new URL(origin).hostname === "127.0.0.1";
+const { proxy: port, stun } = hostedFixture(origin);
+const hostEngine = process.env.BLIND_HOST_BROWSER ?? "firefox";
+assert.ok(hostEngine === "firefox" || hostEngine === "chromium");
 const guestSkewMs = Number(process.env.BLIND_GUEST_CLOCK_SKEW_MS ?? 0);
 const guestDelayMs = Number(process.env.BLIND_GUEST_START_DELAY_MS ?? 0);
 assert.ok(
@@ -21,27 +22,36 @@ assert.ok(
     Number.isSafeInteger(guestDelayMs) &&
     guestDelayMs >= 0,
 );
-assert.ok(
-  local || (!guestSkewMs && !guestDelayMs),
-  "Timing scenarios use local stores",
-);
-assert(
-  local
-    ? /^\d{4,5}$/.test(port ?? "")
-    : origin === "https://p2party.com" && !port,
-);
 const browsers = [];
+const pages = [];
 const expected = [];
 let reservations = 0;
 let heldGuest = false;
 async function visitor(engine, isHost) {
-  const browser = await engine.launch();
+  const browser = await engine.launch(
+    engine === firefox
+      ? {
+          firefoxUserPrefs: {
+            "media.peerconnection.ice.loopback": true,
+            "media.peerconnection.ice.obfuscate_host_addresses": false,
+          },
+        }
+      : {
+          args: [
+            "--allow-loopback-in-peer-connection",
+            "--disable-features=WebRtcHideLocalIpsWithMdns",
+          ],
+        },
+  );
   browsers.push(browser);
   const context = await browser.newContext({
     viewport: { width: isHost ? 1100 : 390, height: 844 },
-    ignoreHTTPSErrors: local,
+    ignoreHTTPSErrors: true,
+    serviceWorkers: "block",
   });
+  await context.addInitScript(localStunService, stun);
   const page = await context.newPage();
+  pages.push(page);
   if (!isHost && guestSkewMs)
     await page.clock.setSystemTime(Date.now() + guestSkewMs);
   page.setDefaultTimeout(75000);
@@ -55,7 +65,7 @@ async function visitor(engine, isHost) {
       },
     });
   });
-  if (local) {
+  {
     await page.route(
       (url) => pilot.stores.includes(url.origin),
       async (route) => {
@@ -107,7 +117,10 @@ async function visitor(engine, isHost) {
 }
 
 try {
-  const host = await visitor(firefox, true);
+  const host = await visitor(
+    hostEngine === "firefox" ? firefox : chromium,
+    true,
+  );
   await host.goto(origin);
   await button(host, "Create a room").click();
   await button(host.getByRole("dialog"), "Create peer-hosted group").click();
@@ -161,7 +174,7 @@ try {
       }),
     );
   }, scanned);
-  if (local) {
+  {
     await guest
       .getByRole("heading", { name: "Couldn’t join the group" })
       .waitFor();
@@ -169,6 +182,12 @@ try {
     assert.equal(
       await host.getByLabel("Group members").getByRole("listitem").count(),
       1,
+    );
+    const failure = await copy(guest, "Copy connection report");
+    assert.match(failure, /reservation httpStatus=503/);
+    assert.doesNotMatch(
+      failure,
+      /peer-found|ice-gathering|session-ready|first-ack/,
     );
     await button(guest, "Try again").click();
   }
@@ -191,8 +210,8 @@ try {
     );
   }
   for (const [sender, recipient, message] of [
-    [host, guest, "Message from Firefox"],
-    [guest, host, "Reply from Chromium"],
+    [host, guest, "Message from the host"],
+    [guest, host, "Reply from the guest"],
   ]) {
     await sender.getByPlaceholder("Write a message…").fill(message);
     await button(sender, "Send message").click();
@@ -201,7 +220,7 @@ try {
       .getByText(message)
       .waitFor();
   }
-  if (local) {
+  {
     const bytes = randomBytes(140_193);
     const filename = "guest-attachment.bin";
     await guest
@@ -222,13 +241,58 @@ try {
       "Retry must reuse the claim and booking",
     );
   }
+  for (const [page, engine] of [
+    [host, hostEngine],
+    [guest, "Chromium"],
+  ]) {
+    const report = await copy(page, "Copy connection report");
+    for (const stage of [
+      "invitation-opened",
+      "reservation",
+      "store-clock",
+      "store-checkin",
+      "peer-found",
+      "ice-gathering",
+      "ice-connected",
+      "session-ready",
+      "admitted",
+      "first-ack",
+    ])
+      assert.ok(
+        report.includes(" " + stage),
+        engine + " missing " + stage + "\n" + report,
+      );
+    assert.match(report, /scannedWindows=[1-9]\d*/);
+    assert.match(report, /bytesDownloaded=[1-9]\d*/);
+    assert.match(report, /localType=(host|srflx|prflx|relay)/);
+    assert.doesNotMatch(
+      report,
+      /https?:|(?:\d{1,3}\.){3}\d|[A-Za-z0-9_-]{43,}|candidate:/,
+    );
+    console.log(engine + " connection report\n" + report);
+  }
   assert.equal(new URL(guest.url()).hash, "");
   console.log(
-    "Firefox host and Chromium guest verified the roster and exchanged messages through a pasted invitation." +
-      (local
-        ? " The same link recovered from a gateway outage and a lost reservation reply."
-        : ""),
+    hostEngine +
+      " and Chromium exchanged messages and a file after a gateway outage and a lost reservation reply.",
   );
+} catch (error) {
+  for (const [index, page] of pages.entries()) {
+    const control = button(page, "Copy connection report");
+    if (await control.isVisible().catch(() => false)) {
+      const report = await copy(page, "Copy connection report");
+      if (
+        report.startsWith("+0ms invitation-opened") &&
+        !/https?:|[A-Za-z0-9_-]{43,}/.test(report)
+      )
+        console.error(
+          (index === 0 ? "Host" : "Guest") +
+            " connection report at failure\n" +
+            report,
+        );
+    }
+  }
+  throw error;
 } finally {
   await Promise.all(browsers.map((browser) => browser.close()));
 }

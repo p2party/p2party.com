@@ -3,6 +3,7 @@ import type {
   connectBrowserPeer,
 } from "../../vendor/blind-rendezvous/trial.mjs";
 import { loadSessionWasmBinary } from "../protocol/wasm";
+import { connectionAttempt } from "./connectionTimeline";
 import { type BlindChatInvite } from "./blindChatInvite";
 import { activateHosted, pilot } from "./hostedBlindChat";
 import { roomCryptoEnabled } from "./inviteProblems";
@@ -33,6 +34,7 @@ type Options = {
  * live certificate check, suite policy and cover-traffic deadline. */
 export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
   const { invite, signal } = options;
+  const report = connectionAttempt();
   const [sdk, wasm] = await Promise.all([
     import("../../vendor/blind-rendezvous/trial.mjs"),
     loadSessionWasmBinary(),
@@ -47,6 +49,7 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
   const seat = options.seat ?? invite.guestPass;
   const access = seat ? await activateHosted(seat, signal) : undefined;
   signal.throwIfAborted();
+  if (access) report.record("store-checkin");
   const rtc = roomIceConfig(options.lookup === false ? [] : DEFAULT_STUN_URLS);
   const remainingMs = access?.remainingMs ?? pilot.seconds * 1000;
   options.onAdmission?.(Date.now() + remainingMs);
@@ -78,8 +81,16 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
       storeTickets: access?.tickets,
       discoveryTimeoutMs: remainingMs,
       rtcConfig: rtc,
+      onMeasurement: ({ stage, detail }) => {
+        if (signal.aborted) return;
+        if (stage === "store-clock") report.record(stage, detail);
+        else report.update(stage, detail);
+      },
       onProgress: (next) => {
         stage = next;
+        if (!signal.aborted && next === "identity") report.record("peer-found");
+        if (!signal.aborted && next === "authenticated")
+          report.record("session-ready");
         if (!signal.aborted && next !== "authenticated")
           options.onProgress?.(introductionProgress[next]);
       },

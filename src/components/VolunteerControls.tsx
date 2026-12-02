@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
+import { subscribeTimeline, timelineReport } from "../lib/connectionTimeline";
 import { InviteQr } from "./room/InviteQr";
 import type { FormEvent, ReactNode } from "react";
 
@@ -69,6 +70,24 @@ export function CopyPrivateCode({
           />
         </label>
       )}
+    </div>
+  );
+}
+
+export function ConnectionReport() {
+  const report = useSyncExternalStore(
+    subscribeTimeline,
+    timelineReport,
+    () => "",
+  );
+  if (!report) return null;
+  return (
+    <div className='my-2'>
+      <details>
+        <summary>Connection report</summary>
+        <pre className='text-xs break-words whitespace-pre-wrap'>{report}</pre>
+      </details>
+      <CopyPrivateCode value={report} label='Copy connection report' />
     </div>
   );
 }

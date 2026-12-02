@@ -35,6 +35,19 @@ export function connectBrowserPeer(options: {
   windowMs: number;
   rtcConfig: RTCConfiguration;
   signal: AbortSignal;
+  onMeasurement?: (
+    event:
+      | import("p2party/session").IceObservation
+      | { stage: "store-clock"; detail: { offsetMs: number; rttMs: number } }
+      | {
+          stage: "store-checkin";
+          detail: {
+            scannedWindows: number;
+            missedWindows: number;
+            bytesDownloaded: number;
+          };
+        },
+  ) => void;
   onProgress: (
     stage:
       | "discovery"

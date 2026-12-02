@@ -4,13 +4,17 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { chromium, expect } from "@playwright/test";
 import { scanInviteQr } from "./private-group-browser.mjs";
+import { localStunService } from "./hosted-loopback.mjs";
 
 const app = new URL(process.env.APP_URL ?? "http://127.0.0.1:5840").origin;
 const live =
   process.env.P2PARTY_LIVE_ROOM_SMOKE === "1" && app === "https://p2party.com";
 assert(live || ["localhost", "127.0.0.1"].includes(new URL(app).hostname));
 const browser = await chromium.launch({
-  args: ["--disable-features=WebRtcHideLocalIpsWithMdns"],
+  args: [
+    "--disable-features=WebRtcHideLocalIpsWithMdns",
+    ...(!live ? ["--allow-loopback-in-peer-connection"] : []),
+  ],
 });
 try {
   const stages = {};
@@ -30,10 +34,23 @@ try {
         (url) => !["127.0.0.1", "localhost"].includes(url.hostname),
         (route) => route.abort(),
       );
-      await context.addInitScript((url) => {
-        localStorage.setItem("signalingServerUrl", JSON.stringify(url));
-        localStorage.setItem("stunServerUrls", JSON.stringify([]));
-      }, signaling.href);
+      const stun = process.env.BLIND_HOSTED_LOOPBACK_STUN_PORT;
+      if (stun) {
+        assert(
+          /^\d{4,5}$/.test(stun) &&
+            Number(stun) > 5000 &&
+            Number(stun) <= 65535,
+        );
+        await context.addInitScript(localStunService, stun);
+      }
+      await context.addInitScript(
+        ({ url, useStun }) => {
+          localStorage.setItem("signalingServerUrl", JSON.stringify(url));
+          if (!useStun)
+            localStorage.setItem("stunServerUrls", JSON.stringify([]));
+        },
+        { url: signaling.href, useStun: !!stun },
+      );
     }
     return context.newPage();
   }
@@ -81,6 +98,12 @@ try {
     ]);
   }
   const pageErrors = [];
+  let fingerprintFailures = 0;
+  for (const page of [a, b])
+    page.on("console", (message) => {
+      if (message.text().includes("DTLS fingerprint mismatch:"))
+        fingerprintFailures++;
+    });
   for (const page of [a, b])
     page.on("pageerror", (error) =>
       pageErrors.push(error.name + ": " + error.message.split(";")[0]),
@@ -199,6 +222,7 @@ try {
   // Capture the browser's clipboard write inside this disposable page.
   await a.evaluate(() => {
     Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
       value: async (text) => {
         window.testInviteCopy = text;
       },
@@ -442,6 +466,54 @@ try {
     .toBe(true);
   await editor.fill("");
   await message(a, b, "Named room delivery check.", "firstMessageVisible");
+  if (!live) {
+    await message(
+      b,
+      a,
+      "Named room delivery reply.",
+      "firstReplyVisible",
+      true,
+    );
+    for (const page of [a, b]) {
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.clipboard, "writeText", {
+          configurable: true,
+          value: async (text) => {
+            window.testConnectionReport = text;
+          },
+        });
+      });
+      const choice = page.locator("details.room-connection");
+      await choice.locator(":scope > summary").click();
+      await choice
+        .getByRole("button", { name: "Copy connection report" })
+        .click();
+      const report = await page.evaluate(() => window.testConnectionReport);
+      for (const stage of [
+        "invitation-opened",
+        "admitted",
+        "peer-found",
+        "ice-gathering",
+        "ice-connected",
+        "session-ready",
+        "first-ack",
+      ])
+        assert.ok(
+          report.includes(" " + stage),
+          "Missing named-room stage " + stage + "\n" + report,
+        );
+      assert.doesNotMatch(
+        report,
+        /reservation|store-checkin|store-clock|https?:|(?:\d{1,3}\.){3}\d|[A-Za-z0-9_-]{43,}/,
+      );
+      assert.match(
+        report,
+        /localType=(host|srflx|prflx) remoteType=(host|srflx|prflx)/,
+      );
+      console.log("Named room connection report\n" + report);
+      await choice.locator(":scope > summary").click();
+    }
+  }
   const attachment = randomBytes(140_193);
   const filename = "named-room-check.bin";
   const downloadAttachment = async () => {
@@ -484,7 +556,24 @@ try {
   }
   const reload = performance.now();
   await b.reload();
-  await Promise.all([connected(a), connected(b)]);
+  try {
+    await Promise.all([connected(a), connected(b)]);
+  } catch (error) {
+    if (!live) {
+      for (const [role, page] of [
+        ["host", a],
+        ["guest", b],
+      ]) {
+        const report = await page
+          .locator(".room-connection details pre")
+          .first()
+          .textContent({ timeout: 1000 })
+          .catch(() => undefined);
+        if (report) console.error("After refresh, " + role + "\n" + report);
+      }
+    }
+    throw error;
+  }
   finishStage("refreshToBothAuthenticated", reload);
   await downloadAttachment();
   assert.equal(await b.getByLabel(/Four-word PIN for/).count(), 0);
@@ -558,6 +647,7 @@ try {
   }
   if (process.env.P2PARTY_ROOM_PROFILE === "1")
     console.log(JSON.stringify({ stagesMs: stages }));
+  assert.equal(fingerprintFailures, 0, "A named-room certificate check failed");
   console.log(
     "Two browsers exchanged encrypted messages and a file. The recipient downloaded the same bytes before and after refreshing. A fresh tab, an expired session and an explicit leave each required the PIN.",
   );

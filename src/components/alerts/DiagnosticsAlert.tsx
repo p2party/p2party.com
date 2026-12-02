@@ -1,3 +1,4 @@
+import { ConnectionReport } from "../VolunteerControls";
 import { useMemo } from "react";
 
 import {
@@ -96,6 +97,7 @@ const DiagnosticsAlert = ({ isOpen, setIsOpen }: DiagnosticsAlertProps) => {
         leaves your device.
       </AlertDescription>
       <AlertBody>
+        <ConnectionReport />
         <Section title='Session'>
           <Row label='Your peer id' value={peerId || "—"} />
           <Row label='Room id' value={roomId || "not joined"} />
