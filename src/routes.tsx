@@ -33,7 +33,6 @@ export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
     BlogPost,
     NotFound,
     ChatLayout,
-    RoomProviders,
   } = pages;
 
   return (
@@ -65,25 +64,11 @@ export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
 
           <Route path='*' element={<NotFound />} />
         </Route>
-        <Route
-          path='rooms'
-          element={
-            <RoomProviders>
-              <ChatLayout />
-            </RoomProviders>
-          }
-        >
+        <Route path='rooms' element={<ChatLayout />}>
           <Route index element={<Rooms />} />
         </Route>
 
-        <Route
-          path='r'
-          element={
-            <RoomProviders>
-              <ChatLayout />
-            </RoomProviders>
-          }
-        >
+        <Route path='r' element={<ChatLayout />}>
           <Route index element={<Chat />} />
         </Route>
       </Routes>

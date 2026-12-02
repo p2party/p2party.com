@@ -14,8 +14,10 @@ import QRCodeAlert from "../alerts/QRCodeAlert";
 import AddressBookAlert from "../alerts/AddressBookAlert";
 import BlacklistAlert from "../alerts/BlacklistAlert";
 import DiagnosticsAlert from "../alerts/DiagnosticsAlert";
-import IdentityBackupAlert from "../alerts/IdentityBackupAlert";
-import RestoreIdentityAlert from "../alerts/RestoreIdentityAlert";
+import {
+  IdentityBackupAlert,
+  RestoreIdentityAlert,
+} from "../alerts/DeferredIdentityAlerts";
 import RoomSetupAlert from "../RoomSetupAlert";
 import PeerDropdown from "./PeerDropdown";
 import Share from "./ShareDropdown";

@@ -13,13 +13,25 @@ import { setAllowedIdentitySigningSuites } from "p2party/session";
 import {
   enabledSigningAlgorithms,
   requireSigningAlgorithm,
-  signingPreference,
+  defaultSigningAlgorithm,
+  identityAlgorithm,
   nativeContactProvider,
   type SigningAlgorithm,
 } from "../protocol/contactSigning";
 import { hex, unhex } from "./volunteerChannels";
 
 setAllowedIdentitySigningSuites(enabledSigningAlgorithms);
+// A saved group file has its own origin and cannot read the website's account.
+declare const __OFFLINE_GROUP__: boolean | undefined;
+async function signingPreference(): Promise<SigningAlgorithm> {
+  if (typeof __OFFLINE_GROUP__ === "undefined" || !__OFFLINE_GROUP__) {
+    const { default: sdk } = await import("../protocol/sdk");
+    const { publicKey } = await sdk.getIdentityBackupStatus();
+    if (publicKey) return identityAlgorithm(publicKey);
+  }
+  return defaultSigningAlgorithm;
+}
+
 export type GroupIdentity =
   | GeneratedSessionIdentity
   | (SessionAgreementKey & { contact: ContactSigningKey });

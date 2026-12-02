@@ -49,15 +49,5 @@ export function requireSigningAlgorithm(suite: SigningAlgorithm) {
         " is retired in this release. Choose an enabled signing algorithm.",
     );
 }
-// A saved group file has its own origin and cannot read the website's account.
-declare const __OFFLINE_GROUP__: boolean | undefined;
-export async function signingPreference(): Promise<SigningAlgorithm> {
-  if (typeof __OFFLINE_GROUP__ === "undefined" || !__OFFLINE_GROUP__) {
-    const { getIdentityBackupStatus } = await import("./identityBackup");
-    const { publicKey } = await getIdentityBackupStatus();
-    if (publicKey) return identityAlgorithm(publicKey);
-  }
-  return defaultSigningAlgorithm;
-}
 export const nativeContactProvider = () =>
   import("@p2party/ledger-client/crypto");

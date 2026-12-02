@@ -7,7 +7,8 @@ import { SidebarLayout } from "../sidebar-layout";
 
 import { useJoinRoom } from "../../hooks/useJoinRoom";
 import { useRoom } from "../../hooks/useRoom";
-import { useRoomInvite } from "../../hooks/useRoomInvite";
+import { Provider } from "react-redux";
+import { RoomInviteProvider, useRoomInvite } from "../../hooks/useRoomInvite";
 import { watchJoinedRoom } from "../../protocol/roomAccess";
 import {
   localRoomPath,
@@ -32,15 +33,21 @@ import SideBar from "../Side";
 // The join dialog and the invitation problem are small and decide what an
 // invitation opens on, so they come with the layout rather than a round trip
 // after it.
+import {
+  IdentityBackupAlert,
+  RestoreIdentityAlert,
+} from "../alerts/DeferredIdentityAlerts";
 import ConnectAlert from "../alerts/ConnectAlert";
 import InvitationProblem from "../room/InvitationProblem";
 
 const ChatLayout: FC<PropsWithChildren> = () => {
-  const path = useLocation().pathname.replace(/\/+$/, "");
+  const location = useLocation();
+  const path = location.pathname.replace(/\/+$/, "");
   const {
     signalingServerConnectionState,
     connect,
     disconnectFromSignalingServer,
+    identityBackupIsAvailable,
     roomUrl,
     roomInviteProblem,
     roomActive,
@@ -199,6 +206,13 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     };
   }, [disconnectFromSignalingServer]);
 
+  function closeIdentity(open: React.SetStateAction<boolean>) {
+    if (!open)
+      void navigate(
+        { pathname: location.pathname, search: location.search },
+        { replace: true },
+      );
+  }
   return (
     <SidebarLayout
       sitePath={path}
@@ -225,6 +239,24 @@ const ChatLayout: FC<PropsWithChildren> = () => {
         <Outlet />
       )}
 
+      {path === "/rooms" &&
+        identityBackupIsAvailable() &&
+        (location.hash === "#chat-identity" ||
+          location.hash === "#restore-room-identity") &&
+        (location.hash === "#chat-identity" ? (
+          <IdentityBackupAlert
+            isOpen
+            setIsOpen={closeIdentity}
+            onRestore={() =>
+              void navigate(
+                { hash: "#restore-room-identity", search: location.search },
+                { replace: true },
+              )
+            }
+          />
+        ) : (
+          <RestoreIdentityAlert isOpen setIsOpen={closeIdentity} />
+        ))}
       {roomUrl && alertIsOpen && !roomInviteProblem && (
         <ConnectAlert
           key={roomUrl}
@@ -238,4 +270,12 @@ const ChatLayout: FC<PropsWithChildren> = () => {
   );
 };
 
-export default ChatLayout;
+export default function RoomLayout() {
+  return (
+    <Provider store={p2party.store}>
+      <RoomInviteProvider>
+        <ChatLayout />
+      </RoomInviteProvider>
+    </Provider>
+  );
+}

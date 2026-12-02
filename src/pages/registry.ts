@@ -1,7 +1,7 @@
 import { lazy } from "react";
 import { articleAt, loadArticle } from "../lib/guideArticles";
 
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 
 /**
  * One place that knows which module backs which route.
@@ -48,7 +48,6 @@ export interface RoutePages {
   BlogPost: ComponentType;
   NotFound: ComponentType;
   ChatLayout: ComponentType;
-  RoomProviders: ComponentType<{ children: ReactNode }>;
 }
 
 export type PageKey = keyof RoutePages;
@@ -69,7 +68,6 @@ export const loaders: {
   BlogPost: () => import("./blog-post"),
   NotFound: () => import("./not-found"),
   ChatLayout: () => import("../components/custom/ChatLayout"),
-  RoomProviders: () => import("../components/custom/RoomProviders"),
 };
 
 /**
@@ -91,7 +89,6 @@ export const PAGE_MODULES: { [K in PageKey]: string } = {
   BlogPost: "src/pages/blog-post.tsx",
   NotFound: "src/pages/not-found.tsx",
   ChatLayout: "src/components/custom/ChatLayout.tsx",
-  RoomProviders: "src/components/custom/RoomProviders.tsx",
 };
 
 const KEYS = Object.keys(loaders) as PageKey[];
@@ -143,8 +140,8 @@ export const pagesForPath = (rawPathname: string): PageKey[] => {
   if (pathname === "/blind-chat" || pathname === "/blind-chat/demo")
     return ["BlindChat"];
   if (pathname === "/session-lab") return ["SessionLab"];
-  if (pathname === "/rooms") return ["RoomProviders", "ChatLayout", "Rooms"];
-  if (pathname === "/r") return ["RoomProviders", "ChatLayout", "Chat"];
+  if (pathname === "/rooms") return ["ChatLayout", "Rooms"];
+  if (pathname === "/r") return ["ChatLayout", "Chat"];
   // Unknown paths render the not-found page, same as the route table's
   // catch-all.
   return ["NotFound"];

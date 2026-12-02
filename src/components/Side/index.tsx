@@ -19,8 +19,10 @@ import {
 
 import SettingsAlert from "../alerts/SettingsAlert";
 import DiagnosticsAlert from "../alerts/DiagnosticsAlert";
-import IdentityBackupAlert from "../alerts/IdentityBackupAlert";
-import RestoreIdentityAlert from "../alerts/RestoreIdentityAlert";
+import {
+  IdentityBackupAlert,
+  RestoreIdentityAlert,
+} from "../alerts/DeferredIdentityAlerts";
 import AddressBookAlert from "../alerts/AddressBookAlert";
 import BlacklistAlert from "../alerts/BlacklistAlert";
 import QRCodeAlert from "../alerts/QRCodeAlert";

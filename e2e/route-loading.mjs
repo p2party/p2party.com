@@ -51,7 +51,6 @@ const pages = {
   Chat: page("Chat", () => <Mounted name="Chat"><main><h1>Chat page</h1></main></Mounted>),
   Guide: page("Guide", () => <main><h1>Guide page</h1></main>),
   ChatLayout: () => <div><Outlet/></div>,
-  RoomProviders: ({children}) => children,
 };
 for (const name of ["TOS","Privacy","SessionLab","BlindChat","Explorer","Blog","BlogPost","NotFound"])
   pages[name] = page(name, () => <main><h1>{name}</h1></main>);
@@ -62,6 +61,7 @@ if (window.idleCase) scheduleLikelyRoutes(window.location.pathname);
 const bundle = await build({
   stdin: { contents: fixture, resolveDir: fileURLToPath(root), loader: "tsx" },
   bundle: true,
+  loader: { ".md": "text" },
   write: false,
   format: "iife",
   jsx: "automatic",
@@ -90,16 +90,17 @@ const bundle = await build({
 // The chunk map a prerendered page carries: two chunks for each room page,
 // one shared, and one for the guides.
 const chunkMap = {
-  RoomProviders: ["/assets/providers.js", "/assets/sdk.js"],
   ChatLayout: ["/assets/layout.js", "/assets/sdk.js"],
   Rooms: ["/assets/rooms.js"],
   Chat: ["/assets/chat.js"],
   Guide: ["/assets/guide.js"],
   Home: ["/assets/home.js"],
 };
-const html = `<!doctype html><html><head><meta charset="utf-8"><title>Route fixture</title>
+const html = (
+  path,
+) => `<!doctype html><html><head><meta charset="utf-8"><title>Route fixture</title>
 <script type="application/json" id="p2party-route-chunks">${JSON.stringify(chunkMap)}</script>
-<link rel="modulepreload" crossorigin href="/assets/home.js">
+${(path === "/rooms/" ? [...chunkMap.ChatLayout, ...chunkMap.Rooms] : chunkMap.Home).map((href) => `<link rel="modulepreload" crossorigin href="${href}">`).join("")}
 </head><body><div id="root"></div><script src="/fixture.js"></script></body></html>`;
 
 const requests = [];
@@ -117,7 +118,7 @@ const server = createServer((request, response) => {
     return;
   }
   response.setHeader("content-type", "text/html");
-  response.end(html);
+  response.end(html(path));
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const { port } = server.address();
@@ -212,7 +213,6 @@ try {
     const afterGuide = counts();
     report.cases.intent = { afterRooms, afterGuide, errors };
     assert.deepEqual(afterRooms, {
-      "/assets/providers.js": 1,
       "/assets/sdk.js": 1,
       "/assets/layout.js": 1,
       "/assets/rooms.js": 1,
@@ -243,12 +243,19 @@ try {
         window.idleCase = true;
       });
       requests.length = 0;
-      await tab.goto(origin + "/");
-      await tab.getByRole("heading", { name: "Home page" }).waitFor();
+      await tab.goto(origin + "/rooms/");
+      await tab.evaluate(() => window.release("Rooms"));
+      await tab.getByRole("heading", { name: "Rooms page" }).waitFor();
       await tab.waitForTimeout(3500);
-      // The page's own modulepreload is the page loading, not idle fetching.
-      const { "/assets/home.js": own, ...seen } = counts();
-      assert.equal(own, 1, "the page's own chunk, once");
+      const seen = counts();
+      for (const own of [...chunkMap.ChatLayout, ...chunkMap.Rooms]) {
+        assert.equal(
+          seen[own],
+          1,
+          "each current-route chunk is requested once",
+        );
+        delete seen[own];
+      }
       await context.close();
       return [label, seen];
     };
@@ -263,14 +270,7 @@ try {
       await idle("no information", "undefined"),
     ]);
     report.cases.idle = cases;
-    const likely = {
-      "/assets/providers.js": 1,
-      "/assets/sdk.js": 1,
-      "/assets/layout.js": 1,
-      "/assets/rooms.js": 1,
-      "/assets/chat.js": 1,
-      "/assets/guide.js": 1,
-    };
+    const likely = { "/assets/chat.js": 1 };
     assert.deepEqual(cases.wifi, likely);
     assert.deepEqual(cases["unknown type, 4g"], likely);
     assert.deepEqual(cases["save data"], {});

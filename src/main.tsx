@@ -12,7 +12,6 @@ import {
 } from "./lib/prerenderedRoute";
 import { scrubLegacyRoomUiKeysAtStartup } from "./protocol/roomUiStorage";
 import { discardUnrelatedRoomReload } from "./protocol/roomReload";
-import { scheduleLikelyRoutes } from "./lib/routePrefetch";
 import { legacyBlindChatPath } from "./lib/blindChatRoute";
 import { NATIVE_BUILD } from "./lib/nativeShell";
 
@@ -107,7 +106,6 @@ const boot = async () => {
     else root.render(app);
   }
   document.documentElement.removeAttribute(ROUTE_PENDING);
-  scheduleLikelyRoutes(window.location.pathname);
 };
 
 void boot();
