@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 2 · Verified on the public service
+
+Two guests left the same invitation open after the daily allowance ran out. At midnight UTC, both joined automatically. When the founder closed their tab, the group elected a host in 13.2 seconds. A fourth browser opened the original link during the election and joined 21.8 seconds after the closure. All four browsers shared one internet connection. [Handoff measurements and test procedure](https://github.com/p2party/p2party.com/blob/master/docs/rolling-group-membership.md#invitations-during-a-handoff)
+
 ## December 1 · Guests can still join after the host leaves
 
 Share the hosted group link once. Several friends can open it together, and later visitors can keep using it when the group changes hosts. The remaining members see a status banner. **Revoke group link** closes access for future guests. Idle hosts now send one lookup per admission window every five seconds. The previous client sent two. Completed introductions release their sponsored places immediately. If the daily allowance runs out, an arriving guest sees the next attempt in their own time zone and can leave the tab open to join automatically. [How hosting transfers](/protocol/#private-groups)
