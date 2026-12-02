@@ -1,9 +1,15 @@
 // A public run uses one sponsored introduction. Faults run only on loopback.
 import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, firefox } from "playwright";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
-import { button, copy, scanInviteQr } from "./private-group-browser.mjs";
+import {
+  button,
+  copy,
+  downloadHash,
+  scanInviteQr,
+} from "./private-group-browser.mjs";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const port = process.env.BLIND_HOSTED_LOOPBACK_PORT;
@@ -132,6 +138,15 @@ try {
   );
   const guest = await visitor(chromium, false);
   await guest.goto(origin);
+  if (guestSkewMs) {
+    const before = Date.now();
+    const device = await guest.evaluate(() => Date.now());
+    assert.ok(
+      device >= before + guestSkewMs - 200 &&
+        device <= Date.now() + guestSkewMs + 200,
+      "The guest device must have the requested clock offset",
+    );
+  }
   await button(guest, "Join a room").click();
   const words = guest.getByRole("textbox", { name: "Two-word room name" });
   await words.evaluate((field, value) => {
@@ -186,6 +201,19 @@ try {
       .waitFor();
   }
   if (local) {
+    const bytes = randomBytes(140_193);
+    const filename = "guest-attachment.bin";
+    await guest
+      .locator('section[aria-label="Group conversation"] input[type="file"]')
+      .setInputFiles({
+        name: filename,
+        buffer: bytes,
+        mimeType: "application/octet-stream",
+      });
+    assert.equal(
+      await downloadHash(host, filename),
+      createHash("sha256").update(bytes).digest("hex"),
+    );
     assert.equal(heldGuest, guestDelayMs > 0);
     assert.equal(expected.length, 2);
     assert(
