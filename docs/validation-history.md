@@ -1,5 +1,11 @@
 # Recorded validation history
 
+## December 2 · SDK 0.18.0 on the public service
+
+Two fresh Chromium profiles signed in to the public named-room service using ML-DSA-65 and SLH-DSA-SHA2-192s. The browser test checked each suite tag and signature-frame length, exchanged text and downloaded the original 140,193 bytes before and after refreshing. In this single run, the room-to-authenticated waits were 5.11 seconds on entry, 5.20 seconds on refresh and 5.40 seconds after entering the PIN again when the session expired. Both profiles used one device and internet connection. [Browser test](../e2e/named-room.mjs) · [Public account and signing guide](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
+
+After the release, fresh mobile and desktop runs of Lighthouse 13.6.0 scored 100 in all four categories on the protocol guide and the updated cryptography article. Both pages showed a largest contentful paint of 1.1 seconds on mobile and 0.3 seconds on desktop, with zero cumulative layout shift. The previous full-site sweep is recorded below. [Protocol guide](https://p2party.com/protocol/) · [Cryptography field note](https://p2party.com/blog/ai-math-and-p2party-keys/)
+
 These are measurements of the named artifacts. They do not certify a later
 SDK package, browser, native build, or production network. Raw browser reports
 under `logs/` are local and ignored because captures can contain sensitive data.

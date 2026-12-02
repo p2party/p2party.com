@@ -8,6 +8,8 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 Open **Account → Chat identity** to create or restore with Ed25519, ML-DSA-65 or SLH-DSA-SHA2-192s. Keep the algorithm name with your recovery words. Your browser can authenticate a peer who chose a different algorithm. Private groups use fresh keys for each group, and hosted blind introductions still use a temporary Ed25519 credential. [How room identity works](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
 
+In a public-site test, peers using different post-quantum signatures exchanged messages and recovered a byte-identical file after refreshing. [What we measured](/roadmap/#available-on-the-public-service)
+
 ## December 2 · Follow a vote through a delegation
 
 The [new field note](/blog/how-to-delegate-one-vote/) follows a cooperative member who hands someone her vote and later wants it back. It explains what the ledger can verify and asks whether the timing could reveal her choice. The reading guides now prepare their text before it reaches your browser. The diagrams, wallet lookup and live checks remain interactive.
