@@ -37,13 +37,13 @@ export interface PurgeOutcome {
 }
 
 export const PURGE_TITLES: Record<PurgeTarget, string> = {
-  identity: "Purge identity",
+  identity: "Remove account from device",
   room: "Purge room data",
   everything: "Purge all data",
 };
 
 export const PURGE_WORKING: Record<PurgeTarget, string> = {
-  identity: "Purging the identity…",
+  identity: "Removing the account from this device…",
   room: "Purging the room…",
   everything: "Purging everything…",
 };
@@ -125,7 +125,7 @@ export const purgeCauses = (error: unknown, depth = 0): string[] => {
  */
 const SUCCESS_DETAIL: Record<PurgeTarget, string[]> = {
   identity: [
-    "The identity key, the X25519 key it signs and the record of how it was derived were deleted from this device, and signaling is disconnected.",
+    "The account signing key, the X25519 key it signs and the record of how it was derived were deleted from this device, and signaling is disconnected.",
     "Local rooms, messages and your address book were not touched. Nothing reconnects on its own: open the room again to come back.",
   ],
   room: [
@@ -133,13 +133,13 @@ const SUCCESS_DETAIL: Record<PurgeTarget, string[]> = {
     "The signaling server acknowledged the unlink, or the room was not active on it and had nothing to unlink. Other rooms and the signaling connection were not touched.",
   ],
   everything: [
-    "The identity, every room, every message and the local database were deleted, and signaling is disconnected.",
+    "The account keys, every room, every message and the local database were deleted, and signaling is disconnected.",
     "The room capability is still in this tab's address bar, so this tab can rejoin that room when it is reloaded or regains focus. Close the tab if that is not what you want.",
   ],
 };
 
 const SUCCESS_LABEL: Record<PurgeTarget, string> = {
-  identity: "Identity purged",
+  identity: "Account removed from this device",
   room: "Room purged",
   everything: "Everything purged",
 };
@@ -158,7 +158,7 @@ const remoteDetails = (receipt?: MembershipReceipt): string[] => {
   const details: string[] = [];
   if (receipt.unacknowledgedRoomIds.length)
     details.push(
-      "The server may still list this identity in rooms " +
+      "The server may still list this account in rooms " +
         receipt.unacknowledgedRoomIds.join(", ") +
         ".",
     );
@@ -251,13 +251,13 @@ export const purgeFailed = (
     tone: "bad",
     label:
       target === "identity"
-        ? "Identity purge did not finish"
+        ? "Account removal did not finish"
         : "Purge did not finish",
     detail: [
-      "This app has already dropped the identity and disconnected signaling, so the screen looks purged.",
+      "This app has already dropped the account and disconnected signaling, so the screen looks purged.",
       target === "identity"
-        ? "That is not the same as deleted: at least one step failed, so the identity key may still be in this device's storage."
-        : "That is not the same as deleted: at least one step failed, so the identity key, rooms or messages may still be in this device's storage.",
+        ? "That is not the same as deleted: at least one step failed, so the account signing key may still be in this device's storage."
+        : "That is not the same as deleted: at least one step failed, so the account signing key, rooms or messages may still be in this device's storage.",
       "Trying again re-runs every step from the start.",
       ...remoteDetails(receipt),
     ],

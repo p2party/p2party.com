@@ -76,7 +76,11 @@ describe("purge reporting entry points", () => {
       readComponent(layout, "DeleteDropdown.tsx"),
     );
 
-    for (const label of ["Purge Identity", "Purge Room Data", "Purge All Data"])
+    for (const label of [
+      "Remove account from device",
+      "Purge Room Data",
+      "Purge All Data",
+    ])
       for (const source of sources) expect(source).toContain(label);
   });
 });

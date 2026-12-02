@@ -39,10 +39,10 @@ const IdentityDropdown: FC<IdentityDropdownProps> = ({
           <IdentificationIcon className='size-9 lg:size-7' />
           <span className='min-w-0'>
             <span className='block truncate text-sm/5 font-medium text-zinc-100'>
-              Identity:
+              Account
             </span>
             <span className='block truncate font-mono text-xs/5 font-normal text-zinc-400'>
-              Back up, restore
+              Create, back up, restore
             </span>
           </span>
         </span>
@@ -50,12 +50,12 @@ const IdentityDropdown: FC<IdentityDropdownProps> = ({
       <DropdownMenu className='min-w-64' anchor='bottom start'>
         <DropdownItem onClick={() => setShowIdentityBackup(true)}>
           <KeyIcon />
-          Back up identity
+          Create or back up account
         </DropdownItem>
 
         <DropdownItem onClick={() => setShowIdentityRestore(true)}>
           <ArrowUturnLeftIcon />
-          Restore identity
+          Restore account
         </DropdownItem>
       </DropdownMenu>
     </Dropdown>

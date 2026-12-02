@@ -98,7 +98,7 @@ const HomePage = () => {
             <a href='/protocol/#how-browsers-agree-on-keys'>
               hybrid post-quantum handshake
             </a>{" "}
-            protects your session keys. No account needed.
+            protects your session keys. No sign-up needed.
           </p>
           <div className='home-actions'>
             <button

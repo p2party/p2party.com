@@ -34,7 +34,7 @@ The browser keeps live session keys in memory and negotiates new ones after a re
 
 ## Retiring cryptographic algorithms
 
-Open **Account → Chat identity** to create or restore with **Ed25519**, **ML-DSA-65** or **SLH-DSA-SHA2-192s**. Restore with the same words, optional passphrase and signing algorithm. Changing the algorithm gives you a different identity. Contacts can compare your new safety number through a separate channel. This choice is independent of the ML-KEM setting for exchanging encryption keys. [Ed25519, RFC 8032 (2017)](https://www.rfc-editor.org/rfc/rfc8032) · [NIST, FIPS 204 (2024)](https://doi.org/10.6028/NIST.FIPS.204) · [NIST, FIPS 205 (2024)](https://doi.org/10.6028/NIST.FIPS.205)
+Open **Account** to create or restore your account with **Ed25519**, **ML-DSA-65** or **SLH-DSA-SHA2-192s**. Restore with the same words, optional passphrase and signing algorithm. Changing the algorithm produces a different account signing key. Contacts can compare your new safety number through a separate channel. This choice is independent of the ML-KEM setting for exchanging encryption keys. [Ed25519, RFC 8032 (2017)](https://www.rfc-editor.org/rfc/rfc8032) · [NIST, FIPS 204 (2024)](https://doi.org/10.6028/NIST.FIPS.204) · [NIST, FIPS 205 (2024)](https://doi.org/10.6028/NIST.FIPS.205)
 
 **What happens if a signing algorithm weakens?** A release can disable it for new peer handshakes, and a signaling operator can refuse logins that use it. A browser expecting a particular post-quantum identity requires a proof from that exact suite. An already-open tab needs to load the updated policy. Retiring Ed25519 also disables the current blind introduction. Establishing who owns a replacement key after a practical forgery would still require an independent way to recognize the person. [Browser release policy](https://github.com/p2party/p2party.com/blob/master/src/content/crypto-policy.json) · [R. Housley, _Guidelines for Cryptographic Algorithm Agility_, BCP 201 (2015)](https://www.rfc-editor.org/rfc/rfc7696)
 
@@ -50,7 +50,7 @@ In a later local Chromium test, a receiver recovered a 64 MiB file after five dr
 
 A fixed cell size hides the length of an individual chunk. An observer can still count cells and measure the interval between them. Rooms can select a fixed sending rhythm. Its wide-area privacy properties and the peer protocol’s independent cryptographic review remain open.
 
-The signaling service introduces peers and records room memberships. Device purges report which leaves the service acknowledged. The public server expires an offline identity and its memberships after 90 days without authentication. A recovery phrase restores an identity on another browser. The original device keeps its saved messages and files. [Room recovery and purge](/blog/room-history-and-purge/) · [Privacy policy](/privacy-policy/)
+The signaling service introduces peers and records room memberships. Device purges report which leaves the service acknowledged. The public server expires an offline identity and its memberships after 90 days without authentication. You can restore your account in another browser with your recovery words, signing algorithm and any passphrase you set. The original device keeps its saved messages and files. [Room recovery and purge](/blog/room-history-and-purge/) · [Privacy policy](/privacy-policy/)
 
 ## Private groups
 

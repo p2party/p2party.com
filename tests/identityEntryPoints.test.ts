@@ -29,7 +29,7 @@ const readComponent = (...parts: string[]): string =>
  * the entry points. */
 const LAYOUTS = ["Side", "Nav"] as const;
 
-const ENTRY_LABELS = ["Back up identity", "Restore identity"] as const;
+const ENTRY_LABELS = ["Create or back up account", "Restore account"] as const;
 
 const IDENTITY_ALERTS = [
   "IdentityBackupAlert",

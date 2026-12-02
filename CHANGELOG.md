@@ -1,8 +1,8 @@
 # Web client changelog
 
-## December 2 · Choose how your chat identity signs
+## December 2 · Choose your account’s signing algorithm
 
-Open **Account → Chat identity** to create or restore with Ed25519, ML-DSA-65 or SLH-DSA-SHA2-192s. Keep the algorithm name with your recovery words. Your browser can authenticate a peer who chose a different algorithm. Private groups use fresh keys for each group, and hosted blind introductions still use a temporary Ed25519 credential. [How room identity works](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
+Open **Account** to create or restore your account with Ed25519, ML-DSA-65 or SLH-DSA-SHA2-192s. Keep the algorithm name with your recovery words. Your browser can authenticate a peer who chose a different algorithm. Private groups use fresh keys for each group, and hosted blind introductions still use a temporary Ed25519 credential. [How account signing works](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
 
 ## December 2 · Learning about cryptography and representation
 
@@ -12,7 +12,7 @@ The protocol, wallet help and other guides now render their prose at build time.
 
 ## December 2 · What a private group shares
 
-The group dialog pairs each recipient with what they can learn and how the exchange works. Hosts can choose a reusable hosted link or exchange an offer and reply themselves. The address lookup switch also governs blind introductions and reconnections. Identity creation and recovery explain who receives a signing proof and where the recovery words stay. [Private group guide](https://p2party.com/protocol/#private-groups)
+The group dialog pairs each recipient with what they can learn and how the exchange works. Hosts can choose a reusable hosted link or exchange an offer and reply themselves. The address lookup switch also governs blind introductions and reconnections. Account creation and recovery explain who receives a signing proof and where the recovery words stay. [Private group guide](https://p2party.com/protocol/#private-groups)
 
 ## December 2 · Opening a group invitation
 
@@ -153,7 +153,7 @@ The funded wallet paid 4,096 recipients in three transactions. Four local stake 
 
 ## November 27, 2026 — Account and wallet navigation
 
-- **Account** opens wallet actions and chat identity recovery. Shared testnet balances show their observation height inside this menu. **Rooms** remains a direct navigation link.
+- **Account** opens wallet actions and account recovery. Shared testnet balances show their observation height inside this menu. **Rooms** remains a direct navigation link.
 - The wallet now lets you restore using the latest backup and its recovery code, or create a wallet. Receive, check an offline payment and display a balance each open the corresponding wallet task. [Wallet](https://p2party.com/wallet/)
 
 ## November 27, 2026 — Signaling server 0.2.4

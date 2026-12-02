@@ -58,14 +58,14 @@ try {
       await page.goto(app + "/rooms/#chat-identity");
       await page
         .getByRole("button", {
-          name: "Create a recoverable identity",
+          name: /^Create (?:a new )?account$/,
           exact: true,
         })
         .click();
       await page.getByLabel("Signing algorithm").selectOption(suite);
       await page
         .getByRole("button", {
-          name: "Create recoverable identity",
+          name: "Create account",
           exact: true,
         })
         .click();

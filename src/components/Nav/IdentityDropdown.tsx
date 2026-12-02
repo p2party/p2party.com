@@ -33,20 +33,20 @@ const IdentityDropdown: FC<IdentityDropdownProps> = ({
     <Dropdown>
       <DropdownButton
         as={NavbarItem}
-        aria-label='Identity backup and restore'
-        title='Identity backup and restore'
+        aria-label='Account options'
+        title='Account options'
       >
         <IdentificationIcon />
       </DropdownButton>
       <DropdownMenu className='min-w-64' anchor='bottom start'>
         <DropdownItem onClick={() => setShowIdentityBackup(true)}>
           <KeyIcon />
-          Back up identity
+          Create or back up account
         </DropdownItem>
 
         <DropdownItem onClick={() => setShowIdentityRestore(true)}>
           <ArrowUturnLeftIcon />
-          Restore identity
+          Restore account
         </DropdownItem>
       </DropdownMenu>
     </Dropdown>

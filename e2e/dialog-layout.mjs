@@ -494,14 +494,14 @@ try {
                 ],
                 [
                   "Identity backup",
-                  "Back up identity",
-                  ["Back", "Create recoverable identity"],
+                  "Account",
+                  ["Back", "Create account"],
                   "Back",
                 ],
                 [
                   "Identity restore",
-                  "Restore identity",
-                  ["Cancel", "Restore identity"],
+                  "Restore account",
+                  ["Cancel", "Restore account"],
                   "Cancel",
                 ],
                 ["Address book", "Address Book", ["Done"], "Done"],
@@ -511,10 +511,7 @@ try {
                 await page
                   .getByRole("button", { name: "Open " + name, exact: true })
                   .click();
-                const actual = page.getByRole("dialog", {
-                  name: title,
-                  includeHidden: true,
-                });
+                const actual = page.getByRole("dialog");
                 await actual
                   .getByRole("heading", { name: title, exact: true })
                   .waitFor();
@@ -537,16 +534,17 @@ try {
                 }
                 if (name === "Identity backup") {
                   const begin = actual.getByRole("button", {
-                    name: "Create a recoverable identity",
+                    name: /^Create (?:a new )?account$/,
                     exact: true,
                   });
                   await expect(begin).toBeVisible();
                   result.checks.push({
                     phase: "actual-initial-" + name,
-                    label: "Create a recoverable identity",
+                    label: "Create account",
                     ...(await reachable(begin)),
                   });
                   await begin.click();
+                  await expect(actual).toHaveAccessibleName("Create account");
                   await actual
                     .getByRole("button", { name: "Advanced", exact: true })
                     .click();
@@ -576,7 +574,8 @@ try {
                   });
                 }
                 const panelWidth = await actual
-                  .getByRole("heading", { name: title, exact: true })
+                  .getByRole("heading", { level: 2 })
+                  .first()
                   .evaluate((node) => {
                     const rect = node.parentElement.getBoundingClientRect();
                     return {

@@ -32,7 +32,6 @@ import type {
 import type { Dispatch, SetStateAction } from "react";
 
 export interface IdentityBackupAlertProps {
-  onRestore?: () => void;
   isOpen: boolean;
   /**
    * Closing through the dialog's own buttons drops the recovery phrase from
@@ -75,7 +74,6 @@ type View = "status" | "create" | "phrase";
 const IdentityBackupAlert = ({
   isOpen,
   setIsOpen,
-  onRestore,
 }: IdentityBackupAlertProps) => {
   const {
     connect,
@@ -120,7 +118,7 @@ const IdentityBackupAlert = ({
         setLoadError(
           cause instanceof Error
             ? cause.message
-            : "Could not read the identity stored on this device.",
+            : "Could not read the account stored on this device.",
         );
       });
 
@@ -171,7 +169,7 @@ const IdentityBackupAlert = ({
           ? "The generated recovery phrase did not pass its own check, so nothing was changed. Try again."
           : cause instanceof Error
             ? cause.message
-            : "Could not create a recoverable identity.",
+            : "Could not create the account.",
       );
     } finally {
       setIsWorking(false);
@@ -229,8 +227,8 @@ const IdentityBackupAlert = ({
     } catch (cause) {
       setError(
         cause instanceof Error
-          ? `The new identity is in place, but rejoining the room failed: ${cause.message}`
-          : "The new identity is in place, but rejoining the room failed.",
+          ? `Your account was created, but the room could not reconnect: ${cause.message}`
+          : "Your account was created, but the room could not reconnect.",
       );
     } finally {
       setIsWorking(false);
@@ -253,10 +251,9 @@ const IdentityBackupAlert = ({
 
   const identityChangeNote = (
     <div className='border-2 border-orange-500 bg-orange-50/70 p-3 text-sm text-zinc-950 dark:bg-orange-950/25 dark:text-zinc-100'>
-      A new identity means a new identity key. People who saved the current one
-      will see you as someone they have not saved, and will need to save and
-      check you again. Rooms, messages and your address book stay where they
-      are.
+      Creating a new account replaces your signing key on this device. Contacts
+      who only saved your old key will see you as someone they have not saved.
+      Your rooms, messages and address book stay on this device.
     </div>
   );
 
@@ -282,20 +279,21 @@ const IdentityBackupAlert = ({
     >
       <AlertTitle>
         {view === "create"
-          ? "Create chat identity"
-          : onRestore
-            ? "Chat identity"
-            : "Back up identity"}
+          ? "Create account"
+          : view === "phrase"
+            ? "Back up account"
+            : "Account"}
       </AlertTitle>
       <AlertDescription>
-        A recovery phrase is the only way to bring an identity back, on this
-        device or any other. It is shown once and stored nowhere.
+        Save your recovery details to use the same account on another device.
       </AlertDescription>
 
       <AlertBody className='space-y-4'>
         <div className='border-2 border-zinc-950 p-3 dark:border-zinc-200'>
           <p className='font-mono text-xs tracking-[0.12em] text-zinc-500 uppercase dark:text-zinc-400'>
-            {view === "phrase" ? "New identity key" : "Current identity key"}
+            {view === "phrase"
+              ? "New public signing key"
+              : "Current public signing key"}
           </p>
           <p className='mt-1 font-mono text-sm break-all text-zinc-950 dark:text-white'>
             {shownPublicKey.length > 0
@@ -316,7 +314,7 @@ const IdentityBackupAlert = ({
             )}
 
             {loadError.length === 0 && status === null && (
-              <Text>Checking how this identity was created…</Text>
+              <Text>Checking this device for an account…</Text>
             )}
 
             {status !== null && recoverable && (
@@ -327,14 +325,12 @@ const IdentityBackupAlert = ({
                     user's own phrase. The phrase panel below states a count
                     because it counts the words it is showing. */}
                 <Text>
-                  This identity was created from a recovery phrase. That phrase
-                  still restores it, here or on another device.
+                  You can restore this account with the recovery details you
+                  saved when you created it.
                 </Text>
                 <Text>
-                  The phrase is not kept by this app or by the library, so it
-                  cannot be shown again. If you no longer have it written down,
-                  create a new recoverable identity and write that phrase down
-                  instead.
+                  Your browser only showed the phrase once. If you lost it, you
+                  can create a new account and save its recovery details.
                 </Text>
                 {identityChangeNote}
               </>
@@ -344,13 +340,13 @@ const IdentityBackupAlert = ({
               <>
                 <Text>
                   {hasIdentity
-                    ? "This identity was generated at random on this device. No phrase produces it, so there is nothing to export and no way to move it to another device."
-                    : "There is no identity on this device yet. One created from a recovery phrase can be restored later; one generated at random cannot."}
+                    ? "Your account was generated on this device without a recovery phrase. It cannot be backed up or moved."
+                    : "There is no account on this device yet."}
                 </Text>
                 <Text>
                   {hasIdentity
-                    ? "A recoverable identity is generated from a 24-word phrase you write down. You can create one now, in place of the current identity."
-                    : "A recoverable identity is generated from a 24-word phrase you write down. You can create one now."}
+                    ? "To use an account across devices, create a new one and save its recovery details."
+                    : "Create an account to get your 24 recovery words."}
                 </Text>
                 {hasIdentity && identityChangeNote}
               </>
@@ -366,9 +362,8 @@ const IdentityBackupAlert = ({
               disabled={isWorking}
             />
             <Text>
-              A new identity is generated and adopted straight away, and its
-              24-word recovery phrase is shown once, on the next screen. Write
-              the words down before you close it.
+              When you create your account, you’ll see its 24 recovery words
+              once. Save them before closing the next screen.
             </Text>
             {hasIdentity && identityChangeNote}
 
@@ -397,7 +392,8 @@ const IdentityBackupAlert = ({
                     Recovery password (optional)
                   </Label>
                   <Description>
-                    Folded into the phrase when the identity is derived.
+                    If you set a password, you’ll need it each time you restore
+                    this account.
                   </Description>
                   <Input
                     id='identity-backup-password'
@@ -412,10 +408,8 @@ const IdentityBackupAlert = ({
                   />
                 </Field>
                 <p className='mt-3 text-sm text-orange-800 dark:text-orange-300'>
-                  The password is never stored and never checked. Restoring with
-                  a different one silently produces a different identity, so a
-                  forgotten password makes the phrase useless. Leave this empty
-                  unless you have somewhere to keep it.
+                  Keep the exact password with your recovery details. Entering a
+                  different password opens a different account.
                 </p>
               </div>
             </div>
@@ -439,9 +433,8 @@ const IdentityBackupAlert = ({
                 {words.length} words.
               </p>
               <p className='mt-1 text-red-700 dark:text-red-300'>
-                This is the only time they are shown. They are not stored
-                anywhere, and they cannot be shown again. Anyone who reads them
-                can take over this identity.
+                Your browser shows these words only once. Keep your recovery
+                details private. Anyone with them can use your account.
               </p>
             </div>
 
@@ -475,7 +468,7 @@ const IdentityBackupAlert = ({
 
             {password.length > 0 && (
               <Text>
-                This identity also needs the password you entered. The phrase
+                This account also needs the password you entered. The phrase
                 alone will not restore it.
               </Text>
             )}
@@ -505,11 +498,6 @@ const IdentityBackupAlert = ({
       <AlertActions>
         {view === "status" && (
           <>
-            {onRestore && (
-              <Button outline onClick={onRestore}>
-                Restore an identity
-              </Button>
-            )}
             {status !== null && (
               <Button
                 outline
@@ -518,9 +506,7 @@ const IdentityBackupAlert = ({
                   setView("create");
                 }}
               >
-                {recoverable
-                  ? "Create a new recoverable identity"
-                  : "Create a recoverable identity"}
+                {hasIdentity ? "Create a new account" : "Create account"}
               </Button>
             )}
             <Button autoFocus onClick={close}>
@@ -547,7 +533,7 @@ const IdentityBackupAlert = ({
               disabled={isWorking}
               onClick={handleCreate}
             >
-              {isWorking ? "Creating…" : "Create recoverable identity"}
+              {isWorking ? "Creating…" : "Create account"}
             </Button>
           </>
         )}

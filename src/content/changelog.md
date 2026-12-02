@@ -4,9 +4,9 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
-## December 2 · Choose how your chat identity signs
+## December 2 · Choose your account’s signing algorithm
 
-Open **Account → Chat identity** to create or restore with Ed25519, ML-DSA-65 or SLH-DSA-SHA2-192s. Keep the algorithm name with your recovery words. Your browser can authenticate a peer who chose a different algorithm. Private groups use fresh keys for each group, and hosted blind introductions still use a temporary Ed25519 credential. [How room identity works](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
+Open **Account** to create or restore your account with Ed25519, ML-DSA-65 or SLH-DSA-SHA2-192s. Keep the algorithm name with your recovery words. Your browser can authenticate a peer who chose a different algorithm. Private groups use fresh keys for each group, and hosted blind introductions still use a temporary Ed25519 credential. [How account signing works](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
 
 In a public-site test, peers using different post-quantum signatures exchanged messages and recovered a byte-identical file after refreshing. [What we measured](/roadmap/#available-on-the-public-service)
 

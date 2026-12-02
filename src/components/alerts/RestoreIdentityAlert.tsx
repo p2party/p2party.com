@@ -199,7 +199,7 @@ const RestoreIdentityAlert = ({
         setError(
           cause instanceof Error
             ? cause.message
-            : "Could not restore the identity.",
+            : "Could not restore the account.",
         );
     } finally {
       setIsWorking(false);
@@ -241,8 +241,8 @@ const RestoreIdentityAlert = ({
     } catch (cause) {
       setError(
         cause instanceof Error
-          ? `The restored identity is in place, but rejoining the room failed: ${cause.message}`
-          : "The restored identity is in place, but rejoining the room failed.",
+          ? `Your account was restored, but the room could not reconnect: ${cause.message}`
+          : "Your account was restored, but the room could not reconnect.",
       );
     } finally {
       setIsWorking(false);
@@ -270,18 +270,17 @@ const RestoreIdentityAlert = ({
       }}
       size='xl'
     >
-      <AlertTitle>Restore identity</AlertTitle>
+      <AlertTitle>Restore account</AlertTitle>
       <AlertDescription>
-        A recovery phrase brings back the identity it was created with, on this
-        device or any other. It replaces whatever identity is here now.
+        Use the recovery details you saved when you created your account.
       </AlertDescription>
 
       <AlertBody className='space-y-4'>
         <div className='border-2 border-zinc-950 p-3 dark:border-zinc-200'>
           <p className='font-mono text-xs tracking-[0.12em] text-zinc-500 uppercase dark:text-zinc-400'>
             {restored !== null
-              ? "Restored identity key"
-              : "Current identity key"}
+              ? "Restored public signing key"
+              : "Current public signing key"}
           </p>
           <p className='mt-1 font-mono text-sm break-all text-zinc-950 dark:text-white'>
             {shownPublicKey.length > 0
@@ -292,18 +291,19 @@ const RestoreIdentityAlert = ({
 
         {restored === null && (
           <>
-            <div className='border-2 border-orange-500 bg-orange-50/70 p-3 text-sm text-zinc-950 dark:bg-orange-950/25 dark:text-zinc-100'>
-              <p className='font-semibold'>
-                Restoring replaces the identity on this device.
-              </p>
-              <p className='mt-1'>
-                Unless the current identity was itself created from a recovery
-                phrase, nothing brings it back: it cannot be exported, and this
-                is the end of it. People who saved it will see you as someone
-                they have not saved, and will need to save and check you again.
-                Rooms, messages and your address book stay where they are.
-              </p>
-            </div>
+            {shownPublicKey.length > 0 && (
+              <div className='border-2 border-orange-500 bg-orange-50/70 p-3 text-sm text-zinc-950 dark:bg-orange-950/25 dark:text-zinc-100'>
+                <p className='font-semibold'>
+                  Restoring replaces the account on this device.
+                </p>
+                <p className='mt-1'>
+                  You’ll need the current account’s recovery details to switch
+                  back. Contacts who saved its signing key will need to verify
+                  any new key. Your rooms, messages and address book stay on
+                  this device.
+                </p>
+              </div>
+            )}
 
             <IdentitySharing
               suite={signingSuite}
@@ -376,7 +376,7 @@ const RestoreIdentityAlert = ({
                     Recovery password (optional)
                   </Label>
                   <Description>
-                    Only if one was set when this identity was created.
+                    Enter it if you set one when creating this account.
                   </Description>
                   <Input
                     id='restore-identity-password'
@@ -391,10 +391,8 @@ const RestoreIdentityAlert = ({
                   />
                 </Field>
                 <p className='mt-3 text-sm text-orange-800 dark:text-orange-300'>
-                  The password is never checked, only folded into the
-                  derivation. A wrong one does not fail: it silently restores a
-                  different identity, with a different key and none of your
-                  contacts&apos; trust.
+                  Use the exact original password. A different password opens a
+                  different account.
                 </p>
               </div>
             </div>
@@ -413,13 +411,12 @@ const RestoreIdentityAlert = ({
         {restored !== null && (
           <>
             <Text>
-              This device now uses the identity above. Nothing else changed:
-              rooms, messages and your address book are as they were.
+              Your account is ready on this device. Your rooms, messages and
+              address book are as they were.
             </Text>
             <Text>
-              People you were talking to now see a key they have not saved, so
-              you appear to them as unknown until they save and check you again,
-              even if they had checked the identity this replaced.
+              Contacts who saved this signing key will recognize you. Others
+              will see you as someone they have not saved.
             </Text>
 
             {error.length > 0 && (
@@ -445,7 +442,7 @@ const RestoreIdentityAlert = ({
               disabled={!phraseLooksValid || isWorking}
               onClick={handleRestore}
             >
-              {isWorking ? "Restoring…" : "Restore identity"}
+              {isWorking ? "Restoring…" : "Restore account"}
             </Button>
           </>
         )}

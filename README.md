@@ -46,7 +46,7 @@ by one public validator. A second validator has been exercised on separate local
 PostgreSQL databases. Replicas can compare a trusted genesis fingerprint with the public JSON-RPC method `demos_getGenesisHash` before replaying transfers. [Protocol guide](src/content/protocol.md#the-public-testnet) · [Room recovery notes](src/content/blog/10-room-history-and-purge.md) ·
 [Changelog](CHANGELOG.md) · [Signaling health](https://signaling.p2party.com/health)
 
-Choose **Account → Open wallet** to create a Hazel wallet or restore one on another browser with its encrypted backup and separate recovery code. Create and Restore run in place at **p2party.com/wallet/**. The wallet loads its own signing code, separate from the room application. Its **Receive** screen creates a public request. After an offline payment, **Balance** checks history and shows what can be spent at the verified height. **Account** displays an amount only when the wallet holder has explicitly shared it with that tab. **Restore chat identity** uses the separate 24-word room phrase. [Wallet](https://p2party.com/wallet/) · [Testnet explorer](https://p2party.com/explorer/testnet/) · [Mainnet status](https://p2party.com/explorer/mainnet/)
+Choose **Account → Open wallet** to create a Hazel wallet or restore one on another browser with its encrypted backup and separate recovery code. Create and Restore run in place at **p2party.com/wallet/**. The wallet loads its own signing code, separate from the room application. Its **Receive** screen creates a public request. After an offline payment, **Balance** checks history and shows what can be spent at the verified height. **Account** displays an amount only when the wallet holder has explicitly shared it with that tab. **Restore account** uses your 24 recovery words, signing algorithm and any passphrase you set. [Wallet](https://p2party.com/wallet/) · [Testnet explorer](https://p2party.com/explorer/testnet/) · [Mainnet status](https://p2party.com/explorer/mainnet/)
 
 The [interactive walkthrough](https://p2party.com/protocol#walkthrough) illustrates encrypted rooms, the public ledger, the commitment tree from Figure 1, offline receipt discovery and the local stake-weighted consensus experiment.
 
@@ -78,9 +78,9 @@ Room pages preload their route code, and each field note ships as HTML with its 
   optional PIN authentication, and per-room cryptographic policy.
 - Automatic reconnection and targeted repair of missing peer connections;
   authentication failures require an explicit retry.
-- Address-book identity verification and optional recovery phrases. Recovery
-  restores identities created from a phrase; it cannot recover an older random
-  identity or deleted messages.
+- Contact verification and optional account recovery phrases. A phrase restores
+  the account created from it. Old randomly generated keys and deleted messages
+  cannot be recovered with a phrase.
 - Immediate delivery or scheduled timing cover. Scheduled cover has been
   measured on loopback and is not a claim of resistance to traffic analysis.
 
@@ -298,7 +298,7 @@ To inspect the upload locally, run `node scripts/uploadAllToS3.mjs --dry-run` af
 
 ## Discovery and crypto agility
 
-Private groups and one-to-one blind chat share the SDK’s WASM-backed MLKEM768-X25519 introduction. The room session has a separate hybrid key exchange. Members choose their signing algorithm when creating or restoring a chat identity. The outer blind introduction still requires a temporary Ed25519 credential. The local demo runs both stores in the browser. The homepage’s **Start a blind chat** link opens the two-person text experiment. [Run the local discovery trial](https://p2party.com/blind-chat/demo/) · [SDK implementation and native HQC-3 measurements](https://github.com/p2party/p2party-js/tree/d13c94e4868a2f4f5da4d5e60569835de4c186b2/examples/browser-rendezvous#which-algorithms-protect-the-introduction) · [Research review](https://p2party.com/blog/ai-math-and-p2party-keys/)
+Private groups and one-to-one blind chat share the SDK’s WASM-backed MLKEM768-X25519 introduction. The room session has a separate hybrid key exchange. Members choose their signing algorithm when creating or restoring their account. The outer blind introduction still requires a temporary Ed25519 credential. The local demo runs both stores in the browser. The homepage’s **Start a blind chat** link opens the two-person text experiment. [Run the local discovery trial](https://p2party.com/blind-chat/demo/) · [SDK implementation and native HQC-3 measurements](https://github.com/p2party/p2party-js/tree/d13c94e4868a2f4f5da4d5e60569835de4c186b2/examples/browser-rendezvous#which-algorithms-protect-the-introduction) · [Research review](https://p2party.com/blog/ai-math-and-p2party-keys/)
 
 The Firefox-host, Chromium-guest regression opens the same link a visitor copies from the homepage. It checks two-way delivery after a temporary gateway outage and a lost successful reservation response. With the local site and TLS store fixture running, set `APP_URL` and `BLIND_HOSTED_LOOPBACK_PORT`, then run `node e2e/private-group-invitation.mjs`.
 

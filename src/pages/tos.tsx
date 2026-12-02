@@ -270,11 +270,10 @@ const TOSPage = () => {
         <Para>
           We may restrict or terminate your access to the Service at any time if
           we reasonably believe you have violated these Terms or applicable law.
-          Due to the anonymous, account-free nature of the Service, termination
-          may involve blocking connections from specific network addresses.
-          Sections of these Terms that by their nature should survive
-          termination shall survive, including but not limited to Sections 9,
-          10, 11, 14, and 15.
+          Because the Service requires no registration, termination may involve
+          blocking connections from specific network addresses. Sections of
+          these Terms that by their nature should survive termination shall
+          survive, including but not limited to Sections 9, 10, 11, 14, and 15.
         </Para>
 
         {/* 14 */}

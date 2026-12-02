@@ -55,7 +55,7 @@ const DeleteDropdown = () => {
           {readSigningIdentityId(keyPair.publicKey) && (
             <DropdownItem onClick={() => run("identity")}>
               <UserMinusIcon />
-              Purge Identity
+              Remove account from device
             </DropdownItem>
           )}
 

@@ -42,7 +42,7 @@ const DeleteDropdown = () => {
                 Delete:
               </span>
               <span className='block font-mono text-xs/5 font-normal text-zinc-400'>
-                Room, identity or everything
+                Room, account or everything
               </span>
             </span>
           </span>
@@ -51,7 +51,7 @@ const DeleteDropdown = () => {
           {readSigningIdentityId(keyPair.publicKey) && (
             <DropdownItem onClick={() => run("identity")}>
               <UserMinusIcon />
-              Purge Identity
+              Remove account from device
             </DropdownItem>
           )}
 

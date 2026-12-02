@@ -1,6 +1,6 @@
 ## If you lose access to the old browser
 
-Restore the latest encrypted wallet file with its matching recovery code. A file saved before you created a receive request cannot recover that request. If you still have the old browser, save a fresh backup there first. Someone with both the file and the code can spend from the wallet. The 24-word room phrase restores a chat identity. A P2PARTY wallet uses the file and code.
+Restore the latest encrypted wallet file with its matching recovery code. A file saved before you created a receive request cannot recover that request. If you still have the old browser, save a fresh backup there first. Someone with both the file and the code can spend from the wallet. Your 24 recovery words are for your account. To recover your P2PARTY wallet, use its file and code.
 
 ## Who can see my balance?
 

@@ -731,7 +731,7 @@ describe("the landing page says what p2party is before anything else", () => {
       "Privacy that fights back.",
     );
     const intro = content.find((element) => element.tagName === "p")!;
-    expect(text(intro)).toContain("No account needed");
+    expect(text(intro)).toContain("No sign-up needed");
     expect(text(intro)).not.toContain("missing chunks");
     expect(text(intro)).toContain("private group link");
     expect(text(intro)).toContain("room name and PIN");

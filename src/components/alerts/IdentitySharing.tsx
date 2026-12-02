@@ -53,8 +53,8 @@ export function IdentitySharing({
       <p className='text-sm'>
         {details[suite]}{" "}
         {restoring
-          ? "Choose the algorithm you used when you saved these words. A different choice restores a different identity."
-          : "Save the algorithm name with your recovery words. You need both to restore the same identity."}
+          ? "Choose the algorithm you used when you saved these words. A different choice restores a different account."
+          : "Save the algorithm name with your recovery words. You need both to restore the same account."}
       </p>
       <dl className='space-y-2 border-l-2 border-orange-600 pl-3 text-sm'>
         <div>
@@ -68,13 +68,13 @@ export function IdentitySharing({
           <dt className='font-semibold'>Named-room server and peers</dt>
           <dd>
             Your browser signs a fresh challenge. The server and peers check the
-            signature against your public identity to recognize you.
+            signature against your public signing key to recognize you.
           </dd>
         </div>
         <div>
           <dt className='font-semibold'>Private group members</dt>
           <dd>
-            Your browser creates a fresh identity for each group with this
+            Your browser creates a fresh signing key for each group with this
             algorithm. Members check its signatures when they admit peers and
             agree on a new host.
           </dd>

@@ -57,10 +57,10 @@
     "id": "identity-recovery",
     "state": "live",
     "topic": "rooms",
-    "title": "An identity you can restore",
-    "description": "A chat identity created from a 24-word recovery phrase can be rebuilt in another browser.",
+    "title": "Restore your account",
+    "description": "Use your 24 recovery words, signing algorithm and any passphrase you set to restore your account in another browser.",
     "evidence": "https://github.com/p2party/p2party-js#back-up-and-restore-your-identity",
-    "evidenceLabel": "Back up and restore an identity"
+    "evidenceLabel": "Back up and restore your account"
   },
   {
     "id": "reconnect",

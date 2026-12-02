@@ -244,16 +244,7 @@ const ChatLayout: FC<PropsWithChildren> = () => {
         (location.hash === "#chat-identity" ||
           location.hash === "#restore-room-identity") &&
         (location.hash === "#chat-identity" ? (
-          <IdentityBackupAlert
-            isOpen
-            setIsOpen={closeIdentity}
-            onRestore={() =>
-              void navigate(
-                { hash: "#restore-room-identity", search: location.search },
-                { replace: true },
-              )
-            }
-          />
+          <IdentityBackupAlert isOpen setIsOpen={closeIdentity} />
         ) : (
           <RestoreIdentityAlert isOpen setIsOpen={closeIdentity} />
         ))}
