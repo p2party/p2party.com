@@ -2,7 +2,7 @@
   "series": {
     "id": "field-notes",
     "title": "Field notes",
-    "description": "How p2party evolved from uniform encrypted chunks into a browser-native hybrid post-quantum Double Ratchet, and what the metadata-privacy research still has to prove.",
+    "description": "Learn how browsers exchange keys, how commitments protect voting power, and what happens when people delegate a vote. Worked examples and original research from p2party.",
     "author": {
       "name": "Dimitris Karoukis"
     },
@@ -217,6 +217,17 @@
       "description": "What volunteers could forward, how a newcomer finds a first contact, and what would justify a P2PARTY reward.",
       "date": "2026-12-01",
       "author": "P2Party",
+      "commitAnchors": []
+    },
+    {
+      "order": 17,
+      "slug": "how-to-delegate-one-vote",
+      "href": "/blog/how-to-delegate-one-vote",
+      "file": "17-how-to-delegate-one-vote.md",
+      "title": "How can you delegate one vote and still take it back?",
+      "description": "Follow one cooperative member’s voting unit through a transfer, a delegation and a reclaim. See what an observer can verify at each step.",
+      "date": "2026-12-02",
+      "author": "p2party",
       "commitAnchors": []
     }
   ]

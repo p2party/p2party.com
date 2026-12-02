@@ -32,7 +32,7 @@ export type BubbleSize = "sm" | "md";
  * apart at a glance rather than only by which side they sit on.
  */
 const SURFACE: Record<BubbleTone, string> = {
-  own: "bg-darkOrange border-zinc-950 text-white dark:border-darkOrange dark:bg-zinc-950 dark:text-white",
+  own: "bg-darkOrange border-zinc-950 text-zinc-950 dark:border-darkOrange dark:bg-zinc-950 dark:text-white",
   peer: "border-zinc-950 bg-white text-zinc-950 dark:border-zinc-200 dark:bg-zinc-950 dark:text-white",
 };
 
@@ -90,17 +90,17 @@ const CARD_SURFACE: Record<BubbleTone, string> = {
 // On dark the card is no longer orange, so the chip and the fill can be --
 // they are the accent again instead of a hole punched in one.
 const CARD_BADGE: Record<BubbleTone, string> = {
-  own: "bg-white text-darkOrange dark:bg-darkOrange dark:text-white",
-  peer: "bg-darkOrange text-white",
+  own: "bg-white text-orange-900 dark:bg-darkOrange dark:text-zinc-950",
+  peer: "bg-darkOrange text-zinc-950",
 };
 
 const CARD_NAME: Record<BubbleTone, string> = {
-  own: "text-white",
+  own: "text-zinc-950 dark:text-white",
   peer: "text-zinc-950 dark:text-white",
 };
 
 const CARD_META: Record<BubbleTone, string> = {
-  own: "text-white/75 dark:text-zinc-400",
+  own: "text-zinc-900 dark:text-zinc-400",
   peer: "text-zinc-500 dark:text-zinc-400",
 };
 
@@ -202,15 +202,15 @@ export const FileCard = ({
 /**
  * The same four states, painted for the surface they sit on. A subtitle inside
  * an orange bubble cannot use the greens and ambers that read against white --
- * emerald-700 on darkOrange is mud -- so the sent side lightens where the
- * received side darkens.
+ * emerald-700 on darkOrange is mud -- so both states use deep hues on the
+ * light surfaces and lighter tints on dark surfaces.
  */
 const TONE_ON: Record<BubbleTone, Record<DeliveryTone, string>> = {
   own: {
-    pending: "text-white/70 dark:text-zinc-400",
-    good: "text-emerald-200 dark:text-emerald-400",
-    warn: "text-amber-100 dark:text-amber-400",
-    bad: "text-red-100 dark:text-red-400",
+    pending: "text-zinc-900 dark:text-zinc-400",
+    good: "text-emerald-950 dark:text-emerald-400",
+    warn: "text-amber-950 dark:text-amber-400",
+    bad: "text-red-950 dark:text-red-400",
   },
   peer: {
     pending: "text-zinc-500 dark:text-zinc-400",
@@ -222,7 +222,7 @@ const TONE_ON: Record<BubbleTone, Record<DeliveryTone, string>> = {
 
 /** Byte figures are supporting detail, never the headline. */
 const MUTED_ON: Record<BubbleTone, string> = {
-  own: "text-white/70 dark:text-zinc-400",
+  own: "text-zinc-900 dark:text-zinc-400",
   peer: "text-zinc-500 dark:text-zinc-400",
 };
 
@@ -371,7 +371,7 @@ export const DeliveryCaption = ({
         }}
         className={`font-mono text-[10px] underline decoration-dotted underline-offset-2 ${MUTED_ON[surface]} ${
           surface === "own"
-            ? "hover:text-white"
+            ? "hover:text-black dark:hover:text-white"
             : "hover:text-red-700 dark:hover:text-red-400"
         }`}
       >

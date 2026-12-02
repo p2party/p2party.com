@@ -18,7 +18,7 @@ export const ANY_UNKNOWN_ROUTE = "*";
 export const NOT_FOUND_VIEW = "data-not-found";
 
 /**
- * Set on <html> by public/route-guard.js, before first paint, when the markup
+ * Set on <html> by the deferred public/route-guard.js, when the markup
  * belongs to another address. It hides the content area; main.tsx removes it
  * once the right view is rendered.
  */
@@ -28,7 +28,7 @@ export const ROUTE_PENDING = "data-route-pending";
  * Whether the markup in the page is what the app renders at this address, so
  * React can adopt it rather than replace it.
  *
- * The host answers an unknown address with the landing page's bytes and a 404.
+ * A misconfigured host may answer an unknown address with the landing page.
  * Hydrating those would make React discard them only after a mismatch;
  * rendering fresh replaces them directly with the right view.
  */

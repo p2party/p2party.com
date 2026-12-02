@@ -465,29 +465,6 @@ describe("an address with no page says so", () => {
   });
 });
 
-describe("plain-HTTP visits move to HTTPS first", () => {
-  // The upgrade has to run before anything else loads. 404.html is included:
-  // it is what the host will serve for unknown addresses.
-  test.each([...PAGES.map(routeFile), "404.html"])(
-    "%s loads the upgrade before any other resource",
-    (file) => {
-      const loads = head(site.read(file)).filter(
-        (element) =>
-          (element.tagName === "script" &&
-            attribute(element, "src") !== undefined) ||
-          element.tagName === "link",
-      );
-      expect({ file, first: attribute(loads[0], "src") }).toEqual({
-        file,
-        first: "/https-upgrade.js",
-      });
-      expect(attribute(loads[0], "type")).toBeUndefined();
-      expect(attribute(loads[0], "async")).toBeUndefined();
-      expect(attribute(loads[0], "defer")).toBeUndefined();
-    },
-  );
-});
-
 describe("link previews have an image they can show", () => {
   // Link-preview services do not render SVG.
   const png = readFileSync(join(site.dist, "share-preview.png"));
@@ -548,22 +525,45 @@ describe("pages call themselves one thing", () => {
   });
 });
 
-describe("labels state what is installed", () => {
-  test("the blog's current documentation names the installed SDK", () => {
-    const { version } = JSON.parse(
-      readFileSync(
-        join(import.meta.dir, "..", "node_modules", "p2party", "package.json"),
-        "utf8",
-      ),
-    ) as { version: string };
+describe("search and reading paths", () => {
+  test("the homepage connects the site name to its official publisher", () => {
+    const data = head(site.read("index.html")).find(
+      (element) =>
+        element.tagName === "script" &&
+        attribute(element, "type") === "application/ld+json",
+    );
+    const graph = JSON.parse(text(data!))["@graph"] as Array<{
+      "@type": string;
+      "@id": string;
+      url: string;
+      sameAs?: string[];
+      publisher?: { "@id": string };
+    }>;
+    const website = graph.find((entry) => entry["@type"] === "WebSite")!;
+    const organization = graph.find(
+      (entry) => entry["@id"] === website.publisher?.["@id"],
+    );
+    expect(website.url).toBe(ORIGIN + "/");
+    expect(organization?.sameAs).toContain("https://github.com/p2party");
+  });
+
+  test("the blog recommends working links to both cryptography and representation articles", () => {
     const document = parse(site.read(routeFile("/blog"))) as unknown as Element;
     const aside = elements(document).find(
-      (element) =>
-        element.tagName === "aside" &&
-        attribute(element, "aria-label") === "Current documentation",
+      (element) => element.tagName === "aside",
     )!;
-    const labels = text(aside).match(/SDK \S+/gu);
-    expect(labels).toEqual([`SDK ${version}`]);
+    const links = elements(aside)
+      .filter((element) => element.tagName === "a")
+      .map((a) => attribute(a, "href"));
+    for (const article of [
+      "/blog/the-64-kib-lie/",
+      "/blog/how-to-delegate-one-vote/",
+    ]) {
+      expect(links).toContain(article);
+      expect(site.read(routeFile(routeOf(article)))).toContain(
+        'property="og:type" content="article"',
+      );
+    }
   });
 });
 

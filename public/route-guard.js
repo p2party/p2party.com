@@ -1,15 +1,9 @@
 // Hide a prerendered page's content until the app has rendered, when the page
 // was rendered for a different address.
 //
-// The host answers an address it has no file for with a 404 and the landing
-// page's bytes. Without this, the landing page is painted first and replaced
-// by "Page not found" only once the app's module script has run.
-//
-// This runs from <head>, after the route marker and before the body is parsed,
-// so it acts before first paint. It only marks <html>; the stylesheet hides the
-// content area and src/main.tsx removes the mark once the right view is on
-// screen. It is a file, not an inline script, because the site's
-// Content-Security-Policy allows no inline script.
+// Production serves its own 404 document. If an alternate static host falls
+// back to another page, mark that content until the app resolves the route.
+// This deferred guard leaves the initial paint of canonical pages unblocked.
 (function () {
   "use strict";
   var marker = document.querySelector('meta[name="p2party-route"]');

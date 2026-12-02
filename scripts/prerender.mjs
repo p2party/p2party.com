@@ -18,11 +18,13 @@
 // carry noindex and stay out of the sitemap; the capability is a URL fragment.
 // ============================================================================
 import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { join, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { link, metaName, metaProperty, setHead, title } from "./pageHead.mjs";
 import { renderRobots } from "./renderRobots.mjs";
+import { logoUrl } from "./siteLogo.mts";
 import {
   ORIGIN,
   PRIVATE_ROUTES,
@@ -180,6 +182,123 @@ const renderBody = async (route, { notFound = false } = {}) => {
 const withBody = (html, rendered) =>
   html.replace(ROOT_MARKER, () => `<div id="root">${rendered}</div>`);
 
+// JSON-LD is data inside a script element. A title must never close that element.
+const jsonLd = (data) =>
+  `<script type="application/ld+json">${JSON.stringify(data).replace(/</gu, "\\u003c")}</script>`;
+const publisher = {
+  "@type": "Organization",
+  "@id": `${ORIGIN}/#organization`,
+  name: "p2party",
+  url: ORIGIN + "/",
+  logo: ORIGIN + logoUrl,
+  sameAs: ["https://github.com/p2party"],
+};
+
+// Browser navigations reuse the prerenderer's page identities. The same small,
+// content-addressed asset serves every route, including private room paths.
+const identities = Object.fromEntries(
+  [...ROUTES.filter((r) => r !== WALLET_ROUTE), NOT_FOUND.route].map(
+    (route) => {
+      const meta = ROUTE_META.get(route);
+      const canonical = meta ? `${ORIGIN}${servedPath(route)}` : undefined;
+
+      // Titles come from the route table only. The app sets document.title in an
+      // effect, and effects do not run during server rendering, so there is no
+      // rendered title to fall back to -- and inventing one from the shell would
+      // give every page the same one.
+      const pageTitle = meta?.title ?? NOT_FOUND.title;
+      const description = meta?.description ?? NOT_FOUND.description;
+
+      const set = [
+        title(pageTitle),
+        metaName("description", description),
+        ...(canonical
+          ? [link("canonical", canonical), metaProperty("og:url", canonical)]
+          : []),
+        metaProperty("og:title", pageTitle),
+        metaProperty("og:description", description),
+        metaName("twitter:title", pageTitle),
+        metaName("twitter:description", description),
+        metaName(
+          "robots",
+          !meta
+            ? "noindex"
+            : meta.noindex
+              ? "noindex, nofollow"
+              : "index, follow",
+        ),
+        metaProperty("og:type", meta?.article ? "article" : "website"),
+      ];
+      let structured;
+      if (route === "/") {
+        structured = {
+          "@context": "https://schema.org",
+          "@graph": [
+            publisher,
+            {
+              "@type": "WebSite",
+              "@id": canonical + "#website",
+              name: publisher.name,
+              url: canonical,
+              publisher: { "@id": publisher["@id"] },
+            },
+            {
+              "@type": "WebApplication",
+              name: publisher.name,
+              url: canonical,
+              description,
+              applicationCategory: "CommunicationApplication",
+              operatingSystem: "Web",
+              isAccessibleForFree: true,
+              publisher: { "@id": publisher["@id"] },
+              license: "https://www.gnu.org/licenses/agpl-3.0.html",
+            },
+          ],
+        };
+      }
+      if (meta?.article) {
+        structured = {
+          "@context": "https://schema.org",
+          "@type": "BlogPosting",
+          headline: meta.article.title,
+          description: meta.article.description,
+          datePublished: meta.article.date,
+          author: meta.article.author
+            ? { "@type": "Organization", name: meta.article.author }
+            : { "@type": "Person", name: manifest.series.author.name },
+          mainEntityOfPage: canonical,
+          url: canonical,
+          image: `${ORIGIN}/share-preview.png`,
+          publisher,
+        };
+      }
+
+      return [route, { set, structured }];
+    },
+  ),
+);
+const headBytes = JSON.stringify(identities);
+const headName =
+  "page-heads-" +
+  createHash("sha256").update(headBytes).digest("hex").slice(0, 20) +
+  ".json";
+await writeFile(join(DIST, "assets", headName), headBytes);
+
+const documentHead = (route, preloadRoute = route) => {
+  const { set, structured } = identities[route];
+  return setHead(shellHtml, {
+    set: [
+      ...set,
+      metaName(PRERENDERED_ROUTE, route),
+      metaName("p2party-page-heads", "/assets/" + headName),
+    ],
+    append: [
+      ...routePreloads(preloadRoute),
+      ...(structured ? [jsonLd(structured)] : []),
+    ],
+  });
+};
+
 for (const route of ROUTES) {
   // The wallet is a separate first-party document with its own restricted CSP.
   if (route === WALLET_ROUTE) {
@@ -192,53 +311,7 @@ for (const route of ROUTES) {
   if (body === null) continue;
   const { rendered, text } = body;
 
-  const meta = ROUTE_META.get(route);
-  const canonical = `${ORIGIN}${servedPath(route)}`;
-
-  // Titles come from the route table only. The app sets document.title in an
-  // effect, and effects do not run during server rendering, so there is no
-  // rendered title to fall back to -- and inventing one from the shell would
-  // give every page the same one.
-  const pageTitle = meta?.title ?? "p2party";
-  const description = meta?.description ?? "";
-
-  const set = [
-    title(pageTitle),
-    metaName("description", description),
-    link("canonical", canonical),
-    metaProperty("og:url", canonical),
-    metaProperty("og:title", pageTitle),
-    metaProperty("og:description", description),
-    metaName("twitter:title", pageTitle),
-    metaName("twitter:description", description),
-    // Read by public/route-guard.js and src/main.tsx: the markup is adopted
-    // only at the address it was rendered for.
-    metaName(PRERENDERED_ROUTE, route),
-  ];
-  if (meta?.noindex) set.push(metaName("robots", "noindex, nofollow"));
-  // The shell's stylesheet is the last element of its head, so these follow it.
-  const append = routePreloads(route);
-  if (meta?.article) {
-    set.push(metaProperty("og:type", "article"));
-    const article = {
-      "@context": "https://schema.org",
-      "@type": "BlogPosting",
-      headline: meta.article.title,
-      description: meta.article.description,
-      datePublished: meta.article.date,
-      author: meta.article.author
-        ? { "@type": "Organization", name: meta.article.author }
-        : { "@type": "Person", name: manifest.series.author.name },
-      mainEntityOfPage: canonical,
-      url: canonical,
-    };
-    // "<" is escaped so no text in the manifest can close the script element.
-    append.push(
-      `<script type="application/ld+json">${JSON.stringify(article).replace(/</gu, "\\u003c")}</script>`,
-    );
-  }
-
-  const html = withBody(setHead(shellHtml, { set, append }), rendered);
+  const html = withBody(documentHead(route), rendered);
   const outPath =
     route === "/"
       ? join(DIST, "index.html")
@@ -254,20 +327,7 @@ for (const route of ROUTES) {
 {
   const body = await renderBody(NOT_FOUND.render, { notFound: true });
   if (body !== null) {
-    const html = setHead(shellHtml, {
-      set: [
-        title(NOT_FOUND.title),
-        metaName("description", NOT_FOUND.description),
-        metaProperty("og:title", NOT_FOUND.title),
-        metaProperty("og:description", NOT_FOUND.description),
-        metaName("twitter:title", NOT_FOUND.title),
-        metaName("twitter:description", NOT_FOUND.description),
-        metaName("robots", "noindex"),
-        metaName(PRERENDERED_ROUTE, NOT_FOUND.route),
-      ],
-      remove: ["link rel=canonical", "meta property=og:url"],
-      append: routePreloads(NOT_FOUND.render),
-    });
+    const html = documentHead(NOT_FOUND.route, NOT_FOUND.render);
     await writeFile(
       join(DIST, NOT_FOUND.file),
       withBody(html, body.rendered),

@@ -31,8 +31,9 @@ const STATIC_ROUTES = [
   })),
   {
     path: "/",
+    title: "p2party · Private rooms and peer-to-peer file sharing",
     description:
-      "Send verifiable files between browsers with hybrid post-quantum keys. Try two-store blind discovery or explore the Hazel payment testnet.",
+      "Chat and send files directly between browsers. Learn how blind rendezvous, hybrid cryptography and verifiable voting power work in p2party.",
   },
   {
     path: "/privacy-policy",
@@ -66,9 +67,8 @@ const STATIC_ROUTES = [
   },
   {
     path: "/blog",
-    title: "Field notes · p2party",
-    description:
-      "How p2party's protocol was built and what it does not claim: uniform cells, hybrid post-quantum key agreement, ratcheting, and cover traffic.",
+    title: "Field notes · Cryptography and democratic representation · p2party",
+    description: manifest.series.description,
   },
 ];
 

@@ -1,5 +1,7 @@
 # p2party.com
 
+The [field notes](https://p2party.com/blog/) teach browser cryptography and democratic representation through worked examples and original papers. [Follow one delegated vote](https://p2party.com/blog/how-to-delegate-one-vote/).
+
 Create and join a room on the homepage or Rooms page with a two-word name and four generated PIN words. Servers exchange connection details. Browsers send text, files and voice over authenticated peer connections. The protocol page publishes measured stake-backed payout and receipt performance. [Rooms](https://p2party.com/rooms/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
 
 A browser client for peer-to-peer messaging and resumable file transfers.

@@ -81,7 +81,8 @@ const BlogPostPage = () => {
 
   const previous = blogPosts[post.order - 2];
   const next = blogPosts[post.order];
-  const sdkVersion = post.sdkVersion ?? "0.14.10";
+  const sdkVersion =
+    post.sdkVersion ?? (post.commitAnchors.length ? "0.14.10" : undefined);
 
   return (
     <main className='site-reading'>
@@ -122,15 +123,17 @@ const BlogPostPage = () => {
             </>
           )}
           <ul className='mt-3'>
-            <li>
-              <a
-                href={`https://github.com/p2party/p2party-js/tree/v${sdkVersion}`}
-                target='_blank'
-                rel='noopener noreferrer'
-              >
-                SDK {sdkVersion} source ↗
-              </a>
-            </li>
+            {sdkVersion && (
+              <li>
+                <a
+                  href={`https://github.com/p2party/p2party-js/tree/v${sdkVersion}`}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                >
+                  SDK {sdkVersion} source ↗
+                </a>
+              </li>
+            )}
             <li>
               <a href='/privacy-policy/'>Service privacy policy</a>
             </li>

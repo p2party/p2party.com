@@ -41,11 +41,7 @@ The host must serve `index.html` for a direct request to `/r`; the room
 capability remains in the URL fragment and is therefore not part of that HTTP
 request.
 
-The build writes `404.html`: the "Page not found" view, marked `noindex` and
-with no canonical URL. It is meant to be the bucket's error document. While
-the error document is still `index.html`, an unknown address is answered with
-the landing page's bytes; `public/route-guard.js` keeps that page's content
-hidden until the app has rendered "Page not found" in its place.
+The bucket uses `index.html` for directories and the prerendered `404.html` for missing objects. The error page carries `noindex` and omits the canonical URL. Check a fresh missing URL after changing hosting. Cloudflare redirects HTTP and the www hostname to the canonical HTTPS origin before serving HTML. No browser script is needed for that upgrade.
 
 ### Cloudflare configuration
 

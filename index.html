@@ -5,11 +5,9 @@
 >
   <head>
     <meta charset="UTF-8" />
-    <!-- First, before anything else loads: plain-HTTP visits move to HTTPS. -->
-    <script src="/https-upgrade.js"></script>
     <!-- The route this page was prerendered for; public/route-guard.js reads it. -->
     <meta name="p2party-route" content="" />
-    <script src="/route-guard.js"></script>
+    <script defer src="/route-guard.js"></script>
     <link rel="icon" type="image/svg+xml" href="/logo-cat.svg" />
     <meta
       name="viewport"
@@ -29,26 +27,11 @@
       content="#000"
     />
 
-    <meta
-      name="description"
-      content="Send verifiable files between browsers with hybrid post-quantum keys. Try two-store blind discovery or explore the Hazel payment testnet."
-    />
-    <meta
-      name="keywords"
-      content="p2p, crypto, cryptography, e2e, encryption, webrtc, peer-to-peer, chat, room, indexeddb, RTCDataChannel, RTCPeerConnection, privacy, security, torrent, file-sharing"
-    />
     <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://p2party.com/" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="p2party" />
-    <meta property="og:url" content="https://p2party.com/" />
-    <meta property="og:title" content="p2party" />
-    <meta
-      property="og:description"
-      content="Send verifiable files between browsers with hybrid post-quantum keys. Try two-store blind discovery or explore the Hazel payment testnet."
-    />
     <!-- Drawn by scripts/renderSharePreview.mjs; link previews do not render SVG. -->
     <meta property="og:image" content="https://p2party.com/share-preview.png" />
     <meta property="og:image:type" content="image/png" />
@@ -61,11 +44,6 @@
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="P2Party" />
-    <meta
-      name="twitter:description"
-      content="Send verifiable files between browsers with hybrid post-quantum keys. Try two-store blind discovery or explore the Hazel payment testnet."
-    />
     <meta
       name="twitter:image"
       content="https://p2party.com/share-preview.png"
@@ -75,22 +53,7 @@
       content="The p2party cat logo beside the words Privacy That Fights Back"
     />
 
-    <title>P2Party is an encrypted WebRTC mesh network generator</title>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "p2party",
-        "url": "https://p2party.com/",
-        "applicationCategory": "CommunicationApplication",
-        "operatingSystem": "Any browser with WebRTC and WebAssembly",
-        "description": "Browser-to-browser messaging and resumable file transfers with X25519 and ML-KEM key exchange. Public rooms use WebRTC and signaling v5.",
-        "license": "https://www.gnu.org/licenses/agpl-3.0.html",
-        "isAccessibleForFree": true,
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
-        "codeRepository": "https://github.com/p2party/p2party.com"
-      }
-    </script>
+    <title>p2party</title>
   </head>
   <body>
     <div id="root"></div>

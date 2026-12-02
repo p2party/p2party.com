@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { Outlet, useLocation } from "react-router";
 import { Link } from "./link";
 import { SiteHeader } from "./SiteHeader";
+import { usePageHead } from "../hooks/usePageHead";
 
 // Pages a visitor looks for at the foot of a site: how to build with it,
 // what changed, who runs it and how to report a problem.
@@ -34,6 +35,7 @@ const licences = [
 
 export function SiteFrame() {
   const path = useLocation().pathname.replace(/\/+$/, "");
+  usePageHead(path || "/");
   return (
     <div className='site-frame'>
       <a className='site-skip' href='#site-content'>
