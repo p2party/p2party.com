@@ -97,7 +97,8 @@ async function visitor(engine, isHost) {
         } catch {
           await route.abort().catch(() => {});
         } finally {
-          await response?.dispose();
+          // Closing a browser also disposes any responses still owned by its routes.
+          await response?.dispose().catch(() => {});
         }
       },
     );
