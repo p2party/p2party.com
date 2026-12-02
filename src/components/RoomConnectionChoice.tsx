@@ -11,7 +11,12 @@ import {
 export function RoomConnectionChoice({
   reconnect,
   privateGroup = false,
-}: { reconnect?: () => Promise<void>; privateGroup?: boolean } = {}) {
+  consentOnly = false,
+}: {
+  reconnect?: () => Promise<void>;
+  privateGroup?: boolean;
+  consentOnly?: boolean;
+} = {}) {
   const [working, setWorking] = useState(false),
     [feedback, setFeedback] = useState("");
   const needsConsent = useSyncExternalStore(
@@ -24,8 +29,9 @@ export function RoomConnectionChoice({
     inviterOnlyPreference,
     () => false,
   );
+  if (consentOnly && !needsConsent) return null;
   return (
-    <details className='room-connection'>
+    <details className='room-connection' open={consentOnly || undefined}>
       <summary>
         Connection{" "}
         <strong
@@ -55,17 +61,19 @@ export function RoomConnectionChoice({
             </button>
           </div>
         )}
-        <label>
-          <input
-            type='checkbox'
-            checked={inviterOnly}
-            onChange={(event) => selectInviterOnly(event.target.checked)}
-          />
-          <span>
-            In private groups, connect only to my inviter. Other members send
-            through them.
-          </span>
-        </label>
+        {!consentOnly && (
+          <label>
+            <input
+              type='checkbox'
+              checked={inviterOnly}
+              onChange={(event) => selectInviterOnly(event.target.checked)}
+            />
+            <span>
+              In private groups, connect only to my inviter. Other members send
+              through them.
+            </span>
+          </label>
+        )}
       </fieldset>
       {reconnect && (
         <div>

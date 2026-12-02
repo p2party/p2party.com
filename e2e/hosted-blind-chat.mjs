@@ -266,14 +266,7 @@ async function checkPair() {
   const host = await visitor(1024, hostEngine),
     guest = await visitor(390, guestEngine);
   await host.page.goto(app);
-  await host.page
-    .getByRole("button", { name: "Create a room", exact: true })
-    .click();
-  await host.page.getByText("Other ways to connect", { exact: true }).click();
-  await host.page
-    .getByRole("dialog")
-    .getByRole("link", { name: "Try blind chat" })
-    .click();
+  await host.page.getByRole("link", { name: /Start a blind chat/ }).click();
   assert.equal(await host.view.getByLabel("First store").isVisible(), false);
   assert.equal(host.requests.length, 0);
   const before = performance.now();

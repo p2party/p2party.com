@@ -205,8 +205,8 @@ try {
     await dialog.getByLabel("Two-word room name").inputValue(),
     /\S+ \S+/u,
   );
-  await dialog.getByText("Other ways to connect", { exact: true }).click();
-  await dialog.getByRole("link", { name: "Try blind chat" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await host.page.getByRole("link", { name: /Start a blind chat/ }).click();
   await host.view.waitFor();
   assert.equal(new URL(host.page.url()).pathname, "/blind-chat/");
   assert.equal(await host.view.getByRole("combobox").count(), 0);

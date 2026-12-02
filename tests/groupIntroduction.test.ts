@@ -10,10 +10,94 @@ import {
   newGroupEntry,
   readGroupEntry,
 } from "../src/lib/groupIntroduction";
-import { checkoutKey, groupOpeningStatus } from "../src/lib/hostedBlindChat";
+import {
+  checkoutKey,
+  groupOpeningStatus,
+  reserveHosted,
+} from "../src/lib/hostedBlindChat";
 import { groupOpenings } from "../src/lib/groupOpenings";
 import { encodePrivateFields } from "../src/lib/privateInviteFields";
-import { BLIND_GROUP_INVITE_PREFIX } from "../src/lib/privateGroupInviteRoute";
+import {
+  BLIND_GROUP_INVITE_PREFIX,
+  privateGroupInviteFragment,
+} from "../src/lib/privateGroupInviteRoute";
+
+test("a sponsored reservation recovers a lost reply using the same opening and guest claim", async () => {
+  const requests: {
+    authorization: string | null;
+    body: BodyInit | null | undefined;
+  }[] = [];
+  const seats = { host: checkoutKey(), guest: checkoutKey() };
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(
+    async (_url, init) => {
+      requests.push({
+        authorization: new Headers(init?.headers).get("authorization"),
+        body: init?.body,
+      });
+      if (requests.length === 1) throw new TypeError("Connection interrupted");
+      if (requests.length === 2)
+        return new Response("Temporarily unavailable", { status: 503 });
+      return Response.json({ price: 0, participants: seats });
+    },
+  );
+  try {
+    const key = checkoutKey(),
+      claim = checkoutKey();
+    expect(
+      await reserveHosted(key, 0, 0, AbortSignal.timeout(4000), claim),
+    ).toEqual(seats);
+    expect(requests).toHaveLength(3);
+    expect(requests[0].authorization).toBe("Bearer " + key);
+    expect(JSON.parse(requests[0].body as string).claim).toBe(claim);
+    expect(requests.slice(1)).toEqual([requests[0], requests[0]]);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
+test("authorization errors and paid checkouts do not trigger automatic reservation attempts", async () => {
+  const fetch = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      Response.json({ error: "Admission refused." }, { status: 403 }),
+    )
+    .mockResolvedValueOnce(new Response("Maintenance", { status: 503 }));
+  try {
+    const signal = AbortSignal.timeout(3000);
+    await expect(reserveHosted(checkoutKey(), 0, 0, signal)).rejects.toThrow(
+      "Admission refused.",
+    );
+    await expect(reserveHosted(checkoutKey(), 1, 1, signal)).rejects.toThrow(
+      "could not be reached",
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
+test("pasting a public private-group invitation opens the same local fragment as visiting it", () => {
+  const group = newGroupEntry("a".repeat(32), "b".repeat(64), true);
+  const url = new URL(groupEntryLink(group));
+  for (const text of [
+    url.href,
+    url.origin + url.hash,
+    url.hash,
+    url.hash.slice(1),
+    "  " + url.href + "\n",
+  ]) {
+    const fragment = privateGroupInviteFragment(text);
+    expect(fragment).toBe(url.hash);
+    expect(readGroupEntry(text)).toEqual(group);
+  }
+  for (const link of [
+    "https://example.org/",
+    "http://p2party.com/",
+    "https://p2party.com/other",
+    "https://p2party.com/?next=",
+    "https://p2party.com@elsewhere.test/",
+  ])
+    expect(privateGroupInviteFragment(link + url.hash)).toBeUndefined();
+});
 
 test("an idle host renews the advertised long polls until notified, while a guest scan returns immediately", async () => {
   const waits: (string | null)[] = [];

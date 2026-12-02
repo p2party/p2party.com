@@ -331,6 +331,13 @@ function groupBrowser(
   );
 }
 
+async function chooseGroupSettings(page) {
+  const setup = page.getByRole("dialog");
+  await setup.getByRole("radio", { name: "Private group link" }).check();
+  await setup.getByLabel("Choose introduction and recovery settings").check();
+  await button(setup, "Continue to group settings").click();
+}
+
 async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
   const offline = entry === "offline";
   if (offline) assert.equal(new URL(fileUrl).protocol, "file:");
@@ -348,8 +355,7 @@ async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
     const setup = offline ? host.page : host.page.getByRole("dialog");
     if (offline) await button(setup, "Host a private group").click();
     else {
-      await setup.getByText("Other ways to connect", { exact: true }).click();
-      await button(setup, "Private group settings").click();
+      await chooseGroupSettings(host.page);
     }
     await checkpoint();
   }
@@ -498,6 +504,7 @@ export {
   button,
   textbox,
   groupBrowser,
+  chooseGroupSettings,
   openGroup,
   openInvitation,
   participant,

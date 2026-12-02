@@ -30,6 +30,8 @@ Each pair of browsers combines an X25519 three-DH exchange with the room’s sel
 
 The browser keeps live session keys in memory and negotiates new ones after a reload. [Run the handshake in your browser](/session-lab/)
 
+**How a private group makes its first connection.** The two blind stores carry the SDK’s existing MLKEM768-X25519 pair handshake. A guest and the current host use that secret and their invitation to protect the connection details. Each browser verifies the live connection before the group admits the guest. The room session has its own hybrid key exchange. Peer identity and membership signatures still use Ed25519. [Pair handshake and test vectors](https://github.com/p2party/p2party-js/tree/d13c94e4868a2f4f5da4d5e60569835de4c186b2/examples/browser-rendezvous#which-algorithms-protect-the-introduction) · [Research on the ML-KEM assumption and alternative algorithms](/blog/ai-math-and-p2party-keys/#december-2-what-would-an-alternative-handshake-buy)
+
 ## Retiring cryptographic algorithms
 
 Three ML-KEM parameter sets can coexist in room invitations. Each room fixes one alongside X25519 for key agreement. Ed25519 signs the peer identities in all three. The published browser policy can close one parameter set or every room that depends on a shared primitive. A new or reconnecting browser running that release refuses the affected room. Previously loaded builds and third-party clients need their own update. [Room release policy](https://github.com/p2party/p2party.com/blob/master/src/content/crypto-policy.json) · [S. Josefsson and I. Liusvaara, _EdDSA_, RFC 8032 (2017)](https://www.rfc-editor.org/rfc/rfc8032)
@@ -52,7 +54,11 @@ The signaling service introduces peers and records room memberships. Device purg
 
 ## Private groups
 
-Choose **Host a private group** on the homepage. Send the same link to everyone you want in the conversation. Friends can open it together or arrive later. Each browser gets its own sponsored introduction through the two blind stores. The group certifies each new member. **Revoke group link** stops further admissions and keeps current members in the room. A new link can then be shared. If the day's sponsored introductions have all been used, an open guest tab retries at midnight UTC. Private group settings also offer a one-pair Hazel reservation or participant-operated stores. Chat, attachments and voice use the standard room composer. [Open p2party](/)
+**Invite people.** Choose **Host a private group** on the homepage, or select **Private group link** in **Create a room**. Share the same link privately with each guest. They can open it in a browser or paste it into either field under **Join a room**. Members keep the roster and vote automatically on each admission. A host must be online to welcome newcomers.
+
+**If a guest is waiting.** Their browser requests a sponsored introduction through the two stores. A lost booking reply retries with the same reservation. If the daily allowance runs out, an open tab retries at midnight UTC. A failed connection leaves the guest outside the group and they can try the reusable invitation again. A host can also configure a one-pair Hazel reservation or participant-operated stores.
+
+**Manage the link.** It works for simultaneous arrivals, latecomers and after a host change. **Revoke group link** stops new admissions through that link. Current members keep chatting and can issue a new link. [Open p2party](/)
 
 | How friends join  | How they meet                                                                                                                          | Who keeps membership                                                                                |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |

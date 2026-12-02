@@ -6,12 +6,13 @@ import {
 import {
   ROLLING_GROUP_INVITE_PREFIX,
   LEGACY_ROLLING_GROUP_PREFIX,
+  MAX_GROUP_CODE as maxCode,
+  privateGroupInviteFragment,
 } from "./privateGroupInviteRoute";
 import { rollingMember, validRollingRoomId } from "./rollingGroupRecords";
 import { isKey } from "./rollingGroupKeys";
 import { ROLLING_VERSION } from "./rollingGroupProtocol";
 import { fingerprint } from "./volunteerChannels";
-import { VOLUNTEER_MAX_SDP } from "./volunteerLimits";
 import type {
   DynamicGroupAnswer,
   DynamicGroupContact,
@@ -20,7 +21,6 @@ import type {
 
 const linkPrefix = PUBLIC_ORIGIN + "/#";
 const replyPrefix = `p2party-private-group-reply-v${ROLLING_VERSION}.`;
-const maxCode = 4 * Math.ceil((2 * VOLUNTEER_MAX_SDP + 1024) / 3);
 
 export function rollingInviteExpired(
   invite: DynamicGroupInvite,
@@ -62,9 +62,7 @@ function checkSdp(
 }
 function rawInvite(input: string): string {
   if (input.length > maxCode + 100) throw Error("This invitation is too long.");
-  const code = input.trim();
-  if (code.startsWith(linkPrefix)) return code.slice(linkPrefix.length);
-  return code.startsWith("#") ? code.slice(1) : code;
+  return privateGroupInviteFragment(input)?.slice(1) ?? "";
 }
 export function isRollingInvite(input: string): boolean {
   return rawInvite(input).startsWith(ROLLING_GROUP_INVITE_PREFIX);

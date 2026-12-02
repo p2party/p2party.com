@@ -1,5 +1,11 @@
 # Web client changelog
 
+## December 2 · Opening a group invitation
+
+- A private group link opens from the address bar or either field in **Join a room**. Sponsored bookings retry transient failures with the original reservation. Guests see the actual join outcome and can retry a reusable link.
+- Room creation explains the name-and-PIN and private-link choices beside one action. The homepage introduces Hazel through a wallet-verifiable transfer.
+- The protocol guide identifies the hybrid used for blind introductions, the reliance on Ed25519 for identity, and the measured cost of a code-based KEM. [Research review](https://p2party.com/blog/ai-math-and-p2party-keys/)
+
 ## December 1 · Keep private invitations open when the host leaves
 
 - Use one reusable hosted link until the group revokes it. Guests get individual sponsored introductions and an incoming guest can open the original link after an automatic host handoff. The status banner names the new host. Candidate selection and reconnect checks now overlap. [Browser test](e2e/blind-private-group.mjs)

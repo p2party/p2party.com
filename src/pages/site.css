@@ -1738,30 +1738,39 @@
   margin-top: 1rem;
 }
 
-.room-alternatives {
-  margin-top: 1.25rem;
-  border-top: 1px solid currentColor;
-  padding-top: 0.8rem;
-  font-size: 0.9rem;
+.room-invite-method {
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
 }
-.room-alternatives summary,
-.room-alternatives button,
-.room-alternatives a {
+.room-invite-method label,
+.room-customize {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
   cursor: pointer;
-  font-weight: 650;
 }
-.room-alternatives details,
-.room-alternatives details div {
-  margin-top: 0.8rem;
+.room-invite-method label {
+  padding: 0.65rem 0.85rem;
 }
-.room-peer-option p {
-  margin-top: 0.2rem;
+.room-invite-method label + label {
+  border-top: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+}
+.room-invite-method label:has(:checked) {
+  box-shadow: inset 3px 0 #e85d24;
+  background: color-mix(in srgb, #e85d24 7%, transparent);
+}
+.room-invite-method input,
+.room-customize input {
+  flex: none;
+  accent-color: #b93e0f;
+}
+.room-invite-method strong,
+.room-invite-method small {
+  display: block;
+}
+.room-invite-method small,
+.room-customize {
+  font-size: 0.875rem;
   line-height: 1.4;
-}
-.room-alternatives a,
-.room-alternatives button {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 .vol-dialog {
   margin: auto;

@@ -241,6 +241,7 @@ export default function RollingPrivateGroup({
   );
   const [starting, setStarting] = useState(false);
   const [stopped, setStopped] = useState(false);
+  const [startFailure, setStartFailure] = useState("");
   const [notice, setNotice] = useState("");
   const [handoffHost, setHandoffHost] = useState<string | null>(null);
   const [own, setOwn] = useState<DynamicGroupContact | null>(null);
@@ -332,6 +333,9 @@ export default function RollingPrivateGroup({
     };
   }, [stop, setActive]);
   const admitted = Boolean(own && snapshot?.names.has(own.identity));
+  useEffect(() => {
+    setActive(admitted && !stopped);
+  }, [admitted, stopped, setActive]);
   const expiresAt =
     pending?.expiresAt ?? (admitted ? undefined : offer?.expiresAt);
   useEffect(() => {
@@ -552,8 +556,7 @@ export default function RollingPrivateGroup({
       (entry && expiredGroupEntry(entry))
     ) {
       setExpired(true);
-      setStopped(true);
-      setNotice("This invitation expired. Ask the host for a new one.");
+      setStartFailure("This invitation expired. Ask the host for a new one.");
       return;
     }
     let displayName;
@@ -565,8 +568,8 @@ export default function RollingPrivateGroup({
     }
     working.current = true;
     setStarting(true);
+    setStartFailure("");
     setNotice("");
-    setActive(true);
     const token = ++version.current;
     try {
       const { createDynamicGroup, newDynamicGroupId } =
@@ -736,7 +739,9 @@ export default function RollingPrivateGroup({
           host: false,
 
           signal: controller.signal,
-          onStep: setStep,
+          onStep: (message) => {
+            if (version.current === token) setStep(message);
+          },
         });
       } else if (offer) {
         const answer = await group.answerInvite(offer, offer.coordinator);
@@ -748,9 +753,14 @@ export default function RollingPrivateGroup({
     } catch (error) {
       if (version.current === token) {
         stop();
-        setStopped(true);
+        working.current = false;
+        setStarting(false);
+        setOwn(null);
+        setSnapshot(null);
+        setCanRestore(false);
+        setStep("");
         setActive(false);
-        setNotice(
+        setStartFailure(
           error instanceof Error
             ? error.message
             : "The group could not be opened.",
@@ -872,8 +882,36 @@ export default function RollingPrivateGroup({
   if (stopped)
     return (
       <section className='vol-card'>
-        <h3>Group closed</h3>
+        <h3>This tab left the group</h3>
         <p role='status'>{notice || "You have left this private group."}</p>
+      </section>
+    );
+  if (startFailure)
+    return (
+      <section className='vol-card'>
+        <h3>
+          {expired
+            ? "Invitation expired"
+            : isGuest
+              ? "Couldn’t join the group"
+              : "Couldn’t open the group"}
+        </h3>
+        <p role='alert'>{startFailure}</p>
+        {entry && reusableGroupEntry(entry) && !expired && (
+          <>
+            <p>
+              Keep this tab and a group host’s tab open. You can try the same
+              invitation again.
+            </p>
+            <button
+              type='button'
+              className='ex-button'
+              onClick={() => void begin()}
+            >
+              Try again
+            </button>
+          </>
+        )}
       </section>
     );
   if (!own && !starting && (!autoStart || needsPermission))

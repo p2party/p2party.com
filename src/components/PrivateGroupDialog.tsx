@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { readGroupInvite, type GroupInvite } from "../lib/privateGroupInvite";
-import { BLIND_GROUP_INVITE_PREFIX } from "../lib/privateGroupInviteRoute";
+import {
+  BLIND_GROUP_INVITE_PREFIX,
+  privateGroupInviteFragment,
+} from "../lib/privateGroupInviteRoute";
 import { readGroupEntry, type GroupEntry } from "../lib/groupIntroduction";
 import type { GroupHandoff } from "../lib/groupReload";
 import {
@@ -169,7 +172,9 @@ function GuestEntry({
     | { rolling: DynamicGroupInvite }
     | { blind: GroupEntry }
     | "retired";
-  const read = (input: string): Invitation => {
+  const read = (value: string): Invitation => {
+    const input = privateGroupInviteFragment(value);
+    if (!input) throw Error("Paste the complete private group invitation.");
     if (input.startsWith("#" + BLIND_GROUP_INVITE_PREFIX)) {
       if (offline) throw Error("Hosted invitations open on p2party.com.");
       return { blind: readGroupEntry(input) };

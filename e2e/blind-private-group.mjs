@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { randomBytes, createHash } from "node:crypto";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
-import { button, copy, downloadHash } from "./private-group-browser.mjs";
+import {
+  button,
+  chooseGroupSettings,
+  copy,
+  downloadHash,
+} from "./private-group-browser.mjs";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const port = process.env.BLIND_HOSTED_LOOPBACK_PORT;
@@ -98,8 +103,7 @@ try {
   await host.goto(origin);
   if (useSettings || !recovery) {
     await button(host, "Create a room").click();
-    await host.getByText("Other ways to connect", { exact: true }).click();
-    await button(host, "Private group settings").click();
+    await chooseGroupSettings(host);
     await host.getByText("Privacy settings", { exact: true }).click();
     await host
       .getByRole("checkbox", { name: /Reconnect automatically/ })

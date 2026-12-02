@@ -43,10 +43,17 @@ async function call(
   path: string,
   key: string,
   signal: AbortSignal,
-  body?: object,
-  waitSeconds?: number,
+  {
+    body,
+    waitSeconds,
+    retryUnavailable = false,
+  }: {
+    body?: object;
+    waitSeconds?: number;
+    retryUnavailable?: boolean;
+  } = {},
 ) {
-  const response = await fetch(hostedStores[0] + "/service/" + path, {
+  const init: RequestInit = {
     method: "POST",
     headers: {
       authorization: "Bearer " + key,
@@ -58,19 +65,55 @@ async function call(
     referrerPolicy: "no-referrer",
     redirect: "error",
     cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
-  });
-  const result = await response.json();
-  if (!response.ok)
+  };
+  // A repeated request uses the identical seat or reservation key and claim.
+  // A lost response can therefore recover the original sponsored reservation.
+  for (let attempt = 0; ; attempt++) {
+    let response: Response | undefined;
+    try {
+      response = await fetch(hostedStores[0] + "/service/" + path, {
+        ...init,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+      });
+      if (response.ok) return await response.json();
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof SyntaxError)
+        throw Error(
+          "The introduction service returned an unreadable response.",
+          { cause: error },
+        );
+      if (!(
+        error instanceof TypeError ||
+        (error instanceof Error && error.name === "TimeoutError")
+      ))
+        throw error;
+      response = undefined;
+    }
+    const retryAfter = Number(response?.headers.get("retry-after")) || 0;
+    if (
+      retryUnavailable &&
+      attempt < 2 &&
+      (!response || [408, 500, 502, 503, 504].includes(response.status)) &&
+      retryAfter <= 10
+    ) {
+      await response?.body?.cancel();
+      await waitForService(
+        Math.max(retryAfter * 1000, 500 * 2 ** attempt),
+        signal,
+      );
+      continue;
+    }
+    const result = await response?.json().catch(() => undefined);
     throw new HostedServiceError(
-      response.status,
-      typeof result.error === "string"
+      response?.status ?? 0,
+      typeof result?.error === "string"
         ? result.error
-        : "The operator is unavailable.",
-      Number(response.headers.get("retry-after")) || 0,
-      typeof result.code === "string" ? result.code : undefined,
+        : "The introduction service could not be reached. Check your connection and try again.",
+      retryAfter,
+      typeof result?.code === "string" ? result.code : undefined,
     );
-  return result;
+  }
 }
 export interface PaidRequest {
   type: "p2party.payment-request";
@@ -92,7 +135,10 @@ function advertisedWait(seconds: unknown): number | undefined {
 export async function waitingSeats(key: string, signal: AbortSignal) {
   let waitSeconds: number | undefined;
   for (;;) {
-    const result = await call("pending", key, signal, undefined, waitSeconds);
+    const result = await call("pending", key, signal, {
+      waitSeconds,
+      retryUnavailable: true,
+    });
     if (
       typeof result.host === "string" &&
       passPattern.test(result.host) &&
@@ -165,9 +211,8 @@ export async function reserveHosted(
   )
     throw Error("The price exceeds your maximum charge.");
   const result = await call("reserve", key, signal, {
-    price,
-    maxCharge,
-    ...(claim && { claim }),
+    body: { price, maxCharge, ...(claim && { claim }) },
+    retryUnavailable: price === 0,
   });
   if (result.price !== price || result.price > maxCharge)
     throw Error("The operator returned different terms.");
@@ -207,13 +252,10 @@ export async function groupOpeningStatus(
 ) {
   let waitSeconds: number | undefined;
   for (;;) {
-    const result = await call(
-      "group-pending",
-      key,
-      signal,
-      undefined,
+    const result = await call("group-pending", key, signal, {
       waitSeconds,
-    );
+      retryUnavailable: true,
+    });
     if (result.waiting !== true) {
       if (typeof result.available === "boolean")
         return result.available ? "ready" : "closed";
@@ -229,10 +271,10 @@ export async function finishGroupOpening(
   claim: string,
   signal: AbortSignal,
 ) {
-  await call("group-finish", key, signal, { claim });
+  await call("group-finish", key, signal, { body: { claim } });
 }
 export async function activateHosted(key: string, signal: AbortSignal) {
-  let result = await call("meet", key, signal);
+  let result = await call("meet", key, signal, { retryUnavailable: true });
   while (result.waiting === true) {
     if (!Number.isSafeInteger(result.startBy))
       throw Error("Invalid invitation window.");
@@ -240,7 +282,10 @@ export async function activateHosted(key: string, signal: AbortSignal) {
     // wait and wake the request when the other seat activates on any worker.
     const wait = advertisedWait(result.waitSeconds);
     if (!wait) await waitForService(1000, signal);
-    result = await call("meet", key, signal, undefined, wait);
+    result = await call("meet", key, signal, {
+      waitSeconds: wait,
+      retryUnavailable: true,
+    });
   }
   if (
     !Number.isSafeInteger(result.endsAt) ||

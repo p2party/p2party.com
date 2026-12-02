@@ -732,7 +732,8 @@ describe("the landing page says what p2party is before anything else", () => {
     );
     const intro = content.find((element) => element.tagName === "p")!;
     expect(text(intro)).toContain("No account needed");
-    expect(text(intro)).toContain("missing chunks");
+    expect(text(intro)).not.toContain("missing chunks");
+    expect(text(intro)).toContain("private group link");
     expect(text(intro)).toContain("room name and PIN");
     expect(text(intro)).toContain("hybrid post-quantum");
     expect(
@@ -760,9 +761,8 @@ describe("the landing page says what p2party is before anything else", () => {
     const links = content.filter((element) => element.tagName === "a");
     expect(links.map((link) => attribute(link, "href"))).toEqual([
       "/protocol/#how-browsers-agree-on-keys",
-      "/protocol/#how-file-transfers-resume",
       "/blind-chat/",
-      "/explorer/testnet/",
+      "/protocol/#the-public-testnet",
     ]);
     for (const link of links) {
       const [path, fragment] = attribute(link, "href")!.split("#");
@@ -799,7 +799,8 @@ describe("the landing page says what p2party is before anything else", () => {
           elements(group).filter((child) => child.tagName === "li").length,
       ),
     ).toEqual([3, 3, 3]);
-    expect(text(groups[1])).toContain("Relay payments are a local experiment.");
+    expect(text(groups[1])).toContain("The guest needs no wallet.");
+    expect(text(groups[1])).toContain("In local trials");
     expect(text(groups[2])).toContain("Community ballots are a proposed use");
   });
 

@@ -14,7 +14,10 @@ import {
   decodePrivateFields,
   encodePrivateFields,
 } from "./privateInviteFields";
-import { BLIND_GROUP_INVITE_PREFIX } from "./privateGroupInviteRoute";
+import {
+  BLIND_GROUP_INVITE_PREFIX,
+  privateGroupInviteFragment,
+} from "./privateGroupInviteRoute";
 import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
 import {
   createRollingSigner,
@@ -118,7 +121,7 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
     authority,
     ...extra
   ] = decodePrivateFields(
-    hash.replace(/^#/u, ""),
+    privateGroupInviteFragment(hash)?.slice(1) ?? "",
     BLIND_GROUP_INVITE_PREFIX,
     2000,
   );
@@ -478,10 +481,7 @@ export async function meetGroup({
       invite,
       seat,
       signal: active,
-      onProgress: (step) => {
-        if (step === "discovery")
-          onStep?.("Looking for your peer through the blind stores…");
-      },
+      onProgress: onStep,
     });
     onStep?.("Peer found. Checking group membership…");
     const ticket = entry.authority

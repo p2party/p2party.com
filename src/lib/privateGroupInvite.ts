@@ -3,10 +3,14 @@ import {
   decodePrivateFields,
   encodePrivateFields,
 } from "./privateInviteFields";
-import { PRIVATE_GROUP_INVITE_PREFIX } from "./privateGroupInviteRoute";
+import {
+  MAX_GROUP_CODE as maxCode,
+  privateGroupInviteFragment,
+  PRIVATE_GROUP_INVITE_PREFIX,
+} from "./privateGroupInviteRoute";
 import { validatePrivateGroupContact } from "./privateGroupRoster";
 import { fingerprint } from "./volunteerChannels";
-import { VOLUNTEER_INTRO_MS, VOLUNTEER_MAX_SDP } from "./volunteerLimits";
+import { VOLUNTEER_INTRO_MS } from "./volunteerLimits";
 import type {
   PrivateGroupContact,
   PrivateGroupDescription,
@@ -34,7 +38,6 @@ export const otherGuest = (
 const contactPrefix = "p2party-private-group-contact-v1.";
 const replyPrefix = "p2party-private-group-reply-v1.";
 const linkPrefix = PUBLIC_ORIGIN + "/#";
-const maxCode = 4 * Math.ceil((2 * VOLUNTEER_MAX_SDP + 1024) / 3);
 
 export function newPrivateGroupDates(issuedAt = Date.now()) {
   return { issuedAt, expiresAt: issuedAt + VOLUNTEER_INTRO_MS };
@@ -144,9 +147,7 @@ export function groupInviteLink(value: GroupInvite) {
 }
 export function readGroupInvite(input: string): GroupInvite {
   if (input.length > maxCode + 100) throw Error("This invitation is too long.");
-  let code = input.trim();
-  if (code.startsWith(linkPrefix)) code = code.slice(linkPrefix.length);
-  else if (code.startsWith("#")) code = code.slice(1);
+  const code = privateGroupInviteFragment(input)?.slice(1) ?? "";
   const fields = decodePrivateFields(
     code,
     PRIVATE_GROUP_INVITE_PREFIX,

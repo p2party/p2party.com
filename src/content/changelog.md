@@ -4,6 +4,12 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 2 · Joining by link or by name
+
+**Create a room** explains who keeps the member list for each invitation type. Guests can open a private group link or paste it under **Join a room**. If the booking service loses a reply, the browser retries with the same reservation. When a direct connection fails, the guest sees which step needs attention. [Room guide](/protocol/#private-groups)
+
+Hazel’s homepage entry follows a test unit from its sender to its next owner. The research review traces the hybrid used for blind introductions and compares native ML-KEM and HQC timings. [How Hazel checks a payment](/protocol/#the-public-testnet) · [Handshake research](/blog/ai-math-and-p2party-keys/#december-2-what-would-an-alternative-handshake-buy)
+
 ## December 2 · Verified on the public service
 
 Two guests left the same invitation open after the daily allowance ran out. At midnight UTC, both joined automatically. When the founder closed their tab, the group elected a host in 13.2 seconds. A fourth browser opened the original link during the election and joined 21.8 seconds after the closure. All four browsers shared one internet connection. [Handoff measurements and test procedure](https://github.com/p2party/p2party.com/blob/master/docs/rolling-group-membership.md#invitations-during-a-handoff)

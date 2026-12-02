@@ -179,20 +179,7 @@ export default function BlindPeerChat() {
           if (connected) setStatus("Connected. The introduction is complete.");
           else timedOut = true;
         },
-        onProgress: (stage) => {
-          if (controller.signal.aborted || stage === "authenticated") return;
-          setStatus(
-            {
-              discovery: "Looking for the other browser’s introduction…",
-              identity:
-                "Found the other browser’s introduction. Checking the invitation…",
-              exchange: "Invitation verified. Exchanging connection details…",
-              route: "Opening the connection between your browsers…",
-              certificate: "Connection open. Checking its certificate…",
-              handshake: "Certificate verified. Setting up encryption…",
-            }[stage],
-          );
-        },
+        onProgress: setStatus,
       });
       if (controller.signal.aborted) {
         await session.stop();

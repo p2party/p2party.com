@@ -92,15 +92,13 @@ const HomePage = () => {
             Privacy that <span>fights back.</span>
           </h1>
           <p className='home-hero-intro'>
-            Share a room name and PIN to chat and send files between browsers. A{" "}
+            Chat and send files directly between browsers. Share a room name and
+            PIN, or keep the member list on your devices with a private group
+            link. A{" "}
             <a href='/protocol/#how-browsers-agree-on-keys'>
               hybrid post-quantum handshake
             </a>{" "}
-            protects the connection. After a disconnect, your browsers{" "}
-            <a href='/protocol/#how-file-transfers-resume'>
-              resend only the missing chunks
-            </a>
-            . No account needed.
+            protects your session keys. No account needed.
           </p>
           <div className='home-actions'>
             <button
@@ -173,12 +171,12 @@ const HomePage = () => {
             </p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
-          <a href='/explorer/testnet/'>
-            <span>Hazel public testnet</span>
-            <strong>Explore Hazel payments</strong>
+          <a href='/protocol/#the-public-testnet'>
+            <span>Hazel ledger research</span>
+            <strong>How a wallet verifies a payment</strong>
             <p>
-              Look up a transfer and check its receipt against the public
-              ledger.
+              Follow a signed transfer from one owner to the next and see how a
+              second validator checks the same test unit’s history.
             </p>
             <ArrowUpRightIcon aria-hidden='true' />
           </a>
@@ -217,23 +215,22 @@ const HomePage = () => {
           <div>
             <ul>
               <li>
-                <strong>Buy a route.</strong> Choose how much to spend on a file
-                delivery, even when it takes several relays to reach a friend.
+                <strong>Sponsor an introduction.</strong> On Hazel, one test
+                P2PARTY opens a one-minute introduction for two browsers. The
+                guest needs no wallet.
               </li>
               <li>
-                <strong>Earn by carrying traffic.</strong> People who opt in to
-                forward encrypted data could earn P2PARTY for the part they
-                deliver.
+                <strong>Set a delivery budget.</strong> In local trials, a
+                sender sets a spending limit before choosing a route through
+                volunteer peers.
               </li>
               <li>
-                <strong>Sponsor a room.</strong> A community could cover its
-                members’ connection costs. Guests would still join with an
-                invite.
+                <strong>Pay for work delivered.</strong> Relays sign delivery
+                records. We’re testing which records a wallet can verify before
+                releasing a reward.
               </li>
             </ul>
             <p>
-              Relay payments are a local experiment. Hazel is the public
-              testnet.{" "}
               <a href={documentHref("/whitepaper/")}>
                 Read the economic design
               </a>{" "}

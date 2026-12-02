@@ -8,13 +8,23 @@ import { activateHosted, pilot } from "./hostedBlindChat";
 import { roomCryptoEnabled } from "./inviteProblems";
 import { DEFAULT_STUN_URLS, roomIceConfig } from "./roomConnection";
 
-type Stage = Parameters<typeof connectBrowserPeer>[0]["onProgress"];
+type Stage = Parameters<
+  Parameters<typeof connectBrowserPeer>[0]["onProgress"]
+>[0];
+const introductionProgress: Record<Exclude<Stage, "authenticated">, string> = {
+  discovery: "Looking for the other browser’s introduction…",
+  identity: "Found the other browser’s introduction. Checking the invitation…",
+  exchange: "Invitation verified. Exchanging connection details…",
+  route: "Opening the connection between your browsers…",
+  certificate: "Connection open. Checking its certificate…",
+  handshake: "Certificate verified. Setting up encryption…",
+};
 type Options = {
   invite: BlindChatInvite;
   seat?: string;
   signal: AbortSignal;
   onAdmission?: (end: number) => void;
-  onProgress?: Stage;
+  onProgress?: (message: string) => void;
   onIntroductionEnd?: (connected: boolean) => void;
 };
 
@@ -63,7 +73,10 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
       windowMs: invite.windowMs,
       storeTickets: access?.tickets,
       rtcConfig: rtc,
-      onProgress: options.onProgress ?? (() => {}),
+      onProgress: (stage) => {
+        if (!signal.aborted && stage !== "authenticated")
+          options.onProgress?.(introductionProgress[stage]);
+      },
     });
     const connected = peer;
     return {

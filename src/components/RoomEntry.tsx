@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router";
 import { readCopiedRoomInvitation } from "../lib/namedRoomLink";
+import { privateGroupInviteFragment } from "../lib/privateGroupInviteRoute";
 import {
   useConfiguredSignalingServer,
   useServerNotice,
@@ -33,9 +34,15 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
   }, []);
   const name = typedName ?? invitedName;
   const paste = (event: ClipboardEvent<HTMLInputElement>) => {
-    const invite = readCopiedRoomInvitation(
-      event.clipboardData.getData("text/plain"),
-    );
+    const text = event.clipboardData.getData("text/plain");
+    const group = privateGroupInviteFragment(text);
+    if (group) {
+      event.preventDefault();
+      setError("");
+      window.location.hash = group;
+      return;
+    }
+    const invite = readCopiedRoomInvitation(text);
     if (!invite) return;
     event.preventDefault();
     if (invitedName && invite.name !== invitedName) {
@@ -74,7 +81,7 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
       <p>
         {invitedName
           ? "The link filled in the room name. Enter the four PIN words your friend sent, or paste their whole invitation."
-          : "Enter the room name and four PIN words, or paste your friend’s whole invitation into either field."}
+          : "Enter a room name and four PIN words, or paste a private group link or a complete room invitation into either field."}
       </p>
       <form className='named-room-form' onSubmit={enter}>
         <div className='room-entry-line named-room-entry'>
@@ -108,7 +115,7 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
             />
           </label>
         </div>
-        <RoomConnectionChoice />
+        <RoomConnectionChoice consentOnly />
         {!acknowledged && <ServerNotice serverUrl={server} />}
         {error && <p role='alert'>{error}</p>}
         <button className='ex-button' type='submit' disabled={busy}>
