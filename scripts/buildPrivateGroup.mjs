@@ -14,7 +14,7 @@ import { writeOfflinePage } from "./writeOfflinePage.mjs";
 const dir = new URL("../", import.meta.url);
 const wasm = await readFile(new URL("public" + SELF_HOSTED_WASM_PATH, dir));
 if (
-  "sha384-" + createHash("sha384").update(wasm).digest("base64") !==
+  "sha512-" + createHash("sha512").update(wasm).digest("base64") !==
   SELF_HOSTED_WASM_INTEGRITY
 )
   throw Error(

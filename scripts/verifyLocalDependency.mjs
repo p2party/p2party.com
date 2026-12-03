@@ -73,8 +73,8 @@ if (lockEntry.integrity !== integrity)
     "p2party artifact does not match package-lock.json integrity",
   );
 
-const sha256 = createHash("sha256").update(artifact).digest("hex");
-console.log(`p2party artifact SHA-256: ${sha256}`);
+const sha512 = createHash("sha512").update(artifact).digest("hex");
+console.log(`p2party artifact SHA-512: ${sha512}`);
 
 const tarString = (bytes) => {
   const terminator = bytes.indexOf(0);
@@ -142,15 +142,15 @@ if (
 if (!existsSync(publicWasmPath))
   throw new Error(`Missing self-hosted p2party WASM: ${publicWasmPath}`);
 const publicWasm = readFileSync(publicWasmPath);
-const wasmSha256 = createHash("sha256").update(packagedWasm).digest("hex");
+const wasmSha512 = createHash("sha512").update(packagedWasm).digest("hex");
 if (
   packagedProvenance.artifact?.bytes !== packagedWasm.byteLength ||
-  packagedProvenance.artifact?.sha256 !== wasmSha256
+  packagedProvenance.artifact?.sha512 !== wasmSha512
 )
   throw new Error("p2party tarball WASM does not match its provenance");
 if (!publicWasm.equals(packagedWasm))
   throw new Error("self-hosted frontend WASM differs from the p2party tarball");
-console.log(`p2party WASM SHA-256: ${wasmSha256}`);
+console.log(`p2party WASM SHA-512: ${wasmSha512}`);
 
 // The blind-discovery experiment is a separate optional SDK browser entry.
 const trial = path.join(projectRoot, "vendor/blind-rendezvous");

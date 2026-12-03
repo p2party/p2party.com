@@ -43,8 +43,8 @@ const sdkWasmRequest = () => {
   >;
 };
 
-const sha384 = (path: string | URL) =>
-  `sha384-${createHash("sha384").update(readFileSync(path)).digest("base64")}`;
+const sha512 = (path: string | URL) =>
+  `sha512-${createHash("sha512").update(readFileSync(path)).digest("base64")}`;
 
 describe("the cryptography module is fetched ahead exactly as the SDK fetches it", () => {
   test("the same init: the SDK's integrity and nothing else", () => {
@@ -53,11 +53,11 @@ describe("the cryptography module is fetched ahead exactly as the SDK fetches it
   });
 
   test("the integrity is the vendored module's and the published copy's hash", () => {
-    expect(sha384(new URL("lib/libcrypto.wasm", sdkPackage))).toBe(
+    expect(sha512(new URL("lib/libcrypto.wasm", sdkPackage))).toBe(
       SELF_HOSTED_WASM_INTEGRITY,
     );
     expect(
-      sha384(
+      sha512(
         fileURLToPath(
           new URL(`../public${SELF_HOSTED_WASM_PATH}`, import.meta.url),
         ),

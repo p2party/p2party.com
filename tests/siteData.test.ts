@@ -42,7 +42,7 @@ describe("releases.json names the SDK this site is built with", () => {
     );
   });
 
-  test("its integrity value is the vendored browser bundle's SHA-384", () => {
+  test("its integrity value is the vendored browser bundle's SHA-512", () => {
     const bundle = read("node_modules", "p2party", "lib", "index.min.js");
     expect(releases.sdk.integrity).toBe(
       `sha512-${createHash("sha512").update(bundle).digest("base64")}`,
