@@ -63,12 +63,13 @@ export function PrivateGroupSharing({
         )}
         {custom && (
           <div>
-            <dt>Your two introduction servers</dt>
+            <dt>Your selected introduction servers</dt>
             <dd>
               <bdi>{new URL(custom.origins[0]).host}</bdi> and{" "}
               <bdi>{new URL(custom.origins[1]).host}</bdi> see your IP and when
               you connect. Your link’s secret picks out your encrypted
-              introduction from a shared batch.
+              introduction from a shared batch. Each server can observe every
+              browser that uses it.
             </dd>
           </div>
         )}
@@ -76,8 +77,8 @@ export function PrivateGroupSharing({
           <div>
             <dt>
               {hosted
-                ? "p2party’s introduction servers"
-                : "p2party’s reconnection servers"}
+                ? "Hosted introduction servers"
+                : "Hosted reconnection servers"}
             </dt>
             <dd>
               {hosted
@@ -85,14 +86,16 @@ export function PrivateGroupSharing({
                 : "A shared secret helps disconnected peers find each other again."}{" "}
               <bdi>{new URL(hostedStores[0]).host}</bdi> handles booking. It and{" "}
               <bdi>{new URL(hostedStores[1]).host}</bdi> store encrypted
-              introductions. One operator can match the two visits by booking,
-              IP and time. It receives no chat, files or member list.
+              introductions. The booking operator can match the two visits by
+              booking, IP and time. If everyone uses that operator, it can observe
+              each visitor’s address and infer who joined the same host. The member
+              list, chat and files stay with the browsers.
             </dd>
           </div>
         )}
         {lookup ? (
           <div>
-            <dt>p2party’s address lookup (STUN)</dt>
+            <dt>Address lookup (STUN)</dt>
             <dd>
               Returns your IP address and port so peers can reach you. It sees
               the request time and receives no room name or member list.

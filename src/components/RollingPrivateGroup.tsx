@@ -1095,7 +1095,8 @@ export default function RollingPrivateGroup({
               {confirmHostChange && (
                 <p className='vol-note'>
                   This link connects you to the current host, who can see your
-                  IP address. You usually share it only with your inviter.
+                  IP address. Other peers you connect to directly can see it
+                  too.
                 </p>
               )}
             </div>

@@ -372,9 +372,7 @@ function Overview({
               result.state === "loaded" ? "ex-dot" : "ex-dot ex-dot-muted"
             }
           />{" "}
-          {endpoint === TESTNET_RPC
-            ? "Validator 2 · verified replica"
-            : "Validator 1 · ordering node"}
+          {endpoint === TESTNET_RPC ? "Verified replica" : "Ordering node"}
         </span>
         <button type='button' onClick={retry} className='ex-text-button'>
           Refresh
@@ -461,10 +459,8 @@ function Testnet() {
                 )
               }
             >
-              <option value={TESTNET_RPC}>
-                Validator 2 · verified replica
-              </option>
-              <option value={ORDERING_RPC}>Validator 1 · ordering node</option>
+              <option value={TESTNET_RPC}>Verified replica</option>
+              <option value={ORDERING_RPC}>Ordering node</option>
             </select>
           </dd>
           <dt>Selected RPC</dt>
@@ -482,9 +478,9 @@ function Testnet() {
           </dd>
         </dl>
         <p>
-          Validator 1 orders each transfer. Validator 2 verifies the signed
-          bytes in a separate database. Both run on the same host under one
-          operator.{" "}
+          The ordering node sequences each transfer. The replica verifies the
+          signed bytes in a separate database. Both run on the same host under
+          one operator.{" "}
           <Link
             className='ex-text-button'
             href='/wallet/help/#check-a-public-balance'
@@ -536,7 +532,7 @@ export default function Explorer({ page }: { page: Page }) {
             {page === "overview"
               ? "Explore the P2PARTY networks and follow native transfers from one unit to the next."
               : page === "testnet"
-                ? "Read native P2PARTY transfers from either Hazel validator. Testnet units have no monetary value."
+                ? "Read native P2PARTY transfers from the selected Hazel validator. Testnet units have no monetary value."
                 : "Launch status and public network data for P2PARTY."}{" "}
             <Link
               href='/token/'
