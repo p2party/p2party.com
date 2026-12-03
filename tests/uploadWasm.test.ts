@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { dirname } from "node:path";
+import { builtSite } from "./support/site";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -242,11 +244,12 @@ describe("self-hosted WASM upload", () => {
   });
 
   test("dry runs prepare Brotli text without credentials or bucket access", () => {
+    const site = builtSite();
     const result = spawnSync(
       process.execPath,
       ["--no-env-file", new URL(uploaderUrl).pathname, "--dry-run"],
       {
-        cwd: repoRoot,
+        cwd: dirname(site.dist),
         encoding: "utf8",
         timeout: 30000,
         env: {
@@ -257,6 +260,7 @@ describe("self-hosted WASM upload", () => {
         },
       },
     );
+    site.remove();
     expect(result.status, result.stderr).toBe(0);
     const rows = result.stdout
       .trim()
