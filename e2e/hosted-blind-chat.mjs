@@ -169,14 +169,6 @@ async function checkConcurrentRooms(roomCount) {
       return [host, guest];
     }),
   );
-  const denied = overflow.page.waitForResponse((r) =>
-    r.url().endsWith("/service/reserve"),
-  );
-  await makeLink(overflow);
-  assert.equal((await denied).status(), 429);
-  await overflow.view
-    .getByText("All introductions are in use. Try again when a place opens.")
-    .waitFor();
   const start = performance.now();
   const authenticatedMs = await Promise.all(
     pairs.map(async (pair) => {
@@ -191,6 +183,14 @@ async function checkConcurrentRooms(roomCount) {
       return Math.round(performance.now() - start);
     }),
   );
+  // Activated reservations advertise the chat introduction deadline. Before
+  // the peers connect, the same full pool correctly quotes a longer start window.
+  const denied = overflow.page.waitForResponse((r) =>
+    r.url().endsWith("/service/reserve"),
+  );
+  await makeLink(overflow);
+  assert.equal((await denied).status(), 429);
+  await overflow.view.getByText("Waiting for a free introduction.").waitFor();
   const exchange = async (round) => {
     await Promise.all(
       pairs.map(async (pair, i) => {
@@ -230,10 +230,11 @@ async function checkConcurrentRooms(roomCount) {
   );
   const storeRequests = () => visitors.map((v) => v.requests.length);
   const stopped = storeRequests();
-  await makeLink(overflow);
   const fifth = await visitor(390, "chromium");
   await fifth.page.goto(
-    await overflow.view.getByLabel("Private invitation").inputValue(),
+    await overflow.view
+      .getByLabel("Private invitation")
+      .inputValue({ timeout: 90000 }),
   );
   await Promise.all([overflow, fifth].map(connect));
   await Promise.all(
@@ -483,13 +484,26 @@ async function checkPair() {
     }),
   );
   if (loopback) {
+    const termsReply = host.page.waitForResponse(
+      (r) => new URL(r.url()).pathname === "/service/terms",
+    );
     await host.view
-      .getByText("Try paying with test P2PARTY", { exact: true })
+      .getByText("Operator’s introduction terms", { exact: true })
       .click();
     const payment = host.view.getByRole("button", {
       name: "Continue to checkout",
     });
-    assert(await payment.isVisible());
+    const terms = await (await termsReply).json();
+    if (terms.paidEnabled === false) {
+      await host.view
+        .getByText("This operator offers free introductions only.", {
+          exact: true,
+        })
+        .waitFor();
+      assert.equal(await payment.count(), 0);
+      return;
+    }
+    await payment.waitFor();
     await host.view.getByText("Use your own servers", { exact: true }).click();
     assert.equal(await payment.isVisible(), false);
     assert(
@@ -498,7 +512,7 @@ async function checkPair() {
         .isVisible(),
     );
     await host.view
-      .getByText("Try paying with test P2PARTY", { exact: true })
+      .getByText("Operator’s introduction terms", { exact: true })
       .click();
     const max = host.view.getByLabel("Your spending limit");
     const initial = host.requests.length;

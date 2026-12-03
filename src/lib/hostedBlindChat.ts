@@ -1,3 +1,4 @@
+import type { AdmissionChallenge } from "p2party/session";
 import pilot from "../../vendor/rendezvous-pilot.json";
 import { connectionAttempt } from "./connectionTimeline";
 
@@ -22,6 +23,8 @@ class HostedServiceError extends Error {
     message: string,
     readonly retryAfter: number,
     readonly code?: string,
+    readonly challenge?: AdmissionChallenge,
+    readonly retry?: string,
   ) {
     super(message);
   }
@@ -119,8 +122,33 @@ async function call(
         : "The introduction service could not be reached. Check your connection and try again.",
       retryAfter,
       typeof result?.code === "string" ? result.code : undefined,
+      result?.code === "puzzle_required" ? result : undefined,
+      typeof result?.retry === "string" && result.retry.length <= 2048
+        ? result.retry
+        : undefined,
     );
   }
+}
+/** Invoked when the visitor opens the operator’s terms. Never send a checkout key. */
+export async function offersPaidIntroductions(
+  signal: AbortSignal,
+): Promise<boolean> {
+  const response = await fetch(hostedStores[0] + "/service/terms", {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+    credentials: "omit",
+    cache: "no-store",
+    referrerPolicy: "no-referrer",
+    redirect: "error",
+  });
+  if (!response.ok)
+    throw Error("The operator’s introduction terms could not be checked.");
+  const terms = await response.json();
+  if (
+    terms?.price !== pilot.price ||
+    (terms.paidEnabled !== undefined && typeof terms.paidEnabled !== "boolean")
+  )
+    throw Error("The operator returned different introduction terms.");
+  return terms.paidEnabled !== false;
 }
 export interface PaidRequest {
   type: "p2party.payment-request";
@@ -185,23 +213,7 @@ export async function reserveSponsored(
   onWaiting?: () => void,
   claim?: string,
 ) {
-  for (;;) {
-    try {
-      return await reserveHosted(key, 0, 0, signal, claim);
-    } catch (error) {
-      if (
-        !(error instanceof HostedServiceError) ||
-        error.status !== 429 ||
-        dailyAllowanceReset(error) !== undefined ||
-        (error.retryAfter <= 0 &&
-          error.message !==
-            "All introductions are in use. Try again when a place opens.")
-      )
-        throw error;
-      onWaiting?.();
-      await waitForService(Math.min(error.retryAfter || 5, 60) * 1000, signal);
-    }
-  }
+  return reserveHosted(key, 0, 0, signal, claim, onWaiting);
 }
 export async function reserveHosted(
   key: string,
@@ -209,6 +221,7 @@ export async function reserveHosted(
   maxCharge: number,
   signal: AbortSignal,
   claim?: string,
+  onWaiting?: () => void,
 ) {
   if (
     !passPattern.test(key) ||
@@ -217,10 +230,43 @@ export async function reserveHosted(
     maxCharge < price
   )
     throw Error("The price exceeds your maximum charge.");
-  const result = await call("reserve", key, signal, {
-    body: { price, maxCharge, ...(claim && { claim }) },
-    retryUnavailable: price === 0,
-  });
+  const terms = { price, maxCharge, ...(claim && { claim }) };
+  let work: { challenge: string; nonce: string; retry?: string } | undefined;
+  let challenges = 0;
+  let result;
+  for (;;) {
+    try {
+      result = await call("reserve", key, signal, {
+        body: work ? { ...terms, work } : terms,
+        retryUnavailable: price === 0,
+      });
+      break;
+    } catch (error) {
+      if (price !== 0 || !(error instanceof HostedServiceError)) throw error;
+      if (error.status === 428 && error.challenge && ++challenges <= 3) {
+        const { solveAdmissionWork } = await import("p2party/session");
+        work = await solveAdmissionWork(error.challenge, { signal });
+        continue;
+      }
+      if (
+        error.status !== 429 ||
+        dailyAllowanceReset(error) !== undefined ||
+        !(
+          error.code === "capacity" ||
+          error.retryAfter > 0 ||
+          error.message ===
+            "All introductions are in use. Try again when a place opens."
+        )
+      )
+        throw error;
+      if (error.retry && work) work = { ...work, retry: error.retry };
+      onWaiting?.();
+      await waitForService(
+        Math.min(error.retryAfter || 5, 86400) * 1000,
+        signal,
+      );
+    }
+  }
   if (result.price !== price || result.price > maxCharge)
     throw Error("The operator returned different terms.");
   if (

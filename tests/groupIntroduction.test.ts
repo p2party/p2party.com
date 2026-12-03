@@ -24,6 +24,7 @@ import {
   activateHosted,
   checkoutKey,
   groupOpeningStatus,
+  offersPaidIntroductions,
   reserveHosted,
 } from "../src/lib/hostedBlindChat";
 import { groupOpenings } from "../src/lib/groupOpenings";
@@ -439,3 +440,108 @@ for (const suite of Object.keys(contactSuites).filter(isContactPqSuite)) {
     30000,
   );
 }
+
+test("a sponsored checkout keeps its proof, retry receipt and claim across capacity and an unanswered retry", async () => {
+  const key = checkoutKey(),
+    claim = checkoutKey(),
+    seats = { host: checkoutKey(), guest: checkoutKey() };
+  const bodies: {
+    price: number;
+    maxCharge: number;
+    claim: string;
+    work?: { challenge: string; nonce: string; retry?: string };
+  }[] = [];
+  const request = spyOn(globalThis, "fetch").mockImplementation(
+    async (_url, init) => {
+      expect(new Headers(init?.headers).get("authorization")).toBe(
+        "Bearer " + key,
+      );
+      const body = JSON.parse(String(init?.body));
+      bodies.push(body);
+      switch (bodies.length) {
+        case 1:
+          return Response.json(
+            {
+              code: "puzzle_required",
+              challenge: "local-example",
+              difficulty: 1,
+              expiresAt: Date.now() + 30_000,
+            },
+            { status: 428 },
+          );
+        case 2:
+          return Response.json(
+            { code: "capacity", retry: "local-retry-receipt" },
+            { status: 429, headers: { "retry-after": "1" } },
+          );
+        case 3:
+          return new Response(null, { status: 503 });
+        default:
+          return Response.json({ price: 0, participants: seats });
+      }
+    },
+  );
+  try {
+    await expect(
+      reserveHosted(key, 0, 0, AbortSignal.timeout(6000), claim),
+    ).resolves.toEqual(seats);
+    expect(bodies[0]).toEqual({ price: 0, maxCharge: 0, claim });
+    expect(bodies[1].work).toEqual({
+      challenge: "local-example",
+      nonce: expect.stringMatching(/^[0-9a-f]{16}$/),
+    });
+    expect(bodies[2]).toEqual({
+      ...bodies[0],
+      work: { ...bodies[1].work, retry: "local-retry-receipt" },
+    });
+    expect(bodies[3]).toEqual(bodies[2]);
+  } finally {
+    request.mockRestore();
+  }
+});
+test("an operator can refresh an expired challenge within a bounded number of solves", async () => {
+  let calls = 0;
+  const request = spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json(
+      {
+        error: "Fresh work required.",
+        code: "puzzle_required",
+        challenge: "refresh-" + ++calls,
+        difficulty: 1,
+        expiresAt: Date.now() + 30000,
+      },
+      { status: 428 },
+    ),
+  );
+  try {
+    await expect(
+      reserveHosted(checkoutKey(), 0, 0, AbortSignal.timeout(6000)),
+    ).rejects.toThrow("Fresh work required");
+    expect(calls).toBe(4);
+  } finally {
+    request.mockRestore();
+  }
+});
+test("checking hosted payment availability works with current and previous operators", async () => {
+  let terms: object = { price: 1, paidEnabled: false };
+  const request = spyOn(globalThis, "fetch").mockImplementation(
+    async (url, init) => {
+      expect(new URL(String(url)).pathname).toBe("/service/terms");
+      expect(new Headers(init?.headers).has("authorization")).toBe(false);
+      expect(init?.credentials).toBe("omit");
+      return Response.json(terms);
+    },
+  );
+  try {
+    const signal = AbortSignal.timeout(2000);
+    await expect(offersPaidIntroductions(signal)).resolves.toBe(false);
+    terms = { price: 1 };
+    await expect(offersPaidIntroductions(signal)).resolves.toBe(true);
+    terms = { price: 1, paidEnabled: true };
+    await expect(offersPaidIntroductions(signal)).resolves.toBe(true);
+    terms = { price: 42 };
+    await expect(offersPaidIntroductions(signal)).rejects.toThrow("different");
+  } finally {
+    request.mockRestore();
+  }
+});

@@ -3,6 +3,7 @@ import { useHydrated } from "../hooks/useHydrated";
 import {
   checkoutKey,
   hostedStores,
+  offersPaidIntroductions,
   passPattern,
   pilot,
   reserveHosted,
@@ -37,6 +38,24 @@ export function HostedIntroduction({
   const sponsored = useRef("");
   const pendingPayment = useRef("");
   const verified = useRef(false);
+  const termsRequest = useRef<AbortController | null>(null);
+  const [paidAvailable, setPaidAvailable] = useState<boolean>();
+  const [termsFailed, setTermsFailed] = useState(false);
+  const checkTerms = async () => {
+    if (termsRequest.current || paidAvailable !== undefined) return;
+    const request = new AbortController();
+    termsRequest.current = request;
+    setTermsFailed(false);
+    try {
+      const available = await offersPaidIntroductions(request.signal);
+      if (!request.signal.aborted) setPaidAvailable(available);
+    } catch {
+      if (!request.signal.aborted) setTermsFailed(true);
+    } finally {
+      if (termsRequest.current === request) termsRequest.current = null;
+    }
+  };
+  useEffect(() => () => termsRequest.current?.abort(), []);
   useEffect(() => {
     const read = () => {
       const h = location.hash;
@@ -98,7 +117,14 @@ export function HostedIntroduction({
       } else {
         key = recovery || (pendingPayment.current ||= checkoutKey());
       }
-      const result = await reserveHosted(key, price, cap, c.signal);
+      const result = await reserveHosted(
+        key,
+        price,
+        cap,
+        c.signal,
+        undefined,
+        () => setFeedback("Waiting for a free introduction."),
+      );
       c.signal.throwIfAborted();
       if (result.host && result.guest) onReady(result.host, result.guest);
       else if (result.paymentRequest) {
@@ -165,32 +191,56 @@ export function HostedIntroduction({
               {conditions}
             </>
           )}
-          <details className='blind-paid' name='blind-setup-option'>
-            <summary>Try paying with test P2PARTY</summary>
-            <p>
-              Pay the servers’ operator{" "}
-              <strong>{pilot.price} test P2PARTY total</strong> from your Hazel
-              wallet. The price covers the introduction for both people. Your
-              guest pays nothing. If you approve the payment, Hazel records a
-              public transfer and the operator can match it to this booking.
-            </p>
-            <label>
-              Your spending limit (test P2PARTY)
-              <input
-                type='number'
-                min='0'
-                step='1'
-                value={max}
-                onChange={(e) => setMax(e.target.value)}
-              />
-            </label>
-            <button
-              className='ex-button'
-              disabled={!hydrated || busy || customPending}
-              onClick={() => void ready(pilot.price)}
-            >
-              Continue to checkout
-            </button>
+          <details
+            className='blind-paid'
+            name='blind-setup-option'
+            onToggle={(event) => {
+              if (event.currentTarget.open) void checkTerms();
+            }}
+          >
+            <summary>Operator’s introduction terms</summary>
+            {paidAvailable === false ? (
+              <p>This operator offers free introductions only.</p>
+            ) : paidAvailable === undefined ? (
+              termsFailed ? (
+                <button
+                  className='ex-text-button'
+                  onClick={() => void checkTerms()}
+                >
+                  Retry checking terms
+                </button>
+              ) : (
+                <p>Checking the operator’s terms…</p>
+              )
+            ) : (
+              <>
+                <p>
+                  Pay the servers’ operator{" "}
+                  <strong>{pilot.price} test P2PARTY total</strong> from your
+                  Hazel wallet. The price covers the introduction for both
+                  people. Your guest pays nothing. If you approve the payment,
+                  Hazel records a public transfer and the operator can match it
+                  to this booking.
+                </p>
+                <label>
+                  Your spending limit (test P2PARTY)
+                  <input
+                    type='number'
+                    min='0'
+                    step='1'
+                    value={max}
+                    onChange={(e) => setMax(e.target.value)}
+                  />
+                </label>
+                <button
+                  className='ex-button'
+                  disabled={!hydrated || busy || customPending}
+                  onClick={() => void ready(pilot.price)}
+                >
+                  Continue to checkout
+                </button>
+              </>
+            )}
           </details>
           <div inert={busy}>{children}</div>
         </>
