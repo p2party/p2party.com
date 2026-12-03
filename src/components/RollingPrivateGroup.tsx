@@ -642,7 +642,7 @@ export default function RollingPrivateGroup({
       if (restored) {
         vault.current = restored.vault;
         setCanRestore(true);
-        const messages = await restored.vault.list<GroupChatMessage>("chat");
+        const messages = await restored.vault.messages();
         for (const message of messages) log.append(message);
         setMessageCount(messages.length);
       }

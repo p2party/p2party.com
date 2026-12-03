@@ -26,6 +26,13 @@ type VaultRow = {
   iv: Uint8Array<ArrayBuffer>;
   keys: ArrayBuffer;
 };
+type DataPath = (string | number)[];
+type DataEntry = [DataPath, unknown];
+type StoredFile = Pick<File, "name" | "size" | "type" | "lastModified">;
+type SavedMessage = Omit<GroupChatMessage, "attachment"> & {
+  attachment?: { file?: File; mimeType: string };
+};
+const filePartBytes = 256 * 1024;
 export type GroupHandoff = {
   id: string;
   claim: string;
@@ -78,13 +85,18 @@ function open() {
     throw cause;
   }));
 }
-const keys = (...prefix: string[]) =>
+const keys = (...prefix: DataPath) =>
   IDBKeyRange.bound(prefix, [...prefix, []]);
 const done = (tx: IDBTransaction) =>
   new Promise<void>((resolve, reject) => {
+    let requestError: DOMException | null = null;
+    tx.onerror = (event) => {
+      if (event.target instanceof IDBRequest)
+        requestError ??= event.target.error;
+    };
     tx.oncomplete = () => resolve();
-    tx.onabort = tx.onerror = () =>
-      reject(tx.error ?? Error("Browser storage unavailable."));
+    tx.onabort = () =>
+      reject(requestError ?? tx.error ?? Error("Browser storage unavailable."));
   });
 export function takeGroupHandoff(): GroupHandoff | undefined {
   try {
@@ -106,6 +118,8 @@ export function takeGroupHandoff(): GroupHandoff | undefined {
   }
 }
 export class GroupReload {
+  private closed = false;
+  private fileCloning = true;
   private constructor(
     private db: IDBDatabase,
     private row: VaultRow,
@@ -262,12 +276,20 @@ export class GroupReload {
   async put(path: (string | number)[], value: unknown) {
     return this.putAll([[path, value]]);
   }
-  async putAll(entries: [(string | number)[], unknown][]) {
+  async putAll(entries: DataEntry[]) {
+    if (this.closed) throw Error("The group has closed.");
     const tx = this.db.transaction("data", "readwrite"),
       store = tx.objectStore("data");
-    for (const [path, value] of entries)
-      store.put(value, [this.row.id, ...path]);
-    await done(tx);
+    const completion = done(tx);
+    try {
+      for (const [path, value] of entries)
+        store.put(value, [this.row.id, ...path]);
+    } catch (error) {
+      tx.abort();
+      await completion.catch(() => {});
+      throw error;
+    }
+    await completion;
   }
   async get<T>(path: (string | number)[]): Promise<T | undefined> {
     return request(
@@ -285,15 +307,100 @@ export class GroupReload {
         .getAll(keys(this.row.id, ...path)),
     );
   }
-  async drop(...path: string[]) {
+  async drop(...path: DataPath) {
     const tx = this.db.transaction("data", "readwrite");
     tx.objectStore("data").delete(keys(this.row.id, ...path));
     await done(tx);
   }
+  async saveFile(
+    path: DataPath,
+    file: File,
+    entry: DataEntry,
+    signal?: AbortSignal,
+  ) {
+    signal?.throwIfAborted();
+    if (this.fileCloning) {
+      try {
+        await this.putAll([[path, file], entry]);
+        return;
+      } catch (error) {
+        if (
+          !(error instanceof DOMException) ||
+          !["DataCloneError", "UnknownError", "NotSupportedError"].includes(
+            error.name,
+          )
+        )
+          throw error;
+        this.fileCloning = false;
+      }
+    }
+    // Private WebKit can persist typed arrays in profiles that refuse File objects.
+    // Publish the reference only after all of its bounded slices are durable.
+    try {
+      for (let offset = 0; offset < file.size; offset += filePartBytes) {
+        signal?.throwIfAborted();
+        const part = await file
+          .slice(offset, offset + filePartBytes)
+          .arrayBuffer();
+        await this.put([...path, offset], new Uint8Array(part));
+      }
+      signal?.throwIfAborted();
+      const { name, size, type, lastModified } = file;
+      await this.putAll([
+        [path, { name, size, type, lastModified } satisfies StoredFile],
+        entry,
+      ]);
+    } catch (error) {
+      await this.drop(...path).catch(() => {});
+      throw error;
+    }
+  }
+  async readFile(path: DataPath) {
+    const value = await this.get<File | StoredFile>(path);
+    if (value instanceof File) return value;
+    if (!value) throw Error("The browser lost the saved attachment.");
+    const parts: Blob[] = [];
+    for (let offset = 0; offset < value.size; offset += filePartBytes) {
+      const bytes = await this.get<Uint8Array<ArrayBuffer>>([...path, offset]);
+      if (
+        !bytes ||
+        bytes.byteLength !== Math.min(filePartBytes, value.size - offset)
+      )
+        throw Error("The browser lost a saved attachment part.");
+      parts.push(new Blob([bytes]));
+    }
+    return new File(parts, value.name, {
+      type: value.type,
+      lastModified: value.lastModified,
+    });
+  }
   append(message: GroupChatMessage) {
-    return this.put(["chat", message.id], message);
+    const path = ["chat", message.id];
+    if (!message.attachment) return this.put(path, message);
+    const { file, mimeType } = message.attachment;
+    return this.saveFile(["attachments", message.id], file, [
+      path,
+      { ...message, attachment: { mimeType } },
+    ]);
+  }
+  async messages(): Promise<GroupChatMessage[]> {
+    const history: GroupChatMessage[] = [];
+    for (const { attachment, ...message } of await this.list<SavedMessage>(
+      "chat",
+    )) {
+      const file =
+        attachment &&
+        (attachment.file ?? (await this.readFile(["attachments", message.id])));
+      history.push(
+        file && attachment
+          ? { ...message, attachment: { file, mimeType: attachment.mimeType } }
+          : message,
+      );
+    }
+    return history;
   }
   close(keep = false) {
+    this.closed = true;
     this.secret.fill(0);
     if (keep) return;
     const tx = this.db.transaction(["vault", "data"], "readwrite");

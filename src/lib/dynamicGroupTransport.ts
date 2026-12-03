@@ -2278,7 +2278,6 @@ export async function createDynamicGroup(
   }
   type Outgoing = {
     id: string;
-    file: File;
     audience: string[];
     prepared: boolean;
     count: number;
@@ -2286,19 +2285,27 @@ export async function createDynamicGroup(
   };
   async function deliverFile(
     job: Outgoing,
+    file: File,
     signal: AbortSignal,
     confirmed: (bytes: number) => void,
+    saved = false,
   ) {
     if (sendingFile) throw Error("Wait for the current attachment to finish.");
     sendingFile = true;
     const active = AbortSignal.any([signal, lifetime.signal]),
       audience = new Set(job.audience);
     try {
+      if (storage && !saved)
+        await storage.saveFile(
+          ["outgoing", "source", job.id],
+          file,
+          [["outgoing", "state"], job],
+          active,
+        );
       if (!job.prepared) {
         const codec = await files();
-        if (storage) await storage.put(["outgoing", "state"], job);
         job.count = 0;
-        for await (const part of codec.encode(job.file, active)) {
+        for await (const part of codec.encode(file, active)) {
           if (storage)
             await storage.put(["outgoing", "parts", job.count], part);
           else {
@@ -2465,10 +2472,16 @@ export async function createDynamicGroup(
       };
     },
     async resumeFile(signal, confirmed) {
-      const job = await storage?.get<Outgoing>(["outgoing", "state"]);
-      if (!job) return;
-      await deliverFile(job, signal, confirmed);
-      return job.file;
+      const record = await storage?.get<Outgoing & { file?: File }>([
+        "outgoing",
+        "state",
+      ]);
+      if (!storage || !record) return;
+      const { file: original, ...job } = record;
+      const file =
+        original ?? (await storage.readFile(["outgoing", "source", job.id]));
+      await deliverFile(job, file, signal, confirmed, !original);
+      return file;
     },
     reconnect() {
       if (!options.recovery || !view) return;
@@ -2724,12 +2737,12 @@ export async function createDynamicGroup(
       await deliverFile(
         {
           id: newDynamicGroupId(),
-          file,
           audience: room.targets,
           prepared: false,
           count: 0,
           next: 0,
         },
+        file,
         signal,
         confirmed,
       );
