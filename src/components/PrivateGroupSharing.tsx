@@ -87,9 +87,9 @@ export function PrivateGroupSharing({
               <bdi>{new URL(hostedStores[0]).host}</bdi> handles booking. It and{" "}
               <bdi>{new URL(hostedStores[1]).host}</bdi> store encrypted
               introductions. The booking operator can match the two visits by
-              booking, IP and time. If everyone uses that operator, it can observe
-              each visitor’s address and infer who joined the same host. The member
-              list, chat and files stay with the browsers.
+              booking, IP and time. If everyone uses that operator, it can
+              observe each visitor’s address and infer who joined the same host.
+              The member list, chat and files stay with the browsers.
             </dd>
           </div>
         )}
