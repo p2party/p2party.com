@@ -13,7 +13,13 @@ export NETLAB_RESULTS
 [[ $NETLAB_RESULTS == /* ]]
 touch "$NETLAB_RESULTS"
 if [[ $# == 0 || $# -gt 1 ]]; then
-  if [[ $# == 0 ]]; then mapfile -t selection < <(node "$lab/matrix.mjs" --list); else selection=("$@"); fi
+  if [[ $# == 0 ]]; then
+    available=$(node "$lab/matrix.mjs" --list)
+    [[ -n $available ]]
+    mapfile -t selection <<< "$available"
+  else
+    selection=("$@")
+  fi
   failed=0
   for row in "${selection[@]}"; do if ! bash "$0" "$row"; then failed=1; fi; done
   echo "Network lab results in $NETLAB_RESULTS"

@@ -1,0 +1,85 @@
+name: Room network lab
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browsers:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [networks, loopback]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: p2party/p2party-server
+          ref: dcf79da2ecf1fc019193133b6a5beccb107022ec
+          path: .netlab-server
+          persist-credentials: false
+      - id: store
+        run: echo "revision=$(jq -er .commit .netlab-server/deploy/rendezvous/sdk.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: p2party/p2party-js
+          ref: ${{ steps.store.outputs.revision }}
+          path: .netlab-store
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Install Linux tools without starting system services
+        run: |
+          sudo systemctl mask --runtime nginx.service postgresql.service postgresql@.service coturn.service
+          sudo apt-get -qq update
+          sudo apt-get install -y --no-install-recommends nftables iproute2 dnsmasq-base coturn nginx postgresql
+      - name: Build the checked website and local server
+        run: |
+          npm install --global npm@12.2.3
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+          (cd .netlab-server && bun install --frozen-lockfile && bun run db:generate)
+          (cd .netlab-store && npm ci --ignore-scripts)
+          sdk=$(jq -er '.packages["node_modules/p2party"].version' package-lock.json)
+          cp "public/vendor/p2party-$sdk/libcrypto.wasm" .netlab-store/src/cryptography/libcrypto.wasm
+          bash .netlab-server/deploy/rendezvous/build.sh "$PWD/.netlab-store" "$RUNNER_TEMP/netlab-build"
+      - name: Run isolated browsers
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          export NETLAB_SERVER="$PWD/.netlab-server" NETLAB_BUILD="$RUNNER_TEMP/netlab-build" NETLAB_RESULTS="$RUNNER_TEMP/netlab.jsonl"
+          if [[ $SUITE == loopback ]]; then
+            npm run e2e:netlab -- loopback
+          else
+            npm run e2e:netlab
+          fi
+      - name: Summarize measured trials
+        if: always() && matrix.suite == 'networks'
+        run: |
+          test -s "$RUNNER_TEMP/netlab.jsonl"
+          echo '| Network | Room | Result |' >> "$GITHUB_STEP_SUMMARY"
+          echo '| --- | --- | --- |' >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"| \(.row) | \(.kind) | \(.status) |"' "$RUNNER_TEMP/netlab.jsonl" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save actual browser results
+        if: always() && matrix.suite == 'networks'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: room-network-results
+          path: ${{ runner.temp }}/netlab.jsonl
+          if-no-files-found: error
