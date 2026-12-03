@@ -6,8 +6,17 @@ import { ConnectionReport } from "./VolunteerControls";
 import IntroductionOperatorSettings from "./IntroductionOperatorSettings";
 import { operatorConsent, savedOperators } from "../lib/introductionOperators";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
-import { useServerNotices } from "../hooks/useServerNotice";
-import { hasServerConsent } from "../lib/serverNotice";
+import {
+  useInvitationConsent,
+  useServerNotices,
+} from "../hooks/useServerNotice";
+import {
+  hasServerConsent,
+  invitationConsent,
+  currentInvitationGeneration,
+  startInvitationGeneration,
+  rememberJoinedInvitation,
+} from "../lib/serverNotice";
 import {
   IntroductionError,
   type ConnectionProblem,
@@ -253,6 +262,23 @@ export default function RollingPrivateGroup({
     ? [...servers, operatorConsent(operators)]
     : servers;
   const { acknowledged, acknowledge } = useServerNotices(consent);
+  const consentRoute = JSON.stringify(consent);
+  const binding = useMemo(
+    () =>
+      entry
+        ? JSON.stringify([
+            "p2party/member-invitation-consent/v1",
+            groupEntryLink(entry),
+            consentRoute,
+          ])
+        : undefined,
+    [entry, consentRoute],
+  );
+  const savedInvitation = useInvitationConsent(
+    binding,
+    entry?.authority?.anchor,
+  );
+  const needsInvitationTap = !!entry && savedInvitation.status !== "accepted";
   const getService = useRef(config.service);
   const chooseService = useCallback((service?: BlindService) => {
     getService.current = service;
@@ -342,12 +368,19 @@ export default function RollingPrivateGroup({
     },
     [clearHistory, volunteer],
   );
+  const sessionGeneration = useRef<string | null>(null);
   const saveTab = useEffectEvent(() => {
+    if (
+      !sessionGeneration.current ||
+      currentInvitationGeneration() !== sessionGeneration.current
+    )
+      return false;
     const state = session.current?.checkpoint();
     return !!(
       state &&
       vault.current?.handoff({
         state,
+        consentGeneration: sessionGeneration.current,
         discovery,
         recovery,
         lookup: networkHelp,
@@ -628,6 +661,23 @@ export default function RollingPrivateGroup({
   };
   const begin = async (explicitJoin = false) => {
     if (working.current || session.current || stopped) return;
+    if (
+      handoff?.consentGeneration !== undefined &&
+      handoff.consentGeneration !== currentInvitationGeneration()
+    ) {
+      setStartFailure(
+        "Room permissions were cleared. Open the invitation to join again.",
+      );
+      return;
+    }
+    if (
+      entry &&
+      (savedInvitation.checking ||
+        (!explicitJoin &&
+          invitationConsent(savedInvitation.digest, entry.authority?.anchor) !==
+            "accepted"))
+    )
+      return;
     const attempt = beginConnectionTimeline("members");
     if (!offline && requiresDirectConsent() && !allowDirectOnce) {
       setNotice("Allow a direct connection for this group to continue.");
@@ -665,19 +715,9 @@ export default function RollingPrivateGroup({
     setNotice("");
     const token = ++version.current;
     try {
-      if (operators) {
-        const check = new AbortController();
-        operatorCheck.current = check;
-        try {
-          await verifyOperators(
-            operators,
-            AbortSignal.any([attempt.signal, check.signal]),
-          );
-        } finally {
-          if (operatorCheck.current === check) operatorCheck.current = null;
-        }
-      }
+      const approvalGeneration = await startInvitationGeneration();
       if (version.current !== token) return;
+      sessionGeneration.current = approvalGeneration;
       const { createDynamicGroup, newDynamicGroupId } =
         await import("../lib/dynamicGroupTransport");
       if (version.current !== token) return;
@@ -804,6 +844,30 @@ export default function RollingPrivateGroup({
         return;
       }
       session.current = group;
+      if (
+        currentInvitationGeneration() !== approvalGeneration ||
+        ((invited || operators) && !consent.every(hasServerConsent)) ||
+        (entry &&
+          !explicitJoin &&
+          invitationConsent(savedInvitation.digest, entry.authority?.anchor) !==
+            "accepted")
+      )
+        throw Error(
+          "Your saved permissions changed. Open the invitation again to join.",
+        );
+      if (operators) {
+        const check = new AbortController();
+        operatorCheck.current = check;
+        try {
+          await verifyOperators(
+            operators,
+            AbortSignal.any([attempt.signal, check.signal]),
+          );
+        } finally {
+          if (operatorCheck.current === check) operatorCheck.current = null;
+        }
+      }
+      if (version.current !== token) return;
       setOwn(group.contact);
       if (restored) {
         group.reconnect();
@@ -845,6 +909,18 @@ export default function RollingPrivateGroup({
           host: false,
           lookup: networkHelp,
           signal: controller.signal,
+          onAdmitted: (anchor) => {
+            if (
+              version.current === token &&
+              savedInvitation.digest &&
+              consent.every(hasServerConsent)
+            )
+              rememberJoinedInvitation(
+                savedInvitation.digest,
+                anchor,
+                approvalGeneration,
+              );
+          },
           onStep: (message, problem) => {
             if (version.current === token) {
               setStep(message);
@@ -909,6 +985,8 @@ export default function RollingPrivateGroup({
   useEffect(() => {
     if (
       !autoStart ||
+      savedInvitation.checking ||
+      needsInvitationTap ||
       needsDirectConsent ||
       ((invited || operators) && !acknowledged)
     )
@@ -920,7 +998,15 @@ export default function RollingPrivateGroup({
     return () => {
       active = false;
     };
-  }, [autoStart, needsDirectConsent, invited, operators, acknowledged]);
+  }, [
+    autoStart,
+    needsDirectConsent,
+    invited,
+    operators,
+    acknowledged,
+    savedInvitation.checking,
+    needsInvitationTap,
+  ]);
   const invite = async () => {
     const group = session.current;
     if (!group || working.current || !latest.current?.canInvite) return;
@@ -1053,7 +1139,7 @@ export default function RollingPrivateGroup({
               <button
                 type='button'
                 className='ex-button'
-                onClick={() => void begin()}
+                onClick={() => void begin(true)}
               >
                 Try again
               </button>
@@ -1062,24 +1148,38 @@ export default function RollingPrivateGroup({
       </section>
     );
   const sharing = (
-    <PrivateGroupSharing
-      config={config}
-      restrictDirect={restrictDirect}
-      volunteer={!!volunteer}
-      offline={offline}
-      paid={
-        config.service?.kind === "reserved" ||
-        entry?.service?.kind === "reserved"
-      }
-      namedRoom={namedRoom}
-      id={choiceId}
-    />
+    <>
+      {acknowledged && needsInvitationTap && (
+        <p>
+          {savedInvitation.status === "other invitation"
+            ? "This invitation is new to this browser."
+            : savedInvitation.status === "no history"
+              ? "This browser hasn’t saved this invitation."
+              : "You have not joined this room before."}{" "}
+          Joining shows your network address to its members.
+        </p>
+      )}
+      <PrivateGroupSharing
+        config={config}
+        restrictDirect={restrictDirect}
+        volunteer={!!volunteer}
+        offline={offline}
+        paid={
+          config.service?.kind === "reserved" ||
+          entry?.service?.kind === "reserved"
+        }
+        namedRoom={namedRoom}
+        id={choiceId}
+      />
+    </>
   );
+  if (!own && !starting && savedInvitation.checking)
+    return <p role='status'>Checking this invitation…</p>;
   if (
     !own &&
     !starting &&
     invited &&
-    !acknowledged &&
+    (!acknowledged || needsInvitationTap) &&
     !needsDirectConsent &&
     !confirmHostChange
   )
@@ -1101,7 +1201,10 @@ export default function RollingPrivateGroup({
   if (
     !own &&
     !starting &&
-    (!autoStart || needsPermission || ((invited || operators) && !acknowledged))
+    (!autoStart ||
+      needsPermission ||
+      needsInvitationTap ||
+      ((invited || operators) && !acknowledged))
   )
     return (
       <section className='vol-card group-setup'>

@@ -10,7 +10,10 @@ import {
   forgetRoomAccess,
 } from "../protocol/roomAccess";
 import { forgetAllRoomUiState } from "../protocol/roomUiStorage";
-import { forgetServerNotices } from "../lib/serverNotice";
+import {
+  forgetJoinedInvitations,
+  forgetServerNotices,
+} from "../lib/serverNotice";
 
 import type {
   MembershipReceipt,
@@ -80,9 +83,10 @@ export const settlePurge = async (
 
   try {
     if (target === "everything") {
+      forgetServerNotices(uiStorage);
       forgetAllRoomUiState(uiStorage());
-      forgetServerNotices(uiStorage());
-    } else if (target === "room" && roomUrl !== undefined)
+    } else if (target === "identity") forgetJoinedInvitations(uiStorage);
+    else if (target === "room" && roomUrl !== undefined)
       forgetRoomUiState(uiStorage(), roomUrl);
   } catch (cause) {
     failures.push(cause);

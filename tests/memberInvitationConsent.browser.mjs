@@ -8,6 +8,14 @@ import { GROUP_HANDOFF_KEY } from "../src/lib/privateGroupInviteRoute.ts";
 import { SERVER_NOTICE_KEY } from "../src/lib/serverNotice.ts";
 
 const dist = resolve("dist");
+const consentModule = await Bun.build({
+  entrypoints: ["src/lib/serverNotice.ts"],
+  target: "browser",
+});
+assert(
+  consentModule.success,
+  "Build the consent storage module for the two-tab check",
+);
 assert(
   await Bun.file(resolve(dist, "index.html")).exists(),
   "Build the website first",
@@ -17,6 +25,10 @@ const site = Bun.serve({
   port: 58487,
   async fetch(request) {
     const { pathname } = new URL(request.url);
+    if (pathname === "/consent-fixture.mjs")
+      return new Response(consentModule.outputs[0], {
+        headers: { "Content-Type": "text/javascript" },
+      });
     const path = resolve(
       dist,
       "." + pathname + (pathname.endsWith("/") ? "index.html" : ""),
@@ -82,10 +94,30 @@ try {
   });
   await join.click();
   await page.waitForFunction(() => window.fixture.bookings === 1);
-  await page.goto("about:blank");
-  await page.goto(url);
-  await page.waitForFunction(() => window.fixture.bookings === 1);
-  assert.equal(await join.count(), 0);
+  const noContactUntilJoin = async (target) => {
+    await page.goto("about:blank");
+    await page.goto(target);
+    await page.waitForFunction(
+      () =>
+        window.fixture.bookings > 0 ||
+        [...document.querySelectorAll("button")].some(
+          (b) => b.textContent.trim() === "Join",
+        ),
+    );
+    assert.deepEqual(await page.evaluate(() => window.fixture), {
+      fetches: 0,
+      peerConnections: 0,
+      bookings: 0,
+    });
+    await join.waitFor();
+  };
+  // This profile approved the introduction servers on the preceding tap, but
+  // its rejected reservation never installed a membership certificate.
+  const different = newGroupEntry("b".repeat(32), "d".repeat(64), true);
+  await noContactUntilJoin(
+    origin + "/" + new URL(groupEntryLink(different)).hash,
+  );
+  await noContactUntilJoin(url);
 
   card.service = {
     kind: "custom",
@@ -130,10 +162,73 @@ try {
     peerConnections: 0,
     bookings: 0,
   });
+  // Two real same-origin tabs race their first admission, then one forgets
+  // the identity while the other still has a pending admission.
+  const other = await context.newPage();
+  await Promise.all([
+    page.goto(origin + "/robots.txt"),
+    other.goto(origin + "/robots.txt"),
+  ]);
+  await page.evaluate(() => localStorage.clear());
+  const tabs = [page, other];
+  for (const tab of tabs)
+    await tab.evaluate(async () => {
+      window.consentFixture = await import("/consent-fixture.mjs");
+    });
+  const generations = await Promise.all(
+    tabs.map((tab) =>
+      tab.evaluate(() => window.consentFixture.startInvitationGeneration()),
+    ),
+  );
+  assert.equal(generations[0], generations[1]);
+  const anchors = ["3".repeat(64), "4".repeat(64)];
+  const digests = await Promise.all(
+    tabs.map((tab, i) =>
+      tab.evaluate(
+        async ([generation, anchor]) => {
+          const c = window.consentFixture;
+          const digest = await c.invitationDigest(anchor);
+          c.rememberJoinedInvitation(digest, anchor, generation);
+          return digest;
+        },
+        [generations[i], anchors[i]],
+      ),
+    ),
+  );
+  for (const tab of tabs)
+    assert.deepEqual(
+      await tab.evaluate(
+        ({ digests, anchors }) =>
+          digests.map((digest, i) =>
+            window.consentFixture.invitationConsent(digest, anchors[i]),
+          ),
+        { digests, anchors },
+      ),
+      ["accepted", "accepted"],
+    );
+  await other.evaluate(() => {
+    window.consentFixture.acceptServerTerms("https://operator.test");
+    window.consentFixture.forgetJoinedInvitations(() => localStorage);
+  });
+  await other.evaluate(() => window.consentFixture.startInvitationGeneration());
+  assert.deepEqual(
+    await page.evaluate(
+      ([digest, anchor, revoked]) => {
+        const c = window.consentFixture;
+        c.rememberJoinedInvitation(digest, anchor, revoked);
+        return [
+          c.hasServerConsent("https://operator.test"),
+          c.invitationConsent(digest, anchor),
+        ];
+      },
+      [digests[0], anchors[0], generations[0]],
+    ),
+    [true, "no history"],
+  );
   console.log(
     "Chromium",
     browser.version(),
-    "passed first visit, returning visit, changed introduction server and unapproved reload on loopback.",
+    "passed first visit, different room with known servers, failed admission retry, changed server, unapproved reload, simultaneous tabs and cross-tab identity purge on loopback.",
   );
 } finally {
   await browser?.close();

@@ -464,6 +464,7 @@ type Meet = {
   reconnect?: string;
   onPeerReturning?: () => void;
   onAcceptingAnswer?: () => void;
+  onAdmitted?: (anchor: string) => void;
   reserve?: boolean;
 };
 const encoder = new TextEncoder();
@@ -583,6 +584,7 @@ export async function meetGroup({
   reconnect,
   onPeerReturning,
   onAcceptingAnswer,
+  onAdmitted,
   opening,
   hostSeat,
   reserve = !host,
@@ -710,8 +712,11 @@ export async function meetGroup({
       }
       if (receipt !== undefined && decoder.decode(receipt) !== "joined")
         throw Error("Unconfirmed group admission.");
-      if (!reconnect) await group.waitForAdmission(request, active);
-      signal.throwIfAborted();
+      if (!reconnect) {
+        await group.waitForAdmission(request, active);
+        signal.throwIfAborted();
+        onAdmitted?.(request.anchor);
+      } else signal.throwIfAborted();
     }
   } finally {
     invite.secret.fill(0);

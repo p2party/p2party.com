@@ -34,6 +34,7 @@ type SavedMessage = Omit<GroupChatMessage, "attachment"> & {
 };
 const filePartBytes = 256 * 1024;
 export type GroupHandoff = {
+  consentGeneration?: string;
   id: string;
   claim: string;
   key: string;

@@ -25,6 +25,12 @@ const {
   canonicalServer,
   isServerAcknowledged,
   SERVER_NOTICE_KEY,
+  acceptServerTerms,
+  hasServerConsent,
+  invitationConsent,
+  invitationDigest,
+  startInvitationGeneration,
+  rememberJoinedInvitation,
   withServerAcknowledged,
 } = await import("../src/lib/serverNotice");
 const { settlePurge } = await import("../src/hooks/usePurge");
@@ -196,5 +202,120 @@ describe("purging", () => {
       async () => undefined,
     );
     expect(map.get(SERVER_NOTICE_KEY)).toBe(JSON.stringify([SERVER]));
+  });
+
+  test("accepted servers, certified invitations and in-flight admissions have separate lifetimes", async () => {
+    const { map, storage: store } = storage({
+      [SERVER_NOTICE_KEY]: JSON.stringify([SERVER]),
+    });
+    const originalWindow = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "window",
+    );
+    const tab = Object.assign(new EventTarget(), { localStorage: store });
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: tab,
+    });
+    try {
+      const anchor = "a".repeat(64);
+      const first = await invitationDigest("first synthetic invitation");
+      const replacement = await invitationDigest(
+        "replacement synthetic invitation",
+      );
+      expect(first).toHaveLength(128);
+      expect(invitationConsent(first, anchor)).toBe("no history");
+      const pending = await startInvitationGeneration();
+      rememberJoinedInvitation(first, anchor, pending);
+      expect(invitationConsent(first, anchor)).toBe("accepted");
+      expect(invitationConsent(first, "b".repeat(64))).toBe("new room");
+      expect(invitationConsent(replacement, anchor)).toBe("other invitation");
+      // Another tab resets the identity and keeps the separate server preferences.
+      await settlePurge(
+        "identity",
+        undefined,
+        steps,
+        () => store,
+        async () => undefined,
+      );
+      expect(map.get(SERVER_NOTICE_KEY)).toBe(JSON.stringify([SERVER]));
+      rememberJoinedInvitation(first, anchor, pending);
+      expect(invitationConsent(first, anchor)).toBe("no history");
+      const next = await startInvitationGeneration();
+      expect(next).not.toBe(pending);
+      rememberJoinedInvitation(first, anchor, pending);
+      expect(invitationConsent(first, anchor)).toBe("no history");
+      rememberJoinedInvitation(replacement, anchor, next);
+      expect(invitationConsent(replacement, anchor)).toBe("accepted");
+      await settlePurge(
+        "everything",
+        undefined,
+        steps,
+        () => store,
+        async () => undefined,
+      );
+      expect(map.size).toBe(0);
+      expect(invitationConsent(replacement, anchor)).toBe("no history");
+      expect(
+        [...map.values()].some((value) =>
+          value.includes("synthetic invitation"),
+        ),
+      ).toBe(false);
+    } finally {
+      if (originalWindow)
+        Object.defineProperty(globalThis, "window", originalWindow);
+      else Reflect.deleteProperty(globalThis, "window");
+    }
+  });
+
+  test("a tab with blocked storage can join and revoke its in-memory permission", async () => {
+    const originalWindow = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "window",
+    );
+    const blocked = () => {
+      throw new DOMException("Storage is blocked", "SecurityError");
+    };
+    const tab = Object.defineProperty(new EventTarget(), "localStorage", {
+      get: blocked,
+    });
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: tab,
+    });
+    try {
+      const digest = await invitationDigest(
+        "synthetic invitation with no selected servers",
+      );
+      const anchor = "c".repeat(64);
+      const generation = await startInvitationGeneration();
+      rememberJoinedInvitation(digest, anchor, generation);
+      expect(invitationConsent(digest, anchor)).toBe("accepted");
+      acceptServerTerms(SERVER);
+      expect(hasServerConsent(SERVER)).toBe(true);
+      const result = await settlePurge(
+        "identity",
+        undefined,
+        steps,
+        blocked,
+        async () => undefined,
+      );
+      expect(result.tone).toBe("bad");
+      expect(hasServerConsent(SERVER)).toBe(true);
+      rememberJoinedInvitation(digest, anchor, generation);
+      expect(invitationConsent(digest, anchor)).toBe("no history");
+      await settlePurge(
+        "everything",
+        undefined,
+        steps,
+        blocked,
+        async () => undefined,
+      );
+      expect(hasServerConsent(SERVER)).toBe(false);
+    } finally {
+      if (originalWindow)
+        Object.defineProperty(globalThis, "window", originalWindow);
+      else Reflect.deleteProperty(globalThis, "window");
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLocalStorage } from "usehooks-ts";
 import { useHydrated } from "./useHydrated";
 
@@ -6,6 +6,8 @@ import {
   acceptServerTerms,
   DEFAULT_SIGNALING_URL,
   hasServerConsent,
+  invitationConsent,
+  invitationDigest,
   SERVER_NOTICE_KEY,
   SIGNALING_SERVER_KEY,
 } from "../lib/serverNotice";
@@ -25,6 +27,40 @@ function subscribe(listener: () => void) {
   return () => {
     window.removeEventListener(SERVER_NOTICE_KEY, listener);
     window.removeEventListener("storage", listener);
+  };
+}
+
+export function useInvitationConsent(binding?: string, anchor?: string) {
+  const [checked, setChecked] = useState<{
+    binding: string;
+    digest?: string;
+  }>();
+  useEffect(() => {
+    if (!binding) return;
+    let active = true;
+    void invitationDigest(binding).then(
+      (digest) => {
+        if (active) setChecked({ binding, digest });
+      },
+      () => {
+        if (active) setChecked({ binding });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [binding]);
+  const digest =
+    binding && checked?.binding === binding ? checked.digest : undefined;
+  const status = useSyncExternalStore(
+    subscribe,
+    () => (binding ? invitationConsent(digest, anchor) : "new room"),
+    () => "new room",
+  );
+  return {
+    digest,
+    status,
+    checking: Boolean(binding && binding !== checked?.binding),
   };
 }
 

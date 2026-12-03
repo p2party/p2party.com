@@ -1,5 +1,13 @@
 # Recorded validation history
 
+## December 4 · An unfamiliar private invitation asks before connecting
+
+On the previous website entry, `index-DSFjFzDN.js`, a Chromium 159 guest joined a member-kept room and exchanged messages. Opening a different room with the same introduction servers then made 113 operator requests and created one peer connection before the guest touched Join. Both browsers ran on one Linux machine behind separate port-restricted NATs.
+
+On candidate `index-D8dzO4hp.js`, a first invitation, a different room with the same servers and a replacement link for the same room each made zero operator requests, opened zero WebSockets and created zero peer connections before Join. Each exchanged text in both directions after one tap. The original, previously authenticated link rejoined and exchanged text without a tap. All four cases passed with the default service and repeated with two named operators. A profile carried forward from the previous website asked for one tap before its first authenticated admission on the candidate and then remembered the invitation.
+
+The release entry, `index-C8jYdNn6.js`, also passed a two-tab check in Chromium 159 on one Mac. Two simultaneous first admissions were remembered. Clearing the browser identity in one tab prevented a delayed admission in the other from restoring its permission. Chromium 159 and WebKit 27.2 showed the Join button in all 24 phone- and desktop-width checks and both operator names in all 16 two-operator cases. These width checks ran on macOS. [Repeat the loopback consent and purge checks](../tests/memberInvitationConsent.browser.mjs)
+
 ## December 3 · What the introduction operator saw
 
 Three Chromium 159 browsers opened cold pages on separate simulated restricted NATs on one Linux runner. The same operator saw each browser at the website, booking gateway, stores and STUN lookup. Each guest exchanged text with the founder, in 7.729 seconds and 12.903 seconds from tapping Join. An earlier run measured 6.659 and 13.036 seconds. The two guests also exchanged text.
