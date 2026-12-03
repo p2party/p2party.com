@@ -626,16 +626,25 @@ if (
 ) {
   const publicSmoke = process.env.P2PARTY_PUBLIC_PRIVATE_GROUP_SMOKE === "1";
   const file = process.env.P2PARTY_PRIVATE_GROUP_FILE;
-  assert.ok(
-    publicSmoke !== Boolean(file),
-    "Choose the public website or the downloaded client",
+  const localSite =
+    !file && !publicSmoke && process.env.APP_URL
+      ? new URL(process.env.APP_URL)
+      : undefined;
+  assert.equal(
+    Number(publicSmoke) + Number(Boolean(file)) + Number(Boolean(localSite)),
+    1,
+    "Choose the loopback preview, the static public smoke, or the downloaded client",
   );
+  if (localSite)
+    assert(localSite.hostname === "127.0.0.1" && Number(localSite.port) > 5000);
   const result = await exerciseRollingGroup({
-    origin: publicSmoke ? "https://p2party.com" : "http://127.0.0.1",
+    origin: publicSmoke
+      ? "https://p2party.com"
+      : (localSite?.origin ?? "http://127.0.0.1"),
     signaling: publicSmoke
       ? "wss://signaling.p2party.com/ws"
-      : "ws://127.0.0.1:53101/ws",
-    entry: publicSmoke ? "standalone" : "offline",
+      : (process.env.SIGNALING_URL ?? "ws://127.0.0.1:53101/ws"),
+    entry: file ? "offline" : "standalone",
     fileUrl: file && pathToFileURL(resolve(file)).href,
     publicSmoke,
     participantCount: Number(process.env.P2PARTY_GROUP_SIZE ?? 4),
