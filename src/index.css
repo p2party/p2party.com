@@ -403,6 +403,9 @@ html[data-route-pending] #site-content {
 .room-shell {
   container-type: size;
 }
+.room-shell:has(.chat-composer textarea:focus) {
+  top: var(--room-draft-top, var(--app-viewport-top, 0px));
+}
 @container (height > 540px) {
   .room-short-toolbar {
     display: none;

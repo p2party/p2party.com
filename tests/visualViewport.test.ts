@@ -31,6 +31,7 @@ function fixture() {
   });
   const win = Object.assign(new EventTarget(), {
     visualViewport: viewport,
+    scrollY: 0,
     innerHeight: 844,
     innerWidth: 390,
     requestAnimationFrame(callback: FrameRequestCallback) {
@@ -49,6 +50,7 @@ function fixture() {
     configurable: true,
     value: {
       documentElement: {
+        scrollHeight: 844,
         style: {
           getPropertyValue: (name: string) => values.get(name) ?? "",
           setProperty: (name: string, value: string) => values.set(name, value),
@@ -89,6 +91,35 @@ test("keyboard shrink and Safari pan share one update and restore on dismissal",
   expect(f.values.get("--app-viewport-height")).toBe("844px");
   expect(f.values.get("--app-viewport-top")).toBe("0px");
   expect(f.values.get("--app-viewport-bottom-occlusion")).toBe("0px");
+});
+
+test("a focused room draft follows keyboard scroll before the visual offset arrives", () => {
+  const f = fixture();
+  dispose = installVisualViewportTracking();
+  Object.defineProperty(document, "activeElement", {
+    configurable: true,
+    value: {
+      matches: (selector: string) =>
+        selector === ".room-shell .chat-composer textarea",
+    },
+  });
+  f.viewport.height = 384;
+  f.win.scrollY = 330;
+  f.win.dispatchEvent(new Event("scroll"));
+  f.flush();
+  expect(f.values.get("--room-draft-top")).toBe("330px");
+  expect(f.values.get("--app-viewport-top")).toBe("0px");
+
+  f.viewport.offsetTop = 330;
+  f.viewport.dispatchEvent(new Event("scroll"));
+  f.flush();
+  expect(f.values.get("--room-draft-top")).toBe("330px");
+
+  f.viewport.height = 844;
+  f.viewport.offsetTop = 0;
+  f.viewport.dispatchEvent(new Event("resize"));
+  f.flush();
+  expect(f.values.get("--room-draft-top")).toBe("0px");
 });
 
 test("pinch zoom leaves the existing layout available for native panning", () => {
