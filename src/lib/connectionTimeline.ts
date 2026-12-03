@@ -7,6 +7,11 @@ const stages = [
   "ice-gathering",
   "ice-connected",
   "ice-failed",
+  "relay-requested",
+  "relay-granted",
+  "relay-refused",
+  "relay-failed",
+  "path-upgraded",
   "session-ready",
   "admitted",
   "first-ack",
@@ -49,6 +54,10 @@ function checkDetail(detail: Details) {
 }
 
 const events: StageEvent[] = [];
+export type RelayProblem = "relay-busy" | "relay-unreachable";
+const noRelayProblems: ReadonlyMap<string, RelayProblem> = new Map();
+let relayProblems = noRelayProblems;
+export const namedRelayProblems = () => relayProblems;
 const listeners = new Set<() => void>();
 let started = 0;
 let attempt: AbortController | undefined;
@@ -68,6 +77,7 @@ function appendStage(stage: Stage, detail: Details = {}) {
     attempt?.abort();
     attempt = new AbortController();
     events.length = 0;
+    relayProblems = noRelayProblems;
     started = now;
   }
   if (stage === "first-ack" && events.some((event) => event.stage === stage))
@@ -122,6 +132,29 @@ export function beginConnectionTimeline(kind?: InvitationKind) {
   if (!kind || opened !== kind) recordStage("invitation-opened");
   opened = undefined;
   return connectionAttempt();
+}
+
+/** Match terminal path outcomes to this local peer. Its ID and the issuer's
+ * response stay out of the copyable connection report. */
+export function recordNamedEvent(
+  report: ReturnType<typeof connectionAttempt>,
+  { stage, detail }: { stage: Stage; detail?: Details },
+) {
+  if (report.signal.aborted) return;
+  if (stage.startsWith("relay-") || stage === "path-upgraded") {
+    const id = detail?.peerId;
+    if (typeof id === "string" && id.length > 0) {
+      const current = new Map(relayProblems);
+      current.delete(id);
+      if (stage === "relay-refused" && detail?.reason === "relay_busy")
+        current.set(id, "relay-busy");
+      if (stage === "relay-failed") current.set(id, "relay-unreachable");
+      if (current.size > 96) current.delete(current.keys().next().value!);
+      relayProblems = current;
+    }
+    report.record(stage);
+  } else if (detail) report.update(stage, detail);
+  else report.record(stage);
 }
 
 export const subscribeTimeline = (listener: () => void) => {

@@ -6,11 +6,47 @@ import {
 import {
   beginConnectionTimeline,
   connectionAttempt,
+  namedRelayProblems,
+  recordNamedEvent,
   recordStage,
   timelineReport,
 } from "../src/lib/connectionTimeline";
 
 beforeEach(() => recordStage("invitation-opened"));
+
+test("relay errors apply only to the same peer and identifiers stay out of copied reports", () => {
+  const attempt = connectionAttempt();
+  recordNamedEvent(attempt, {
+    stage: "relay-refused",
+    detail: { peerId: "private-a", reason: "rate_limit" },
+  });
+  expect(namedRelayProblems().size).toBe(0);
+  recordNamedEvent(attempt, {
+    stage: "relay-refused",
+    detail: { peerId: "private-b", reason: "relay_busy" },
+  });
+  recordNamedEvent(attempt, {
+    stage: "relay-failed",
+    detail: { peerId: "private-c" },
+  });
+  expect([...namedRelayProblems()]).toEqual([
+    ["private-b", "relay-busy"],
+    ["private-c", "relay-unreachable"],
+  ]);
+  recordNamedEvent(attempt, {
+    stage: "path-upgraded",
+    detail: { peerId: "private-c" },
+  });
+  expect([...namedRelayProblems()]).toEqual([["private-b", "relay-busy"]]);
+  expect(timelineReport()).not.toContain("private-");
+  expect(timelineReport()).not.toContain("rate_limit");
+  recordStage("invitation-opened");
+  recordNamedEvent(attempt, {
+    stage: "relay-failed",
+    detail: { peerId: "private-a" },
+  });
+  expect(namedRelayProblems().size).toBe(0);
+});
 
 test("a named invitation starts while the guest reads it, before deriving its capability", () => {
   openedNamedRoom();

@@ -6,7 +6,11 @@ import { loadSessionWasmBinary } from "../protocol/wasm";
 import { connectionAttempt } from "./connectionTimeline";
 import { type BlindChatInvite } from "./blindChatInvite";
 import { activateHosted, pilot } from "./hostedBlindChat";
-import { roomCryptoEnabled } from "./inviteProblems";
+import {
+  discoveryProblem,
+  IntroductionError,
+  roomCryptoEnabled,
+} from "./inviteProblems";
 import { DEFAULT_STUN_URLS, roomIceConfig } from "./roomConnection";
 
 type Stage = Parameters<
@@ -56,16 +60,20 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
   const deadline = new AbortController();
   let peer: BrowserPeer | undefined;
   let stage: Stage = "discovery";
+  let scanned = 0;
+  let missed = 0;
+  let iceFailed = false;
   const timer = setTimeout(() => {
     if (peer) peer.finishIntroduction();
     else {
-      const message =
-        stage === "route"
-          ? "The browsers found each other, but the direct connection timed out. Keep both tabs open and try another network."
-          : stage === "discovery"
-            ? "The browsers did not find each other before the introduction ended."
-            : "The browsers found each other, but the secure connection did not finish in time.";
-      const error = new Error(message);
+      const error =
+        stage === "discovery"
+          ? new IntroductionError(discoveryProblem(scanned, missed))
+          : stage === "route"
+            ? new IntroductionError("direct")
+            : new Error(
+                "The browsers found each other, but the secure connection did not finish in time.",
+              );
       error.name = "BlindIntroductionExpiredError";
       deadline.abort(error);
     }
@@ -83,6 +91,12 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
       rtcConfig: rtc,
       onMeasurement: ({ stage, detail }) => {
         if (signal.aborted) return;
+        if (stage === "store-checkin") {
+          scanned = detail.scannedWindows;
+          missed = detail.missedWindows;
+        }
+        if (stage === "ice-failed") iceFailed = true;
+        if (stage === "ice-connected") iceFailed = false;
         if (stage === "store-clock") report.record(stage, detail);
         else report.update(stage, detail);
       },
@@ -105,6 +119,9 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
     };
   } catch (error) {
     clearTimeout(timer);
+    signal.throwIfAborted();
+    if (iceFailed) throw new IntroductionError("direct", error);
+    if (deadline.signal.aborted) throw deadline.signal.reason;
     throw error;
   }
 }

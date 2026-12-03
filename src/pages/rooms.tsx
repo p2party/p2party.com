@@ -5,7 +5,6 @@ import { useState, useEffect } from "react";
 import { Button } from "../components/button";
 import { useRoom } from "../hooks/useRoom";
 import { useInvitedRoomName } from "../hooks/useInvitedRoomName";
-import CatAvatar from "../components/avatars/cat";
 import RoomListItem from "../components/RoomItem";
 import { RoomEntry } from "../components/RoomEntry";
 import RoomSetupAlert from "../components/RoomSetupAlert";
@@ -65,11 +64,7 @@ const RoomsPage = () => {
 
   return (
     <div className='relative flex min-h-0 flex-1 flex-col overflow-y-auto scroll-smooth'>
-      <div className='pointer-events-none fixed inset-0 z-0 flex items-center justify-center lg:ml-64'>
-        <CatAvatar className='w-full max-w-3xl opacity-[0.12] md:w-4/5 lg:w-3/4 dark:opacity-[0.20]' />
-      </div>
-
-      <div className='relative z-10 mx-auto w-full max-w-3xl px-5 pb-28 sm:px-8'>
+      <div className='mx-auto w-full max-w-3xl px-5 pb-28 sm:px-8'>
         <header className='pt-8 pb-6 sm:pt-12'>
           <h1 className='site-title'>
             {invitedName ? "Join " + invitedName : "Your rooms"}

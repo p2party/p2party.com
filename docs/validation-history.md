@@ -1,5 +1,11 @@
 # Recorded validation history
 
+## December 3 · Room invitation failure messages
+
+On one Mac, Chromium 159 opened a member-kept invitation on a local copy of the site. A mocked gateway returned the former daily-limit response. The guest saw “Private introductions are full right now,” opened the named-room creator and reached its name field. The trial intercepted one reservation request and blocked external traffic. The join form also rendered at 390 and 1366 pixels. [Phone-width screenshot](validation/2026-12-03-rooms/join-390.png) · [Desktop-width screenshot](validation/2026-12-03-rooms/join-1366.png)
+
+In the transport test, one guest reservation and one host lookup led to one failed direct attempt on each side. Neither side requested another reservation. The named-room tests supplied separate peer events for a busy relay and an unsuccessful relay connection and checked that the copied report excluded both peer identifiers. A real relay, a slow link and the two physical devices still need a run with this change.
+
 ## December 3 · A dual-stack host meets an IPv4-only guest
 
 With SDK 0.18.3 a member-kept room stalled when Chromium exposed the host’s IPv6 address and its guest had only IPv4. The host skipped the IPv4 lookup on the connection that admits the member. The SDK also missed Chromium’s bracketed IPv6 address in its report. With the lookup fixed and SDK 0.18.4, both room types found an IPv4 path. The report keeps only a yes/no flag for visible IPv6.

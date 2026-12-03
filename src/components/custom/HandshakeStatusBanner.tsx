@@ -6,6 +6,8 @@ import { Button } from "../button";
 import { useConnectDialog } from "../../hooks/useConnectDialog";
 import { forgetRoomPin } from "../../protocol/roomAccess";
 import { handshakeRetry } from "../../protocol/handshakeFailures";
+import { connectionProblemWords } from "../../lib/inviteProblems";
+import type { RelayProblem } from "../../lib/connectionTimeline";
 
 import type { PeerHandshakeStatus } from "../../protocol/v4";
 
@@ -47,8 +49,7 @@ const describe = (
     case "transport-exhausted":
       return {
         text: "Direct connection failed",
-        detail:
-          "Keep both tabs open. If retrying fails, switch one device to another network and retry with the same invitation.",
+        detail: connectionProblemWords.direct,
       };
     default:
       return {
@@ -70,8 +71,17 @@ const HandshakeStatusBanner = ({
   failure,
   room,
   reconnect,
-}: {
-  failure: PeerHandshakeStatus;
+  relayProblem,
+}: (
+  | {
+      failure: PeerHandshakeStatus;
+      relayProblem?: undefined;
+    }
+  | {
+      failure?: undefined;
+      relayProblem: RelayProblem;
+    }
+) & {
   room: string;
   reconnect: () => Promise<void>;
 }) => {
@@ -79,7 +89,9 @@ const HandshakeStatusBanner = ({
   const [now, setNow] = useState(() => Date.now());
   const [restarting, setRestarting] = useState(false);
   const [restartError, setRestartError] = useState("");
-  const retry = handshakeRetry(failure, now);
+  const retry = failure
+    ? handshakeRetry(failure, now)
+    : { offered: false, waitUntil: undefined };
   const waiting = retry.waitUntil !== undefined;
 
   // Only run a timer while a countdown is actually on screen; it is what
@@ -94,7 +106,13 @@ const HandshakeStatusBanner = ({
     };
   }, [waiting]);
 
-  const { text, detail } = describe(failure, now);
+  const { text, detail } = relayProblem
+    ? {
+        text:
+          relayProblem === "relay-busy" ? "Relay is busy" : "Connection failed",
+        detail: connectionProblemWords[relayProblem],
+      }
+    : describe(failure, now);
 
   // The held PIN is the one the room just rejected, so a retry that reuses it
   // is not a retry. Dropping it forces the dialog to ask for a new one; the
@@ -128,7 +146,8 @@ const HandshakeStatusBanner = ({
             : "Enter the PIN again"}
         </Button>
       )}
-      {failure.reason === "transport-exhausted" && (
+      {(relayProblem === "relay-busy" ||
+        failure?.reason === "transport-exhausted") && (
         <Button
           type='button'
           disabled={restarting}
@@ -148,7 +167,7 @@ const HandshakeStatusBanner = ({
             }
           }}
         >
-          {restarting ? "Retrying…" : "Retry connection"}
+          {restarting ? "Retrying…" : "Try again"}
         </Button>
       )}
       {restartError && <p role='alert'>{restartError}</p>}

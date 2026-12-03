@@ -1,6 +1,10 @@
 "use client";
 
 import { ConnectionReport } from "../components/VolunteerControls";
+import {
+  namedRelayProblems,
+  subscribeTimeline,
+} from "../lib/connectionTimeline";
 
 import { NamedRoomInvitation } from "../components/room/NamedRoomInvitation";
 import { sharedRoomName } from "../protocol/roomUiKeys";
@@ -12,6 +16,7 @@ import {
   useRef,
   useCallback,
   useMemo,
+  useSyncExternalStore,
 } from "react";
 
 import { useRoomInvite } from "../hooks/useRoomInvite";
@@ -102,6 +107,24 @@ const ChatPage = () => {
       ),
     [handshakeStatusByPeer, peers],
   );
+  const relayProblems = useSyncExternalStore(
+    subscribeTimeline,
+    namedRelayProblems,
+    namedRelayProblems,
+  );
+  const relayFailure = Array.from(relayProblems).find(
+    ([id]) =>
+      !reachablePeers.some(
+        (peer) =>
+          peer.peerId === id ||
+          peer.peerPublicKey === handshakeStatusByPeer[id]?.peerPublicKey,
+      ),
+  );
+  const showRelayFailure =
+    relayFailure &&
+    (!failure ||
+      failure.status.reason === "transport" ||
+      failure.status.reason === "transport-exhausted");
 
   // The visitor pressed Cancel in the join dialog: say so, and offer the way
   // back in, instead of a badge about the signaling server.
@@ -140,7 +163,7 @@ const ChatPage = () => {
     unreachable: recovery.view.visible,
     reachable: reachablePeers.length,
     connecting: connectingPeers,
-    failed: Boolean(failure),
+    failed: Boolean(failure || showRelayFailure),
   });
   const [transfers, setTransfers] = useState<TrackedTransfer[]>([]);
   const recentTransfers = useRef<TrackedTransfer[]>([]);
@@ -549,18 +572,28 @@ const ChatPage = () => {
           aria-label='Room status'
           className='max-h-[25%] shrink-0 overflow-y-auto overscroll-contain empty:hidden'
         >
-          {failure && roomUrl && (
+          {showRelayFailure && roomUrl ? (
             <HandshakeStatusBanner
-              key={
-                failure.peerId + "-" + (failure.status.reason ?? "transport")
-              }
-              failure={failure.status}
+              key={relayFailure[0] + relayFailure[1]}
+              relayProblem={relayFailure[1]}
               room={roomUrl}
               reconnect={() => connectRoom(roomUrl)}
             />
+          ) : (
+            failure &&
+            roomUrl && (
+              <HandshakeStatusBanner
+                key={
+                  failure.peerId + "-" + (failure.status.reason ?? "transport")
+                }
+                failure={failure.status}
+                room={roomUrl}
+                reconnect={() => connectRoom(roomUrl)}
+              />
+            )
           )}
 
-          {failure && <ConnectionReport />}
+          {(failure || showRelayFailure) && <ConnectionReport />}
           {sendError && (
             <div
               role='alert'

@@ -40,6 +40,7 @@ import {
   type PolicyConflict,
 } from "../lib/inviteProblems";
 import { hasServerConsent } from "../lib/serverNotice";
+import { recordNamedEvent } from "../lib/connectionTimeline";
 import { useConfiguredSignalingServer } from "./useServerNotice";
 
 import type { Message, Room, State } from "p2party";
@@ -201,10 +202,7 @@ export const useRoom = ({
       const canonicalRoomUrl = p2party.normalizeRoomCapability(roomUrl);
       p2party.observeRoomConnection(
         canonicalRoomUrl,
-        (event) => {
-          if ("detail" in event) report.update(event.stage, event.detail);
-          else report.record(event.stage);
-        },
+        (event) => recordNamedEvent(report, event),
         report.signal,
       );
       const config = roomConfiguration("named");

@@ -16,6 +16,7 @@ import {
 
 const loadDialog = () => import("./VolunteerDialog");
 const VolunteerDialog = lazy(loadDialog);
+const RoomSetupAlert = lazy(() => import("./RoomSetupAlert"));
 const loadGroup = () => import("./PrivateGroupDialog");
 const GroupHost = lazy(async () => ({
   default: (await loadGroup()).PrivateGroupHostDialog,
@@ -37,6 +38,7 @@ export default function PeerIntroductions() {
   const { pathname, key } = useLocation();
   const [request, setRequest] = useState<{ fragment?: string } | null>(null);
   const [group, setGroup] = useState<GroupRequest | null>(null);
+  const [namedSetup, setNamedSetup] = useState(false);
   useEffect(() => {
     // Reviewing either private fragment gives the website the same asset
     // requests as an ordinary visit. Only a hosted join link starts discovery.
@@ -118,14 +120,17 @@ export default function PeerIntroductions() {
             handoff={group.handoff}
             volunteer={group.volunteer}
             onDismiss={() => setGroup(null)}
+            onNamedRoom={() => setNamedSetup(true)}
           />
         ) : (
           <GroupGuest
             key={group.fragment}
             fragment={group.fragment}
             onDismiss={() => setGroup(null)}
+            onNamedRoom={() => setNamedSetup(true)}
           />
         ))}
+      {namedSetup && <RoomSetupAlert isOpen setIsOpen={setNamedSetup} />}
     </Suspense>
   );
 }

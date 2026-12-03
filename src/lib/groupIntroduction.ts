@@ -11,6 +11,11 @@ import {
 import { connectBlindPeer } from "./blindConnection";
 import { connectionAttempt } from "./connectionTimeline";
 import {
+  connectionProblemWords,
+  IntroductionError,
+  type ConnectionProblem,
+} from "./inviteProblems";
+import {
   blindSecretBytes,
   validSecretEncoding,
   makeBlindInvite,
@@ -402,7 +407,7 @@ type Meet = {
   signal: AbortSignal;
   hostSeat?: string;
   opening?: GroupOpening;
-  onStep?: (message: string) => void;
+  onStep?: (message: string, problem?: ConnectionProblem) => void;
   reconnect?: string;
   onPeerReturning?: () => void;
   reserve?: boolean;
@@ -448,7 +453,10 @@ export async function listenForGuest(options: Meet) {
             : error instanceof Error && error.message
               ? error.message
               : "The introduction stopped before the guest joined.";
-        options.onStep?.(`${cause} The same invitation is still open.`);
+        options.onStep?.(
+          `${cause} The same invitation is still open.`,
+          error instanceof IntroductionError ? error.problem : undefined,
+        );
       }
     }
     return;
@@ -463,6 +471,13 @@ export async function listenForGuest(options: Meet) {
     } catch (error) {
       end.throwIfAborted();
       if (group.activeIntroduction()?.entry.key !== entry.key) return;
+      if (
+        error instanceof IntroductionError &&
+        (error.problem === "direct" ||
+          error.problem === "relay-busy" ||
+          error.problem === "relay-unreachable")
+      )
+        throw error;
       try {
         group.cancelInvite();
       } catch {
@@ -482,7 +497,8 @@ export async function enterGroup(options: Meet) {
     options.onStep?.(
       reset === undefined
         ? "Waiting for a free introduction…"
-        : `All of today’s free introductions have been claimed. Keep this tab open. It will try again at ${new Date(reset).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}.`,
+        : `${connectionProblemWords.full} This tab will try again at ${new Date(reset).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}.`,
+      reset === undefined ? undefined : "full",
     ),
   );
   options.onStep?.("Waiting for an online group host…");

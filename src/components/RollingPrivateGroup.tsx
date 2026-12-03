@@ -3,6 +3,10 @@ import {
   openConnectionInvitation,
 } from "../lib/connectionTimeline";
 import { ConnectionReport } from "./VolunteerControls";
+import {
+  IntroductionError,
+  type ConnectionProblem,
+} from "../lib/inviteProblems";
 import type { VolunteerGroup } from "./PrivateGroupDialog";
 import { openVolunteerSettings } from "../lib/openVolunteerSettings";
 import { PrivateGroupSharing } from "./PrivateGroupSharing";
@@ -20,6 +24,7 @@ import {
   useState,
   useSyncExternalStore,
   type RefObject,
+  type ReactNode,
 } from "react";
 import {
   onRoomConnection,
@@ -29,6 +34,7 @@ import {
   type BlindService,
 } from "../lib/roomConnection";
 import { displayFileName } from "../lib/roomAttachment";
+import { dailyAllowanceReset } from "../lib/hostedBlindChat";
 import {
   groupEntryLink,
   enterGroup,
@@ -236,6 +242,7 @@ export default function RollingPrivateGroup({
   startOnOpen = false,
   setActive,
   leaveAction,
+  namedRoomAction,
 }: {
   offer?: DynamicGroupInvite;
   entry?: GroupEntry;
@@ -246,6 +253,7 @@ export default function RollingPrivateGroup({
   startOnOpen?: boolean;
   setActive: (active: boolean) => void;
   leaveAction: PrivateGroupLeaveRef;
+  namedRoomAction?: ReactNode;
 }) {
   const [name, setName] = useState("");
   const [config, setConfig] = useState(() => {
@@ -281,6 +289,7 @@ export default function RollingPrivateGroup({
   const [resumedBytes, setResumedBytes] = useState<number | null>(null);
   const [invitation, setInvitation] = useState<GroupEntry | null>(null);
   const [step, setStep] = useState("");
+  const [problem, setProblem] = useState<ConnectionProblem>();
   const introduction = useRef<AbortController | null>(null);
   const isGuest = !!(offer || entry);
   useEffect(() => {
@@ -447,8 +456,11 @@ export default function RollingPrivateGroup({
         hostSeat,
         lookup: networkHelp,
         signal: controller.signal,
-        onStep: (message) => {
-          if (!controller.signal.aborted) setStep(message);
+        onStep: (message, problem) => {
+          if (!controller.signal.aborted) {
+            setStep(message);
+            setProblem(problem);
+          }
         },
       })
         .then(() => {
@@ -470,6 +482,9 @@ export default function RollingPrivateGroup({
             }
             setInvitation(null);
             setStep("");
+            setProblem(
+              cause instanceof IntroductionError ? cause.problem : undefined,
+            );
             setNotice(
               cause instanceof Error
                 ? cause.message
@@ -628,6 +643,7 @@ export default function RollingPrivateGroup({
     working.current = true;
     setStarting(true);
     setStartFailure("");
+    setProblem(undefined);
     setNotice("");
     const token = ++version.current;
     try {
@@ -798,8 +814,11 @@ export default function RollingPrivateGroup({
           host: false,
           lookup: networkHelp,
           signal: controller.signal,
-          onStep: (message) => {
-            if (version.current === token) setStep(message);
+          onStep: (message, problem) => {
+            if (version.current === token) {
+              setStep(message);
+              setProblem(problem);
+            }
           },
         });
       } else if (volunteer && !offer) {
@@ -825,6 +844,10 @@ export default function RollingPrivateGroup({
       }
     } catch (error) {
       if (version.current === token) {
+        const failure =
+          dailyAllowanceReset(error) === undefined
+            ? error
+            : new IntroductionError("full", error);
         stop();
         working.current = false;
         setStarting(false);
@@ -833,9 +856,12 @@ export default function RollingPrivateGroup({
         setCanRestore(false);
         setStep("");
         setActive(false);
+        setProblem(
+          failure instanceof IntroductionError ? failure.problem : undefined,
+        );
         setStartFailure(
-          error instanceof Error
-            ? error.message
+          failure instanceof Error
+            ? failure.message
             : "The group could not be opened.",
         );
       }
@@ -959,6 +985,8 @@ export default function RollingPrivateGroup({
         <p role='status'>{notice || "You left the group."}</p>
       </section>
     );
+  const namedAction =
+    (problem === "slow" || problem === "full") && namedRoomAction;
   if (startFailure)
     return (
       <section className='vol-card'>
@@ -977,18 +1005,26 @@ export default function RollingPrivateGroup({
             allow address lookup if you’re on different networks.
           </p>
         )}
-        {entry && reusableGroupEntry(entry) && !expired && (
-          <>
-            <p>You can reuse this invitation.</p>
-            <button
-              type='button'
-              className='ex-button'
-              onClick={() => void begin()}
-            >
-              Try again
-            </button>
-          </>
-        )}
+        {namedAction}
+        {!namedAction &&
+          problem !== "relay-unreachable" &&
+          entry &&
+          !expired &&
+          (reusableGroupEntry(entry) ||
+            (problem && !expiredGroupEntry(entry))) && (
+            <>
+              {reusableGroupEntry(entry) && (
+                <p>You can reuse this invitation.</p>
+              )}
+              <button
+                type='button'
+                className='ex-button'
+                onClick={() => void begin()}
+              >
+                Try again
+              </button>
+            </>
+          )}
       </section>
     );
   const sharing = (
@@ -1283,6 +1319,7 @@ export default function RollingPrivateGroup({
             {notice}
           </p>
         )}
+        {namedAction}
         {sharing}
         <ConnectionReport />
       </section>
@@ -1400,6 +1437,7 @@ export default function RollingPrivateGroup({
         </InvitationPanel>
       )}
       {invitation && step && <p role='status'>{step}</p>}
+      {namedAction}
       <ConnectionReport />
       {pending && (
         <section className='vol-step'>

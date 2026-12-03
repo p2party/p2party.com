@@ -27,12 +27,15 @@ export interface VolunteerGroup {
 
 function GroupPanel({
   onDismiss,
+  onNamedRoom,
   children,
 }: {
   onDismiss: () => void;
+  onNamedRoom?: () => void;
   children: (
     setActive: (active: boolean) => void,
     leaveAction: PrivateGroupLeaveRef,
+    namedRoomAction?: ReactNode,
   ) => ReactNode;
 }) {
   const panel = useRef<HTMLDialogElement>(null);
@@ -42,7 +45,7 @@ function GroupPanel({
   const [unconfirmed, setUnconfirmed] = useState(false);
   const pendingLeave = useRef(false);
   const leaveAction = useRef<(() => Promise<void>) | null>(null);
-  const dismiss = async () => {
+  const dismiss = async (after = "") => {
     if (pendingLeave.current) return;
     pendingLeave.current = true;
     if (active && leaveAction.current && !unconfirmed) {
@@ -56,7 +59,7 @@ function GroupPanel({
         return;
       }
     }
-    panel.current?.close();
+    panel.current?.close(after);
   };
   useEffect(() => {
     if (!panel.current?.open) {
@@ -69,7 +72,10 @@ function GroupPanel({
       ref={panel}
       className='vol-dialog site-tokens'
       aria-labelledby='private-group-title'
-      onClose={onDismiss}
+      onClose={(event) => {
+        onDismiss();
+        if (event.currentTarget.returnValue === "named") onNamedRoom?.();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         void dismiss();
@@ -105,13 +111,28 @@ function GroupPanel({
           gives the others time to reconnect. You can also leave now.
         </p>
       )}
-      <div inert={leaving}>{children(setActive, leaveAction)}</div>
+      <div inert={leaving}>
+        {children(
+          setActive,
+          leaveAction,
+          onNamedRoom && (
+            <button
+              type='button'
+              className='ex-button'
+              onClick={() => void dismiss("named")}
+            >
+              Create a named room
+            </button>
+          ),
+        )}
+      </div>
     </dialog>
   );
 }
 
 export function PrivateGroupHostDialog({
   onDismiss,
+  onNamedRoom,
   namedRoom = false,
   offline = false,
   configure = offline,
@@ -119,6 +140,7 @@ export function PrivateGroupHostDialog({
   volunteer,
 }: {
   onDismiss: () => void;
+  onNamedRoom?: () => void;
   namedRoom?: boolean;
   offline?: boolean;
   configure?: boolean;
@@ -127,12 +149,13 @@ export function PrivateGroupHostDialog({
 }) {
   return (
     <GroupPanel
+      onNamedRoom={onNamedRoom}
       onDismiss={() => {
         volunteer?.channel.close();
         onDismiss();
       }}
     >
-      {(setActive, leaveAction) => (
+      {(setActive, leaveAction, namedRoomAction) => (
         <RollingPrivateGroup
           namedRoom={namedRoom}
           offline={offline}
@@ -142,6 +165,7 @@ export function PrivateGroupHostDialog({
           offer={volunteer?.offer}
           setActive={setActive}
           leaveAction={leaveAction}
+          namedRoomAction={namedRoomAction}
         />
       )}
     </GroupPanel>
@@ -151,21 +175,24 @@ export function PrivateGroupHostDialog({
 export function PrivateGroupGuestDialog({
   fragment,
   onDismiss,
+  onNamedRoom,
   offline = false,
 }: {
   fragment?: string;
   onDismiss: () => void;
+  onNamedRoom?: () => void;
   offline?: boolean;
 }) {
   return (
-    <GroupPanel onDismiss={onDismiss}>
-      {(setActive, leaveAction) => (
+    <GroupPanel onDismiss={onDismiss} onNamedRoom={onNamedRoom}>
+      {(setActive, leaveAction, namedRoomAction) => (
         <GuestEntry
           key={fragment}
           fragment={fragment}
           offline={offline}
           setActive={setActive}
           leaveAction={leaveAction}
+          namedRoomAction={namedRoomAction}
         />
       )}
     </GroupPanel>
@@ -177,11 +204,13 @@ function GuestEntry({
   offline,
   setActive,
   leaveAction,
+  namedRoomAction,
 }: {
   fragment?: string;
   offline: boolean;
   setActive: (active: boolean) => void;
   leaveAction: PrivateGroupLeaveRef;
+  namedRoomAction?: ReactNode;
 }) {
   type Invitation =
     | { v1: GroupInvite }
@@ -213,6 +242,7 @@ function GuestEntry({
     return (
       <RollingPrivateGroup
         entry={offer.blind}
+        namedRoomAction={namedRoomAction}
         startOnOpen={offer.blind.service?.kind !== "custom"}
         setActive={setActive}
         leaveAction={leaveAction}

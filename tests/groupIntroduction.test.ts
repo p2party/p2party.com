@@ -4,8 +4,13 @@ import {
   signingIdentityId,
 } from "p2party/contact-verifier";
 import { expect, spyOn, test } from "bun:test";
+import * as connection from "../src/lib/blindConnection";
+import { discoveryProblem, IntroductionError } from "../src/lib/inviteProblems";
+import type { DynamicGroup } from "../src/lib/dynamicGroupTransport";
 import {
   groupEntryLink,
+  enterGroup,
+  listenForGuest,
   protectGroupEntry,
   introductionContact,
   introductionCommitment,
@@ -27,6 +32,53 @@ import {
   BLIND_GROUP_INVITE_PREFIX,
   privateGroupInviteFragment,
 } from "../src/lib/privateGroupInviteRoute";
+
+test("a missed window counts once and the slow-link threshold is strictly over 20%", () => {
+  expect(discoveryProblem(0, 0)).toBe("missing");
+  expect(discoveryProblem(4, 1)).toBe("missing");
+  expect(discoveryProblem(3, 1)).toBe("slow");
+});
+
+test("a failed direct path stops the current introduction after one guest reservation", async () => {
+  const entry = newGroupEntry("a".repeat(32), "b".repeat(64), false);
+  entry.authority = { anchor: "", parent: "", verifier: "" };
+  const group = {
+    activeIntroduction: () => ({ entry }),
+    cancelInvite: () => {},
+  } as unknown as DynamicGroup;
+  const seats = { host: checkoutKey(), guest: checkoutKey() };
+  const paths: string[] = [];
+  const gateway = spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname;
+    paths.push(path);
+    if (path === "/service/reserve")
+      return Response.json({ price: 0, participants: seats });
+    if (path === "/service/pending") return Response.json(seats);
+    throw new Error("Unexpected request");
+  });
+  const direct = spyOn(connection, "connectBlindPeer").mockRejectedValue(
+    new IntroductionError("direct"),
+  );
+  try {
+    const options = {
+      group,
+      entry,
+      lookup: true,
+      signal: AbortSignal.timeout(3000),
+    };
+    await expect(
+      enterGroup({ ...options, host: false }),
+    ).rejects.toBeInstanceOf(IntroductionError);
+    await expect(
+      listenForGuest({ ...options, host: true }),
+    ).rejects.toBeInstanceOf(IntroductionError);
+    expect(direct).toHaveBeenCalledTimes(2);
+    expect(paths).toEqual(["/service/reserve", "/service/pending"]);
+  } finally {
+    direct.mockRestore();
+    gateway.mockRestore();
+  }
+});
 
 test("the introduction countdown uses the gateway's duration with a fast phone clock", async () => {
   const tickets = [checkoutKey(), checkoutKey()];
