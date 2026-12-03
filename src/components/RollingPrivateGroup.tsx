@@ -1339,227 +1339,227 @@ export default function RollingPrivateGroup({
     );
   return (
     <section className='vol-card group-session group-session-live'>
-      <div className='group-room-bar'>
-        <details className='group-room-disclosure' name={choiceId + "-panel"}>
-          <summary>
-            <h3>
-              {members.length} group{" "}
-              {members.length === 1 ? "member" : "members"}
-            </h3>
-          </summary>
-          <div className='group-room-popover'>
-            <GroupRoster state={snapshot!} ownId={own.identity} />
-          </div>
-        </details>
-        <details className='group-room-disclosure' name={choiceId + "-panel"}>
-          <summary>Room details</summary>
-          <div className='group-room-popover'>
-            {sharing}
-            <GroupConnections
-              state={snapshot!}
-              ownId={own.identity}
-              web={!offline}
-            />
-            <ConnectionReport />
-            {invitation?.authority && members.length > 1 && (
-              <p className='vol-note'>
-                {snapshot?.standbyReady
-                  ? "A backup is ready to accept this link if the host leaves."
-                  : "This host can accept guests while the group connects a backup."}
-              </p>
-            )}
-            {invitation && step && <p role='status'>{step}</p>}
-            <p className='vol-note'>
-              {canRestore
-                ? "Refreshing restores this tab’s history for up to 15 minutes. Leaving clears it."
-                : "Leaving or refreshing clears this tab’s group history."}
-            </p>
-          </div>
-        </details>
-      </div>
-      <div className='group-room-activity'>
-        <p className='vol-note' role='status' aria-label='Group coordinator'>
-          {snapshot!.phase === "electing" || !coordinator ? (
-            "Choosing the next host automatically…"
-          ) : members.length === 1 &&
-            coordinator === own.identity &&
-            !handoffHost ? (
-            <>
-              {own.name ? (
-                <>
-                  <strong>{own.name}</strong> · You
-                </>
-              ) : (
-                "Only you are here"
+      <div className='group-room-controls'>
+        <div className='group-room-bar'>
+          <details className='group-room-disclosure' name={choiceId + "-panel"}>
+            <summary>
+              <h3>
+                {members.length}{" "}
+                <span className='group-room-context'>group </span>
+                {members.length === 1 ? "member" : "members"}
+              </h3>
+            </summary>
+            <div className='group-room-popover'>
+              <GroupRoster state={snapshot!} ownId={own.identity} />
+              {members.length === 1 && coordinator === own.identity && (
+                <p className='vol-note'>
+                  Keep this tab open until someone joins.
+                </p>
               )}
-              . Keep this tab open until someone joins.
-            </>
-          ) : (
-            <>
-              {handoffHost === coordinator
-                ? "Hosting transferred automatically to "
-                : "Invitations managed by "}
-              <strong>{readableLabel(coordinator, snapshot)}</strong>
-            </>
-          )}
-        </p>
-        {resumedBytes !== null && (
-          <p role='status'>
-            Resuming your attachment · {resumedBytes.toLocaleString()} bytes
-            confirmed.{" "}
-            <button
-              type='button'
-              className='vol-secondary'
-              onClick={() => resumingFile.current?.abort()}
-            >
-              Cancel transfer
-            </button>
-          </p>
-        )}
-
-        {snapshot!.phase === "unavailable" && !snapshot!.reachable.length && (
-          <>
-            <p role='status'>
-              {!snapshot!.standbyReady
-                ? snapshot!.reusableInvitation
-                  ? "You’ve lost your connection to the group. Keep this tab open to reconnect, or open the same group link when a host is online."
-                  : "You’ve lost your only connection to the group. If no one reconnects, ask another member for a fresh invitation."
-                : "Waiting to reconnect with the group. Your browser will try again automatically."}
-            </p>
-            <button
-              type='button'
-              className='vol-secondary'
-              onClick={() => session.current?.retryLinks()}
-            >
-              Retry connections
-            </button>
-          </>
-        )}
-        {openTicket && coordinator === own.identity && !invitation && !busy && (
-          <div className='vol-step'>
-            <p role='status'>
-              An invitation is already open. Its guest can join using the link
-              they received.
-            </p>
-            <button
-              type='button'
-              className='vol-secondary'
-              onClick={() => void cancel()}
-            >
-              Cancel invitation
-            </button>
-          </div>
-        )}
-        {!pending && busy && <p role='status'>Preparing invitation…</p>}
-        {!pending &&
-          !invitation &&
-          !openTicket &&
-          !busy &&
-          snapshot!.canInvite &&
-          coordinator === own.identity && (
-            <button
-              className='ex-button'
-              type='button'
-              disabled={busy}
-              onClick={() => void invite()}
-            >
-              {discovery === "blind" && !config.service
-                ? "Create new group link"
-                : "Invite someone"}
-            </button>
-          )}
-        {invitation && (
-          <section
-            className='vol-step group-invitation'
-            aria-label='Group link'
-          >
-            {reusableLink ? (
-              <p>Anyone with this link can join until you revoke it.</p>
-            ) : (
-              <p>
-                Share this link privately. The first person to open it can join.
-                It expires at {clockTime(invitation.expires)}.
+            </div>
+          </details>
+          <details className='group-room-disclosure' name={choiceId + "-panel"}>
+            <summary>
+              <span className='group-room-context'>Room </span>details
+            </summary>
+            <div className='group-room-popover'>
+              {sharing}
+              <GroupConnections
+                state={snapshot!}
+                ownId={own.identity}
+                web={!offline}
+              />
+              <ConnectionReport />
+              {invitation?.authority && members.length > 1 && (
+                <p className='vol-note'>
+                  {snapshot?.standbyReady
+                    ? "A backup is ready to accept this link if the host leaves."
+                    : "This host can accept guests while the group connects a backup."}
+                </p>
+              )}
+              {invitation && step && <p role='status'>{step}</p>}
+              <p className='vol-note'>
+                {canRestore
+                  ? "Refreshing restores this tab’s history for up to 15 minutes. Leaving clears it."
+                  : "Leaving or refreshing clears this tab’s group history."}
               </p>
+            </div>
+          </details>
+        </div>
+        <div className='group-room-activity'>
+          <p className='vol-note' role='status' aria-label='Group coordinator'>
+            {snapshot!.phase === "electing" || !coordinator ? (
+              "Choosing the next host automatically…"
+            ) : (
+              <>
+                {handoffHost === coordinator
+                  ? "Hosting transferred automatically to "
+                  : "Invitations managed by "}
+                <strong>{readableLabel(coordinator, snapshot)}</strong>
+              </>
             )}
-
-            <CopyPrivateCode
-              key={invitation.key}
-              qrLabel={
-                reusableLink ? "QR code for the group invitation" : undefined
-              }
-              value={groupEntryLink(invitation)}
-              label='Copy invitation'
-            >
+          </p>
+          {resumedBytes !== null && (
+            <p role='status'>
+              Resuming your attachment · {resumedBytes.toLocaleString()} bytes
+              confirmed.{" "}
               <button
                 type='button'
                 className='vol-secondary'
-                disabled={busy}
-                onClick={() => void cancel()}
+                onClick={() => resumingFile.current?.abort()}
               >
-                {reusableLink ? "Revoke group link" : "Cancel invitation"}
+                Cancel transfer
               </button>
-            </CopyPrivateCode>
-          </section>
-        )}
-        {namedAction}
-        {pending && (
-          <section className='vol-step'>
-            <h3>{staleInvite ? "Invitation closed" : "Invite one person"}</h3>
-            {staleInvite ? (
+            </p>
+          )}
+
+          {snapshot!.phase === "unavailable" && !snapshot!.reachable.length && (
+            <>
               <p role='status'>
-                {expired
-                  ? "This invitation expired before your guest was admitted."
-                  : "The group changed or the connection closed before your guest was admitted."}
+                {!snapshot!.standbyReady
+                  ? snapshot!.reusableInvitation
+                    ? "You’ve lost your connection to the group. Keep this tab open to reconnect, or open the same group link when a host is online."
+                    : "You’ve lost your only connection to the group. If no one reconnects, ask another member for a fresh invitation."
+                  : "Waiting to reconnect with the group. Your browser will try again automatically."}
               </p>
-            ) : (
-              <>
-                <p>
-                  Send the link privately to your guest. When they send back
-                  their reply, paste it below and choose Admit guest. The link
-                  expires at {clockTime(pending.expiresAt)}.
+              <button
+                type='button'
+                className='vol-secondary'
+                onClick={() => session.current?.retryLinks()}
+              >
+                Retry connections
+              </button>
+            </>
+          )}
+          {openTicket &&
+            coordinator === own.identity &&
+            !invitation &&
+            !busy && (
+              <div className='vol-step'>
+                <p role='status'>
+                  An invitation is already open. Its guest can join using the
+                  link they received.
                 </p>
-                <CopyPrivateCode
-                  value={rollingInviteLink(pending)}
-                  label='Copy invitation'
-                />
-                <PastePrivateCode
-                  label='Guest reply'
-                  action='Admit guest'
-                  problem='Use the complete reply from the guest you invited. If the group changed or the invitation expired, create a fresh invitation.'
-                  accept={admit}
-                />
-              </>
+                <button
+                  type='button'
+                  className='vol-secondary'
+                  onClick={() => void cancel()}
+                >
+                  Cancel invitation
+                </button>
+              </div>
             )}
-            {admitting ? (
-              <p role='status'>
-                The group is confirming your guest’s membership…
-              </p>
-            ) : staleInvite && snapshot!.canInvite ? (
+          {!pending && busy && <p role='status'>Preparing invitation…</p>}
+          {!pending &&
+            !invitation &&
+            !openTicket &&
+            !busy &&
+            snapshot!.canInvite &&
+            coordinator === own.identity && (
               <button
                 className='ex-button'
                 type='button'
                 disabled={busy}
                 onClick={() => void invite()}
               >
-                Create fresh invitation
-              </button>
-            ) : (
-              <button
-                className='vol-secondary'
-                type='button'
-                disabled={busy}
-                onClick={() => void cancel()}
-              >
-                {expired ? "Dismiss expired invitation" : "Cancel invitation"}
+                {discovery === "blind" && !config.service
+                  ? "Create new group link"
+                  : "Invite someone"}
               </button>
             )}
-          </section>
-        )}
-        {notice && (
-          <p role='status' className='vol-feedback'>
-            {notice}
-          </p>
-        )}
+          {invitation && (
+            <section
+              className='vol-step group-invitation'
+              aria-label='Group link'
+            >
+              {reusableLink ? (
+                <p>Anyone with this link can join until you revoke it.</p>
+              ) : (
+                <p>
+                  Share this link privately. The first person to open it can
+                  join. It expires at {clockTime(invitation.expires)}.
+                </p>
+              )}
+
+              <CopyPrivateCode
+                key={invitation.key}
+                qrLabel={
+                  reusableLink ? "QR code for the group invitation" : undefined
+                }
+                value={groupEntryLink(invitation)}
+                label='Copy invitation'
+              >
+                <button
+                  type='button'
+                  className='vol-secondary'
+                  disabled={busy}
+                  onClick={() => void cancel()}
+                >
+                  {reusableLink ? "Revoke group link" : "Cancel invitation"}
+                </button>
+              </CopyPrivateCode>
+            </section>
+          )}
+          {namedAction}
+          {pending && (
+            <section className='vol-step'>
+              <h3>{staleInvite ? "Invitation closed" : "Invite one person"}</h3>
+              {staleInvite ? (
+                <p role='status'>
+                  {expired
+                    ? "This invitation expired before your guest was admitted."
+                    : "The group changed or the connection closed before your guest was admitted."}
+                </p>
+              ) : (
+                <>
+                  <p>
+                    Send the link privately to your guest. When they send back
+                    their reply, paste it below and choose Admit guest. The link
+                    expires at {clockTime(pending.expiresAt)}.
+                  </p>
+                  <CopyPrivateCode
+                    value={rollingInviteLink(pending)}
+                    label='Copy invitation'
+                  />
+                  <PastePrivateCode
+                    label='Guest reply'
+                    action='Admit guest'
+                    problem='Use the complete reply from the guest you invited. If the group changed or the invitation expired, create a fresh invitation.'
+                    accept={admit}
+                  />
+                </>
+              )}
+              {admitting ? (
+                <p role='status'>
+                  The group is confirming your guest’s membership…
+                </p>
+              ) : staleInvite && snapshot!.canInvite ? (
+                <button
+                  className='ex-button'
+                  type='button'
+                  disabled={busy}
+                  onClick={() => void invite()}
+                >
+                  Create fresh invitation
+                </button>
+              ) : (
+                <button
+                  className='vol-secondary'
+                  type='button'
+                  disabled={busy}
+                  onClick={() => void cancel()}
+                >
+                  {expired ? "Dismiss expired invitation" : "Cancel invitation"}
+                </button>
+              )}
+            </section>
+          )}
+          {notice && (
+            <p role='status' className='vol-feedback'>
+              {notice}
+            </p>
+          )}
+        </div>
       </div>
       <PrivateGroupMessages
         messages={visibleMessages}

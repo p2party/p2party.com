@@ -139,6 +139,15 @@ export default function PrivateGroupMessages({
     else if (followLatest.current)
       list.current.scrollTop = list.current.scrollHeight;
   }, [messages, browsing]);
+  useEffect(() => {
+    const node = list.current;
+    if (!node || browsing) return;
+    const observer = new ResizeObserver(() => {
+      if (followLatest.current) node.scrollTop = node.scrollHeight;
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [browsing]);
   const submit = async (draft: string) => {
     const message = draft.trim();
     if (!canSend || !message) return false;

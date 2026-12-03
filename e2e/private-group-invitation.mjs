@@ -78,8 +78,6 @@ async function visitor(engine, isHost) {
             contentType: "text/html",
             body: "Temporary maintenance",
           });
-        if (reservation)
-          expected.push([request.headers().authorization, request.postData()]);
         let response;
         try {
           response = await route.fetch({
@@ -100,7 +98,12 @@ async function visitor(engine, isHost) {
             heldGuest = true;
             await delay(guestDelayMs);
           }
-          if (reservation && reservations === 4 && response.ok()) {
+          if (reservation && response.ok())
+            expected.push([
+              request.headers().authorization,
+              request.postData(),
+            ]);
+          if (reservation && expected.length === 1 && response.ok()) {
             // The gateway committed the booking, but the client did not receive it.
             await route.abort("connectionreset");
           } else await route.fulfill({ response });
@@ -134,7 +137,8 @@ try {
         button(hostDialog, name).boundingBox(),
       ),
     );
-    assert.ok(copyBox.height >= 44 && qrBox.height >= 44);
+    // Firefox reports transformed viewport coordinates with float precision.
+    assert.ok(copyBox.height >= 43.99 && qrBox.height >= 43.99);
     assert.ok(
       qrBox.x >= copyBox.x + copyBox.width + 4 ||
         qrBox.y >= copyBox.y + copyBox.height + 4,
@@ -145,7 +149,48 @@ try {
     );
   }
   await button(host, "Show QR code").click();
+  const qr = host.getByRole("img", {
+    name: "QR code for the group invitation",
+  });
   const scanned = await scanInviteQr(host, "QR code for the group invitation");
+  for (const [width, height] of [
+    [320, 568],
+    [667, 220],
+    [1100, 844],
+  ]) {
+    await host.setViewportSize({ width, height });
+    await host.waitForFunction(() => {
+      const canvas = document.querySelector(".group-qr-dialog[open] canvas");
+      if (!canvas) return false;
+      const box = canvas.getBoundingClientRect();
+      const fractions = [0.01, 0.5, 0.99];
+      return (
+        box.width >= 150 &&
+        Math.abs(box.width - box.height) <= 1 &&
+        fractions.every((x) =>
+          fractions.every(
+            (y) =>
+              document.elementFromPoint(
+                box.x + x * box.width,
+                box.y + y * box.height,
+              ) === canvas,
+          ),
+        )
+      );
+    });
+    assert.ok(
+      await button(host, "Hide QR code").evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return node.contains(
+          document.elementFromPoint(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          ),
+        );
+      }),
+    );
+  }
+  const originalQr = await qr.boundingBox();
   assert.ok(
     scanned === link,
     "Scanning the QR must recover the exact copied invitation.",
@@ -174,23 +219,16 @@ try {
       }),
     );
   }, scanned);
+  await button(guest.getByRole("dialog"), "Join").click();
   {
     await guest
       .getByRole("heading", { name: "Couldn’t join the group" })
       .waitFor();
     assert.equal(reservations, 3);
-    const roster = host
-      .locator("summary")
-      .filter({ hasText: "1 group member" });
-    await roster.click();
     assert.equal(
-      await host
-        .getByRole("list", { name: "Group members" })
-        .getByRole("listitem")
-        .count(),
+      await host.locator('ul[aria-label="Group members"] li').count(),
       1,
     );
-    await roster.click();
     const failure = await copy(guest, "Copy connection report");
     assert.match(failure, /reservation httpStatus=503/);
     assert.doesNotMatch(
@@ -207,6 +245,14 @@ try {
       null,
       { timeout: 75000 },
     );
+    if (p === host) {
+      const currentQr = await qr.boundingBox();
+      assert.ok(
+        originalQr && currentQr && Math.abs(originalQr.y - currentQr.y) <= 1,
+        "An open QR code stays in place while a member joins",
+      );
+      await button(host, "Hide QR code").click();
+    }
     const dialog = p.getByRole("dialog", { name: "Peer-hosted group" });
     const details = dialog
       .locator("summary")

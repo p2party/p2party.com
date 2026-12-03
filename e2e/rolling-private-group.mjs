@@ -201,6 +201,79 @@ async function everyoneSends(group) {
   return total;
 }
 
+async function checkMobileConversation(page) {
+  const original = page.viewportSize();
+  const draft = textbox(page, "Message");
+  const messages = page.getByRole("list", { name: "Group messages" });
+  const afterLayout = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+  for (const [width, height] of [
+    [320, 568],
+    [390, 360],
+    [667, 220],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await afterLayout();
+    await messages.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    await afterLayout();
+    await draft.fill("One line\nTwo lines\nThree lines");
+    await afterLayout();
+    const layout = await messages.evaluate((node) => {
+      const last = node.lastElementChild.getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      return {
+        height: box.height,
+        latest: last.bottom <= box.bottom + 1 && last.bottom > box.top,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    assert.ok(layout.height >= 55 && layout.latest, JSON.stringify(layout));
+    assert.ok(layout.overflow <= 1, JSON.stringify({ width, height, layout }));
+    for (const name of [
+      "Attach files",
+      "Record a voice message",
+      "Send message",
+    ]) {
+      assert.ok(
+        await button(page, name).evaluate((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect();
+          return (
+            width >= 44 &&
+            height >= 44 &&
+            node.contains(
+              document.elementFromPoint(x + width / 2, y + height / 2),
+            )
+          );
+        }),
+        name,
+      );
+    }
+    await draft.fill("");
+  }
+  // Someone reading older messages keeps their place when the draft grows.
+  await messages.evaluate((node) => {
+    node.scrollTop = 0;
+  });
+  await afterLayout();
+  assert.ok(
+    await messages.evaluate(
+      (node) => node.scrollHeight - node.clientHeight > 24,
+    ),
+  );
+  await draft.fill("First line\nSecond line\nThird line");
+  await afterLayout();
+  assert.ok(await messages.evaluate((node) => node.scrollTop <= 1));
+  await draft.fill("");
+  await page.setViewportSize(original);
+}
+
 // Use the UI and the downloaded bytes at each peer. In inviter-only mode a
 // guest can only reach the other guest through the coordinator.
 async function attachments(group) {
@@ -515,6 +588,10 @@ export async function exerciseRollingGroup({
     const before = await everyoneSends(live);
     const fileDelivery =
       participantCount === 3 ? await attachments(live) : undefined;
+    if (entry === "standalone" && !publicSmoke && participantCount === 3) {
+      await checkMobileConversation(founder.page);
+      await checkMobileConversation(live[1].page);
+    }
     if (offline && participantCount === 2) {
       const { verifyPrivateGroupChatHistory } =
         await import("./private-group-chat-history.mjs");
@@ -574,17 +651,17 @@ export async function exerciseRollingGroup({
     };
     if (inviterOnly && live.length > 1) {
       await Promise.all(
-        live.map((p) =>
-          p.page.waitForFunction(
+        live.map(async (p) => {
+          await textbox(p.page, "Message").fill("Keep this draft offline");
+          await p.page.waitForFunction(
             (label) =>
               window.__groupLinkCount(label) === 0 &&
-              !!document.querySelector(
-                'section[aria-label="Group conversation"] textarea',
-              )?.disabled,
+              document.querySelector('button[aria-label="Send message"]')
+                ?.disabled,
             channel,
             { timeout: 50000 },
-          ),
-        ),
+          );
+        }),
       );
       assert.ok(
         (

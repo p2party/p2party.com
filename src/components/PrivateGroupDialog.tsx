@@ -73,10 +73,12 @@ function GroupPanel({
       className='vol-dialog site-tokens'
       aria-labelledby='private-group-title'
       onClose={(event) => {
+        if (event.target !== event.currentTarget) return;
         onDismiss();
         if (event.currentTarget.returnValue === "named") onNamedRoom?.();
       }}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         const open = event.currentTarget.querySelector<HTMLDetailsElement>(
           ".group-room-disclosure[open]",

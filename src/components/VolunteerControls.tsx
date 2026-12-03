@@ -1,4 +1,4 @@
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { subscribeTimeline, timelineReport } from "../lib/connectionTimeline";
 import { InviteQr } from "./room/InviteQr";
 import type { FormEvent, ReactNode } from "react";
@@ -16,6 +16,7 @@ export function CopyPrivateCode({
 }) {
   const [showQr, setShowQr] = useState(false);
   const qrId = useId();
+  const qrDialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<"idle" | "copied" | "manual">("idle");
   return (
     <div className='vol-copy'>
@@ -39,11 +40,14 @@ export function CopyPrivateCode({
           <button
             type='button'
             className='vol-secondary'
-            aria-expanded={showQr}
-            aria-controls={showQr ? qrId : undefined}
-            onClick={() => setShowQr(!showQr)}
+            aria-haspopup='dialog'
+            aria-controls={qrId}
+            onClick={() => {
+              setShowQr(true);
+              qrDialog.current?.showModal();
+            }}
           >
-            {showQr ? "Hide QR code" : "Show QR code"}
+            Show QR code
           </button>
         )}
         {children}
@@ -53,11 +57,26 @@ export function CopyPrivateCode({
           </span>
         )}
       </div>
-      {qrLabel && showQr && (
-        <div id={qrId}>
-          <InviteQr url={value} label={qrLabel} />
-          <p className='vol-note'>Scan with a phone camera to join.</p>
-        </div>
+      {qrLabel && (
+        <dialog
+          className='group-qr-dialog site-tokens'
+          ref={qrDialog}
+          id={qrId}
+          aria-label={qrLabel}
+          onCancel={(event) => event.stopPropagation()}
+          onClose={(event) => {
+            event.stopPropagation();
+            setShowQr(false);
+          }}
+        >
+          {showQr && <InviteQr url={value} label={qrLabel} />}
+          <p>Scan with a phone camera to join.</p>
+          <form method='dialog'>
+            <button type='submit' className='vol-secondary'>
+              Hide QR code
+            </button>
+          </form>
+        </dialog>
       )}
       {result === "manual" && (
         <label className='vol-field'>

@@ -5,6 +5,7 @@ import {
   PrivateGroupHostDialog,
 } from "../components/PrivateGroupDialog";
 import { isPrivateGroupInviteFragment } from "../lib/privateGroupInviteRoute";
+import { useVisualViewport } from "../hooks/useVisualViewport";
 
 const fragment = isPrivateGroupInviteFragment(location.hash)
   ? location.hash
@@ -12,6 +13,7 @@ const fragment = isPrivateGroupInviteFragment(location.hash)
 if (fragment) history.replaceState(null, "", location.href.split("#")[0]);
 
 export default function SavedGroup() {
+  useVisualViewport();
   const [dialog, setDialog] = useState<"host" | "guest" | null>(
     fragment ? "guest" : null,
   );
