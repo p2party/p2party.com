@@ -2,7 +2,7 @@
 title: "How a file survives a reconnect, and what a validator can prove"
 slug: "recovering-transfers-and-verifying-ledger-moves"
 description: "A browser transfer with five missing frames, a 200 MiB file across two reloads, and the evidence a validator needs to accept a change of key."
-author: "P2Party"
+author: "p2party"
 date: "2026-11-29"
 series: "Field notes"
 seriesOrder: 13

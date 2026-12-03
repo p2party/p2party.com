@@ -2,7 +2,7 @@
 title: "We restored a wallet from its key and receive nonces"
 slug: "restoring-a-p2party-wallet"
 description: "A clean-device test with both public signing suites, plus what to save, what to share and what a relay purchase should show."
-author: "P2Party"
+author: "p2party"
 date: "2026-11-27"
 series: "Road to protocol-v3"
 seriesOrder: 12

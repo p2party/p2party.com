@@ -2,7 +2,7 @@
 title: "Can browsers help other peers reconnect?"
 slug: "can-browsers-help-peers-reconnect"
 description: "What volunteers could forward, how a newcomer finds a first contact, and what would justify a P2PARTY reward."
-author: "P2Party"
+author: "p2party"
 date: "2026-12-01"
 series: "Field notes"
 seriesOrder: 16

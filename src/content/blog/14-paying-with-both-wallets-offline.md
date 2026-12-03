@@ -2,7 +2,7 @@
 title: "Paying a shop when both wallets are offline"
 slug: "paying-with-both-wallets-offline"
 description: "What a shop can verify at the counter, which double spends a prepared payment rules out, and how long four local validators took to certify a payment."
-author: "P2Party"
+author: "p2party"
 date: "2026-11-30"
 series: "Field notes"
 seriesOrder: 14

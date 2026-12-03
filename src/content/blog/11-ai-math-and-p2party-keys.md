@@ -2,7 +2,7 @@
 title: "Do the new discrete-log and lattice papers change P2Party’s security?"
 slug: "ai-math-and-p2party-keys"
 description: "A November 2026 review of what the papers establish and which assumptions protect rooms, relay receipts and wallet signatures."
-author: "P2Party"
+author: "p2party"
 date: "2026-11-27"
 series: "Road to protocol-v3"
 seriesOrder: 11

@@ -159,7 +159,7 @@
       "description": "A November 2026 review of what the papers establish and which assumptions protect rooms, relay receipts and wallet signatures.",
       "date": "2026-11-27",
       "updated": "2026-12-02",
-      "author": "P2Party",
+      "author": "p2party",
       "sdkVersion": "0.15.1",
       "commitAnchors": []
     },
@@ -171,7 +171,7 @@
       "title": "We restored a wallet from its key and receive nonces",
       "description": "A clean-device test with both public signing suites, plus what to save, what to share and what a relay purchase should show.",
       "date": "2026-11-27",
-      "author": "P2Party",
+      "author": "p2party",
       "sdkVersion": "0.15.1",
       "commitAnchors": []
     },
@@ -183,7 +183,7 @@
       "title": "How a file survives a reconnect, and what a validator can prove",
       "description": "A browser transfer with five missing frames, a 200 MiB file across two reloads, and the evidence a validator needs to accept a change of key.",
       "date": "2026-11-29",
-      "author": "P2Party",
+      "author": "p2party",
       "commitAnchors": [],
       "sdkVersion": "0.15.2"
     },
@@ -195,7 +195,7 @@
       "title": "Paying a shop when both wallets are offline",
       "description": "What a shop can verify at the counter, which double spends a prepared payment rules out, and how long four local validators took to certify a payment.",
       "date": "2026-11-30",
-      "author": "P2Party",
+      "author": "p2party",
       "commitAnchors": []
     },
     {
@@ -206,7 +206,7 @@
       "title": "What twelve seconds of blind discovery costs",
       "description": "A browser trial halves the time to a signed introduction. Its 37 MB of local traffic explains why blind discovery is still an experiment.",
       "date": "2026-11-30",
-      "author": "P2Party",
+      "author": "p2party",
       "commitAnchors": []
     },
     {
@@ -217,7 +217,7 @@
       "title": "Can browsers help other peers reconnect?",
       "description": "What volunteers could forward, how a newcomer finds a first contact, and what would justify a P2PARTY reward.",
       "date": "2026-12-01",
-      "author": "P2Party",
+      "author": "p2party",
       "commitAnchors": []
     },
     {

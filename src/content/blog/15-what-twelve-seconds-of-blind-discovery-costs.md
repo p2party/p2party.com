@@ -2,7 +2,7 @@
 title: "What twelve seconds of blind discovery costs"
 slug: "what-twelve-seconds-of-blind-discovery-costs"
 description: "How two browsers find each other through encrypted stores, what each one downloads, and where a 20 Mbit/s connection still struggles."
-author: "P2Party"
+author: "p2party"
 date: "2026-11-30"
 series: "Field notes"
 seriesOrder: 15
