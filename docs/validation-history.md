@@ -8,7 +8,7 @@ On one Linux VM, each browser used a separate restricted NAT router. The host re
 
 Playwright WebKit 27.2 passed the named-room trial in 1.80 s. Its member-kept room admitted both people and acknowledged their texts. The sender then reported “Browser storage unavailable” and the file never reached the guest. On the same WebKit build a fresh ephemeral profile could store 1,000,000 bytes in IndexedDB as a typed array, but failed to save the same bytes as a `File`. A persistent profile saved and read back both. All eight room trials used two reflexive candidates and zero relay grants. Each member-kept trial spent one reservation. [Both sides of the eight trials](validation/2026-12-03-room-lab-ipv6-fix.jsonl) · [WebKit’s storage change](https://results.webkit.org/commit?id=307572%40main&repository_id=webkit)
 
-Repeating the WebKit room pair on the preceding site revision `cabc70b` with SDK 0.18.3 produced the same sender storage error at the same step. [Pre-change WebKit control](validation/2026-12-03-room-lab-webkit-control.jsonl)
+Repeating the WebKit room pair on the preceding site build with SDK 0.18.3 produced the same sender storage error at the same step. The lab used `cabc70b`, whose application and tests match public commit `62167dd`. [Pre-change WebKit control](validation/2026-12-03-room-lab-webkit-control.jsonl) · [Clock-fix source](https://github.com/p2party/p2party.com/commit/62167dd)
 
 ## December 3 · Guest clock and signed admission
 

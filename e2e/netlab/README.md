@@ -4,7 +4,7 @@ Two browsers run in separate Linux network namespaces. Each gets one Ethernet in
 
 ## Run a row
 
-The **Room network lab** workflow builds the website from the commit under test. It checks out the pinned server and the store source from that server’s deployment manifest, builds both and runs the browser tests as an ordinary Linux user. Root privileges are used to create, enter and remove the disposable namespaces. A separate job runs the four existing local client regressions. Its browsers and services share one peer namespace with loopback and an ordinary default route to the isolated router.
+The December 3 runs used the built website, server commit `ace40bc` and the store source pinned by that server’s deployment manifest. The test runs as an ordinary Linux user and needs root privileges to create, enter and remove the disposable namespaces. The `loopback` row runs four existing client regressions with a default route into the isolated router. GitHub Actions was disabled for the website repository when these measurements were taken. [Measured rows](../../docs/validation-history.md)
 
 To repeat on Linux, build the website with its locked dependencies and run the server’s `deploy/rendezvous/build.sh` against its pinned store source. Install the site’s Playwright Chromium, nginx, coturn, dnsmasq-base, PostgreSQL, iproute2 and nftables. The runner needs passwordless sudo to enter the test namespaces. Set `NETLAB_SERVER` to the server checkout and `NETLAB_BUILD` to the directory containing the built store, gateway and WASM. The script prints the JSON-lines result file or appends to the absolute path in `NETLAB_RESULTS`.
 
