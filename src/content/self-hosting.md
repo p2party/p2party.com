@@ -2,7 +2,7 @@ Run one p2party server and choose which connections it handles. A member-kept ro
 
 ## Start a server
 
-The following example runs the signaling role for named rooms. Use Bun 1.4.5 or newer, PostgreSQL 14 or newer, an HTTPS origin you control and a TLS front end that supports WebSocket upgrades. The source and release tags are in the [p2party server repository](https://github.com/p2party/p2party-server).
+The following example uses server version 0.10.0 and the signaling role for named rooms. Use Bun 1.4.5 or newer, PostgreSQL 14 or newer, an HTTPS origin you control and a TLS front end that supports WebSocket upgrades. The source and release tags are in the [p2party server repository](https://github.com/p2party/p2party-server).
 
 1. From the server checkout, install dependencies with `bun install --frozen-lockfile`.
 2. Copy `.env.example` to `.env`. Set the values below and give the server process a persistent, private state directory.
