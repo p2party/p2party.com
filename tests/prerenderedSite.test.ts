@@ -206,7 +206,7 @@ describe("each page's headings form an outline", () => {
   );
 });
 
-describe("internal URLs are the ones the host serves directly", () => {
+describe("website navigation and external references", () => {
   test.each([...site.html.keys()])("links in %s", (file) => {
     const base = pageUrl(file);
     const document = parse(site.html.get(file)!) as unknown as Element;
@@ -215,6 +215,20 @@ describe("internal URLs are the ones the host serves directly", () => {
         anchor.tagName === "a" ? attribute(anchor, "href") : undefined;
       if (href === undefined) continue;
       const url = new URL(href, base);
+      if (
+        (url.protocol === "https:" || url.protocol === "http:") &&
+        url.hostname !== "p2party.com" &&
+        !url.hostname.endsWith(".p2party.com")
+      ) {
+        expect({ file, href, target: attribute(anchor, "target") }).toEqual({
+          file,
+          href,
+          target: "_blank",
+        });
+        const rel = attribute(anchor, "rel")?.split(/\s+/u) ?? [];
+        expect(rel).toContain("noopener");
+        expect(rel).toContain("noreferrer");
+      }
       if (url.origin !== ORIGIN || !ROUTE_SET.has(routeOf(url.pathname)))
         continue;
       expect({ file, href, path: url.pathname }).toEqual({

@@ -53,7 +53,13 @@ export function RegistryCheck() {
         lag behind this release, and an older p2party speaks a signaling
         protocol the hosted service refuses. Install from the release tarball or
         the CDN instead.{" "}
-        <a href={releases.sdk.release}>Release {releases.sdk.version}</a>
+        <a
+          href={releases.sdk.release}
+          target='_blank'
+          rel='noopener noreferrer'
+        >
+          Release {releases.sdk.version}
+        </a>
       </p>
       <p>
         <button

@@ -152,7 +152,11 @@ export default function BlindIntroductionSetup({
           If you already run two compatible rendezvous stores, enter their HTTPS
           addresses. Checking them sends each server your IP address and asks
           for its signed settings. Your guest joins with one link.{" "}
-          <a href='https://github.com/p2party/p2party-js/blob/aaa74c2138b2a477d894335577c251947f485051/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'>
+          <a
+            href='https://github.com/p2party/p2party-js/blob/aaa74c2138b2a477d894335577c251947f485051/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'
+            target='_blank'
+            rel='noopener noreferrer'
+          >
             Store setup guide
           </a>
         </p>

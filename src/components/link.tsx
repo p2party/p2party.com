@@ -1,6 +1,7 @@
 import React, { forwardRef, useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { documentHref } from "../lib/nativeShell";
+import { externalLinkAttributes } from "../lib/externalLink";
 import { linkPath, prefetchRoute } from "../lib/routePrefetch";
 
 /**
@@ -111,6 +112,7 @@ export const Link = forwardRef(function Link(
         {...interaction}
         href={href}
         target={target}
+        {...externalLinkAttributes(href, rest.rel)}
         download={download}
         ref={ref}
       />
