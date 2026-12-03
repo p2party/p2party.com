@@ -21,6 +21,7 @@ import { Fieldset } from "../fieldset";
 
 import { useRoom } from "../../hooks/useRoom";
 import { DEFAULT_STUN_URLS } from "../../lib/roomConnection";
+import { openPrivateGroupHost } from "../../lib/openPrivateGroup";
 import { DEFAULT_SIGNALING_URL } from "../../lib/serverNotice";
 import { coverModeSummary, roomPqModeParameterSet } from "../../protocol/v4";
 import { connectDialogDismissedKey } from "../../protocol/roomUiKeys";
@@ -99,6 +100,16 @@ const SettingsAlert: FC<SettingsAlertProps> = ({ isOpen, setIsOpen }) => {
       </AlertDescription>
       <AlertBody>
         <RoomConnectionChoice />
+        <button
+          type='button'
+          className='my-3 block underline underline-offset-2'
+          onClick={() => {
+            setIsOpen(false);
+            openPrivateGroupHost(Boolean(roomUrl), true);
+          }}
+        >
+          Private room settings
+        </button>
         <button
           type='button'
           onClick={() => {

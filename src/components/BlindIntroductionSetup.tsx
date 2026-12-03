@@ -68,7 +68,7 @@ export default function BlindIntroductionSetup({
   onStatus: setStatus,
 }: {
   group?: boolean;
-  onPrepared: (service: BlindService) => void;
+  onPrepared: (service: Exclude<BlindService, { kind: "operators" }>) => void;
   onStatus: (message: string) => void;
 }) {
   const hydrated = useHydrated();

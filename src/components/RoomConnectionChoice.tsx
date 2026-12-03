@@ -2,6 +2,14 @@ import { useState, useSyncExternalStore } from "react";
 import { Button } from "./button";
 import { ConnectionReport } from "./VolunteerControls";
 import { openPrivateGroupHost } from "../lib/openPrivateGroup";
+import { DEFAULT_STUN_URLS } from "../lib/roomConnection";
+import {
+  operatorConsent,
+  savedOperators,
+  type OperatorPair,
+} from "../lib/introductionOperators";
+import { acceptServerTerms } from "../lib/serverNotice";
+import IntroductionOperatorNotice from "./IntroductionOperatorNotice";
 import {
   onRoomConnection,
   requiresDirectConsent,
@@ -118,11 +126,21 @@ export function RoomConnectionChoice({
 export function PrivateGroupActions({
   namedRoom = false,
   onOpen,
+  operators: pair = savedOperators()?.operators,
 }: {
   namedRoom?: boolean;
   onOpen?: () => void;
+  operators?: OperatorPair;
 }) {
   const open = (configure: boolean) => {
+    if (!configure && pair) {
+      for (const endpoint of new Set([
+        ...pair.flatMap((p) => [p.origin, p.store]),
+        ...DEFAULT_STUN_URLS,
+        operatorConsent(pair),
+      ]))
+        acceptServerTerms(endpoint);
+    }
     onOpen?.();
     openPrivateGroupHost(namedRoom, configure);
   };
@@ -130,14 +148,20 @@ export function PrivateGroupActions({
     <div className='space-y-2 border-t border-current/20 pt-3'>
       <h3 className='font-semibold'>Let members host the group</h3>
       <p className='text-sm'>
-        A member’s browser admits guests and members keep the list. The
-        introduction operator sees each visitor’s IP address and can match
-        guests to their host. An address lookup can help members connect across
-        networks. Direct peers see each other's IP address. Chat and files
-        travel between members.
+        {pair
+          ? "Members admit guests and exchange chat and files. Direct peers see each other’s IP."
+          : "A member’s browser admits guests and members keep the list. The introduction operator sees each visitor’s IP address and can match guests to their host. An address lookup can help members connect across networks. Direct peers see each other's IP address. Chat and files travel between members."}
         {namedRoom &&
           " Share the new link with anyone you want to bring over. The original room keeps its existing registration."}
       </p>
+      {pair && (
+        <div className='text-sm'>
+          <IntroductionOperatorNotice operators={pair} />
+          <p>
+            Address lookup uses <bdi>{DEFAULT_STUN_URLS.join(", ")}</bdi>.
+          </p>
+        </div>
+      )}
       <div className='flex flex-wrap items-center gap-x-4 gap-y-1'>
         <Button type='button' outline onClick={() => open(false)}>
           Create peer-hosted group

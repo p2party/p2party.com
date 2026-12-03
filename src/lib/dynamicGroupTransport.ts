@@ -130,6 +130,7 @@ export type DynamicGroupOptions = {
   name?: string;
   useStun?: boolean | "auto";
   recovery?: boolean;
+  recoveryOperators?: import("./introductionOperators").OperatorPair;
   restored?: {
     state: GroupCheckpoint;
     certificate: RTCCertificate;
@@ -795,6 +796,11 @@ export async function createDynamicGroup(
         current && current !== true
           ? current
           : newGroupEntry(groupId, self, true);
+      if (options.recoveryOperators)
+        entry.service = {
+          kind: "operators",
+          operators: options.recoveryOperators,
+        };
       preparedRecovery.set(edge, entry);
       if (closed || edges.get(id) !== edge || !member(id)) return;
       await edge.send({
@@ -822,7 +828,14 @@ export async function createDynamicGroup(
       return;
     const controller = new AbortController();
     recovering.set(id, controller);
-    const entry = { ...seed, expires: Date.now() + recoveryGrace };
+    // The local room's consent also governs older checkpoints and peer-supplied contacts.
+    const entry: GroupEntry = {
+      ...seed,
+      expires: Date.now() + recoveryGrace,
+      service: options.recoveryOperators
+        ? { kind: "operators", operators: options.recoveryOperators }
+        : undefined,
+    };
     return import("./groupIntroduction")
       .then(({ meetGroup }) =>
         meetGroup({
@@ -1708,6 +1721,12 @@ export async function createDynamicGroup(
           secret: f.secret,
           expires: 0,
           recovery: true,
+          ...(options.recoveryOperators && {
+            service: {
+              kind: "operators",
+              operators: options.recoveryOperators,
+            },
+          }),
         });
       return;
     }

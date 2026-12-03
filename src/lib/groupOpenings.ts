@@ -10,19 +10,29 @@ import {
   waitForService,
 } from "./hostedBlindChat";
 import type { GroupEntry } from "./groupIntroduction";
+import { bookOperators, operatorBearers } from "./operatorBooking";
 
-export type GroupOpening = { key: string; secret: string; guestSeat?: string };
+export type GroupOpening = {
+  key: string;
+  secret: string;
+  guestSeat?: string;
+  operatorGuestSeats?: [string, string];
+};
 const windowMs = pilot.startWithinSeconds * 1000;
 const encoder = new TextEncoder();
 
 // Different openings have unrelated checkout keys at the operator. The blind
 // store capability comes from a second secret that never enters a booking.
-export async function groupOpenings(entry: Pick<GroupEntry, "key" | "secret">) {
+export async function groupOpenings(
+  entry: Pick<GroupEntry, "key" | "secret" | "service">,
+) {
+  const pair =
+    entry.service?.kind === "operators" ? entry.service.operators : undefined;
   const importKey = (pass: string) =>
     crypto.subtle.importKey(
       "raw",
       blindSecretBytes(pass),
-      { name: "HMAC", hash: "SHA-256" },
+      { name: "HMAC", hash: pair ? "SHA-512" : "SHA-256" },
       false,
       ["sign"],
     );
@@ -35,16 +45,33 @@ export async function groupOpenings(entry: Pick<GroupEntry, "key" | "secret">) {
     position: number,
   ): Promise<GroupOpening> => {
     const bytes = encoder.encode(
-      JSON.stringify(["p2party/private-group/opening/v1", window, position]),
+      JSON.stringify([
+        pair
+          ? "p2party/private-group/opening/v2"
+          : "p2party/private-group/opening/v1",
+        window,
+        position,
+      ]),
     );
     const derive = async (key: CryptoKey) =>
-      encodePass(new Uint8Array(await crypto.subtle.sign("HMAC", key, bytes)));
+      encodePass(
+        new Uint8Array(await crypto.subtle.sign("HMAC", key, bytes), 0, 32),
+      );
     const [key, secret] = await Promise.all([
       derive(bookings),
       derive(discovery),
     ]);
     return { key, secret };
   };
+  const status = async (key: string, signal: AbortSignal, wait = true) =>
+    pair
+      ? groupOpeningStatus(
+          (await operatorBearers(pair, key, "checkout"))[0],
+          signal,
+          wait,
+          pair[0].store,
+        )
+      : groupOpeningStatus(key, signal, wait);
   // Claims only occupy the first free position. Locate the end of a busy
   // window with read-only probes before attempting the atomic reservation.
   const nextAvailable = async (
@@ -54,9 +81,7 @@ export async function groupOpenings(entry: Pick<GroupEntry, "key" | "secret">) {
   ) => {
     const taken = async (position: number) => {
       const opening = await at(window, position);
-      return (
-        (await groupOpeningStatus(opening.key, signal, false)) !== "waiting"
-      );
+      return (await status(opening.key, signal, false)) !== "waiting";
     };
     let low = start,
       high = start,
@@ -92,6 +117,19 @@ export async function groupOpenings(entry: Pick<GroupEntry, "key" | "secret">) {
         );
         const active = AbortSignal.any([signal, boundary]);
         try {
+          if (pair) {
+            const seats = await bookOperators(
+              pair,
+              opening.key,
+              claim,
+              active,
+              waiting,
+            );
+            return {
+              opening: { ...opening, operatorGuestSeats: seats.guest },
+              claim,
+            };
+          }
           const seat = await reserveSponsored(
             opening.key,
             active,
@@ -134,7 +172,7 @@ export async function groupOpenings(entry: Pick<GroupEntry, "key" | "secret">) {
             active.throwIfAborted();
             const position = cursors.get(window) ?? 0;
             const opening = await at(window, position);
-            const state = await groupOpeningStatus(opening.key, active);
+            const state = await status(opening.key, active);
             if (state === "ready") return { window, position, opening };
             if (state === "closed") cursors.set(window, position + 1);
           }

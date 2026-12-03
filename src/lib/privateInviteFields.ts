@@ -6,7 +6,12 @@ function base64url(ascii: string): string {
 }
 
 export function encodePrivateFields(prefix: string, fields: unknown[]): string {
-  return prefix + base64url(JSON.stringify(fields));
+  // Keep the existing ASCII wire format, including for Unicode operator names.
+  const ascii = JSON.stringify(fields).replace(
+    /[\u0080-\uffff]/g,
+    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+  return prefix + base64url(ascii);
 }
 
 export function decodePrivateFields(

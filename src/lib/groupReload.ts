@@ -40,7 +40,10 @@ export type GroupHandoff = {
   path: string;
   expires: number;
   state: GroupCheckpoint;
-  custom?: Extract<import("./roomConnection").BlindService, { kind: "custom" }>;
+  custom?: Extract<
+    import("./roomConnection").BlindService,
+    { kind: "custom" | "operators" }
+  >;
   discovery: "blind" | "exchange";
   recovery: boolean;
   lookup: boolean;

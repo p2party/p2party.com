@@ -27,6 +27,7 @@ const introductionProgress: Record<Exclude<Stage, "authenticated">, string> = {
 type Options = {
   invite: BlindChatInvite;
   seat?: string;
+  access?: Awaited<ReturnType<typeof activateHosted>>;
   lookup?: boolean;
   signal: AbortSignal;
   onAdmission?: (end: number) => void;
@@ -51,7 +52,8 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
   if (typeof RTCPeerConnection !== "function")
     throw Error("This browser cannot open a WebRTC data channel.");
   const seat = options.seat ?? invite.guestPass;
-  const access = seat ? await activateHosted(seat, signal) : undefined;
+  const access =
+    options.access ?? (seat ? await activateHosted(seat, signal) : undefined);
   signal.throwIfAborted();
   if (access) report.record("store-checkin");
   const rtc = roomIceConfig(options.lookup === false ? [] : DEFAULT_STUN_URLS);

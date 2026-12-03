@@ -3,6 +3,7 @@ import {
   connectionAttempt,
   openConnectionInvitation,
 } from "./connectionTimeline";
+import type { OperatorService } from "./introductionOperators";
 
 export const DEFAULT_STUN_URLS = ["stun:stun.p2party.com:3478"];
 
@@ -26,6 +27,7 @@ export function beginNamedConnection(url: string) {
 }
 
 export type BlindService =
+  | OperatorService
   | { kind: "custom"; origins: [string, string]; windowMs: number }
   | { kind: "reserved"; host: string; guest: string };
 

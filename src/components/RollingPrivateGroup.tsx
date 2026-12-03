@@ -3,6 +3,9 @@ import {
   openConnectionInvitation,
 } from "../lib/connectionTimeline";
 import { ConnectionReport } from "./VolunteerControls";
+import IntroductionOperatorSettings from "./IntroductionOperatorSettings";
+import { operatorConsent, savedOperators } from "../lib/introductionOperators";
+import { verifyOperators } from "../lib/verifyIntroductionOperators";
 import { useServerNotices } from "../hooks/useServerNotice";
 import { hasServerConsent } from "../lib/serverNotice";
 import {
@@ -227,7 +230,12 @@ export default function RollingPrivateGroup({
       inviterOnly: handoff?.inviterOnly ?? inviterOnlyPreference(),
       service:
         handoff?.custom ??
-        (entry?.service?.kind === "custom" ? entry.service : undefined),
+        (entry?.service?.kind === "custom" ||
+        entry?.service?.kind === "operators"
+          ? entry.service
+          : !offline && !entry && !offer && !handoff && !volunteer
+            ? savedOperators()
+            : undefined),
     });
   });
   const { discovery, lookup: networkHelp, inviterOnly } = config;
@@ -237,14 +245,21 @@ export default function RollingPrivateGroup({
       ? privateGroupServers(config)
       : [];
   const invited = !!(entry || handoff);
-  const { acknowledged, acknowledge } = useServerNotices(servers);
+  const operators =
+    config.service?.kind === "operators" && (discovery === "blind" || recovery)
+      ? config.service.operators
+      : undefined;
+  const consent = operators
+    ? [...servers, operatorConsent(operators)]
+    : servers;
+  const { acknowledged, acknowledge } = useServerNotices(consent);
   const getService = useRef(config.service);
-  const chooseService = useCallback((service: BlindService) => {
+  const chooseService = useCallback((service?: BlindService) => {
     getService.current = service;
     setConfig((previous) => ({
       ...previous,
       service,
-      recovery: service.kind === "custom" ? "peers" : previous.recovery,
+      recovery: service?.kind === "custom" ? "peers" : previous.recovery,
     }));
   }, []);
   const vault = useRef<GroupReload | undefined>(undefined);
@@ -255,6 +270,7 @@ export default function RollingPrivateGroup({
   const [step, setStep] = useState("");
   const [problem, setProblem] = useState<ConnectionProblem>();
   const introduction = useRef<AbortController | null>(null);
+  const operatorCheck = useRef<AbortController | null>(null);
   const isGuest = !!(offer || entry);
   useEffect(() => {
     openConnectionInvitation("members");
@@ -312,6 +328,7 @@ export default function RollingPrivateGroup({
   const stop = useCallback(
     (keep = false) => {
       version.current++;
+      operatorCheck.current?.abort();
       introduction.current?.abort();
       const handle = session.current;
       session.current = null;
@@ -336,7 +353,11 @@ export default function RollingPrivateGroup({
         lookup: networkHelp,
         inviterOnly,
         namedRoom,
-        custom: config.service?.kind === "custom" ? config.service : undefined,
+        custom:
+          config.service?.kind === "custom" ||
+          config.service?.kind === "operators"
+            ? config.service
+            : undefined,
       })
     );
   });
@@ -504,7 +525,11 @@ export default function RollingPrivateGroup({
         ? accepted?.kind === "custom" &&
           service.windowMs === accepted.windowMs &&
           service.origins.every((origin, i) => origin === accepted.origins[i])
-        : accepted?.kind !== "custom");
+        : service?.kind === "operators"
+          ? accepted?.kind === "operators" &&
+            operatorConsent(service.operators) ===
+              operatorConsent(accepted.operators)
+          : accepted?.kind !== "custom" && accepted?.kind !== "operators");
     const expire = () => {
       if (group.activeIntroduction()?.entry.key !== backup.entry.key) return;
       setUnusableTicket(ticket);
@@ -554,7 +579,8 @@ export default function RollingPrivateGroup({
           group.contact.identity,
           recovery,
         );
-        if (service?.kind === "custom") card.service = service;
+        if (service?.kind === "custom" || service?.kind === "operators")
+          card.service = service;
         if (service?.kind === "reserved") {
           card.service = { kind: "reserved", guest: service.guest };
           // Each checkout covers exactly this pair. Subsequent links use the free service.
@@ -565,14 +591,16 @@ export default function RollingPrivateGroup({
         const origin = group.invitationOrigin();
         if (
           origin &&
-          (!card.service || (latest.current?.members.length ?? 0) > 1)
+          (!card.service ||
+            card.service.kind === "operators" ||
+            (latest.current?.members.length ?? 0) > 1)
         ) {
           card = await protectGroupEntry(
             card,
             origin.anchor,
             origin.head,
             hostSeat,
-            !card.service,
+            !card.service || card.service.kind === "operators",
           );
           await group.setIntroduction(introductionContact(card, hostSeat));
         } else {
@@ -600,7 +628,7 @@ export default function RollingPrivateGroup({
   };
   const begin = async (explicitJoin = false) => {
     if (working.current || session.current || stopped) return;
-    beginConnectionTimeline("members");
+    const attempt = beginConnectionTimeline("members");
     if (!offline && requiresDirectConsent() && !allowDirectOnce) {
       setNotice("Allow a direct connection for this group to continue.");
       return;
@@ -613,9 +641,16 @@ export default function RollingPrivateGroup({
       setStartFailure("This invitation expired. Ask the host for a new one.");
       return;
     }
-    if (explicitJoin || (!invited && !offer && !volunteer && startOnOpen))
+    if (
+      explicitJoin ||
+      (!operators && !invited && !offer && !volunteer && startOnOpen)
+    )
       acknowledge();
-    if (invited && servers.some((server) => !hasServerConsent(server))) return;
+    if (
+      (invited || operators) &&
+      consent.some((server) => !hasServerConsent(server))
+    )
+      return;
     let displayName;
     try {
       displayName = rollingDisplayName(name);
@@ -630,6 +665,19 @@ export default function RollingPrivateGroup({
     setNotice("");
     const token = ++version.current;
     try {
+      if (operators) {
+        const check = new AbortController();
+        operatorCheck.current = check;
+        try {
+          await verifyOperators(
+            operators,
+            AbortSignal.any([attempt.signal, check.signal]),
+          );
+        } finally {
+          if (operatorCheck.current === check) operatorCheck.current = null;
+        }
+      }
+      if (version.current !== token) return;
       const { createDynamicGroup, newDynamicGroupId } =
         await import("../lib/dynamicGroupTransport");
       if (version.current !== token) return;
@@ -654,7 +702,7 @@ export default function RollingPrivateGroup({
         groupId,
         founder: !isGuest && !restored,
         recovery,
-
+        recoveryOperators: operators,
         restored:
           restored && handoff
             ? { ...restored, state: handoff.state }
@@ -859,7 +907,12 @@ export default function RollingPrivateGroup({
     void begin();
   });
   useEffect(() => {
-    if (!autoStart || needsDirectConsent || (invited && !acknowledged)) return;
+    if (
+      !autoStart ||
+      needsDirectConsent ||
+      ((invited || operators) && !acknowledged)
+    )
+      return;
     let active = true;
     queueMicrotask(() => {
       if (active) startHost();
@@ -867,7 +920,7 @@ export default function RollingPrivateGroup({
     return () => {
       active = false;
     };
-  }, [autoStart, needsDirectConsent, invited, acknowledged]);
+  }, [autoStart, needsDirectConsent, invited, operators, acknowledged]);
   const invite = async () => {
     const group = session.current;
     if (!group || working.current || !latest.current?.canInvite) return;
@@ -1048,7 +1101,7 @@ export default function RollingPrivateGroup({
   if (
     !own &&
     !starting &&
-    (!autoStart || needsPermission || (invited && !acknowledged))
+    (!autoStart || needsPermission || ((invited || operators) && !acknowledged))
   )
     return (
       <section className='vol-card group-setup'>
@@ -1133,6 +1186,7 @@ export default function RollingPrivateGroup({
                   </label>
                   {!offline && !isGuest && discovery === "blind" && (
                     <div className='group-introduction'>
+                      <IntroductionOperatorSettings onChange={chooseService} />
                       <p>
                         {config.service?.kind === "custom" ? (
                           <>
@@ -1146,20 +1200,24 @@ export default function RollingPrivateGroup({
                             </bdi>
                             .
                           </>
+                        ) : config.service?.kind === "operators" ? (
+                          "Each selected operator supplies one store for this invitation."
                         ) : config.service?.kind === "reserved" ? (
                           "Your first invitation uses the introduction you reserved."
                         ) : (
                           "Free introduction. No wallet or payment required."
                         )}
                       </p>
-                      <Suspense fallback={null}>
-                        <IntroductionOptions
-                          key={config.service?.kind ?? "sponsored"}
-                          group
-                          onPrepared={chooseService}
-                          onStatus={setNotice}
-                        />
-                      </Suspense>
+                      {config.service?.kind !== "operators" && (
+                        <Suspense fallback={null}>
+                          <IntroductionOptions
+                            key={config.service?.kind ?? "sponsored"}
+                            group
+                            onPrepared={chooseService}
+                            onStatus={setNotice}
+                          />
+                        </Suspense>
+                      )}
                     </div>
                   )}
                   <fieldset className='group-connection-options'>
@@ -1179,8 +1237,11 @@ export default function RollingPrivateGroup({
                         <span>
                           <strong>Reconnect automatically</strong>
                           <small>
-                            If every peer disconnects from you, try p2party’s
-                            two servers to find the group again.
+                            If every peer disconnects from you, try the{" "}
+                            {operators
+                              ? "selected operators"
+                              : "introduction servers"}{" "}
+                            to find the group again.
                           </small>
                         </span>
                       </label>

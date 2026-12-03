@@ -52,26 +52,29 @@ export default function BlindPeerChat() {
   const peer = useRef<BrowserPeer | null>(null);
   const inviteRef = useRef<BlindChatInvite | null>(null);
   const ownPass = useRef("");
-  const prepare = useCallback((service: BlindService) => {
-    const origins =
-      service.kind === "reserved" ? hostedStores : service.origins;
-    const windowMs =
-      service.kind === "reserved" ? pilot.windowMs : service.windowMs;
-    const next: BlindChatInvite = makeBlindInvite(
-      ...origins,
-      windowMs,
-      crypto.getRandomValues(new Uint8Array(32)),
-    );
-    if (service.kind === "reserved") {
-      ownPass.current = service.host;
-      next.guestPass = service.guest;
-    }
-    openConnectionInvitation("blind");
-    inviteRef.current = next;
-    setGuest(false);
-    setInvite(next);
-    setStatus("");
-  }, []);
+  const prepare = useCallback(
+    (service: Exclude<BlindService, { kind: "operators" }>) => {
+      const origins =
+        service.kind === "reserved" ? hostedStores : service.origins;
+      const windowMs =
+        service.kind === "reserved" ? pilot.windowMs : service.windowMs;
+      const next: BlindChatInvite = makeBlindInvite(
+        ...origins,
+        windowMs,
+        crypto.getRandomValues(new Uint8Array(32)),
+      );
+      if (service.kind === "reserved") {
+        ownPass.current = service.host;
+        next.guestPass = service.guest;
+      }
+      openConnectionInvitation("blind");
+      inviteRef.current = next;
+      setGuest(false);
+      setInvite(next);
+      setStatus("");
+    },
+    [],
+  );
   function closeSession() {
     active.current?.abort();
     active.current = null;

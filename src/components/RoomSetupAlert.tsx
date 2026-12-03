@@ -22,6 +22,7 @@ import {
   RoomConnectionChoice,
 } from "./RoomConnectionChoice";
 import { ServerNotice } from "./alerts/ServerNotice";
+import { savedOperators } from "../lib/introductionOperators";
 
 interface RoomSetupAlertProps {
   isOpen: boolean;
@@ -44,6 +45,7 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   );
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [operators] = useState(() => savedOperators()?.operators);
   const pending = useRef(false);
   const close = () => {
     if (!pending.current) setIsOpen(false);
@@ -68,6 +70,16 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
       setCreating(false);
     }
   };
+  const privateChoice = (
+    <fieldset disabled={creating}>
+      <PrivateGroupActions onOpen={close} operators={operators} />
+    </fieldset>
+  );
+  const namedDescription = (
+    <AlertDescription className='text-left'>
+      Share a name and four PIN words to chat and send files.
+    </AlertDescription>
+  );
   return (
     <Alert open onClose={close} size='md'>
       <div className='flex items-center justify-between gap-4'>
@@ -78,11 +90,11 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
           Cancel
         </Button>
       </div>
-      <AlertDescription className='text-left'>
-        Share a name and four PIN words to chat and send files.
-      </AlertDescription>
+      {!operators && namedDescription}
       <AlertBody className='space-y-5'>
+        {operators && privateChoice}
         <form className='space-y-3' onSubmit={create}>
+          {operators && namedDescription}
           <Field>
             <Label htmlFor={id + "-name"}>Two-word room name</Label>
             <Input
@@ -117,9 +129,7 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
                 : "Agree and create room"}
           </Button>
         </form>
-        <fieldset disabled={creating}>
-          <PrivateGroupActions onOpen={close} />
-        </fieldset>
+        {!operators && privateChoice}
       </AlertBody>
     </Alert>
   );

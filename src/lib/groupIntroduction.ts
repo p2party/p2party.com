@@ -65,17 +65,40 @@ import {
 import type { DynamicGroup, DynamicGroupInvite } from "./dynamicGroupTransport";
 
 import type { GroupOpening } from "./groupOpenings";
+import {
+  operatorFields,
+  readOperators,
+  type OperatorService,
+} from "./introductionOperators";
+import {
+  bookOperators,
+  finishOperatorBooking,
+  operatorAccess,
+  operatorSeats,
+} from "./operatorBooking";
 
 export function privateGroupServers(options: PrivateOptions): string[] {
   const servers = new Set<string>();
-  if (options.discovery === "blind") {
+  const selected =
+    options.service?.kind === "operators"
+      ? options.service.operators
+      : undefined;
+  if (
+    selected &&
+    (options.discovery === "blind" || options.recovery === "blind")
+  ) {
+    for (const operator of selected) {
+      servers.add(operator.origin);
+      servers.add(operator.store);
+    }
+  } else if (options.discovery === "blind") {
     const origins =
       options.service?.kind === "custom"
         ? options.service.origins
         : hostedStores;
     for (const origin of origins) servers.add(origin);
   }
-  if (options.recovery === "blind")
+  if (!selected && options.recovery === "blind")
     for (const origin of hostedStores) servers.add(origin);
   if (options.lookup) for (const url of DEFAULT_STUN_URLS) servers.add(url);
   return [...servers];
@@ -96,6 +119,7 @@ export type GroupEntry = {
     hostSeatHash?: string;
   };
   service?:
+    | OperatorService
     | Extract<BlindService, { kind: "custom" }>
     | { kind: "reserved"; guest: string };
 };
@@ -129,9 +153,11 @@ export function groupEntryLink(e: GroupEntry) {
       e.recovery,
       ...(e.service
         ? [
-            e.service.kind === "custom"
-              ? ["custom", ...e.service.origins, e.service.windowMs]
-              : ["reserved", e.service.guest],
+            e.service.kind === "operators"
+              ? ["operators", ...e.service.operators.map(operatorFields)]
+              : e.service.kind === "custom"
+                ? ["custom", ...e.service.origins, e.service.windowMs]
+                : ["reserved", e.service.guest],
           ]
         : e.authority
           ? [null]
@@ -164,7 +190,7 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
   ] = decodePrivateFields(
     privateGroupInviteFragment(hash)?.slice(1) ?? "",
     BLIND_GROUP_INVITE_PREFIX,
-    2000,
+    8192,
   );
   if (
     !validRollingRoomId(groupId) ||
@@ -177,7 +203,10 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
     !Number.isSafeInteger(expires) ||
     typeof expires !== "number" ||
     expires < 0 ||
-    (expires === 0 && (!authority || service !== null)) ||
+    (expires === 0 &&
+      (!authority ||
+        (service !== null &&
+          !(Array.isArray(service) && service[0] === "operators")))) ||
     typeof recovery !== "boolean" ||
     extra.length
   )
@@ -239,6 +268,11 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
       blindSecretBytes(secret),
     );
     entry.service = { kind: "custom", origins, windowMs };
+  } else if (service[0] === "operators" && service.length === 3) {
+    entry.service = {
+      kind: "operators",
+      operators: readOperators(service.slice(1)),
+    };
   } else throw Error("Invalid introduction service.");
   return entry;
 }
@@ -328,7 +362,7 @@ export async function readIntroductionContact(
     typeof raw !== "object" ||
     !("link" in raw) ||
     typeof raw.link !== "string" ||
-    raw.link.length > 3000
+    raw.link.length > 8400
   )
     throw Error("Invalid group introduction contact.");
   const url = new URL(raw.link);
@@ -525,11 +559,18 @@ export async function enterGroup(options: Meet) {
   try {
     await meetGroup({ ...options, opening });
   } finally {
-    await finishGroupOpening(
-      opening.key,
-      claim,
-      AbortSignal.timeout(3000),
-    ).catch(() => {});
+    if (options.entry.service?.kind === "operators")
+      await finishOperatorBooking(
+        options.entry.service.operators,
+        opening.key,
+        claim,
+      );
+    else
+      await finishGroupOpening(
+        opening.key,
+        claim,
+        AbortSignal.timeout(3000),
+      ).catch(() => {});
   }
 }
 export async function meetGroup({
@@ -554,7 +595,17 @@ export async function meetGroup({
   const active = AbortSignal.any([signal, AbortSignal.timeout(life)]);
   let seat: string | undefined;
   const service = entry.service;
+  const pair = service?.kind === "operators" ? service.operators : undefined;
   const checkout = opening?.key ?? entry.key;
+  const localClaim = pair && reserve && !opening ? checkoutKey() : undefined;
+  let scopedSeats = opening?.operatorGuestSeats;
+  if (pair && !scopedSeats) {
+    const seats = localClaim
+      ? await bookOperators(pair, checkout, localClaim, active)
+      : await operatorSeats(pair, checkout, active);
+    scopedSeats = host ? seats.host : seats.guest;
+    if (reconnect && !reserve) onPeerReturning?.();
+  }
   if (opening || service?.kind === "reserved") report.update("reservation", {});
   if (opening?.guestSeat && !host) seat = opening.guestSeat;
   else if (service?.kind === "reserved") {
@@ -573,7 +624,11 @@ export async function meetGroup({
     if (reconnect && !reserve) onPeerReturning?.();
   }
   const invite = makeBlindInvite(
-    ...(service?.kind === "custom" ? service.origins : hostedStores),
+    ...(pair
+      ? ([pair[0].store, pair[1].store] as [string, string])
+      : service?.kind === "custom"
+        ? service.origins
+        : hostedStores),
     service?.kind === "custom" ? service.windowMs : pilot.windowMs,
     blindSecretBytes(opening?.secret ?? entry.secret),
   );
@@ -582,6 +637,10 @@ export async function meetGroup({
     peer = await connectBlindPeer({
       invite,
       seat,
+      access:
+        pair && scopedSeats
+          ? await operatorAccess(pair, scopedSeats, active)
+          : undefined,
       lookup,
       signal: active,
       onProgress: onStep,
@@ -657,5 +716,7 @@ export async function meetGroup({
   } finally {
     invite.secret.fill(0);
     await peer?.stop();
+    if (pair && localClaim)
+      await finishOperatorBooking(pair, checkout, localClaim);
   }
 }

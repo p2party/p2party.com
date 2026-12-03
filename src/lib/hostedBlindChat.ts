@@ -51,10 +51,12 @@ async function call(
     body,
     waitSeconds,
     retryUnavailable = false,
+    origin = hostedStores[0],
   }: {
     body?: object;
     waitSeconds?: number;
     retryUnavailable?: boolean;
+    origin?: string;
   } = {},
 ) {
   const report = connectionAttempt();
@@ -77,7 +79,7 @@ async function call(
   for (let attempt = 0; ; attempt++) {
     let response: Response | undefined;
     try {
-      response = await fetch(hostedStores[0] + "/service/" + path, {
+      response = await fetch(origin + "/service/" + path, {
         ...init,
         signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
       });
@@ -167,10 +169,15 @@ function advertisedWait(seconds: unknown): number | undefined {
   )
     return seconds;
 }
-export async function waitingSeats(key: string, signal: AbortSignal) {
+export async function waitingSeats(
+  key: string,
+  signal: AbortSignal,
+  origin = hostedStores[0],
+) {
   let waitSeconds: number | undefined;
   for (;;) {
     const result = await call("pending", key, signal, {
+      origin,
       waitSeconds,
       retryUnavailable: true,
     });
@@ -212,8 +219,9 @@ export async function reserveSponsored(
   signal: AbortSignal,
   onWaiting?: () => void,
   claim?: string,
+  split?: { origin: string; role: "primary" | "secondary" },
 ) {
-  return reserveHosted(key, 0, 0, signal, claim, onWaiting);
+  return reserveHosted(key, 0, 0, signal, claim, onWaiting, split);
 }
 export async function reserveHosted(
   key: string,
@@ -222,6 +230,7 @@ export async function reserveHosted(
   signal: AbortSignal,
   claim?: string,
   onWaiting?: () => void,
+  split?: { origin: string; role: "primary" | "secondary" },
 ) {
   if (
     !passPattern.test(key) ||
@@ -230,13 +239,19 @@ export async function reserveHosted(
     maxCharge < price
   )
     throw Error("The price exceeds your maximum charge.");
-  const terms = { price, maxCharge, ...(claim && { claim }) };
+  const terms = {
+    price,
+    maxCharge,
+    ...(claim && { claim }),
+    ...(split && { splitRole: split.role }),
+  };
   let work: { challenge: string; nonce: string; retry?: string } | undefined;
   let challenges = 0;
   let result;
   for (;;) {
     try {
       result = await call("reserve", key, signal, {
+        origin: split?.origin,
         body: work ? { ...terms, work } : terms,
         retryUnavailable: price === 0,
       });
@@ -302,10 +317,12 @@ export async function groupOpeningStatus(
   key: string,
   signal: AbortSignal,
   wait = true,
+  origin = hostedStores[0],
 ) {
   let waitSeconds: number | undefined;
   for (;;) {
     const result = await call("group-pending", key, signal, {
+      origin,
       waitSeconds,
       retryUnavailable: true,
     });
@@ -323,11 +340,20 @@ export async function finishGroupOpening(
   key: string,
   claim: string,
   signal: AbortSignal,
+  origin = hostedStores[0],
 ) {
-  await call("group-finish", key, signal, { body: { claim } });
+  await call("group-finish", key, signal, { body: { claim }, origin });
 }
-export async function activateHosted(key: string, signal: AbortSignal) {
-  let result = await call("meet", key, signal, { retryUnavailable: true });
+async function activate(
+  key: string,
+  signal: AbortSignal,
+  origin: string,
+  ticketCount: 1 | 2,
+) {
+  let result = await call("meet", key, signal, {
+    retryUnavailable: true,
+    origin,
+  });
   while (result.waiting === true) {
     if (!Number.isSafeInteger(result.startBy))
       throw Error("Invalid invitation window.");
@@ -336,6 +362,7 @@ export async function activateHosted(key: string, signal: AbortSignal) {
     const wait = advertisedWait(result.waitSeconds);
     if (!wait) await waitForService(1000, signal);
     result = await call("meet", key, signal, {
+      origin,
       waitSeconds: wait,
       retryUnavailable: true,
     });
@@ -343,11 +370,11 @@ export async function activateHosted(key: string, signal: AbortSignal) {
   if (
     !Number.isSafeInteger(result.endsAt) ||
     !Array.isArray(result.tickets) ||
-    result.tickets.length !== 2 ||
+    result.tickets.length !== ticketCount ||
     !result.tickets.every(
       (t: unknown) => typeof t === "string" && passPattern.test(t),
     ) ||
-    result.tickets[0] === result.tickets[1]
+    new Set(result.tickets).size !== ticketCount
   )
     throw Error("Invalid access pass.");
   const remainingMs = result.remainingMs ?? result.endsAt - Date.now();
@@ -355,6 +382,23 @@ export async function activateHosted(key: string, signal: AbortSignal) {
     throw Error("Invalid introduction duration.");
   return {
     remainingMs: Math.max(0, Math.min(remainingMs, pilot.seconds * 1000)),
-    tickets: result.tickets as [string, string],
+    tickets: result.tickets as string[],
   };
+}
+export async function activateHosted(key: string, signal: AbortSignal) {
+  const { remainingMs, tickets } = await activate(
+    key,
+    signal,
+    hostedStores[0],
+    2,
+  );
+  return { remainingMs, tickets: [tickets[0], tickets[1]] as [string, string] };
+}
+export async function activateOperator(
+  store: string,
+  seat: string,
+  signal: AbortSignal,
+) {
+  const { remainingMs, tickets } = await activate(seat, signal, store, 1);
+  return { remainingMs, ticket: tickets[0] };
 }

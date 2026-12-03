@@ -1,4 +1,5 @@
-import type { PrivateOptions } from "../lib/roomConnection";
+import IntroductionOperatorNotice from "./IntroductionOperatorNotice";
+import { DEFAULT_STUN_URLS, type PrivateOptions } from "../lib/roomConnection";
 import { hostedStores } from "../lib/hostedBlindChat";
 
 type Props = {
@@ -23,14 +24,27 @@ export function PrivateGroupSharing({
   const { discovery, recovery, lookup, service } = config;
   const custom =
     discovery === "blind" && service?.kind === "custom" ? service : undefined;
-  const hosted = discovery === "blind" && !custom;
-  const usesHostedStores = hosted || recovery === "blind";
+  const operators =
+    (discovery === "blind" || recovery === "blind") &&
+    service?.kind === "operators"
+      ? service.operators
+      : undefined;
+  const hosted = discovery === "blind" && !custom && !operators;
+  const usesHostedStores = hosted || (recovery === "blind" && !operators);
   return (
     <section className='group-sharing' aria-labelledby={id}>
       <h3 id={id} tabIndex={-1}>
         Who receives what
       </h3>
       <dl id={id + "-data"}>
+        {operators && (
+          <div>
+            <dt>Introduction operators</dt>
+            <dd>
+              <IntroductionOperatorNotice operators={operators} />
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Group members</dt>
           <dd>
@@ -97,8 +111,9 @@ export function PrivateGroupSharing({
           <div>
             <dt>Address lookup (STUN)</dt>
             <dd>
-              Returns your IP address and port so peers can reach you. It sees
-              the request time and receives no room name or member list.
+              <bdi>{DEFAULT_STUN_URLS.join(", ")}</bdi> returns your IP address
+              and port so peers can reach you. It sees the request time and
+              receives no room name or member list.
             </dd>
           </div>
         ) : (
