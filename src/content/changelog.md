@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 3 · Joining from a different clock or IP network
+
+A member-kept invitation now accepts a guest whose clock is a few seconds behind. A host with IPv6 also looks up an IPv4 address when its guest may need one. Two Chromium browsers on one Linux machine exchanged messages and verified files through separate routers at both five-second clock offsets and with an IPv4-only guest. The home Wi-Fi to mobile-data retest is still open. [Network lab measurements](https://github.com/p2party/p2party.com/blob/master/docs/validation-history.md)
+
 ## December 3 · See where a room invitation stopped
 
 Choose **Copy connection report** on each device before retrying. In a named room, open **Connection** to find it. The report shows when the browsers found each other, which connection they selected and whether the other person’s browser acknowledged a message. For a room kept by its members, it also shows booking refusals and how much data the introduction took. You can compare the reports without sharing the invitation, names or network addresses. [Two-person retest](https://github.com/p2party/p2party.com/blob/master/docs/validation/2026-12-03-room-retest.md)

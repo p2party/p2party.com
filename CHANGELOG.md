@@ -1,5 +1,9 @@
 # Web client changelog
 
+## December 3 · Joining from a different clock or IP network
+
+A member-kept invitation now accepts a guest whose clock is a few seconds behind. A host with IPv6 also looks up an IPv4 address when its guest may need one. Two Chromium browsers on one Linux machine exchanged messages and verified files through separate routers at both five-second clock offsets and with an IPv4-only guest. The home Wi-Fi to mobile-data retest is still open. [Network lab measurements](docs/validation-history.md)
+
 ## December 3 · Copy a room's connection report
 
 Both people can copy a timeline from their own browser. It records when the other person was found, which connection the browsers selected and when the other browser acknowledged a message. For an invitation kept by members, it also records booking refusals and how many bytes the two stores sent. [Measurements](docs/validation-history.md) · [Two-person retest](docs/validation/2026-12-03-room-retest.md)

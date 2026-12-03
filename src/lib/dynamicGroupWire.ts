@@ -103,24 +103,25 @@ export class GroupAssembler {
     return result;
   }
 }
-/** If the first manual description only exposes LAN/mDNS addresses, browser
- * peers on separate networks can benefit from a configured STUN lookup. */
+/** A local IPv6 candidate cannot reach an IPv4-only guest. When lookup is
+ * allowed, skip it only once the description offers a usable IPv4 path. */
 export function needsPublicCandidate(sdp: string): boolean {
   return !sdp.split(/\r?\n/).some((line) => {
     if (!line.startsWith("a=candidate:")) return false;
-    const f = line.split(/\s+/),
-      ip = f[4]?.toLowerCase();
-    if (f[7] === "srflx" || f[7] === "relay") return true;
-    if (!ip) return false;
-    if (ip.includes(":"))
-      return /^[23][a-f0-9]{3}:/.test(ip) && !ip.startsWith("2001:db8:");
-    const octets = ip.split(".").map(Number);
+    const fields = line.split(/\s+/);
+    if (fields[6] !== "typ") return false;
+    const parts = fields[4]?.split(".") ?? [];
     if (
-      octets.length !== 4 ||
-      octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)
+      parts.length !== 4 ||
+      parts.some((s) => !/^(?:0|[1-9]\d{0,2})$/.test(s) || Number(s) > 255)
     )
       return false;
-    const [a, b] = octets;
+    if (fields[7] === "srflx") return true;
+    if (fields[7] !== "host") return false;
+    const [a, b, c, d] = parts.map(Number);
+    // IANA IPv4 Special-Purpose Address Registry. The two anycast addresses
+    // in the IETF protocol-assignment block are globally reachable.
+    if (a === 192 && b === 0 && c === 0) return d === 9 || d === 10;
     return (
       a > 0 &&
       a < 224 &&
@@ -129,6 +130,11 @@ export function needsPublicCandidate(sdp: string): boolean {
       !(a === 169 && b === 254) &&
       !(a === 172 && b >= 16 && b <= 31) &&
       !(a === 192 && b === 168) &&
+      !(a === 192 && b === 0 && c === 2) &&
+      !(a === 192 && b === 88 && c === 99) &&
+      !(a === 198 && (b === 18 || b === 19)) &&
+      !(a === 198 && b === 51 && c === 100) &&
+      !(a === 203 && b === 0 && c === 113) &&
       !(a === 100 && b >= 64 && b <= 127)
     );
   });

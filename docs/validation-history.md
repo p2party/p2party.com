@@ -1,5 +1,15 @@
 # Recorded validation history
 
+## December 3 · A dual-stack host meets an IPv4-only guest
+
+With SDK 0.18.3 a member-kept room stalled when Chromium exposed the host’s IPv6 address and its guest had only IPv4. The host skipped the IPv4 lookup on the connection that admits the member. The SDK also missed Chromium’s bracketed IPv6 address in its report. With the lookup fixed and SDK 0.18.4, both room types found an IPv4 path. The report keeps only a yes/no flag for visible IPv6.
+
+On one Linux VM, each browser used a separate restricted NAT router. The host reached the lab over IPv6 and the guest had only IPv4. With Chromium 159.0.8154.6 and its usual address masking, the named room delivered the first text in 3.16 s and the member-kept room in 7.44 s. With microphone permission granted to the host, those times were 2.69 s and 7.94 s. Firefox 159.0 delivered in 1.65 s and 6.43 s. Each recipient in all six trials saw the other person’s message and verified the SHA-256 of their 1,000,000-byte file.
+
+Playwright WebKit 27.2 passed the named-room trial in 1.80 s. Its member-kept room admitted both people and acknowledged their texts. The sender then reported “Browser storage unavailable” and the file never reached the guest. On the same WebKit build a fresh ephemeral profile could store 1,000,000 bytes in IndexedDB as a typed array, but failed to save the same bytes as a `File`. A persistent profile saved and read back both. All eight room trials used two reflexive candidates and zero relay grants. Each member-kept trial spent one reservation. [Both sides of the eight trials](validation/2026-12-03-room-lab-ipv6-fix.jsonl) · [WebKit’s storage change](https://results.webkit.org/commit?id=307572%40main&repository_id=webkit)
+
+Repeating the WebKit room pair on the preceding site revision `cabc70b` with SDK 0.18.3 produced the same sender storage error at the same step. [Pre-change WebKit control](validation/2026-12-03-room-lab-webkit-control.jsonl)
+
 ## December 3 · Guest clock and signed admission
 
 The member-kept baseline reached an encrypted session but did not admit a guest whose clock was five seconds behind. With the host’s signed grant and the guest’s clock reproduced in a unit test, the previous admission check rejected that guest as too early. The fix lets the guest and voters accept the signed grant from 30 seconds before its issue time until 30 seconds after its expiry. The last instant is excluded. Tests cover both boundaries, the signed vote timestamp and later verification of an already completed certificate.

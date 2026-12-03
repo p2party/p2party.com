@@ -10,6 +10,16 @@ non-asset objects only after a successful upload. Old `assets/` objects are
 retained so a client that loaded the previous entrypoint can still fetch a lazy
 chunk; expire them later with a bucket lifecycle rule.
 
+## Public address lookup
+
+On 3 December 2026 both authoritative DNS servers returned `128.140.33.52` (A)
+and `2a01:4f8:1c1b:72e4::1` (AAAA) for `stun.p2party.com`, with a 300-second
+TTL. From one Mac with routed IPv6, a STUN Binding request to that IPv6 address
+on UDP port 3478 received a success response in 61 ms. The transaction ID matched
+and the mapped address was IPv6. This checks the production lookup listener
+from that network. The room trials use an isolated lookup server and two browser
+profiles. [Room measurements](validation-history.md)
+
 ## Association files
 
 The Apple association is tracked at

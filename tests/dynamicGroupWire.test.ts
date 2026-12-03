@@ -44,7 +44,7 @@ describe("incremental room transport framing", () => {
     a.push(pieces[0], 3 * GROUP_PIECE_BYTES);
     expect(() => a.push(pieces[0], 3 * GROUP_PIECE_BYTES)).toThrow();
   });
-  it("gathers help only when the manual description lacks a publicly routable candidate", () => {
+  it("looks up IPv4 until the description contains a public IPv4 host or an IPv4 reflexive candidate", () => {
     const line = (ip: string, type = "host") =>
       "a=candidate:1 1 UDP 123 " + ip + " 12345 typ " + type + "\r\n";
     for (const ip of [
@@ -55,10 +55,26 @@ describe("incremental room transport framing", () => {
       "172.16.0.1",
       "192.168.3.2",
       "fe80::234",
+      "2001:4860:4860::8888",
+      "169.254.10.11",
+      "198.18.0.2",
+      "192.0.2.1",
+      "224.1.1.1",
     ])
       expect(needsPublicCandidate(line(ip))).toBe(true);
     expect(needsPublicCandidate(line("8.8.8.8"))).toBe(false);
-    expect(needsPublicCandidate(line("2001:4860:4860::8888"))).toBe(false);
+    expect(
+      needsPublicCandidate(line("2001:4860:4860::8888") + line("peer.local")),
+    ).toBe(true);
+    expect(needsPublicCandidate(line("2001:4860:4860::8888", "srflx"))).toBe(
+      true,
+    );
+    expect(needsPublicCandidate(line("8.8.8.8", "relay"))).toBe(true);
+    expect(
+      needsPublicCandidate(
+        line("2001:4860:4860::8888") + line("192.0.2.1", "srflx"),
+      ),
+    ).toBe(false);
     expect(needsPublicCandidate(line("192.0.2.1", "srflx"))).toBe(false);
   });
 });
