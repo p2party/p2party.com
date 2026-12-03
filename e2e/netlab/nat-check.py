@@ -12,6 +12,8 @@ FIRST = ("198.19.0.1", 58531)
 SECOND = ("198.19.0.2", 58532)
 BANDWIDTH = (FIRST[0], 58533)
 PAYLOAD = bytes(1000000)
+PEERS = {"a": 1, "b": 2, "c": 3}
+ROUTERS = {f"198.18.{n}.1" for n in PEERS.values()}
 
 
 def receive(sock):
@@ -31,7 +33,7 @@ def transfer_server():
         while True:
             connection, peer = listener.accept()
             with connection:
-                if peer[0] not in ("198.18.1.1", "198.18.2.1"):
+                if peer[0] not in ROUTERS:
                     continue
                 connection.settimeout(20)
                 try:
@@ -86,7 +88,7 @@ def reflector():
             for key, _ in selector.select():
                 sock = key.fileobj
                 data, peer = sock.recvfrom(32)
-                if data != b"mapping" or peer[0] not in ("198.18.1.1", "198.18.2.1"):
+                if data != b"mapping" or peer[0] not in ROUTERS:
                     continue
                 sock.sendto(str(peer[1]).encode(), peer)
                 if sock is first:
@@ -95,7 +97,7 @@ def reflector():
 
 def measure(side, mode):
     with socket.socket(type=socket.SOCK_DGRAM) as sock:
-        sock.bind(("10.71." + ("1" if side == "a" else "2") + ".2", 0))
+        sock.bind((f"10.71.{PEERS[side]}.2", 0))
         sock.sendto(b"mapping", FIRST)
         mapped = None
         inbound = False
@@ -121,7 +123,7 @@ def measure(side, mode):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("role", choices=["hub", "a", "b"])
+    parser.add_argument("role", choices=["hub", *PEERS])
     parser.add_argument("mode", nargs="?", choices=["cone", "restricted", "symmetric"])
     parser.add_argument("--kbit", type=int)
     parser.add_argument("--rtt", type=int)

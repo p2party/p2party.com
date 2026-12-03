@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 
 const [side, engine = "chromium"] = process.argv.slice(2);
 if (
-  !["a", "b"].includes(side) ||
+  !["a", "b", "c"].includes(side) ||
   !["chromium", "firefox", "webkit"].includes(engine)
 )
   throw Error("Choose a lab peer and a browser");
@@ -51,6 +51,20 @@ try {
   await probe.close();
 }
 const server = await type.launchServer({
+  ...(process.env.NETLAB_FIREFOX_PROMPT === "1" ? { headless: false } : {}),
+  ...(process.env.NETLAB_SYNTHETIC_MEDIA === "1" && engine === "chromium"
+    ? { args: ["--use-fake-device-for-media-stream"] }
+    : {}),
+  ...(process.env.NETLAB_SYNTHETIC_MEDIA === "1" && engine === "firefox"
+    ? {
+        firefoxUserPrefs: {
+          "media.navigator.streams.fake": true,
+          ...(process.env.NETLAB_FIREFOX_PROMPT === "1"
+            ? { "media.navigator.permission.fake": true }
+            : {}),
+        },
+      }
+    : {}),
   host: "127.0.0.1",
   port: 58499,
   wsPath: "/netlab",

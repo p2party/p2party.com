@@ -1,0 +1,148 @@
+{
+  "date": "2026-12-03",
+  "scope": "One Linux runner. Two separate restricted-NAT browser namespaces exchanged default member-kept invitations and two-way text on the pinned website, with a routed benchmark IPv6 prefix available in each namespace. Counts are occurrences in the descriptions accepted by the receiver and can include repeated descriptions. Only candidate types and address classes were retained from each description.",
+  "siteCommit": "3985168",
+  "sdk": "0.18.6",
+  "serverVersion": "0.10.0",
+  "runs": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "textBothWaysMs": 6676,
+      "descriptionsFrom": {
+        "A": {
+          "permission": "prompt",
+          "attemptedMicrophoneGrant": false,
+          "acceptedSyntheticTrack": false,
+          "trackError": null,
+          "count": 2,
+          "candidates": {
+            "host.mdns": 4,
+            "srflx.ipv4LabWan": 2
+          },
+          "relatedAddresses": {
+            "srflx.redacted": 2
+          },
+          "connectionAddresses": {
+            "ipv4LabWan": 2
+          }
+        },
+        "B": {
+          "permission": "granted",
+          "attemptedMicrophoneGrant": true,
+          "acceptedSyntheticTrack": false,
+          "trackError": "NotSupportedError",
+          "count": 2,
+          "candidates": {
+            "host.ipv4Private": 4,
+            "host.ipv6Global": 4,
+            "srflx.ipv4LabWan": 2
+          },
+          "relatedAddresses": {
+            "srflx.ipv4Private": 2
+          },
+          "connectionAddresses": {
+            "ipv4LabWan": 2
+          }
+        }
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "textBothWaysMs": 5983,
+      "descriptionsFrom": {
+        "A": {
+          "permission": "prompt",
+          "attemptedMicrophoneGrant": false,
+          "acceptedSyntheticTrack": false,
+          "trackError": null,
+          "count": 2,
+          "candidates": {
+            "host.mdns": 8,
+            "srflx.ipv4LabWan": 2
+          },
+          "relatedAddresses": {
+            "srflx.redacted": 2
+          },
+          "connectionAddresses": {
+            "ipv4LabWan": 2
+          }
+        },
+        "B": {
+          "permission": "granted",
+          "attemptedMicrophoneGrant": true,
+          "acceptedSyntheticTrack": true,
+          "trackError": null,
+          "count": 2,
+          "candidates": {
+            "host.ipv4Private": 4,
+            "host.ipv6Global": 4,
+            "srflx.ipv4LabWan": 2
+          },
+          "relatedAddresses": {
+            "srflx.ipv4Private": 2
+          },
+          "connectionAddresses": {
+            "ipv4LabWan": 2
+          }
+        }
+      },
+      "headlessControl": "The Playwright permission API declined a microphone grant in Firefox. With both browsers at prompt, both sent mDNS host candidates.",
+      "grantMethod": "A virtual microphone on a dedicated Xvfb desktop. The native Firefox prompt changed from prompt to granted after Allow.",
+      "repeatWithCommittedProcedure": {
+        "twoWayMs": 6198,
+        "permissionChangedFrom": "prompt",
+        "permissionChangedTo": "granted",
+        "liveSyntheticTrack": true,
+        "sameCandidateClasses": true
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "textBothWaysMs": 10338,
+      "descriptionsFrom": {
+        "A": {
+          "permission": "prompt",
+          "attemptedMicrophoneGrant": false,
+          "acceptedSyntheticTrack": false,
+          "trackError": null,
+          "count": 2,
+          "candidates": {
+            "host.mdns": 4,
+            "srflx.ipv4LabWan": 2
+          },
+          "relatedAddresses": {
+            "srflx.redacted": 2
+          },
+          "connectionAddresses": {
+            "ipv4LabWan": 2
+          }
+        },
+        "B": {
+          "permission": "granted",
+          "attemptedMicrophoneGrant": true,
+          "acceptedSyntheticTrack": true,
+          "trackError": null,
+          "count": 2,
+          "candidates": {
+            "host.ipv4Private": 2,
+            "host.ipv6Global": 2,
+            "srflx.ipv4LabWan": 2
+          },
+          "relatedAddresses": {
+            "srflx.ipv4Private": 2
+          },
+          "connectionAddresses": {
+            "ipv4LabWan": 2
+          }
+        }
+      }
+    }
+  ],
+  "unverified": [
+    "Stock desktop Safari had remote automation disabled. Native iPhone Safari was unavailable because the paired device tunnel was disconnected. These Linux WebKit measurements cover the Playwright WebKit build.",
+    "All network addresses in these tested browser descriptions belonged to the isolated lab. Public networks, carrier NAT and physical microphone input were outside this measurement."
+  ]
+}

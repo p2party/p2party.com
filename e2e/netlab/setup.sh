@@ -1,15 +1,34 @@
 #!/usr/bin/env bash
-# All links, routes, NAT rules and qdiscs live in the five disposable namespaces.
+# All links, routes, NAT rules and qdiscs live in the disposable namespaces.
 set -euo pipefail
 id=${NETLAB_ID:?run through e2e/netlab/run.sh}
 [[ $(uname -s) == Linux && $EUID -eq 0 && $id =~ ^p2pl-[a-zA-Z0-9]{4,24}$ ]]
 hub=$id-internet
 owner=/run/p2party-netlab-$id
 roles=(internet a b ra rb)
+sides=(a b)
+dns=198.19.0.1
+https=198.19.0.1
+stun=198.19.0.1
+hosts='198.19.0.1 p2party.com signaling.p2party.com validator-1.p2party.com validator-2.p2party.com stun.p2party.com'
+if [[ ${NETLAB_OPERATOR_VIEW:-0} == 1 ]]; then
+  # Distinct destinations make the website, lookup and operator ingress visible
+  # to the packet collector, without ever inspecting TLS or STUN payloads.
+  roles+=(c rc)
+  sides+=(c)
+  dns=198.19.0.254
+  https='{ 198.19.0.10, 198.19.0.11, 198.19.0.12, 198.19.0.14 }'
+  stun=198.19.0.13
+  hosts='198.19.0.10 p2party.com
+198.19.0.11 validator-1.p2party.com
+198.19.0.12 validator-2.p2party.com
+198.19.0.13 stun.p2party.com
+198.19.0.14 signaling.p2party.com'
+fi
 in_ns() { ip netns exec "$1" "${@:2}"; }
 nat() {
   local side=$1 mode=$2 n
-  case $side in a) n=1 ;; b) n=2 ;; *) return 2 ;; esac
+  case $side in a) n=1 ;; b) n=2 ;; c) n=3 ;; *) return 2 ;; esac
   local router=$id-r$side inside=10.71.$n.2 outside=198.18.$n.1
   [[ -f $owner/$router && $(<"$owner/$router") == "$id" ]]
   local outgoing="snat to $outside" incoming="" allow="" remember="" portset=""
@@ -74,16 +93,19 @@ for role in "${roles[@]}"; do
   cat > "/etc/netns/$ns/hosts" <<HOSTS
 127.0.0.1 localhost
 ::1 localhost ip6-localhost
-198.19.0.1 p2party.com signaling.p2party.com validator-1.p2party.com validator-2.p2party.com stun.p2party.com
+$hosts
 HOSTS
-  printf 'nameserver 198.19.0.1\noptions attempts:1 timeout:1\n' > "/etc/netns/$ns/resolv.conf"
+  printf 'nameserver %s\noptions attempts:1 timeout:1\n' "$dns" > "/etc/netns/$ns/resolv.conf"
   ip -n "$ns" link set dev lo up
 done
 ip -n "$hub" addr add 198.19.0.1/32 dev lo
 ip -n "$hub" addr add 198.19.0.2/32 dev lo
+if [[ ${NETLAB_OPERATOR_VIEW:-0} == 1 ]]; then
+  for suffix in 10 11 12 13 14 254; do ip -n "$hub" addr add "198.19.0.$suffix/32" dev lo; done
+fi
 in_ns "$hub" sysctl -qw net.ipv4.ip_forward=1
-for side in a b; do
-  if [[ $side == a ]]; then n=1; mode=$1; else n=2; mode=$2; fi
+for side in "${sides[@]}"; do
+  case $side in a) n=1; mode=$1 ;; b) n=2; mode=$2 ;; c) n=3; mode=$2 ;; esac
   peer=$id-$side router=$id-r$side
   ip link add eth0 netns "$peer" type veth peer name lan netns "$router"
   ip link add wan netns "$router" type veth peer name "$side" netns "$hub"
@@ -123,23 +145,23 @@ if [[ ${NETLAB_IPV6:-0} == 1 ]]; then
 fi
 # The shipping URLs keep their original names and ports inside the lab. Only
 # the unprivileged HTTPS, STUN and DNS services listen, entirely inside the hub.
-in_ns "$hub" nft -f - <<'RULES'
+in_ns "$hub" nft -f - <<RULES
 table ip services {
   chain pre { type nat hook prerouting priority dstnat; policy accept;
-    ip daddr 198.19.0.1 tcp dport 443 dnat to 198.19.0.1:58443
-    ip daddr 198.19.0.1 udp dport 3478 dnat to 198.19.0.1:58478
-    ip daddr 198.19.0.1 udp dport 53 dnat to 198.19.0.1:58453
-    ip daddr 198.19.0.1 tcp dport 53 dnat to 198.19.0.1:58453
+    ip daddr $https tcp dport 443 dnat to 198.19.0.1:58443
+    ip daddr $stun udp dport 3478 dnat to 198.19.0.1:58478
+    ip daddr $dns udp dport 53 dnat to 198.19.0.1:58453
+    ip daddr $dns tcp dport 53 dnat to 198.19.0.1:58453
   }
   chain out { type nat hook output priority dstnat; policy accept;
-    ip daddr 198.19.0.1 udp dport 53 dnat to 198.19.0.1:58453
-    ip daddr 198.19.0.1 tcp dport 53 dnat to 198.19.0.1:58453
+    ip daddr $dns udp dport 53 dnat to 198.19.0.1:58453
+    ip daddr $dns tcp dport 53 dnat to 198.19.0.1:58453
   }
 }
 RULES
 # A public address must have no next hop in the hub. This also covers browser
 # traffic that bypasses Chromium's or Firefox's HTTP proxy and DNS settings.
 if ip -n "$hub" route get 192.0.2.1 >/dev/null 2>&1; then
-  echo "The lab has an unexpected route outside the five namespaces" >&2
+  echo "The lab has an unexpected route outside the namespaces" >&2
   exit 1
 fi

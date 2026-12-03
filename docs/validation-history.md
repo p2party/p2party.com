@@ -1,5 +1,13 @@
 # Recorded validation history
 
+## December 3 · What the introduction operator saw
+
+Three Chromium 159 browsers opened cold pages on separate simulated restricted NATs on one Linux runner. The same operator saw each browser at the website, booking gateway, stores and STUN lookup. Each guest exchanged text with the founder, in 7.729 seconds and 12.903 seconds from tapping Join. An earlier run measured 6.659 and 13.036 seconds. The two guests also exchanged text.
+
+The operator could link all three pairs by credential. The founder used a separate booking to meet each guest. Each guest starts with the first opening derived from the invitation. The second guest presented that opening’s checkout credential and received HTTP 409 because the first booking had finished. This rejected request exposed a link between the two guests without giving the second guest a seat in the first booking. [Measured events and findings](validation/2026-12-03-operator-view-baseline.json) · [Local reproduction](../e2e/netlab/README.md#what-an-operator-can-see)
+
+In the dual-stack lab, Chromium 159, Firefox 159 and WebKit 27.2 sent mDNS host candidates from the member without microphone permission. In each engine the other member, with microphone permission, sent numeric private IPv4 and global-scope benchmark IPv6 host candidates. The peer also received a numeric address from STUN in both conditions. Firefox and WebKit opened a synthetic audio track. Chromium granted permission and returned a track error. [Descriptions received by each browser](validation/2026-12-03-operator-view-candidates.json)
+
 ## December 3 · Consent before a member-kept introduction
 
 Chromium 159.0.8154.6 opened an invitation on one Mac using a local site and a mocked booking gateway. Before **Join**, the page made zero JavaScript fetches, constructed zero peer connections and requested zero bookings. Choosing **Join** produced one booking request. Opening the link again in the same browser produced one request automatically. Changing one introduction server or reloading a saved group without stored approval showed the summary again with all three counts at zero. [Browser test](../tests/memberInvitationConsent.browser.mjs)

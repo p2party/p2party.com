@@ -1,0 +1,404 @@
+{
+  "measurement": "Cold default member-kept invitation with one founder (A) and two consecutive guests (B and C)",
+  "startedAt": "2026-12-03T21:41:55.925Z",
+  "finishedAt": "2026-12-03T21:42:21.689Z",
+  "build": {
+    "websiteCommit": "3985168",
+    "entry": "index-CnkhFUvr.js",
+    "sdk": "0.18.6",
+    "serverCommit": "d33220b",
+    "serverVersion": "0.10.0",
+    "serverBundleSha512": "51d20277707c9209a4864c19467db30892d1bc3082e4b7a4a7b16dd42ba67ed2bb0194ab81ed8451f6716450f2a31ca3c1e98e0cba55e6f40bd9194b1c30706c",
+    "browser": "chromium 159.0.8154.6"
+  },
+  "scope": {
+    "environment": "One Linux runner, three independent restricted-NAT browser namespaces. All operator hostnames terminate in the private hub. Each starts on a cold page.",
+    "operator": "p2party",
+    "directoryCalls": 0,
+    "turnCalls": 0,
+    "puzzleBits": 4,
+    "microphone": "No permission granted; no active track.",
+    "dns": "The infrastructure resolver has no upstream. Resolver packets are counted separately from the six operator roles.",
+    "calibration": [
+      {
+        "peer": "a",
+        "nat": "restricted",
+        "mappingAndFilterVerified": true,
+        "medianRttMs": 27.1,
+        "downloadKbit": 21358,
+        "uploadKbit": 31345
+      },
+      {
+        "peer": "b",
+        "nat": "restricted",
+        "mappingAndFilterVerified": true,
+        "medianRttMs": 28.8,
+        "downloadKbit": 31407,
+        "uploadKbit": 31881
+      },
+      {
+        "peer": "c",
+        "nat": "restricted",
+        "mappingAndFilterVerified": true,
+        "medianRttMs": 26.5,
+        "downloadKbit": 31301,
+        "uploadKbit": 31213
+      }
+    ]
+  },
+  "delivery": {
+    "B": {
+      "oneTap": true,
+      "twoWayMs": 7729
+    },
+    "C": {
+      "oneTap": true,
+      "twoWayMs": 12903
+    },
+    "BC": true
+  },
+  "members": {
+    "A": {
+      "seenBy": ["web", "gateway", "store", "lookup"],
+      "labels": [
+        "14c3bd09a0b04a651bcc3e9671d9a0458c1d9c0fb685b3041843ab1480e0d3cffa41a4ba5f5c772b3403991c2ebd029fcb778f4c3ce50821927d848ca195af84",
+        "22b49478427f13bae635c8941ab92deaa680deaa43ce2aece2e56ecedaa7974e2deb52dc91c5707e3ced0cbafe74bab358217f58e59bc5a84608b0e070178c35",
+        "2d5b664cf44caca4bae1248e917cc6b82a4e7935d9e423c4bcfda590838710f231aa6c1b2c767d8bfc8d213d367d27d60d2e05cad3a2d96f74e357ad5e096e64",
+        "4ee6fab8eb0dd62f60cf0856956800d3453af13ee6b7b1ea877591a1f7749ba9805b9ebe1fb71ae62ca64a19256a8443de93e3a28af85893db3248c60da833b0",
+        "5a9d80edee1d5468938a4585cc81fe5db179d4f1fe8c7580ce21455170697eb220ee7c150e1d74ff579ea77f78316d45787f70911cd36d5734f5b2ce74e89e58",
+        "84593f464f717825fca3823ed55da1d09aa78428102c8959219b1e7f59cc235335b30c30fc3f7570c88c77984be78d47c45347c441c99aca168934802a5568ad",
+        "98c53ca2a7bd72607d8f7fb48fc75e7b07fa008a403691607c41f63dc813756049f2f1975b50ce16824a526982d4baffb0ea48891d61b70fb01d3e89c604d013",
+        "b1a0daf92b39f170923d92856aa69e57078840da329c43dfbc9deb826fecca147aee8a230ed47cb653c7c6a4d7d3562a9b8b317d2dd1d0824bc1d5ca7e3310db",
+        "c449ca06c9db2694c9f71c8a6dd943ffe2d8b4c65beb189f97836dca25546a0d5dd9e9472a869a81ccd477ac0ea9c8e29d90724a524d0c8b425ff17dd16c183d",
+        "cef2096ecbfa2f0673717345f6fb19e7dde6c41b623692a465def229e415421e9c0955345c4c6b8bf9c7c423b325dd69dfdf0fcfaa5c8d94639069b2a3efea0b",
+        "f86c47e0b1c69517cedd2cdf1cb7cd597f63fa80573e7c58bffa34537d78b27bc70e1066d89cf18a27ee604728a84dab7212f7a199ba41fe04c03c4931297472"
+      ]
+    },
+    "B": {
+      "seenBy": ["web", "gateway", "store", "lookup"],
+      "labels": [
+        "10d055fa3223cabf708d25c4a859a0be7c1bfacd8d10b4a69150efdf39b1c5706f7c9a81e422fe70021ab9f545c7647b1a1098d879e45ef65f2b6caf3305ea42",
+        "4e5d857a83d9cd1878598e5e10ae70af7d953e4c4800bac1b48bcc534813a5609d30d25fa1130b14f967b1726216e4cc0d60b3f77628f3d84ec419236ae5c180",
+        "4ee6fab8eb0dd62f60cf0856956800d3453af13ee6b7b1ea877591a1f7749ba9805b9ebe1fb71ae62ca64a19256a8443de93e3a28af85893db3248c60da833b0",
+        "9cb8d3a94f81d45ee7df835d213d72c2f8ceb416334efd45cf191429d0f7a0a0f6bc3bb83c9d996353f5590be647e48c18ef75c3efd603d20bb3a49e158cf5ce"
+      ]
+    },
+    "C": {
+      "seenBy": ["web", "gateway", "store", "lookup"],
+      "labels": [
+        "2d5b664cf44caca4bae1248e917cc6b82a4e7935d9e423c4bcfda590838710f231aa6c1b2c767d8bfc8d213d367d27d60d2e05cad3a2d96f74e357ad5e096e64",
+        "4a6ba85f7a7f3d85ec7ccb4683223db1bacb96eb11a53672371001a299a698448972b6b938c30968d38fcac4d7301c3ffa461533312b0cc10cbd5dfd75275364",
+        "4ee6fab8eb0dd62f60cf0856956800d3453af13ee6b7b1ea877591a1f7749ba9805b9ebe1fb71ae62ca64a19256a8443de93e3a28af85893db3248c60da833b0",
+        "b9eb39c032130f42219a84c035126a790dce443ffe16f510d83a72d66f3bda6aa61d517dc0404b4c89b2cbdc11535a5b45293d9281570393c423a053bc415d8d",
+        "d5e864f37c22e9f48740f7a8f4fd0ce68b8480bfa2785a8b9b8f86e0c29f8f72e2e3af12e93a50b40d02897b3fc981c6ced142a10e7d1b5b4fdce9bc59c780da"
+      ]
+    }
+  },
+  "linkedPairs": [
+    ["A", "B", "same bearer"],
+    ["A", "B", "same booking"],
+    ["A", "B", "same window"],
+    ["A", "C", "same bearer"],
+    ["A", "C", "same booking"],
+    ["A", "C", "same window"],
+    ["B", "C", "same bearer"],
+    ["B", "C", "same booking"],
+    ["B", "C", "same window"]
+  ],
+  "darkMembers": [],
+  "operatorEvidence": {
+    "p2party": {
+      "bookingsFoundInPostgres": 2,
+      "seatAndStoreTicketHolders": [
+        ["A", "B"],
+        ["A", "C"]
+      ],
+      "holdersOfTheTwoCheckoutBearers": [
+        ["A", "B", "C"],
+        ["A", "C"]
+      ],
+      "interpretation": "Both guests touched the first booking identifier. Its distinct store tickets were used by A and B. The second booking had distinct tickets used by A and C. A shared checkout label alone does not establish a joint admission. Five-second coincidences are timing hypotheses.",
+      "httpAndDatabaseReceipts": {
+        "receiptInput": "2026-12-03-operator-view-booking-receipts.json.gz",
+        "uncompressedInputSha512": "66cb172c6d0a72b13f564590092f61a22d2cbe4ca52262c9ba83c71d1195c9f9f28f25f05c62c248180a77714abddab0c9d11b737aa693269f746f821d887ab9",
+        "reservations": [
+          {
+            "member": "B",
+            "method": "POST",
+            "status": 428,
+            "firstMs": 4144,
+            "booking": 1
+          },
+          {
+            "member": "B",
+            "method": "POST",
+            "status": 200,
+            "firstMs": 4242,
+            "booking": 1
+          },
+          {
+            "member": "C",
+            "method": "POST",
+            "status": 409,
+            "firstMs": 13111,
+            "booking": 1,
+            "before": {
+              "finished": true,
+              "claimed": true,
+              "admitted": true
+            }
+          },
+          {
+            "member": "C",
+            "method": "POST",
+            "status": 428,
+            "firstMs": 13176,
+            "booking": 2
+          },
+          {
+            "member": "C",
+            "method": "POST",
+            "status": 200,
+            "firstMs": 13242,
+            "booking": 2
+          }
+        ],
+        "successfulSeatMeetsAndStoreUse": {
+          "1": {
+            "B": {
+              "meet": 2,
+              "storeIndexes": [0, 1]
+            },
+            "A": {
+              "meet": 1,
+              "storeIndexes": [0, 1]
+            }
+          },
+          "2": {
+            "A": {
+              "meet": 2,
+              "storeIndexes": [0, 1]
+            },
+            "C": {
+              "meet": 1,
+              "storeIndexes": [0, 1]
+            }
+          }
+        },
+        "finding": "B and A completed booking 1. C received HTTP 409 when trying its checkout credential after it had been claimed, admitted and finished. C then reserved booking 2 and met A there."
+      },
+      "timingHypotheses": [
+        {
+          "members": ["A", "B"],
+          "requestHostsAndBucketStartMs": {
+            "p2party.com": [0],
+            "stun.p2party.com": [5000, 15000],
+            "validator-1.p2party.com": [0, 5000, 10000],
+            "validator-2.p2party.com": [0, 5000, 10000]
+          }
+        },
+        {
+          "members": ["A", "C"],
+          "requestHostsAndBucketStartMs": {
+            "stun.p2party.com": [15000],
+            "validator-1.p2party.com": [10000, 15000, 20000],
+            "validator-2.p2party.com": [10000, 15000, 20000]
+          }
+        },
+        {
+          "members": ["B", "C"],
+          "requestHostsAndBucketStartMs": {
+            "p2party.com": [10000],
+            "stun.p2party.com": [15000, 20000],
+            "validator-1.p2party.com": [10000],
+            "validator-2.p2party.com": [10000]
+          }
+        }
+      ]
+    }
+  },
+  "countsByMemberAndRole": {
+    "A": {
+      "web": {
+        "connections": 23,
+        "tcpBytesBothDirections": 2725272,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 44
+      },
+      "directory": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 0
+      },
+      "gateway": {
+        "connections": 36,
+        "tcpBytesBothDirections": 13522161,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 42
+      },
+      "store": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 1356
+      },
+      "lookup": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 5,
+        "outboundUdpBytes": 240,
+        "requests": 5
+      },
+      "relay": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 0
+      }
+    },
+    "B": {
+      "web": {
+        "connections": 22,
+        "tcpBytesBothDirections": 2457577,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 36
+      },
+      "directory": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 0
+      },
+      "gateway": {
+        "connections": 15,
+        "tcpBytesBothDirections": 4454358,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 10
+      },
+      "store": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 470
+      },
+      "lookup": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 4,
+        "outboundUdpBytes": 192,
+        "requests": 4
+      },
+      "relay": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 0
+      }
+    },
+    "C": {
+      "web": {
+        "connections": 22,
+        "tcpBytesBothDirections": 2437719,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 36
+      },
+      "directory": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 0
+      },
+      "gateway": {
+        "connections": 51,
+        "tcpBytesBothDirections": 9184314,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 10
+      },
+      "store": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 902
+      },
+      "lookup": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 3,
+        "outboundUdpBytes": 144,
+        "requests": 3
+      },
+      "relay": {
+        "connections": 0,
+        "tcpBytesBothDirections": 0,
+        "outboundDatagrams": 0,
+        "outboundUdpBytes": 0,
+        "requests": 0
+      }
+    }
+  },
+  "capture": {
+    "sanitizedInput": "2026-12-03-operator-view-input.json.gz",
+    "uncompressedInputSha512": "dccc452853657e4182c4a5dc6cfc8b1331513aac71e75b70af5918a05d78be115ce386b15820e2a48fea93ed28a9a8effae390a2f066f8934490db04301856de",
+    "unknownMembers": 0,
+    "unknownApplicationRequestsPerMember": {
+      "A": 0,
+      "B": 0,
+      "C": 0
+    },
+    "transportIssuesPerMember": {
+      "A": {},
+      "B": {},
+      "C": {}
+    },
+    "dbReadFailures": 0,
+    "resolverPackets": {
+      "A": 10,
+      "B": 8,
+      "C": 8
+    },
+    "coverage": [
+      {
+        "member": "A",
+        "complete": true
+      },
+      {
+        "member": "B",
+        "complete": true
+      },
+      {
+        "member": "C",
+        "complete": true
+      }
+    ],
+    "layers": "Connections count each opening once; TCP bytes include both directions. Each client-to-operator UDP datagram is counted once. A STUN Binding Request is separately recognized by its public method and cookie. HTTP events include CORS preflights. A shared HTTPS listener is physically attributed to gateway; the application role distinguishes gateway and store requests. Request counts and connection counts measure different layers.",
+    "independentPreflight": {
+      "packet": ["A", "B", "C"],
+      "application": ["A", "B", "C"]
+    }
+  },
+  "earlierColdRun": {
+    "durationMs": 24923,
+    "twoWayMs": {
+      "B": 6659,
+      "C": 13036
+    },
+    "guestToGuestTextBothWays": true,
+    "darkMembers": [],
+    "bookings": 2
+  }
+}

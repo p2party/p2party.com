@@ -5,6 +5,10 @@ site=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$site"
 lab=$site/e2e/netlab
 [[ $(uname -s) == Linux && $EUID -ne 0 ]]
+if [[ ${1:-} == operator-view ]]; then
+  shift
+  exec bash "$lab/operator/run.sh" "$@"
+fi
 export NETLAB_SERVER=${NETLAB_SERVER:?Set the path to the checked p2party-server source}
 export NETLAB_BUILD=${NETLAB_BUILD:?Set the path to its release-built store and gateway}
 [[ -f $NETLAB_BUILD/gateway.mjs && -f $NETLAB_BUILD/store.mjs && -f $site/dist/index.html ]]
