@@ -56,7 +56,11 @@ The signaling service introduces peers and records room memberships. Device purg
 
 **Invite people.** Choose **Create a room → Create peer-hosted group**. To set up introductions and recovery before connecting, choose **Privacy settings** in the same dialog. Copy the link or choose **Show QR code** and let a guest scan it with their phone. Anyone with the link or QR can join until you revoke it. They can open it in a browser or paste it into either field under **Join a room**. On the first visit, they review which servers will receive their address and choose **Join**. The browser remembers those servers for later invitations. Members keep the roster and vote automatically on each admission. A host must be online to welcome newcomers.
 
-**If a guest is waiting.** Their browser requests a sponsored introduction through the two stores. A lost booking reply retries with the same reservation. If the daily allowance runs out, an open tab retries at midnight UTC. A failed connection leaves the guest outside the group and they can try the reusable invitation again. A host can also configure a one-pair Hazel reservation or participant-operated stores.
+**Who sees the first visit.** When a guest opens an ordinary private link, the selected introduction service carries the first encrypted exchange. One operator can run both stores. An inviter can also choose two operators in **Privacy settings**. Their names and addresses travel in the link. After consent, the browsers check both signed entries and use one store at each operator. Each operator can see the visitor’s IP and time and match the guest to the host. A changed operator name requires a new decision.
+
+**Once a member is connected.** That member can introduce the visitor to other group members over the existing connection. Direct peers see each other's addresses. Finding a reachable host from an ordinary link before using any introduction operator remains open research.
+
+**If a guest is waiting.** A lost booking reply retries with the same reservation. If the daily allowance runs out, an open tab retries at midnight UTC. A failed connection leaves the guest outside the group and they can try the reusable invitation again. A host can also configure a one-pair Hazel reservation or participant-operated stores.
 
 **Manage the link.** It works for simultaneous arrivals, latecomers and after a host change. **Revoke group link** stops new admissions through that link. Current members keep chatting and can issue a new link. [Open p2party](/)
 
