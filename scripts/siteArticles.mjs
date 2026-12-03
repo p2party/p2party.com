@@ -15,6 +15,7 @@ import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { guideHeadingId } from "../src/lib/guideHeadingId.ts";
 import { documentHref } from "../src/lib/nativeShell.ts";
+import { externalLinkAttributes } from "../src/lib/externalLink.ts";
 import { withReleaseValues } from "../src/lib/releases.ts";
 
 import {
@@ -53,13 +54,20 @@ const renderMarkdown = (markdown, native, components) =>
     h(ReactMarkdown, {
       remarkPlugins: [remarkGfm],
       urlTransform: (url) => documentHref(defaultUrlTransform(url), native),
-      components,
+      components: { a: articleLink, ...components },
       children: markdown,
     }),
   );
 
 /** react-markdown's syntax-tree `node` is not a DOM attribute. */
 const withoutNode = ({ node: _node, ...attributes }) => attributes;
+
+const articleLink = ({ href = "", children, ...props }) =>
+  h(
+    "a",
+    { ...withoutNode(props), href, ...externalLinkAttributes(href) },
+    children,
+  );
 
 const headingText = (node) =>
   node.type === "text"
@@ -128,16 +136,7 @@ export const renderBlogArticle = (post, { native = false } = {}) => {
         )
       )
         return h("span", null, children);
-      const external = /^https?:\/\//u.test(href);
-      return h(
-        "a",
-        {
-          ...withoutNode(props),
-          href,
-          ...(external ? { target: "_blank", rel: "noopener noreferrer" } : {}),
-        },
-        children,
-      );
+      return articleLink({ href, children, ...props });
     },
     pre: ({ children, ...props }) => {
       // A ```mermaid block is shown as the SVG rendered from it.

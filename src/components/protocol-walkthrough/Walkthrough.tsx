@@ -1,4 +1,5 @@
 import { documentHref } from "../../lib/nativeShell";
+import { externalLinkAttributes } from "../../lib/externalLink";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   useReducedMotion,
@@ -129,7 +130,11 @@ function Player({
       </div>
       <div className='walk-sources'>
         {story.sources.map(([label, href]) => (
-          <a key={href} href={documentHref(href)}>
+          <a
+            key={href}
+            href={documentHref(href)}
+            {...externalLinkAttributes(href)}
+          >
             {label}
           </a>
         ))}
