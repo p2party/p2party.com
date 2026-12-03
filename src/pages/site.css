@@ -2093,6 +2093,104 @@
     font-size: 1.4rem;
   }
 }
+/* Keep the room in place as admission updates arrive. The conversation owns
+   the remaining space and scrolls independently of its composer. */
+.vol-dialog[open]:has(.group-session) {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(45rem, calc(100% - 2rem));
+  block-size: min(46rem, calc(var(--app-viewport-height, 100dvh) - 2rem));
+  max-block-size: calc(var(--app-viewport-height, 100dvh) - 2rem);
+  overflow: hidden;
+}
+.vol-dialog:has(.group-session) .vol-dialog-header {
+  flex: none;
+}
+.vol-dialog:has(.group-session) > div:last-of-type {
+  min-block-size: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.group-session-live {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+}
+.group-room-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  border-block: 1px solid var(--site-rule);
+}
+.group-room-disclosure > summary {
+  display: list-item;
+  padding-block: 0.6rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+.group-room-disclosure > summary h3 {
+  display: inline;
+}
+.group-room-popover {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  max-block-size: 75%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+  background: var(--site-paper);
+  border: 1px solid var(--site-ink);
+  box-shadow: var(--shadow-brutal);
+}
+.group-room-activity {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  max-block-size: 38%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.group-room-activity:has(.vol-copy canvas) {
+  max-block-size: 70%;
+}
+.group-room-activity:empty {
+  display: none;
+}
+.group-session-live > .group-conversation {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+.group-session-live .vol-messages,
+.group-session-live .vol-messages:empty {
+  display: block;
+  flex: 1;
+  min-block-size: 0;
+  max-block-size: none;
+  overscroll-behavior: contain;
+}
+.group-session-live .chat-composer {
+  flex: none;
+  margin-block-start: auto;
+}
+@media (max-width: 32rem) {
+  .vol-dialog[open]:has(.group-session) {
+    inline-size: calc(100% - 1rem);
+    block-size: calc(var(--app-viewport-height, 100dvh) - 1.5rem);
+    max-block-size: calc(var(--app-viewport-height, 100dvh) - 1.5rem);
+  }
+}
 .vol-field {
   min-width: 0;
   gap: 0.35rem;

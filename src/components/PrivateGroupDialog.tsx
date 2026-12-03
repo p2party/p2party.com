@@ -78,7 +78,13 @@ function GroupPanel({
       }}
       onCancel={(event) => {
         event.preventDefault();
-        void dismiss();
+        const open = event.currentTarget.querySelector<HTMLDetailsElement>(
+          ".group-room-disclosure[open]",
+        );
+        if (open) {
+          open.open = false;
+          open.querySelector("summary")?.focus({ preventScroll: true });
+        } else void dismiss();
       }}
     >
       <header className='vol-dialog-header'>

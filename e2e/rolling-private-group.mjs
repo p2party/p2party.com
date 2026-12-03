@@ -460,7 +460,45 @@ export async function exerciseRollingGroup({
       await checkMembers(live, coordinator);
       return guest;
     }
-    while (live.length < participantCount) await invite(founder);
+    while (live.length < participantCount) {
+      if (live.length !== 2 || entry !== "standalone") {
+        await invite(founder);
+        continue;
+      }
+      const page = live[1].page;
+      const draft = page.getByRole("textbox", { name: "Message", exact: true });
+      await draft.fill("Keep this draft through the join");
+      const sample = await draft.evaluateHandle((input) => {
+        const bottom = input.getBoundingClientRect().bottom;
+        const state = { maxShift: 0, blurred: false, disabled: false };
+        let frame;
+        const inspect = () => {
+          state.maxShift = Math.max(
+            state.maxShift,
+            Math.abs(input.getBoundingClientRect().bottom - bottom),
+          );
+          state.blurred ||= document.activeElement !== input;
+          state.disabled ||= input.disabled;
+          frame = requestAnimationFrame(inspect);
+        };
+        inspect();
+        return () => {
+          cancelAnimationFrame(frame);
+          return state;
+        };
+      });
+      await invite(founder);
+      const duringJoin = await sample.evaluate((finish) => finish());
+      await sample.dispose();
+      assert.equal(duringJoin.blurred, false);
+      assert.equal(duringJoin.disabled, false);
+      assert.ok(duringJoin.maxShift <= 1, JSON.stringify(duringJoin));
+      assert.equal(
+        await draft.inputValue(),
+        "Keep this draft through the join",
+      );
+      await draft.fill("");
+    }
     const graph = await checkPaths(
       live,
       founder,

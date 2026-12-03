@@ -179,10 +179,18 @@ try {
       .getByRole("heading", { name: "Couldn’t join the group" })
       .waitFor();
     assert.equal(reservations, 3);
+    const roster = host
+      .locator("summary")
+      .filter({ hasText: "1 group member" });
+    await roster.click();
     assert.equal(
-      await host.getByLabel("Group members").getByRole("listitem").count(),
+      await host
+        .getByRole("list", { name: "Group members" })
+        .getByRole("listitem")
+        .count(),
       1,
     );
+    await roster.click();
     const failure = await copy(guest, "Copy connection report");
     assert.match(failure, /reservation httpStatus=503/);
     assert.doesNotMatch(
@@ -200,11 +208,16 @@ try {
       { timeout: 75000 },
     );
     const dialog = p.getByRole("dialog", { name: "Peer-hosted group" });
+    const details = dialog
+      .locator("summary")
+      .filter({ hasText: /^Room details$/ });
+    await details.click();
     assert.ok(
       await dialog
         .getByRole("region", { name: "Who receives what" })
         .isVisible(),
     );
+    await details.click();
     assert.ok(
       await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     );
@@ -245,6 +258,10 @@ try {
     [host, hostEngine],
     [guest, "Chromium"],
   ]) {
+    await page
+      .locator("summary")
+      .filter({ hasText: /^Room details$/ })
+      .click();
     const report = await copy(page, "Copy connection report");
     for (const stage of [
       "invitation-opened",

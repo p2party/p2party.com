@@ -119,6 +119,11 @@ async function report(page) {
   if (!(await visible.isVisible())) {
     const opener = page
       .locator("details.room-connection:not([open]) > summary")
+      .or(
+        page
+          .locator("details:not([open]) > summary")
+          .filter({ hasText: /^Room details$/ }),
+      )
       .first();
     if (await opener.isVisible()) await opener.click({ timeout: 1500 });
   }

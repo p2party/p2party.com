@@ -17,6 +17,7 @@ import type { KeyboardEvent } from "react";
 
 export interface RoomComposerProps {
   hasRecipients: boolean;
+  allowDraftWhileWaiting?: boolean;
   handleFiles?: AttachmentControlProps["handleFiles"];
   onSend: (message: string) => boolean | Promise<boolean>;
   maxLength?: number;
@@ -28,6 +29,7 @@ export const COMPOSER_WAITING = "Waiting for a guest…";
 
 const RoomComposer = ({
   hasRecipients,
+  allowDraftWhileWaiting = false,
   handleFiles,
   onSend,
   maxLength,
@@ -47,7 +49,7 @@ const RoomComposer = ({
 
   const sending = useRef(false);
   const canSend = hasRecipients;
-  const waiting = !hasRecipients;
+  const waiting = !hasRecipients && !allowDraftWhileWaiting;
 
   // The room shell already accounts for the keyboard. Once the draft reaches
   // its share of that space, only the text scrolls.
@@ -128,7 +130,7 @@ const RoomComposer = ({
           aria-describedby={hint}
           maxLength={maxLength}
           value={newMessage}
-          disabled={!canSend}
+          disabled={waiting}
           onChange={(event) => setNewMessage(event.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
@@ -163,7 +165,9 @@ const RoomComposer = ({
       <p id={hint} className='sr-only'>
         {waiting
           ? COMPOSER_WAITING
-          : "Press Enter to send. Press Shift+Enter for a new line."}
+          : !canSend
+            ? "You can write a draft while members connect."
+            : "Press Enter to send. Press Shift+Enter for a new line."}
       </p>
     </div>
   );

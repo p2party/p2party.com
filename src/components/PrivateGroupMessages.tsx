@@ -101,6 +101,7 @@ export default function PrivateGroupMessages({
   messages,
   send,
   canSend = true,
+  allowDraftWhileWaiting = false,
   maxBytes = VOLUNTEER_MAX_TEXT_BYTES,
   history,
   sendFile,
@@ -109,6 +110,7 @@ export default function PrivateGroupMessages({
   messages: readonly GroupChatMessage[];
   send: (text: string) => Promise<void>;
   canSend?: boolean;
+  allowDraftWhileWaiting?: boolean;
   maxBytes?: number;
   history?: HistoryControls;
   sendFile?: (
@@ -197,7 +199,7 @@ export default function PrivateGroupMessages({
     <RoomFileDrop
       as='section'
       label='Group conversation'
-      className='relative'
+      className='group-conversation relative'
       handleFiles={sendFile && canSend && !progress ? sendFiles : undefined}
     >
       {history && (
@@ -287,6 +289,7 @@ export default function PrivateGroupMessages({
       )}
       <RoomComposer
         hasRecipients={canSend}
+        allowDraftWhileWaiting={allowDraftWhileWaiting}
         onSend={submit}
         maxLength={maxBytes}
         transferring={!!progress}
