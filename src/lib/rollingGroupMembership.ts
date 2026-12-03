@@ -168,8 +168,13 @@ function eligible(view: RollingView, member: RollingMember) {
   )
     throw Error("Use a fresh identity and certificate for this seat.");
 }
+const grantClockToleranceMs = 30_000;
 function inWindow(g: RollingGrant, at: number) {
-  if (at < g.issuedAt || at >= g.expiresAt)
+  // The host signs the grant on its clock. Guests and voters use their own.
+  if (
+    at < g.issuedAt - grantClockToleranceMs ||
+    at >= g.expiresAt + grantClockToleranceMs
+  )
     throw Error("The guest authorization is outside its time window.");
 }
 async function checkGrant(view: RollingView, g: RollingGrant) {

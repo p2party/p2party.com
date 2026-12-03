@@ -415,15 +415,55 @@ describe("room-scoped membership certificates", () => {
     expect(await verifyRollingVote(view, p, v)).toEqual(v);
   });
 
+  test.each([-5000, 5000])(
+    "a guest and voter can use the host's grant with %i ms of clock skew",
+    async (offset) => {
+      const { host, view } = await group(1),
+        guest = await member("Guest");
+      const grant = await authorizeRollingJoin(view, guest.card, host.signer);
+      try {
+        setSystemTime(grant.issuedAt + offset);
+        const proposal = await proveRollingJoin(view, grant, guest.signer);
+        const signed = await host.voter.vote(view, proposal);
+        expect(signed.at).toBe(grant.issuedAt + offset);
+        expect(await verifyRollingVote(view, proposal, signed)).toEqual(signed);
+      } finally {
+        setSystemTime();
+      }
+    },
+  );
+
+  test("admission accepts its bounded clock tolerance and rejects a grant outside either end", async () => {
+    const { host, view } = await group(1),
+      guest = await member("Guest");
+    const grant = await authorizeRollingJoin(view, guest.card, host.signer);
+    try {
+      for (const at of [grant.issuedAt - 30_000, grant.expiresAt + 29_999]) {
+        setSystemTime(at);
+        const proposal = await proveRollingJoin(view, grant, guest.signer);
+        expect(await verifyRollingProposal(view, proposal)).toEqual(proposal);
+      }
+      for (const at of [grant.issuedAt - 30_001, grant.expiresAt + 30_000]) {
+        setSystemTime(at);
+        await expect(
+          proveRollingJoin(view, grant, guest.signer),
+        ).rejects.toThrow("time window");
+      }
+    } finally {
+      setSystemTime();
+    }
+  });
+
   test("expiry blocks new votes; a completed certificate still verifies during later catch-up", async () => {
     const { host, chain, view } = await group(1),
       guest = await member("Guest");
     const p = await admission(view, host, guest),
       v = await host.voter.vote(view, p);
     const c = await certifyRollingChange(view, p, [v]);
-    const now = Date.now();
+    expect(p.grant.expiresAt - p.grant.issuedAt).toBe(ROLLING_GRANT_MS);
+    const tooLate = p.grant.expiresAt + 30_000;
     try {
-      setSystemTime(now + ROLLING_GRANT_MS + 1000);
+      setSystemTime(tooLate);
       await expect(
         proveRollingJoin(view, p.grant, guest.signer),
       ).rejects.toThrow("time window");
@@ -432,7 +472,7 @@ describe("room-scoped membership certificates", () => {
       );
       await expect(host.voter.vote(view, p)).rejects.toThrow("time window");
       await expect(
-        verifyRollingVote(view, p, { ...v, at: p.grant.expiresAt }),
+        verifyRollingVote(view, p, { ...v, at: tooLate }),
       ).rejects.toThrow("time window");
       expect(
         (await verifyRollingChain({ ...chain, certificates: [c] }, view.anchor))

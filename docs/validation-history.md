@@ -1,5 +1,11 @@
 # Recorded validation history
 
+## December 3 · Guest clock and signed admission
+
+The member-kept baseline reached an encrypted session but did not admit a guest whose clock was five seconds behind. With the host’s signed grant and the guest’s clock reproduced in a unit test, the previous admission check rejected that guest as too early. The fix lets the guest and voters accept the signed grant from 30 seconds before its issue time until 30 seconds after its expiry. The last instant is excluded. Tests cover both boundaries, the signed vote timestamp and later verification of an already completed certificate.
+
+On the same restricted-router pair, both browsers received text and downloaded byte-identical 1,000,000-byte files in both directions in all four trials. The member-kept room delivered its first text in 7.47 s with the guest 5,001 ms behind and 7.92 s with the guest 4,995 ms ahead. The named-room controls took 3.19 s in both directions of clock skew. Each member-kept trial spent one reservation. These were Chromium 159 browsers on one Linux VM. The December 2 physical attempt had stopped earlier, during store discovery. [Both browsers’ post-fix measurements](validation/2026-12-03-room-lab-clock-fix.jsonl)
+
 ## December 3 · Room network lab baseline
 
 Two stock Chromium 159.0.8154.6 browsers ran behind separate Linux routers on one ARM64 virtual machine. They used website `80d9bf4`, SDK 0.18.3 and server `ace40bc` with Hazel off. The machine served its own DNS, HTTPS, signaling, introduction stores and STUN inside a network with no uplink. The lab checked both routers’ UDP mappings and filtering, and a fresh browser on each side had to resolve the shipping STUN hostname and gather a reflexive candidate. [Lab and repeat instructions](../e2e/netlab/README.md)
