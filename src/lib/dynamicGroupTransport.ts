@@ -169,7 +169,10 @@ export type DynamicGroup = {
     returningMember?: string,
     ticket?: string,
   ): Promise<DynamicGroupInvite>;
-  hasMembership(): boolean;
+  waitForAdmission(
+    invite: DynamicGroupInvite,
+    signal: AbortSignal,
+  ): Promise<void>;
   prepareHandoff(signal: AbortSignal): Promise<void>;
   checkpoint(): GroupCheckpoint | undefined;
   reconnect(): void;
@@ -281,6 +284,7 @@ export async function createDynamicGroup(
   const storage = await options.storage?.(identity, certificate);
   let sponsor: Sponsor | undefined,
     guestInvite: DynamicGroupInvite | undefined,
+    admittedInviteId: string | undefined,
     guestTicket: { ticket: string; parent: string } | undefined,
     poll: Poll | undefined;
   let admissionTimer: ReturnType<typeof setTimeout> | undefined,
@@ -1242,6 +1246,7 @@ export async function createDynamicGroup(
             ?.close("The roster retired this membership.");
       }
     if (localMember() && guestInvite) {
+      admittedInviteId = guestInvite.id;
       guestInvite = undefined;
       clearTimeout(admissionTimer);
     }
@@ -2394,7 +2399,24 @@ export async function createDynamicGroup(
   }
   const api: DynamicGroup = {
     prepareHandoff,
-    hasMembership: localMember,
+    async waitForAdmission(invite, signal) {
+      const active = AbortSignal.any([signal, lifetime.signal]);
+      for (;;) {
+        active.throwIfAborted();
+        if (
+          invite.groupId !== groupId ||
+          (view && view.anchor !== invite.anchor)
+        )
+          throw Error("The admission belongs to another group.");
+        if (admittedInviteId === invite.id && localMember()) return;
+        if (
+          guestInvite?.id !== invite.id ||
+          guestInvite.anchor !== invite.anchor
+        )
+          throw Error("This invitation has no verified membership.");
+        await until(connectivity.promise, active);
+      }
+    },
     contact,
     groupId,
     invitationOrigin() {

@@ -1,4 +1,10 @@
-import { expect, test } from "bun:test";
+import { expect, test, spyOn } from "bun:test";
+import * as carrier from "../src/lib/blindConnection";
+import {
+  newGroupEntry,
+  protectGroupEntry,
+  enterGroup,
+} from "../src/lib/groupIntroduction";
 import {
   isRollingInvite,
   isRetiredRollingInvite,
@@ -10,6 +16,7 @@ import {
 import { isPrivateGroupInviteFragment } from "../src/lib/privateGroupInviteRoute";
 import { readGroupInvite } from "../src/lib/privateGroupInvite";
 import type {
+  DynamicGroup,
   DynamicGroupAnswer,
   DynamicGroupContact,
   DynamicGroupInvite,
@@ -125,4 +132,103 @@ test("a reply can admit only the intended member on the same live offer and memb
       now,
     ),
   ).toThrow();
+});
+
+test("a selected-operator join can lose only its final receipt and must verify this admission", async () => {
+  const entry = await protectGroupEntry(
+    newGroupEntry(invite.groupId, coordinator.identity, false),
+    invite.anchor,
+    invite.head,
+  );
+  entry.service = {
+    kind: "custom",
+    origins: ["https://a.example", "https://b.example"],
+    windowMs: 1000,
+  };
+  const closed = Object.assign(
+    new Error("webrtcProvider: data channel closed"),
+    { name: "WebRtcProviderError", reason: "closed" },
+  );
+  const encoder = new TextEncoder();
+  const meet = async (
+    result:
+      "lost" | "stale" | "wrong-anchor" | "aborted" | "malformed" | "protocol",
+  ) => {
+    const controller = new AbortController();
+    let reads = 0,
+      checks = 0;
+    const group = {
+      answerInvite: async () => reply,
+      waitForAdmission: async (
+        request: DynamicGroupInvite,
+        signal: AbortSignal,
+      ) => {
+        checks++;
+        expect([request.groupId, request.anchor, request.id]).toEqual([
+          invite.groupId,
+          invite.anchor,
+          invite.id,
+        ]);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        signal.throwIfAborted();
+        if (result === "stale")
+          throw Error("No certificate for this invitation");
+      },
+    } as unknown as DynamicGroup;
+    const peer = spyOn(carrier, "connectBlindPeer").mockResolvedValue({
+      send: async () => {},
+      stop: async () => {},
+      receive: async () => {
+        if (++reads === 1)
+          return encoder.encode(
+            rollingInviteLink(
+              result === "wrong-anchor"
+                ? { ...invite, anchor: "b2".repeat(32) }
+                : invite,
+            ),
+          );
+        if (result === "malformed") return encoder.encode("wrong response");
+        if (result === "aborted")
+          controller.abort(Error("cancelled explicitly"));
+        if (result === "protocol")
+          throw Object.assign(new Error("invalid signature"), {
+            name: "WebRtcProviderError",
+            reason: "protocol",
+          });
+        throw closed;
+      },
+    } as unknown as Awaited<ReturnType<typeof carrier.connectBlindPeer>>);
+    try {
+      const joined = enterGroup({
+        group,
+        entry,
+        host: false,
+        lookup: false,
+        signal: controller.signal,
+      });
+      if (result === "lost") await joined;
+      else
+        await expect(joined).rejects.toThrow(
+          {
+            stale: "No certificate",
+            "wrong-anchor": "another group",
+            aborted: "cancelled explicitly",
+            malformed: "Unconfirmed group admission",
+            protocol: "invalid signature",
+          }[result],
+        );
+      expect(checks).toBe(result === "lost" || result === "stale" ? 1 : 0);
+    } finally {
+      peer.mockRestore();
+    }
+  };
+  for (const mode of [
+    "lost",
+    "stale",
+    "wrong-anchor",
+    "aborted",
+    "malformed",
+    "protocol",
+  ] as const)
+    await meet(mode);
 });

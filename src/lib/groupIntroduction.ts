@@ -429,6 +429,7 @@ type Meet = {
   onStep?: (message: string, problem?: ConnectionProblem) => void;
   reconnect?: string;
   onPeerReturning?: () => void;
+  onAcceptingAnswer?: () => void;
   reserve?: boolean;
 };
 const encoder = new TextEncoder();
@@ -523,11 +524,6 @@ export async function enterGroup(options: Meet) {
   options.onStep?.("Waiting for an online group host…");
   try {
     await meetGroup({ ...options, opening });
-  } catch (error) {
-    options.signal.throwIfAborted();
-    // A coordinator can close just after the membership certificate arrives.
-    // The verified certificate is sufficient even if its final receipt is lost.
-    if (!options.group.hasMembership()) throw error;
   } finally {
     await finishGroupOpening(
       opening.key,
@@ -545,6 +541,7 @@ export async function meetGroup({
   onStep,
   reconnect,
   onPeerReturning,
+  onAcceptingAnswer,
   opening,
   hostSeat,
   reserve = !host,
@@ -603,6 +600,7 @@ export async function meetGroup({
         ticket ? await verifyGuestReply(entry, ticket, message) : message,
         request,
       );
+      onAcceptingAnswer?.();
       await group.acceptAnswer(answer, answer.member);
       if (reusableGroupEntry(entry)) await group.prepareHandoff(active);
       await peer.send(encoder.encode("joined"));
@@ -630,8 +628,31 @@ export async function meetGroup({
           ticket ? await signGuestReply(entry, ticket, reply) : reply,
         ),
       );
-      if (decoder.decode(await peer.receive(45_000)) !== "joined")
+      let receipt: Uint8Array | undefined;
+      try {
+        receipt = await peer.receive(45_000);
+      } catch (error) {
+        signal.throwIfAborted();
+        // Group signatures and the invitation were checked before the reply.
+        // A broken introduction may lose the final receipt while the separate
+        // group edge is still installing the quorum-signed membership.
+        const reason = (error as { reason?: unknown } | null)?.reason;
+        if (
+          reconnect ||
+          !(error instanceof Error) ||
+          !(
+            error.name === "PrototypeRunTimeoutError" ||
+            (error.name === "WebRtcProviderError" && reason === "closed") ||
+            (error.name === "PrototypeSessionEndedError" &&
+              reason === "receive-deadline")
+          )
+        )
+          throw error;
+      }
+      if (receipt !== undefined && decoder.decode(receipt) !== "joined")
         throw Error("Unconfirmed group admission.");
+      if (!reconnect) await group.waitForAdmission(request, active);
+      signal.throwIfAborted();
     }
   } finally {
     invite.secret.fill(0);

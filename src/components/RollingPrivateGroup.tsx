@@ -447,6 +447,7 @@ export default function RollingPrivateGroup({
         ),
       );
   };
+  const completingIntroduction = useRef<AbortController | null>(null);
   const hostListener = useCallback(
     (
       group: Session,
@@ -463,6 +464,10 @@ export default function RollingPrivateGroup({
         entry: card,
         host: true,
         hostSeat,
+        onAcceptingAnswer: () => {
+          if (!reusableGroupEntry(card))
+            completingIntroduction.current = controller;
+        },
         lookup: networkHelp,
         signal: controller.signal,
         onStep: (message, problem) => {
@@ -500,6 +505,10 @@ export default function RollingPrivateGroup({
                 : "The introduction could not be completed.",
             );
           }
+        })
+        .finally(() => {
+          if (completingIntroduction.current === controller)
+            completingIntroduction.current = null;
         });
     },
     [networkHelp],
@@ -515,7 +524,14 @@ export default function RollingPrivateGroup({
       ticket = currentTicket;
     if (!group || !ticket || !isCoordinator || !admissionQuorum) {
       if (listeningFor.current) {
-        introduction.current?.abort();
+        // Installing the one-use admission consumes the ticket before the
+        // coordinator finishes its receipt on the introduction connection.
+        if (
+          ticket ||
+          !isCoordinator ||
+          completingIntroduction.current !== introduction.current
+        )
+          introduction.current?.abort();
         setInvitation(null);
         setStep("");
       }
