@@ -41,7 +41,7 @@ export default function PeerIntroductions() {
   const [namedSetup, setNamedSetup] = useState(false);
   useEffect(() => {
     // Reviewing either private fragment gives the website the same asset
-    // requests as an ordinary visit. Only a hosted join link starts discovery.
+    // requests as an ordinary visit. Discovery waits for server consent.
     if (pathname === "/") void Promise.allSettled([loadDialog(), loadGroup()]);
   }, [pathname]);
   useEffect(() => {

@@ -3,6 +3,8 @@ import {
   openConnectionInvitation,
 } from "../lib/connectionTimeline";
 import { ConnectionReport } from "./VolunteerControls";
+import { useServerNotices } from "../hooks/useServerNotice";
+import { hasServerConsent } from "../lib/serverNotice";
 import {
   IntroductionError,
   type ConnectionProblem,
@@ -38,6 +40,7 @@ import { dailyAllowanceReset } from "../lib/hostedBlindChat";
 import {
   groupEntryLink,
   enterGroup,
+  privateGroupServers,
   expiredGroupEntry,
   reusableGroupEntry,
   listenForGuest,
@@ -274,6 +277,12 @@ export default function RollingPrivateGroup({
   });
   const { discovery, lookup: networkHelp, inviterOnly } = config;
   const recovery = config.recovery === "blind";
+  const servers =
+    !offline && (discovery === "blind" || recovery)
+      ? privateGroupServers(config)
+      : [];
+  const invited = !!(entry || handoff);
+  const { acknowledged, acknowledge } = useServerNotices(servers);
   const getService = useRef(config.service);
   const chooseService = useCallback((service: BlindService) => {
     getService.current = service;
@@ -618,7 +627,7 @@ export default function RollingPrivateGroup({
       }
     }
   };
-  const begin = async () => {
+  const begin = async (explicitJoin = false) => {
     if (working.current || session.current || stopped) return;
     beginConnectionTimeline("members");
     if (!offline && requiresDirectConsent() && !allowDirectOnce) {
@@ -633,6 +642,9 @@ export default function RollingPrivateGroup({
       setStartFailure("This invitation expired. Ask the host for a new one.");
       return;
     }
+    if (explicitJoin || (!invited && !offer && !volunteer && startOnOpen))
+      acknowledge();
+    if (invited && servers.some((server) => !hasServerConsent(server))) return;
     let displayName;
     try {
       displayName = rollingDisplayName(name);
@@ -876,7 +888,7 @@ export default function RollingPrivateGroup({
     void begin();
   });
   useEffect(() => {
-    if (!autoStart || needsDirectConsent) return;
+    if (!autoStart || needsDirectConsent || (invited && !acknowledged)) return;
     let active = true;
     queueMicrotask(() => {
       if (active) startHost();
@@ -884,7 +896,7 @@ export default function RollingPrivateGroup({
     return () => {
       active = false;
     };
-  }, [autoStart, needsDirectConsent]);
+  }, [autoStart, needsDirectConsent, invited, acknowledged]);
   const invite = async () => {
     const group = session.current;
     if (!group || working.current || !latest.current?.canInvite) return;
@@ -1041,7 +1053,34 @@ export default function RollingPrivateGroup({
       id={choiceId}
     />
   );
-  if (!own && !starting && (!autoStart || needsPermission))
+  if (
+    !own &&
+    !starting &&
+    invited &&
+    !acknowledged &&
+    !needsDirectConsent &&
+    !confirmHostChange
+  )
+    return (
+      <section className='vol-card group-setup'>
+        <div className='group-setup-scroll'>{sharing}</div>
+        <footer className='group-setup-footer'>
+          <button
+            type='button'
+            className='ex-button'
+            aria-describedby={choiceId + "-data"}
+            onClick={() => void begin(true)}
+          >
+            Join
+          </button>
+        </footer>
+      </section>
+    );
+  if (
+    !own &&
+    !starting &&
+    (!autoStart || needsPermission || (invited && !acknowledged))
+  )
     return (
       <section className='vol-card group-setup'>
         <div className='group-setup-scroll'>
@@ -1259,9 +1298,13 @@ export default function RollingPrivateGroup({
               type='button'
               disabled={needsPermission}
               aria-describedby={choiceId + "-data"}
-              onClick={() => void begin()}
+              onClick={() => void begin(true)}
             >
-              {isGuest ? "Join group" : "Start group"}
+              {invited && servers.length
+                ? "Join"
+                : isGuest
+                  ? "Join group"
+                  : "Start group"}
             </button>
           </footer>
         )}

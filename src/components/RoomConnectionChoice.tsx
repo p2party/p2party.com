@@ -132,7 +132,9 @@ export function PrivateGroupActions({
       <p className='text-sm'>
         A member’s browser admits guests and members keep the list. p2party’s
         two servers deliver encrypted introductions and see IP addresses and
-        timing. Chat and files travel between members.
+        timing. An address lookup can help members connect across networks.
+        Direct peers see each other's IP address. Chat and files travel between
+        members.
         {namedRoom &&
           " Share the new link with anyone you want to bring over. The original room keeps its existing registration."}
       </p>

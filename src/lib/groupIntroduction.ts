@@ -57,10 +57,29 @@ import {
   rollingInviteLink,
   rollingReplyText,
 } from "./rollingGroupInvite";
-import type { BlindService } from "./roomConnection";
+import {
+  DEFAULT_STUN_URLS,
+  type BlindService,
+  type PrivateOptions,
+} from "./roomConnection";
 import type { DynamicGroup, DynamicGroupInvite } from "./dynamicGroupTransport";
 
 import type { GroupOpening } from "./groupOpenings";
+
+export function privateGroupServers(options: PrivateOptions): string[] {
+  const servers = new Set<string>();
+  if (options.discovery === "blind") {
+    const origins =
+      options.service?.kind === "custom"
+        ? options.service.origins
+        : hostedStores;
+    for (const origin of origins) servers.add(origin);
+  }
+  if (options.recovery === "blind")
+    for (const origin of hostedStores) servers.add(origin);
+  if (options.lookup) for (const url of DEFAULT_STUN_URLS) servers.add(url);
+  return [...servers];
+}
 
 export type GroupEntry = {
   groupId: string;

@@ -200,10 +200,7 @@ async function joinRoom(kind, host, guest, progress) {
     const start = performance.now();
     progress("guest opens the member-kept invitation");
     await guest.goto(invitation.href, { waitUntil: "domcontentloaded" });
-    // The existing client joins on landing. A first-use Join control can take
-    // over the same invitation when the consent change ships.
-    const join = btn(guest, "Join");
-    if (await join.isVisible()) await join.click();
+    await btn(guest.getByRole("dialog"), "Join").click();
     return start;
   }
   progress("host creates a named room and reads the PIN");

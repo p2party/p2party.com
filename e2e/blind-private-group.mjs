@@ -119,6 +119,7 @@ try {
   const openLink = async (url) => {
     const guest = await visitor();
     await guest.goto(origin + "/" + url.hash);
+    await button(guest.getByRole("dialog"), "Join").click();
     return guest;
   };
   const waitRoster = async (count, timeout = 85000) => {
@@ -224,6 +225,7 @@ try {
           response.status() === 200,
       );
       await revokedVisitor.goto(origin + "/" + original.hash);
+      await button(revokedVisitor.getByRole("dialog"), "Join").click();
       await attempted;
     }
     const survivors = pages.slice(1);

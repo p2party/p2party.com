@@ -1,5 +1,9 @@
 # Recorded validation history
 
+## December 3 · Consent before a member-kept introduction
+
+Chromium 159.0.8154.6 opened an invitation on one Mac using a local site and a mocked booking gateway. Before **Join**, the page made zero JavaScript fetches, constructed zero peer connections and requested zero bookings. Choosing **Join** produced one booking request. Opening the link again in the same browser produced one request automatically. Changing one introduction server or reloading a saved group without stored approval showed the summary again with all three counts at zero. [Browser test](../tests/memberInvitationConsent.browser.mjs)
+
 ## December 3 · Room invitation failure messages
 
 On one Mac, Chromium 159 opened a member-kept invitation on a local copy of the site. A mocked gateway returned the former daily-limit response. The guest saw “Private introductions are full right now,” opened the named-room creator and reached its name field. The trial intercepted one reservation request and blocked external traffic. The join form also rendered at 390 and 1366 pixels. [Phone-width screenshot](validation/2026-12-03-rooms/join-390.png) · [Desktop-width screenshot](validation/2026-12-03-rooms/join-1366.png)

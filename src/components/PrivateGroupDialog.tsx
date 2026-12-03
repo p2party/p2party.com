@@ -243,7 +243,7 @@ function GuestEntry({
       <RollingPrivateGroup
         entry={offer.blind}
         namedRoomAction={namedRoomAction}
-        startOnOpen={offer.blind.service?.kind !== "custom"}
+        startOnOpen
         setActive={setActive}
         leaveAction={leaveAction}
       />

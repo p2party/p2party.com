@@ -34,7 +34,7 @@ const roomSteps = [
   },
   {
     title: "Invite someone",
-    body: "Send the whole invitation privately. For a named room, your friend opens the link and pastes the full invitation. In a peer-hosted group, they just open the link while a host is online.",
+    body: "Send the whole invitation privately. For a named room, your friend opens the link and pastes the full invitation. For a peer-hosted group, they choose Join the first time they use its servers.",
   },
   {
     title: "Talk and send files",

@@ -1,4 +1,5 @@
 import type { PrivateOptions } from "../lib/roomConnection";
+import { hostedStores } from "../lib/hostedBlindChat";
 
 type Props = {
   config: PrivateOptions;
@@ -82,8 +83,10 @@ export function PrivateGroupSharing({
               {hosted
                 ? "Your link’s secret finds your encrypted introduction in a shared batch."
                 : "A shared secret helps disconnected peers find each other again."}{" "}
-              One operator can match the two visits by booking, IP and time. It
-              receives no chat, files or member list.
+              <bdi>{new URL(hostedStores[0]).host}</bdi> handles booking. It and{" "}
+              <bdi>{new URL(hostedStores[1]).host}</bdi> store encrypted
+              introductions. One operator can match the two visits by booking,
+              IP and time. It receives no chat, files or member list.
             </dd>
           </div>
         )}

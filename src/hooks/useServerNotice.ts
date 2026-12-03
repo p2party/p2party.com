@@ -29,10 +29,20 @@ function subscribe(listener: () => void) {
 }
 
 export function useServerNotice(serverUrl: string) {
+  return useServerNotices([serverUrl]);
+}
+
+export function useServerNotices(servers: readonly string[]) {
   const acknowledged = useSyncExternalStore(
     subscribe,
-    () => hasServerConsent(serverUrl),
-    () => false,
+    () => servers.every(hasServerConsent),
+    () => servers.length === 0,
   );
-  return { acknowledged, acknowledge: () => acceptServerTerms(serverUrl) };
+  return {
+    acknowledged,
+    acknowledge: () => {
+      for (const server of servers)
+        if (!hasServerConsent(server)) acceptServerTerms(server);
+    },
+  };
 }
