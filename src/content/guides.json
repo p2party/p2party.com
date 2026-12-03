@@ -25,9 +25,9 @@
     "updated": "2026-12-02"
   },
   "self-hosting": {
-    "title": "Self-hosting",
-    "description": "What you need to run your own p2party signaling server and relay, the settings it requires, and how to point the web client at it.",
-    "updated": "2026-11-28"
+    "title": "Run a p2party server",
+    "description": "Choose server roles, see what each operator can observe, publish a signed directory entry and use your operator in a room.",
+    "updated": "2026-12-03"
   },
   "wallet": {
     "title": "P2PARTY wallet",

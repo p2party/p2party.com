@@ -1338,7 +1338,14 @@ describe("/self-hosting/ follows the server's own documents", () => {
           .slice(0, 1)
           .map((code) => text(code)),
       );
-    for (const name of ["DATABASE_URL", "PORT", "SIGNALING_HOST"])
+    for (const name of [
+      "DATABASE_URL",
+      "PORT",
+      "SIGNALING_HOST",
+      "P2PARTY_ROLES",
+      "P2PARTY_ORIGIN",
+      "P2PARTY_STATE_DIR",
+    ])
       expect(names).toContain(name);
     expect(names).not.toContain("COTURN_SECRET");
     expect(names).not.toContain("COTURN_URLS");
@@ -1349,12 +1356,9 @@ describe("/self-hosting/ follows the server's own documents", () => {
     const hrefs = all
       .filter((element) => element.tagName === "a")
       .map((element) => attribute(element, "href"));
-    expect(hrefs).toContain(
-      "https://github.com/p2party/p2party-server/blob/master/README.md#configuration",
-    );
-    expect(hrefs).toContain(
-      "https://github.com/p2party/p2party-server/blob/master/deploy/README.md",
-    );
+    expect(hrefs).toContain("https://github.com/p2party/p2party-server");
+    expect(body).toContain("P2PARTY_PEERS");
+    expect(body).toContain("Check and use both operators");
   });
 });
 
