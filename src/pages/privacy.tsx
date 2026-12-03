@@ -123,10 +123,9 @@ const PrivacyPage = () => {
           the app does not warn you about an unfamiliar key by default. After
           comparing, you can save the contact and enable &ldquo;Connect only
           with known peers&rdquo; in room settings to refuse keys outside your
-          saved contacts. Room membership and timing are not hidden from it, and
-          we do not claim otherwise. Blind rendezvous, private invitation
-          retrieval, proof of work and optional passkeys remain separate local
-          research experiments; they are not modes in the deployed room flow.
+          saved contacts. This describes a named room. A guest opening a
+          member-kept private link skips named-room signaling. Section 3.8
+          explains what the introduction operator can still observe.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -135,9 +134,9 @@ const PrivacyPage = () => {
         <Para>
           The STUN (Session Traversal Utilities for NAT) server reflects your
           public IP address back to your browser so that direct peer connections
-          can be established. STUN is a stateless protocol, so the server holds
-          no session state; as a deployment commitment, we configure it to keep
-          no logs.
+          can be established. The lookup operator can see each requester’s
+          network address and time. We configure our hosted lookup service to
+          keep no logs. Other operators choose their own logging policy.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -260,27 +259,31 @@ const PrivacyPage = () => {
         </h3>
         <Para>
           In the one-device trial both stores run in your browser. For a chat
-          with another person, the host approves a read of each store’s signed
-          public settings when creating the invitation. Opening the private link
-          contacts neither store. When the guest chooses Connect, their browser
-          contacts both. Each operator can see your IP address, request times,
-          traffic volume and the encrypted objects you submit. Each operator
-          controls its own retention and logging. The secret in the invitation
-          fragment stays in the browsers. Anyone you share it with can try to
-          join. WebRTC contacts the p2party STUN service to find a direct route
-          and can reveal your IP address to your peer. Chat text stays in the
-          two browsers.
+          with another person, the standalone blind-chat page waits for the
+          guest to choose Connect. A member-kept room invitation can start
+          discovery when its link opens. Once discovery starts, the browser
+          contacts the selected stores. Each operator can see your IP address,
+          request times, traffic volume and the encrypted objects you submit.
+          Each operator controls its own retention and logging. The secret in
+          the invitation fragment stays in the browsers. Anyone you share it
+          with can try to join. When address lookup is enabled, WebRTC contacts
+          the configured STUN service to find a direct route. A peer you connect
+          to directly can see your network address. Chat text stays with the
+          participants.
         </Para>
 
         <Para>
-          p2party operates both default stores on Hazel’s validator host and can
-          associate the two access passes in a booking. The gateway counts
-          requests and bytes. A sponsored booking needs no wallet. For a paid
-          booking, the operator ties a fresh receiving commitment to the
-          checkout and checks its receipt on the public ledger. The receiving
-          commitment, purchase and access times can be correlated. The
-          invitation’s room secret and the contents of the chat stay with the
-          two browsers. You can also choose separately operated stores.
+          The default hosted stores share one operator. It can match a host and
+          guest by their access passes, IP addresses and timing. If a group uses
+          that operator for every introduction, it can observe every visitor’s
+          address and infer which guests joined the same host. The group keeps
+          its member list in the browsers. The gateway counts requests and
+          bytes. A sponsored booking needs no wallet. For a paid booking, the
+          operator ties a fresh receiving commitment to the checkout and checks
+          its receipt on the public ledger. The receiving commitment, purchase
+          and access times can be correlated. The invitation’s room secret and
+          the contents of the chat stay with the two browsers. You can also
+          choose separately operated stores.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>

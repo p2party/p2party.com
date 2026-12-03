@@ -130,9 +130,9 @@ export function PrivateGroupActions({
     <div className='space-y-2 border-t border-current/20 pt-3'>
       <h3 className='font-semibold'>Let members host the group</h3>
       <p className='text-sm'>
-        A member’s browser admits guests and members keep the list. p2party’s
-        two servers deliver encrypted introductions and see IP addresses and
-        timing. Chat and files travel between members.
+        A member’s browser admits guests and members keep the list. The
+        introduction operator sees each visitor’s IP address and can match
+        guests to their host. Chat and files travel between members.
         {namedRoom &&
           " Share the new link with anyone you want to bring over. The original room keeps its existing registration."}
       </p>
