@@ -1352,7 +1352,7 @@ describe("/self-hosting/ follows the server's own documents", () => {
   });
 
   test("how to point the web client at another server, and the sources", () => {
-    expect(body).toContain("Signaling Server URL");
+    expect(body).toContain("Settings → Advanced and set Signaling server URL");
     const hrefs = all
       .filter((element) => element.tagName === "a")
       .map((element) => attribute(element, "href"));
