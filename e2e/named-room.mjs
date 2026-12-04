@@ -132,6 +132,11 @@ try {
   await createRoom.click();
   const nameField = a.getByLabel("Two-word room name");
   await expect(nameField).toHaveValue(/^[a-z]+ [a-z]+$/u);
+  await nameField.fill("Friday—abando");
+  await a.getByRole("option", { name: "abandon", exact: true }).waitFor();
+  await nameField.press("ArrowDown");
+  await nameField.press("Enter");
+  await expect(nameField).toHaveValue("Friday—abandon");
   await nameField.fill("Friday Poker");
   await a.getByRole("button", { name: "Cancel", exact: true }).click();
   await createRoom.click();
@@ -280,9 +285,9 @@ try {
   const openInvite = performance.now();
   await b.goto(app + invitationUrl.pathname + invitationUrl.hash);
   await b.getByRole("heading", { name: "Join " + name, exact: true }).waitFor();
-  await expect(b.getByText("No saved rooms yet", { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    b.getByRole("button", { name: "Create a room", exact: true }),
+  ).toHaveCount(0);
   await expect(b.getByLabel("Two-word room name")).toHaveValue(name, {
     timeout: 30000,
   });

@@ -16,7 +16,7 @@ import sdk from "../protocol/sdk";
 import { Alert, AlertBody, AlertDescription, AlertTitle } from "./alert";
 import { Button } from "./button";
 import { Field, Label } from "./fieldset";
-import { Input } from "./input";
+import RoomWordInput from "./room/RoomWordInput";
 import {
   PrivateGroupActions,
   RoomConnectionChoice,
@@ -97,18 +97,16 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
           {operators && namedDescription}
           <Field>
             <Label htmlFor={id + "-name"}>Two-word room name</Label>
-            <Input
+            <RoomWordInput
               id={id + "-name"}
-              maxLength={160}
+              kind='name'
               value={name}
               disabled={creating}
-              onChange={(e) => {
-                setName(e.target.value);
+              onValueChange={(value) => {
+                setName(value);
                 setError("");
               }}
               placeholder='e.g. Friday Poker'
-              autoComplete='off'
-              spellCheck={false}
             />
           </Field>
           <RoomConnectionChoice consentOnly />

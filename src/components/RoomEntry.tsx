@@ -15,6 +15,7 @@ import {
   useServerNotice,
 } from "../hooks/useServerNotice";
 import { ServerNotice } from "./alerts/ServerNotice";
+import RoomWordInput from "./room/RoomWordInput";
 import { RoomConnectionChoice } from "./RoomConnectionChoice";
 
 export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
@@ -92,41 +93,34 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
     <section className='room-entry' aria-label='Enter a room'>
       <p>
         {invitedName
-          ? "Enter the four PIN words your friend shared, or paste their invitation below."
-          : "Paste your invitation into either field, or type the room name and four PIN words."}
+          ? "Enter the PIN or paste your invitation."
+          : "Paste an invitation or enter the words."}
       </p>
       <form className='named-room-form' onSubmit={enter}>
         <div className='room-entry-line named-room-entry'>
-          <label htmlFor={id + "-name"}>
-            Two-word room name
-            <input
+          <div className='named-room-field'>
+            <label htmlFor={id + "-name"}>Two-word room name</label>
+            <RoomWordInput
               id={id + "-name"}
+              kind='name'
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onValueChange={setName}
               onPaste={paste}
-              placeholder='e.g. Friday Poker'
-              maxLength={160}
               required
-              autoComplete='off'
-              spellCheck={false}
             />
-          </label>
-          <label htmlFor={id + "-pin"}>
-            Four-word PIN
-            <input
+          </div>
+          <div className='named-room-field'>
+            <label htmlFor={id + "-pin"}>Four-word PIN</label>
+            <RoomWordInput
               id={id + "-pin"}
-              ref={pinInput}
+              kind='pin'
+              inputRef={pinInput}
               value={pin}
-              onChange={(e) => setPin(e.target.value)}
+              onValueChange={setPin}
               onPaste={paste}
-              type='password'
-              placeholder='Four words, in order'
-              maxLength={150}
               required
-              autoComplete='off'
-              spellCheck={false}
             />
-          </label>
+          </div>
         </div>
         <RoomConnectionChoice consentOnly />
         <ServerNotice serverUrl={server} acknowledged={acknowledged} />

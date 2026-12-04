@@ -207,7 +207,7 @@ try {
     );
   }
   await button(guest, "Join a room").click();
-  const words = guest.getByRole("textbox", { name: "Two-word room name" });
+  const words = guest.getByLabel("Two-word room name", { exact: true });
   await words.evaluate((field, value) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData("text/plain", value);
