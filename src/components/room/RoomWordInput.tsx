@@ -64,9 +64,9 @@ export default function RoomWordInput({
         ref={input}
         value={value}
         type={kind === "pin" ? "password" : "text"}
-        role='combobox'
-        aria-autocomplete='list'
-        aria-expanded={!!offer}
+        role={kind === "name" ? "combobox" : undefined}
+        aria-autocomplete={kind === "name" ? "list" : undefined}
+        aria-expanded={kind === "name" ? !!offer : undefined}
         aria-controls={offer ? list : undefined}
         aria-activedescendant={
           offer && active >= 0 ? list + "-" + active : undefined
@@ -138,7 +138,9 @@ export default function RoomWordInput({
               role='option'
               aria-selected={active === i}
               tabIndex={-1}
-              onPointerDown={(event) => event.preventDefault()}
+              // iOS Safari sends a compatibility mousedown after touch release.
+              // Keep the text field focused until the button receives its click.
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(word)}
             >
               {word}
