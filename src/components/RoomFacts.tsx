@@ -59,8 +59,15 @@ export function IntroducerName({ names }: { names?: readonly Introducer[] }) {
   );
 }
 
-export const sees = (names?: readonly unknown[]) =>
-  names && names.length > 1 ? " see" : " sees";
+/** "p2party's server sees" or "Alpha (…) and Beta (…) see". */
+export function IntroducersSee({ names }: { names?: readonly Introducer[] }) {
+  return (
+    <>
+      <IntroducerName names={names} />
+      {names && names.length > 1 ? " see" : " sees"}
+    </>
+  );
+}
 
 export const ENCRYPTED_AND_PEERS =
   "Messages and files are end-to-end encrypted; members see each other’s IP.";
@@ -78,8 +85,7 @@ export function CreateFacts({
   return (
     <div className='room-facts'>
       <p>
-        <IntroducerName names={introducers} />
-        {sees(introducers)} your IP when someone joins.
+        <IntroducersSee names={introducers} /> your IP when someone joins.
         {lookupName && (
           <>
             {" "}

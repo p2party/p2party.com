@@ -1,7 +1,7 @@
 import type { PrivateOptions } from "../lib/roomConnection";
 import type { LookupHint } from "../lib/roomLookup";
 import type { IntroductionLookup } from "../lib/introductionLookup";
-import { IntroducerName, LOOKUP_OFF, sees, type Introducer } from "./RoomFacts";
+import { IntroducersSee, LOOKUP_OFF, type Introducer } from "./RoomFacts";
 
 type Props = {
   config: PrivateOptions;
@@ -35,8 +35,8 @@ export function RoomFactsLine({ config }: { config: PrivateOptions }) {
   const names = introducers(config);
   return (
     <p className='room-facts-line'>
-      <IntroducerName names={names} />
-      {sees(names)} your IP when someone joins; members see each other’s IP.
+      <IntroducersSee names={names} /> your IP when someone joins; members see
+      each other’s IP.
     </p>
   );
 }
@@ -74,14 +74,13 @@ export function PrivateGroupSharing({
           <li>The volunteer sees both IPs while passing the invitation on.</li>
         ) : introduced ? (
           <li>
-            <IntroducerName names={names} />
-            {sees(names)} your IP and whose room you join
+            <IntroducersSee names={names} /> your IP and whose room you join
             {afterIntroduction ? "; a VPN may not hide it." : "."}
           </li>
         ) : reconnects ? (
           <li>
-            <IntroducerName names={names} />
-            {sees(names)} your IP if you reconnect through it.
+            <IntroducersSee names={names} /> your IP if you reconnect through
+            it.
           </li>
         ) : (
           <li>Anyone who reads the invitation or reply sees your IP.</li>
