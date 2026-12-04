@@ -138,7 +138,9 @@ export default function RoomWordInput({
               role='option'
               aria-selected={active === i}
               tabIndex={-1}
-              onPointerDown={(event) => event.preventDefault()}
+              // iOS Safari sends a compatibility mousedown after touch release.
+              // Keep the text field focused until the button receives its click.
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(word)}
             >
               {word}
