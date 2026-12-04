@@ -4,10 +4,18 @@ import {
   encodeGroupFrame,
   type DynamicFrame,
 } from "../src/lib/dynamicGroupWire";
+import { generateContactSigningKey } from "p2party/session";
+import { nativeContactProvider } from "../src/protocol/contactSigning";
+import { createRollingSigner } from "../src/lib/rollingGroupKeys";
 import {
   envelopeControlBytes,
+  envelopeKeyBytes,
   forwardedFrame,
   GroupEnvelopeSession,
+  INSTANCE_LIFETIME_MS,
+  instanceTime,
+  type EnvelopeControl,
+  type EnvelopeKeyCertificate,
   readSealed,
   sealedFrame,
   type SealedEnvelope,
@@ -32,6 +40,10 @@ type Node = {
   delivered: Delivery[];
   unknown: string[];
   reseals: { from: string; envelope: string }[];
+  /** Signatures by the member's certified group identity. */
+  identitySigns: number;
+  /** Control records this member read, and whether it accepted them. */
+  read: { kind: string; from: string; ok: boolean }[];
   sent: { to: string; frame: DynamicFrame; wire: Uint8Array }[];
 };
 
@@ -45,9 +57,18 @@ async function network(direct = false) {
   const linked = (x: string, y: string) =>
     links.has(`${x}|${y}`) || links.has(`${y}|${x}`);
   const queue: { source: string; to: string; wire: Uint8Array }[] = [];
-  const drop = { adverts: new Set<string>() };
+  const drop = {
+    adverts: new Set<string>(),
+    // Strip the certificate from the next record on these author>addressee pairs.
+    certificates: new Set<string>(),
+  };
   const nodes = new Map<string, Node>();
   const send = (source: string, to: string, frame: DynamicFrame) => {
+    const pair = `${frame.from}>${frame.to}`;
+    if (frame.certificate && drop.certificates.delete(pair)) {
+      frame = { ...frame };
+      delete frame.certificate;
+    }
     const wire = encodeGroupFrame(frame);
     nodes.get(source)!.sent.push({ to, frame, wire });
     if (
@@ -75,26 +96,36 @@ async function network(direct = false) {
       delivered: [],
       unknown: [],
       reseals: [],
+      identitySigns: 0,
+      read: [],
       sent: [],
-      session: await GroupEnvelopeSession.create(
-        fakeGroupEnvelopeModule(stats),
-        {
-          self: id,
-          anchor: view.anchor,
-          signer: device.signer,
-          async send(to, frame) {
-            const hop = route(id, to);
-            if (!hop) throw Error("unreachable");
-            send(id, hop, frame);
-          },
-          target: (peer) =>
-            linked(id, peer) ? 7 : route(id, peer) ? 2 : undefined,
-          member: (peer) => [A, B, C].includes(peer),
-          forget: (peer) => node.forgotten.push(peer),
-          stocked: () => {},
-        },
-      ),
+      session: undefined as unknown as GroupEnvelopeSession,
     };
+    node.session = await GroupEnvelopeSession.create(
+      fakeGroupEnvelopeModule(stats),
+      {
+        self: id,
+        anchor: view.anchor,
+        signer: {
+          identity: device.signer.identity,
+          sign(bytes) {
+            node.identitySigns++;
+            return device.signer.sign(bytes);
+          },
+        },
+        async send(to, frame) {
+          const hop = route(id, to);
+          if (!hop) throw Error("unreachable");
+          send(id, hop, frame);
+        },
+        target: (peer) =>
+          linked(id, peer) ? 7 : route(id, peer) ? 2 : undefined,
+        member: (peer) => [A, B, C].includes(peer),
+        forget: (peer) => node.forgotten.push(peer),
+        stocked: () => {},
+        reseal: (from, envelope) => node.reseals.push({ from, envelope }),
+      },
+    );
     nodes.set(id, node);
     return node;
   };
@@ -140,20 +171,19 @@ async function network(direct = false) {
       return;
     }
     if (source !== f.from && source !== B) return;
-    if (f.kind === "group-reseal") {
-      const request = await node.session.readReseal(f);
-      if (request) node.reseals.push(request);
-      return;
-    }
-    await node.session.receive(f);
+    node.read.push({
+      kind: f.kind,
+      from: f.from as string,
+      ok: await node.session.receive(f),
+    });
   }
   /** Deliver until nothing is in flight, including refills sent on open. */
   async function pump() {
-    for (let idle = 0; idle < 3;) {
+    for (let idle = 0; idle < 5;) {
       const next = queue.shift();
       if (!next) {
         idle++;
-        await new Promise((r) => setTimeout(r, 1));
+        await new Promise((r) => setTimeout(r, 8));
         continue;
       }
       idle = 0;
@@ -219,6 +249,7 @@ async function network(direct = false) {
     c,
     ids: { A, B, C },
     anchor: view.anchor,
+    queue,
     nodes,
     drop,
     pump,
@@ -369,18 +400,12 @@ describe("per-recipient group envelopes", () => {
     await net.dispatch(a, first.sealed!, [ids.C]);
     await net.pump();
     expect(reloaded.delivered.length).toBe(1);
-    // A replayed re-seal request names an envelope A already replaced.
+    // A replayed re-seal request changes nothing.
+    const request = reloaded.sent.find((s) => s.frame.kind === "group-reseal")!;
     expect(
-      await a.session
-        .readReseal({
-          kind: "group-reseal",
-          from: ids.C,
-          to: ids.A,
-          envelope: first.sealed!.envelope,
-          signature: "00".repeat(64),
-        })
-        .catch(() => "rejected"),
-    ).toBe("rejected");
+      await a.session.receive(decodeGroupFrame(Uint8Array.from(request.wire))),
+    ).toBe(false);
+    expect(a.reseals.length).toBe(1);
   });
 
   test("a relay cannot alter, redirect or replay an advertisement", async () => {
@@ -493,12 +518,61 @@ describe("signed envelope control records", () => {
     node.sent
       .filter((s) => s.frame.kind === kind && (!to || s.frame.to === to))
       .map((s) => decodeGroupFrame(Uint8Array.from(s.wire)));
+  /** A fresh delegated ML-DSA-65 key, certified by `certifier` for `member`. */
+  async function delegate(
+    certifier: Device,
+    member: string,
+    anchor: string,
+    policy: string,
+    instance: string,
+    notAfter = instanceTime(instance) + INSTANCE_LIFETIME_MS,
+  ) {
+    const contact = await generateContactSigningKey(
+      "ML-DSA-65",
+      await nativeContactProvider(),
+    );
+    const signer = await createRollingSigner({ contact });
+    const certificate: EnvelopeKeyCertificate = {
+      notAfter,
+      signature: await certifier.signer.sign(
+        envelopeKeyBytes(
+          anchor,
+          policy,
+          member,
+          instance,
+          signer.identity,
+          notAfter,
+        ),
+      ),
+    };
+    return { signer, certificate };
+  }
+  async function record(
+    anchor: string,
+    policy: string,
+    key: Awaited<ReturnType<typeof delegate>>,
+    control: Omit<EnvelopeControl, "key">,
+    // null sends the record without any certificate.
+    certificate: EnvelopeKeyCertificate | null = key.certificate,
+    body?: Uint8Array<ArrayBuffer>,
+  ): Promise<DynamicFrame> {
+    const signed = { ...control, key: key.signer.identity };
+    return {
+      ...signed,
+      signature: await key.signer.sign(
+        await envelopeControlBytes(anchor, policy, signed, body),
+      ),
+      ...(certificate && { certificate }),
+      ...(body && { bytes: body }),
+    };
+  }
 
-  test("a relay that rewrites a forwarded advertisement changes no pair state", async () => {
+  test("a relay that rewrites a forwarded advertisement or swaps its certificate changes no pair state", async () => {
     const net = await network();
     await net.stockAll();
     const { a, b, c, ids } = net;
     const genuine = frames(c, "group-advert", ids.A)[0];
+    expect(genuine.certificate).toBeDefined();
     const stock = await a.session.available(ids.C);
     const accepted = a.stats.accepted;
     const rewritten = [
@@ -507,6 +581,11 @@ describe("signed envelope control records", () => {
       { ...genuine, peer: "" },
       { ...genuine, seq: (genuine.seq as number) + 100 },
       { ...genuine, bytes: frames(c, "group-advert", ids.B)[0].bytes },
+      {
+        ...genuine,
+        certificate: frames(b, "group-advert", ids.A)[0].certificate,
+      },
+      { ...genuine, key: frames(b, "group-advert", ids.A)[0].key },
     ];
     for (const frame of rewritten)
       expect(await a.session.receive(frame)).toBe(false);
@@ -517,7 +596,6 @@ describe("signed envelope control records", () => {
     expect(a.stats.accepted).toBe(accepted);
     expect(await a.session.available(ids.C)).toBe(stock);
     // The member's own next record still counts: nothing moved its instance.
-    await c.session.refresh(ids.A);
     for (let i = 0; i < 2; i++) await net.sendText(a, [ids.C], "drain " + i);
     await net.pump();
     expect(await a.session.available(ids.C)).toBe(2);
@@ -538,14 +616,11 @@ describe("signed envelope control records", () => {
     expect((await net.sendText(a, [ids.C], "wait")).starved).toEqual([ids.C]);
     setSystemTime(now + 3000);
     await net.sendText(a, [ids.C], "wait");
-    // The request is signed and queued for the relay; read it from there.
     for (let i = 0; i < 50 && !frames(a, "group-advert-request").length; i++)
       await new Promise((r) => setTimeout(r, 5));
     const [request] = frames(a, "group-advert-request");
     expect(request.held).toBe(0);
-    const advertsBefore = c.sent.filter(
-      (s) => s.frame.kind === "group-advert",
-    ).length;
+    const sentBefore = c.sent.length;
     for (const frame of [
       { ...request, instance: later(1000) },
       { ...request, held: 7 },
@@ -553,22 +628,22 @@ describe("signed envelope control records", () => {
       { ...request, peer: "" },
     ])
       expect(await c.session.receive(frame)).toBe(false);
-    expect(c.sent.filter((s) => s.frame.kind === "group-advert").length).toBe(
-      advertsBefore,
-    );
+    // At most a request for a certificate leaves C; no stock answer.
+    expect(
+      c.sent
+        .slice(sentBefore)
+        .every((s) => s.frame.kind === "group-envelope-key-request"),
+    ).toBe(true);
     expect(c.forgotten).toEqual([]);
-    // The genuine request is answered once; its replay is ignored.
+    // The genuine request is read once; its replay is ignored.
+    await new Promise((r) => setTimeout(r, 20));
     expect(await c.session.receive(request)).toBe(true);
-    const answered = c.sent.filter(
-      (s) => s.frame.kind === "group-advert",
-    ).length;
+    const answered = c.sent.length;
     expect(await c.session.receive(request)).toBe(false);
-    expect(c.sent.filter((s) => s.frame.kind === "group-advert").length).toBe(
-      answered,
-    );
+    expect(c.sent.length).toBe(answered);
   });
 
-  test("a replayed older signed record changes nothing, including a reset", async () => {
+  test("a replayed older signed record changes nothing, including a reset, even after the member was dropped", async () => {
     const net = await network(true);
     await net.stockAll();
     const { a, b, ids } = net;
@@ -598,41 +673,261 @@ describe("signed envelope control records", () => {
     expect(await a.session.receive(reset!)).toBe(false);
     expect(a.forgotten).toEqual([ids.B]);
     expect(await a.session.available(ids.B)).toBe(stock);
+    // A drops B. B's earlier advertisements, stock answers and reset still
+    // cannot be replayed: the high-water marks outlive the drop.
+    await a.session.dropPeer(ids.B);
+    const sent = a.sent.length;
+    for (const frame of frames(b, "group-advert", ids.A))
+      expect(await a.session.receive(frame)).toBe(false);
+    for (const frame of frames(a, "group-advert-request", ids.B))
+      expect(await b.session.receive(frame)).toBe(false);
+    await b.session.dropPeer(ids.A);
+    for (const frame of frames(a, "group-advert-request", ids.B))
+      expect(await b.session.receive(frame)).toBe(false);
+    expect(await a.session.available(ids.B)).toBe(0);
+    expect(a.forgotten).toEqual([ids.B]);
+    expect(b.forgotten).toEqual([ids.A]);
+    expect(a.sent.length).toBe(sent);
   });
 
-  test("a far-future instance and a record signed by another member are rejected", async () => {
+  test("forged, expired and mismatched certificates are refused before any state changes", async () => {
     const net = await network();
     await net.stockAll();
     const { a, b, c, ids, anchor } = net;
-    const signed = async (signer: Device, instance: string) => {
-      const control = {
-        kind: "group-advert-request" as const,
+    const policy = a.session.policy;
+    // Every forged record claims a newer instance of C than the genuine one
+    // that follows, so an accepted forgery would block the genuine record.
+    const forgedInstance = later(2000),
+      genuineInstance = later(1000);
+    const base = {
+      kind: "group-advert-request" as const,
+      from: ids.C,
+      to: ids.A,
+      instance: forgedInstance,
+      peer: a.session.instance,
+      seq: 1,
+      held: 0,
+    };
+    const byB = await delegate(b.device, ids.C, anchor, policy, forgedInstance);
+    const expired = await delegate(
+      c.device,
+      ids.C,
+      anchor,
+      policy,
+      forgedInstance,
+      Date.now() - 1,
+    );
+    const tooLong = await delegate(
+      c.device,
+      ids.C,
+      anchor,
+      policy,
+      forgedInstance,
+      instanceTime(forgedInstance) + INSTANCE_LIFETIME_MS + 1,
+    );
+    const otherInstance = await delegate(
+      c.device,
+      ids.C,
+      anchor,
+      policy,
+      later(3000),
+    );
+    const otherAnchor = await delegate(
+      c.device,
+      ids.C,
+      "ab".repeat(64),
+      policy,
+      forgedInstance,
+    );
+    const forB = await delegate(
+      c.device,
+      ids.B,
+      anchor,
+      policy,
+      forgedInstance,
+    );
+    const valid = await delegate(
+      c.device,
+      ids.C,
+      anchor,
+      policy,
+      forgedInstance,
+    );
+    const uncertified = await delegate(
+      c.device,
+      ids.C,
+      anchor,
+      policy,
+      forgedInstance,
+    );
+    const sent = a.sent.length;
+    const forged = [
+      await record(anchor, policy, byB, base),
+      await record(anchor, policy, expired, base),
+      await record(anchor, policy, tooLong, base),
+      await record(anchor, policy, otherInstance, base),
+      await record(anchor, policy, otherAnchor, base),
+      await record(anchor, policy, forB, base),
+      // Signed by a key whose certificate names another key.
+      await record(anchor, policy, uncertified, base, valid.certificate),
+      // Signed by a key with no certificate at all.
+      await record(anchor, policy, uncertified, base, null),
+      // A certificate for a key far in the future.
+      await record(
+        anchor,
+        policy,
+        await delegate(c.device, ids.C, anchor, policy, later(10 * 60_000)),
+        { ...base, instance: later(10 * 60_000) },
+      ),
+    ];
+    const results = [];
+    for (const frame of forged) results.push(await a.session.receive(frame));
+    expect(results).toEqual(forged.map(() => false));
+    expect(a.forgotten).toEqual([]);
+    expect(await a.session.available(ids.C)).toBe(2);
+    // Only key requests may leave A; no pool or stock answer changed.
+    expect(
+      a.sent
+        .slice(sent)
+        .every((s) => s.frame.kind === "group-envelope-key-request"),
+    ).toBe(true);
+    // C's genuinely certified new instance is still read as a reload.
+    const genuine = await delegate(
+      c.device,
+      ids.C,
+      anchor,
+      policy,
+      genuineInstance,
+    );
+    expect(
+      await a.session.receive(
+        await record(anchor, policy, genuine, {
+          ...base,
+          instance: genuineInstance,
+        }),
+      ),
+    ).toBe(true);
+    expect(a.forgotten).toEqual([ids.C]);
+  });
+
+  test("records addressed to this browser's previous instance change nothing and get no answer", async () => {
+    const net = await network();
+    await net.stockAll();
+    const { a, c, ids, anchor } = net;
+    const policy = a.session.policy;
+    const previous = a.session.instance;
+    a.session.destroy();
+    const reloaded = await net.make(a.device, "A again");
+    const instance = later(1000);
+    const key = await delegate(c.device, ids.C, anchor, policy, instance);
+    const request = {
+      kind: "group-advert-request" as const,
+      from: ids.C,
+      to: ids.A,
+      instance,
+      peer: previous,
+      seq: 5,
+      held: 0,
+    };
+    const advert = frames(c, "group-advert", ids.A)[0];
+    const toPrevious = [
+      await record(anchor, policy, key, request),
+      await record(
+        anchor,
+        policy,
+        key,
+        {
+          kind: "group-advert",
+          from: ids.C,
+          to: ids.A,
+          instance,
+          peer: previous,
+          seq: 6,
+        },
+        key.certificate,
+        advert.bytes,
+      ),
+      await record(anchor, policy, key, {
+        kind: "group-reseal",
         from: ids.C,
         to: ids.A,
         instance,
-        peer: a.session.instance,
-        seq: 1,
-        held: 0,
-      };
-      return {
-        ...control,
-        signature: await signer.signer.sign(
-          await envelopeControlBytes(anchor, a.session.policy, control),
-        ),
-      };
-    };
+        peer: previous,
+        seq: 7,
+        envelope: "cd".repeat(64),
+      }),
+    ];
+    for (const frame of toPrevious)
+      expect(await reloaded.session.receive(frame)).toBe(false);
+    expect(reloaded.sent).toEqual([]);
+    expect(reloaded.forgotten).toEqual([]);
+    expect(reloaded.reseals).toEqual([]);
+    expect(await reloaded.session.available(ids.C)).toBe(0);
+    // Nothing advanced: a later record of the same instance, addressed to the
+    // current instance, with a lower sequence number is still read.
     expect(
-      await a.session.receive(await signed(c.device, later(10 * 60_000))),
+      await reloaded.session.receive(
+        await record(anchor, policy, key, {
+          ...request,
+          peer: reloaded.session.instance,
+          seq: 2,
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  test("a refill after the first costs no signature by the member's group identity", async () => {
+    const net = await network(true);
+    await net.stockAll();
+    const { a, b, ids } = net;
+    // One certificate per instance, nothing else.
+    for (const node of [a, b, net.c]) expect(node.identitySigns).toBe(1);
+    const adverts = b.stats.adverts;
+    for (let i = 0; i < 12; i++) {
+      await net.sendText(a, [ids.B], "refill " + i);
+      await net.pump();
+    }
+    expect(b.delivered.length).toBe(12);
+    expect(b.stats.adverts).toBeGreaterThan(adverts);
+    for (const node of [a, b, net.c]) expect(node.identitySigns).toBe(1);
+  });
+});
+
+describe("a certificate lost on the way", () => {
+  test("the addressee asks for the key and then reads the member's records", async () => {
+    const net = await network();
+    const { a, c, ids } = net;
+    net.drop.certificates.add(`${ids.C}>${ids.A}`);
+    await net.stockAll();
+    // C's first advertisement lost its certificate: A refused it and asked.
+    expect(
+      a.read.find((r) => r.kind === "group-advert" && r.from === ids.C)?.ok,
     ).toBe(false);
-    expect(await a.session.receive(await signed(b.device, later(1000)))).toBe(
-      false,
-    );
-    expect(a.forgotten).toEqual([]);
-    // Within the clock bound, C's own signed record from a new instance is
-    // read as a reload: A drops the pools of C's previous instance.
-    expect(await a.session.receive(await signed(c.device, later(60_000)))).toBe(
-      true,
-    );
-    expect(a.forgotten).toEqual([ids.C]);
+    expect(
+      a.sent.some((s) => s.frame.kind === "group-envelope-key-request"),
+    ).toBe(true);
+    expect(
+      a.read.find((r) => r.kind === "group-envelope-key" && r.from === ids.C)
+        ?.ok,
+    ).toBe(true);
+    // C's later records carry no certificate and are read with the key:
+    // C empties its pool of A's prekeys and asks A for more.
+    const now = Date.now();
+    setSystemTime(now);
+    for (let i = 0; i < 2; i++) await net.sendText(c, [ids.A], "to A " + i);
+    expect((await net.sendText(c, [ids.A], "to A 2")).starved).toEqual([ids.A]);
+    setSystemTime(now + 3000);
+    await net.sendText(c, [ids.A], "to A 2");
+    const asked = () =>
+      c.sent.find((s) => s.frame.kind === "group-advert-request");
+    for (let i = 0; i < 50 && !asked(); i++)
+      await new Promise((r) => setTimeout(r, 5));
+    await net.pump();
+    expect(asked()!.frame.certificate).toBeUndefined();
+    expect(
+      a.read.find((r) => r.kind === "group-advert-request" && r.from === ids.C)
+        ?.ok,
+    ).toBe(true);
+    expect(a.delivered.map((d) => d.text)).toEqual(["to A 0", "to A 1"]);
   });
 });

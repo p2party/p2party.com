@@ -565,31 +565,58 @@ export async function createDynamicGroup(
   let envelopeSession: Promise<GroupEnvelopeSession> | undefined;
   let advertTimer: ReturnType<typeof setTimeout> | undefined;
   let fileKeys: Map<string, EnvelopeKey> | undefined;
+  let rotateTimer: ReturnType<typeof setTimeout> | undefined;
   /** The member's envelope pools, created once this tab holds the anchor. */
   function envelopes(): Promise<GroupEnvelopeSession> | undefined {
     if (closed || !view) return;
-    return (envelopeSession ??= GroupEnvelopeSession.create(envelopeModule, {
-      self,
-      anchor: view.anchor,
-      signer,
-      send: (to, frame) => {
-        const path = pathTo(to);
-        if (!path) return Promise.reject(Error("The member is unreachable."));
-        return route(path, frame);
+    if (envelopeSession) return envelopeSession;
+    const created: Promise<GroupEnvelopeSession> = GroupEnvelopeSession.create(
+      envelopeModule,
+      {
+        self,
+        anchor: view.anchor,
+        signer,
+        send: (to, frame) => {
+          const path = pathTo(to);
+          if (!path) return Promise.reject(Error("The member is unreachable."));
+          return route(path, frame);
+        },
+        // Group links carry no TURN credentials, so a live edge is direct.
+        target: (peer) => (online(peer) ? 7 : pathTo(peer) ? 2 : undefined),
+        member: retainsSeat,
+        forget: forgetSealed,
+        stocked: () => {
+          stock.resolve();
+          stock = deferred<void>();
+          if (outbox.size) scheduleTexts();
+        },
+        reseal,
       },
-      // Group links carry no TURN credentials, so a live edge is direct.
-      target: (peer) => (online(peer) ? 7 : pathTo(peer) ? 2 : undefined),
-      member: retainsSeat,
-      forget: forgetSealed,
-      stocked: () => {
-        stock.resolve();
-        stock = deferred<void>();
-        if (outbox.size) scheduleTexts();
-      },
-    }).catch((cause) => {
-      envelopeSession = undefined;
-      throw cause;
-    }));
+    )
+      .then((session) => {
+        // An instance and its delegated key expire. Start a new instance
+        // before then, as a reload would: the others reset their pools.
+        clearTimeout(rotateTimer);
+        rotateTimer = setTimeout(
+          () => {
+            if (closed || envelopeSession !== created) return;
+            envelopeSession = undefined;
+            void session.destroy();
+            for (const job of outbox.values()) job.sealed?.clear();
+            fileKeys?.clear();
+            scheduleAdverts();
+            if (outbox.size) scheduleTexts();
+          },
+          Math.max(0, session.expires - Date.now() - 10 * 60_000),
+        );
+        return session;
+      })
+      .catch((cause) => {
+        if (envelopeSession === created) envelopeSession = undefined;
+        throw cause;
+      });
+    envelopeSession = created;
+    return created;
   }
   /** Keep every reachable member stocked with this tab's prekeys. */
   function scheduleAdverts() {
@@ -2473,11 +2500,6 @@ export async function createDynamicGroup(
     if (source !== f.from && source !== current.host) return;
     const session = await envelopes();
     if (!session || view !== current) return;
-    if (f.kind === "group-reseal") {
-      const request = await session.readReseal(f).catch(() => undefined);
-      if (request && view === current) reseal(request.from, request.envelope);
-      return;
-    }
     await session.receive(f);
   }
   async function onText(source: string, f: DynamicFrame) {
@@ -3197,6 +3219,7 @@ export async function createDynamicGroup(
     for (const edge of edges.values()) edge.close();
     edges.clear();
     clearTimeout(advertTimer);
+    clearTimeout(rotateTimer);
     void envelopeSession?.then((session) => session.destroy()).catch(() => {});
     wipeGroupIdentity(identity);
     changed();
