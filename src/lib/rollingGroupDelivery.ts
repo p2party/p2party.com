@@ -113,7 +113,16 @@ async function textId(
   // selects everyone except the origin without serializing every key per text.
   if (view.members.length + (view.paused?.length ?? 0) < 2)
     throw Error("This broadcast needs another certified member.");
-  const fields = [...contextFields(view), from, n, salt, after, text];
+  // A text that follows nothing hashes as before `after` existed, so a
+  // record saved by an older release keeps its id when it is re-signed.
+  const fields = [
+    ...contextFields(view),
+    from,
+    n,
+    salt,
+    ...(after === "0" ? [] : [after]),
+    text,
+  ];
   if (!digest)
     return rollingHash("broadcast-to-certified-roster-except-author", fields);
   if (!/^[a-f0-9]{32}$/.test(text))
@@ -158,6 +167,39 @@ export async function signRollingText(
     { ...c, from, n: seq, salt, after, text, id, signature },
     digest,
   );
+}
+/** Bring this browser's own unsent text, saved by a release before `after`,
+ * into the current format: it follows nothing and keeps its id, signed again
+ * with the member's identity. Anything else is refused. */
+export async function resignRollingText(
+  view: RollingView,
+  signer: RollingSigner,
+  value: unknown,
+): Promise<RollingText> {
+  const raw = exact(value, [
+    ...contextKeys,
+    "from",
+    "n",
+    "salt",
+    "text",
+    "id",
+    "signature",
+  ]);
+  const c = matchContext(view, raw),
+    from = member(view, raw.from),
+    n = sequence(raw.n),
+    salt = textSalt(raw.salt),
+    text = messageText(raw.text);
+  if (from !== signer.identity)
+    throw Error("Only this member's own texts can be signed again.");
+  const id = await textId(view, from, n, salt, "0", text);
+  if (raw.id !== id) throw Error("The saved text does not match its id.");
+  // Its epoch may be older than the head this signer has seen since. The
+  // id already binds that epoch, and nothing here is a vote.
+  const signature = await signer.sign(
+    rollingBytes("broadcast-signature", [id]),
+  );
+  return remember({ ...c, from, n, salt, after: "0", text, id, signature });
 }
 export async function verifyRollingText(
   view: RollingView,

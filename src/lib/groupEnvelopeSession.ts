@@ -277,6 +277,9 @@ type Peer = {
   target?: EnvelopeTarget;
   starvedSince?: number;
   lastRequest: number;
+  // Early requests at the low-water mark keep their own pace, so they never
+  // delay the request of an empty pool.
+  lastEarlyRequest: number;
   lastReset: number;
   lastOpen: number;
   // Accepting this member's prekeys and advertising this tab's own run in
@@ -414,6 +417,7 @@ export class GroupEnvelopeSession {
           lastKeyRequest: 0,
           outstanding: 0,
           lastRequest: 0,
+          lastEarlyRequest: 0,
           lastReset: 0,
           lastOpen: 0,
           inbound: Promise.resolve(),
@@ -670,7 +674,7 @@ export class GroupEnvelopeSession {
       }
       switch (c.kind) {
         case "group-advert-request":
-          await this.answer(from, p, d);
+          await this.answer(from, p, d, c.held ?? 0);
           return true;
         case "group-reseal":
           this.host.reseal(from, c.envelope!);
@@ -757,7 +761,7 @@ export class GroupEnvelopeSession {
       }),
     );
   }
-  private async answer(from: string, p: Peer, d: MemberDigest) {
+  private async answer(from: string, p: Peer, d: MemberDigest, held: number) {
     const target = this.host.target(from);
     if (!target) return;
     const now = Date.now();
@@ -772,6 +776,9 @@ export class GroupEnvelopeSession {
       );
       return;
     }
+    // A member asking early, at its low-water mark, still holds prekeys:
+    // its envelopes are on their way, and opening them sends the refill.
+    if (held > 0) return;
     // This browser counts enough stock there, yet the member has none: an
     // advertisement was lost or a sealed message never arrived. Start the
     // pair again from empty pools on both sides.
@@ -781,17 +788,24 @@ export class GroupEnvelopeSession {
     this.reset(from, p, d);
     await this.advertise(from, p, target, true);
   }
+  /** Ask for prekeys. An empty pool asks once a refill had time to arrive;
+   * a pool at its low-water mark asks at once, before it runs out. */
   private request(peer: string, held: number) {
     const p = this.peer(peer),
       now = Date.now();
-    p.starvedSince ??= now;
+    if (!held) p.starvedSince ??= now;
     if (p.blindSent && !this.marks.has(peer)) {
       this.nudge(peer, p);
       return Promise.resolve();
     }
-    if (now - p.starvedSince < STARVED_MS || now - p.lastRequest < REQUEST_MS)
+    if (
+      held
+        ? now - p.lastEarlyRequest < REQUEST_MS
+        : now - p.starvedSince! < STARVED_MS || now - p.lastRequest < REQUEST_MS
+    )
       return Promise.resolve();
-    p.lastRequest = now;
+    if (held) p.lastEarlyRequest = now;
+    else p.lastRequest = now;
     return this.serial(peer, "out", () =>
       this.sendControl(p, {
         kind: "group-advert-request",
@@ -838,6 +852,12 @@ export class GroupEnvelopeSession {
       if (ready.some(([, d]) => !capsules.has(d.hex))) {
         key.wipe();
         throw new Error("The group envelope is missing a recipient capsule.");
+      }
+      // Low-water mark: half the pool's target.
+      for (const [id, d] of ready) {
+        const left = this.envelopes.available(d.bytes);
+        if (left > 0 && left <= Math.floor((this.host.target(id) ?? 2) / 2))
+          void this.request(id, left).catch(() => {});
       }
       return {
         key: {

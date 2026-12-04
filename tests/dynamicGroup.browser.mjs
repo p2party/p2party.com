@@ -131,6 +131,8 @@ async function newPeer(
           this.observed = true;
           const frame = this.callbacks.frame;
           this.callbacks.frame = (edge, item) => {
+            // A test can make this tab miss every group text for a while.
+            if (window.dropTexts && item.kind === "group-text") return;
             note("in", edge.peer?.identity, item);
             if (item.kind === "propose" && item.observation)
               window.observations.seen.push({
@@ -851,6 +853,108 @@ async function recipientReload() {
       inFlightDuringReload: held.length,
       heldAfterReloadMs,
       epochAfterReturn: await c.p.evaluate(() => window.current.epoch),
+    };
+  } finally {
+    for (const peer of peers) await peer.context.close();
+  }
+}
+/** A tab reloads into this release with an unsent text its previous release
+ * saved without `after`, and with a saved text that no longer verifies. The
+ * group opens, the old text is signed again with its id and shown once, and
+ * the broken one is dropped with a warning. */
+async function oldOutbox() {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    h = await newPeer(id, "Coordinator", true, true),
+    a = await newPeer(
+      id,
+      "Sender reloads",
+      false,
+      true,
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    ),
+    c = await newPeer(id, "Misses the text", false, true);
+  const peers = [h, a, c];
+  const texts = (who, tag) =>
+    who.p.evaluate(
+      (tag) =>
+        window.chat.filter((m) => m.text.startsWith(tag)).map((m) => m.text),
+      tag,
+    );
+  try {
+    await invite(h, a);
+    await ready([h, a]);
+    await invite(h, c);
+    for (const peer of peers)
+      await peer.p.waitForFunction(
+        () =>
+          window.current.canSend &&
+          window.current.members.length === 3 &&
+          window.current.connected.length === 2,
+        null,
+        { timeout: 20000 },
+      );
+    await a.p.waitForTimeout(3000);
+    // C misses the text, so it stays in A's saved outbox.
+    await c.p.evaluate(() => (window.dropTexts = true));
+    await a.p.evaluate(() => window.room.send("old/queued", () => {}));
+    await h.p.waitForFunction(() =>
+      window.chat.some((m) => m.text === "old/queued"),
+    );
+    // Save it as the previous release did, without `after`, next to a
+    // record whose text no longer matches its id.
+    const saved = await a.p.evaluate(async () => {
+      const [record] = await window.vault.list("text-outbox");
+      delete record.signed.after;
+      await window.vault.put(["text-outbox", record.signed.id], record);
+      const broken = structuredClone(record);
+      broken.signed.id = "f".repeat(128);
+      broken.signed.text = "changed";
+      await window.vault.put(["text-outbox", broken.signed.id], broken);
+      return { id: record.signed.id, count: 2 };
+    });
+    const warnings = [];
+    a.p.on("console", (m) => {
+      if (m.type() === "warning") warnings.push(m.text());
+    });
+    await reloadPeer(a);
+    await pausedOn([h, c], [a.card.identity]);
+    const back = await call(h, "createInvite");
+    const reply = await call(a, "answerInvite", back, h.card, undefined, true);
+    await call(h, "acceptAnswer", reply, a.card);
+    await c.p.evaluate(() => (window.dropTexts = false));
+    await c.p.waitForFunction(
+      () => window.chat.some((m) => m.text === "old/queued"),
+      null,
+      { timeout: 30000 },
+    );
+    await a.p.waitForFunction(
+      () => window.current.pendingTexts.length === 0,
+      null,
+      { timeout: 30000 },
+    );
+    for (const peer of [h, c]) {
+      assert.deepEqual(await texts(peer, "old/"), ["old/queued"]);
+      assert.equal(
+        await peer.p.evaluate(
+          () => window.chat.find((m) => m.text === "old/queued").id,
+        ),
+        saved.id,
+      );
+    }
+    assert.equal(
+      warnings.filter((w) => w.includes("no longer verifies")).length,
+      1,
+    );
+    return {
+      savedRecords: saved.count,
+      groupOpened: true,
+      keptId: true,
+      shownOnce: true,
+      droppedWithWarning: 1,
     };
   } finally {
     for (const peer of peers) await peer.context.close();
@@ -1699,40 +1803,42 @@ async function mixedSigningGroup() {
 }
 let deadline;
 try {
-  const scenarios = process.argv.includes("--reload")
-    ? recipientReload()
-    : process.argv.includes("--direct-path")
-      ? coordinatorPath(true)
-      : process.argv.includes("--coordinator-path")
-        ? coordinatorPath()
-        : process.argv.includes("--envelopes")
-          ? sealedEnvelopes()
-          : process.argv.includes("--identity")
-            ? mixedSigningGroup()
-            : process.argv.includes("--partial-host")
-              ? partialFounderLoss()
-              : process.argv.includes("--sparse-leaf")
-                ? sparseLoss()
-                : process.argv.includes("--live-leaf")
-                  ? sparseLoss(true)
-                  : process.argv.includes("--auto-help")
-                    ? automaticHelp()
-                    : process.argv.includes("--partition")
-                      ? partition()
-                      : process.argv.includes("--history-only")
-                        ? longHistory()
-                        : process.argv.includes("--dual-loss")
-                          ? dualLoss()
-                          : process.argv.includes("--pair-leave")
-                            ? pairLeave()
-                            : process.argv.includes("--catch-up-only")
-                              ? missedCommit()
-                              : process.argv.includes("--hosted-only")
-                                ? (async () => ({
-                                    optOut: await hosted(),
-                                    blockedIce: await hosted(true),
-                                  }))()
-                                : run();
+  const scenarios = process.argv.includes("--old-outbox")
+    ? oldOutbox()
+    : process.argv.includes("--reload")
+      ? recipientReload()
+      : process.argv.includes("--direct-path")
+        ? coordinatorPath(true)
+        : process.argv.includes("--coordinator-path")
+          ? coordinatorPath()
+          : process.argv.includes("--envelopes")
+            ? sealedEnvelopes()
+            : process.argv.includes("--identity")
+              ? mixedSigningGroup()
+              : process.argv.includes("--partial-host")
+                ? partialFounderLoss()
+                : process.argv.includes("--sparse-leaf")
+                  ? sparseLoss()
+                  : process.argv.includes("--live-leaf")
+                    ? sparseLoss(true)
+                    : process.argv.includes("--auto-help")
+                      ? automaticHelp()
+                      : process.argv.includes("--partition")
+                        ? partition()
+                        : process.argv.includes("--history-only")
+                          ? longHistory()
+                          : process.argv.includes("--dual-loss")
+                            ? dualLoss()
+                            : process.argv.includes("--pair-leave")
+                              ? pairLeave()
+                              : process.argv.includes("--catch-up-only")
+                                ? missedCommit()
+                                : process.argv.includes("--hosted-only")
+                                  ? (async () => ({
+                                      optOut: await hosted(),
+                                      blockedIce: await hosted(true),
+                                    }))()
+                                  : run();
   const result = await Promise.race([
     scenarios,
     new Promise((_, reject) => {

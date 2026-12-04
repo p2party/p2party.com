@@ -362,11 +362,47 @@ describe("per-recipient group envelopes", () => {
       Array.from({ length: 20 }, (_, i) => "quick " + i),
     );
     expect(waits).toBeLessThanOrEqual(3);
-    // Every prekey opened once; B never needed to answer a stock request.
+    // Every prekey opened once. A asked early, at its low-water mark, never
+    // from an empty pool, and B never reset the pair.
     expect(b.stats.opened).toBe(20);
+    const requests = a.sent.filter(
+      (s) => s.frame.kind === "group-advert-request",
+    );
+    expect(requests.length).toBeGreaterThan(0);
     expect(
-      a.sent.filter((s) => s.frame.kind === "group-advert-request").length,
-    ).toBe(0);
+      requests.every(
+        (s) => (s.frame as { held: number }).held > 0 && s.frame.to === ids.B,
+      ),
+    ).toBe(true);
+    expect(b.forgotten).toEqual([]);
+  });
+
+  test("a sender asks for prekeys at its low-water mark, before its pool runs out", async () => {
+    const net = await network();
+    await net.stockAll();
+    const { a, b, ids } = net;
+    setSystemTime(Date.now());
+    for (let i = 0; i < 3; i++) await net.sendText(a, [ids.B], "early " + i);
+    expect(
+      a.sent.filter((s) => s.frame.kind === "group-advert-request"),
+    ).toEqual([]);
+    // Half of the target of 7, with no wait for a starvation window.
+    await net.sendText(a, [ids.B], "early 3");
+    expect(await a.session.available(ids.B)).toBe(3);
+    const asked = () =>
+      a.sent
+        .filter((s) => s.frame.kind === "group-advert-request")
+        .map((s) => (s.frame as { held: number }).held);
+    for (let i = 0; i < 50 && !asked().length; i++)
+      await new Promise((r) => setTimeout(r, 5));
+    expect(asked()).toEqual([3]);
+    await net.pump();
+    // B keeps the pair: A still held stock, and the refill follows the opens.
+    expect(b.forgotten).toEqual([]);
+    expect(b.delivered.map((d) => d.text)).toEqual(
+      Array.from({ length: 4 }, (_, i) => "early " + i),
+    );
+    expect(await a.session.available(ids.B)).toBe(7);
   });
 
   test("a recipient reload leads to an authenticated re-seal and one delivery", async () => {
@@ -616,9 +652,11 @@ describe("signed envelope control records", () => {
     expect((await net.sendText(a, [ids.C], "wait")).starved).toEqual([ids.C]);
     setSystemTime(now + 3000);
     await net.sendText(a, [ids.C], "wait");
-    for (let i = 0; i < 50 && !frames(a, "group-advert-request").length; i++)
+    const empty = () =>
+      frames(a, "group-advert-request").find((f) => f.held === 0);
+    for (let i = 0; i < 50 && !empty(); i++)
       await new Promise((r) => setTimeout(r, 5));
-    const [request] = frames(a, "group-advert-request");
+    const request = empty()!;
     expect(request.held).toBe(0);
     const sentBefore = c.sent.length;
     for (const frame of [
@@ -921,20 +959,21 @@ describe("a certificate lost on the way", () => {
     net.drop.certificates.add(`${ids.C}>${ids.A}`);
     await net.sendText(c, [ids.A], "to A 2");
     const asked = () =>
-      c.sent.find((s) => s.frame.kind === "group-advert-request");
+      c.sent.find(
+        (s) =>
+          s.frame.kind === "group-advert-request" &&
+          (s.frame as { held: number }).held === 0,
+      );
     for (let i = 0; i < 50 && !asked(); i++)
       await new Promise((r) => setTimeout(r, 5));
     await net.pump();
     expect(
-      decodeGroupFrame(
-        Uint8Array.from(
-          c.sent.find((s) => s.frame.kind === "group-advert-request")!.wire,
-        ),
-      ).certificate,
+      decodeGroupFrame(Uint8Array.from(asked()!.wire)).certificate,
     ).toBeUndefined();
     expect(
-      a.read.find((r) => r.kind === "group-advert-request" && r.from === ids.C)
-        ?.ok,
+      a.read
+        .filter((r) => r.kind === "group-advert-request" && r.from === ids.C)
+        .every((r) => r.ok),
     ).toBe(true);
     expect(a.delivered.map((d) => d.text)).toEqual(["to A 0", "to A 1"]);
   });

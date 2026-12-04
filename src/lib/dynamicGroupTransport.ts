@@ -48,6 +48,7 @@ import {
   RollingTextWindow,
   signRollingText,
   verifyRollingText,
+  resignRollingText,
   verifiedFileDigest,
   signRollingReceipt,
   inspectRollingReceipt,
@@ -3489,12 +3490,36 @@ export async function createDynamicGroup(
       signed: RollingText;
       waiting: string[];
     }>("text-outbox")) {
-      const original = await messageView(
-        record.signed.epoch,
-        record.signed.head,
-      );
-      if (!original || record.signed.from !== self) continue;
-      const signed = await verifyRollingText(original, record.signed);
+      // A saved text that no longer verifies costs the member that text,
+      // never its group. This tab's own texts from before `after` are
+      // signed again in the current format and keep their ids.
+      let signed: RollingText | undefined,
+        original: RollingView | undefined,
+        resigned = false;
+      try {
+        original = await messageView(record.signed.epoch, record.signed.head);
+        if (original && record.signed.from === self)
+          signed = await verifyRollingText(original, record.signed).catch(
+            (cause: unknown) => {
+              if (record.signed && !("after" in record.signed)) {
+                resigned = true;
+                return resignRollingText(original!, signer, record.signed);
+              }
+              throw cause;
+            },
+          );
+      } catch (cause) {
+        console.warn(
+          "Dropped a saved group text that no longer verifies.",
+          cause,
+        );
+      }
+      if (!signed || !original) {
+        await storage
+          .drop("text-outbox", String(record.signed?.id ?? ""))
+          .catch(() => {});
+        continue;
+      }
       const audience = new Set(
         [...original.members, ...(original.paused ?? [])]
           .map((m) => m.identity)
@@ -3507,7 +3532,11 @@ export async function createDynamicGroup(
             (member(id) || view?.paused?.some((m) => m.identity === id)),
         ),
       );
-      if (waiting.size) outbox.set(signed.id, { signed, audience, waiting });
+      if (waiting.size) {
+        const job = { signed, audience, waiting };
+        outbox.set(signed.id, job);
+        if (resigned) await Promise.resolve(saveText(job)).catch(() => {});
+      }
       if (BigInt(signed.n) > sequence) sequence = BigInt(signed.n);
       if (
         waiting.size &&

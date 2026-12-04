@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { group, member, randomHex, register } from "./support/rollingGroup";
 import {
   ROLLING_TEXT_BYTES,
+  resignRollingText,
   signRollingText,
   verifyRollingText,
   signRollingReceipt,
@@ -390,5 +391,45 @@ describe("signed texts and recipient receipts for a certified roster", () => {
         )
       ).host,
     ).toBe(change.successor);
+  });
+});
+
+describe("texts saved by an earlier release", () => {
+  test("this member's own unsent text is signed again in the current format and keeps its id", async () => {
+    const {
+      view,
+      devices: [a, b],
+    } = await group(3);
+    const current = await signRollingText(view, a.signer, "4", "still queued");
+    // What the previous release saved: no `after`, the same id and signature.
+    const { after, ...saved } = structuredClone(current);
+    expect(after).toBe("0");
+    await expect(verifyRollingText(view, saved)).rejects.toThrow();
+    const again = await resignRollingText(view, a.signer, saved);
+    expect(again.id).toBe(current.id);
+    expect(again.after).toBe("0");
+    expect((await verifyRollingText(view, structuredClone(again))).id).toBe(
+      current.id,
+    );
+    // Only the author re-signs, and only the text its id commits to.
+    await expect(resignRollingText(view, b.signer, saved)).rejects.toThrow(
+      "own texts",
+    );
+    await expect(
+      resignRollingText(view, a.signer, { ...saved, text: "changed" }),
+    ).rejects.toThrow("does not match");
+    // A text that follows another one hashes differently.
+    const next = await signRollingText(
+      view,
+      a.signer,
+      "5",
+      "still queued",
+      undefined,
+      "4",
+    );
+    expect(next.after).toBe("4");
+    expect((await verifyRollingText(view, structuredClone(next))).after).toBe(
+      "4",
+    );
   });
 });
