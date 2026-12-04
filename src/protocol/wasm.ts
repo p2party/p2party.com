@@ -12,7 +12,7 @@
  * scripts/verifyLocalDependency.mjs derives the expected public path from the
  * lockfile version and fails the build if they diverge.
  */
-export const SELF_HOSTED_WASM_PATH = "/vendor/p2party-0.21.1/libcrypto.wasm";
+export const SELF_HOSTED_WASM_PATH = "/vendor/p2party-0.22.0/libcrypto.wasm";
 
 /**
  * The SHA-512 the vendored SDK pins for that module, and the init it passes to
@@ -20,7 +20,7 @@ export const SELF_HOSTED_WASM_PATH = "/vendor/p2party-0.21.1/libcrypto.wasm";
  * and from the module's bytes, so a new SDK build fails it until these follow.
  */
 export const SELF_HOSTED_WASM_INTEGRITY =
-  "sha512-W1kLYaJZ025zPy7oqShtPn89+F64AqFrwznFDIsaTXuspasMXf/j4V29cDsDe01oBbNslLYSV7jAJ5JEN/WokQ==";
+  "sha512-CVeUFFEcE5ojVcrAXVmleRvoROUqRVpuGWzs9Dro6fFBzze24Qx+A7dpdzIqAVzzlKyv/GAyjwzdGLV9cMQuXw==";
 export const SDK_WASM_REQUEST: RequestInit = {
   integrity: SELF_HOSTED_WASM_INTEGRITY,
 };
