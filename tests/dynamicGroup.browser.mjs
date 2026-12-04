@@ -53,6 +53,8 @@ const firefoxHost = process.argv.includes("--firefox-host")
   : undefined;
 const origin = server.url.origin,
   requests = new Set();
+// Only the blind-relay scenario uses the test envelopes and their stock hook.
+const fakeEnvelopes = process.argv.includes("--envelopes");
 async function newPeer(
   groupId,
   name,
@@ -148,6 +150,7 @@ async function newPeer(
       window.manualOffers = [];
       window.extraIce = { armed: false, local: 0, assisted: 0 };
       window.chat = [];
+      window.files = [];
       window.errors = [];
       window.RTCPeerConnection = class extends Native {
         constructor(config) {
@@ -209,8 +212,8 @@ async function newPeer(
           throw Error("The recovered named-room identity did not match.");
         window.namedKey = restored.publicKey;
       }
-      // SDK 0.21.1 has no group envelopes; the test implementation keeps
-      // their semantics with WebCrypto X25519 and AES-GCM.
+      // The real SDK envelopes, except for the scenario that withholds a
+      // member's prekeys through the test implementation's control hook.
       window.envelopeStats = api.newFakeStats();
       window.envelopeControl = { hidden: new Set() };
       window.digestOf = async (identity) => {
@@ -221,15 +224,30 @@ async function newPeer(
       };
       window.room = await api.createDynamicGroup({
         ...a,
-        envelopes: api.fakeGroupEnvelopeModule(
-          window.envelopeStats,
-          window.envelopeControl,
-        ),
+        ...(a.fakeEnvelopes && {
+          envelopes: api.fakeGroupEnvelopeModule(
+            window.envelopeStats,
+            window.envelopeControl,
+          ),
+        }),
         useStun: a.autoFixture ? "auto" : false,
         onState: (s) => {
           window.current = s;
         },
-        onMessage: (m) => window.chat.push(m),
+        onMessage: (m) => window.chat.push({ ...m, at: Date.now() }),
+        onFile: async (from, progress) => {
+          if (!progress?.file) return;
+          const bytes = await progress.file.arrayBuffer();
+          window.files.push({
+            from,
+            name: progress.filename,
+            size: bytes.byteLength,
+            sha512: Array.from(
+              new Uint8Array(await crypto.subtle.digest("SHA-512", bytes)),
+              (b) => b.toString(16).padStart(2, "0"),
+            ).join(""),
+          });
+        },
         onError: (m) => window.errors.push(m),
       });
       if (
@@ -252,6 +270,7 @@ async function newPeer(
       autoFixture,
       failScout,
       signingSuite,
+      fakeEnvelopes,
     },
   );
   return { p, card, context };
@@ -270,18 +289,20 @@ const state = (who) =>
     errors: window.errors,
   }));
 const elapsed = (t) => Math.round(performance.now() - t);
-async function ready(members, timeout = 16000) {
+// An involuntary disconnect keeps the absent member's seat: `paused` counts
+// the certified seats of members that left without a Leave vote.
+async function ready(members, timeout = 16000, paused = 0) {
   try {
     await Promise.all(
       members.map((m) =>
         m.p.waitForFunction(
-          (count) =>
+          ({ count, seats }) =>
             window.current?.phase === "ready" &&
-            window.current.members.length === count &&
+            window.current.members.length === seats &&
             window.current.reachable.length === count - 1 &&
             window.current.connected.length >= Math.min(3, count - 1) &&
             (count < 2 || window.current.standbyReady),
-          members.length,
+          { count: members.length, seats: members.length + paused },
           { timeout },
         ),
       ),
@@ -609,6 +630,127 @@ async function sealedEnvelopes() {
     for (const peer of peers) await peer.context.close();
   }
 }
+/** Real SDK envelopes. C reaches the group only through the coordinator H.
+ * Texts and files go both ways; times are Send to display on another page. */
+async function coordinatorPath() {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    h = await newPeer(id, "Coordinator", true, true),
+    a = await newPeer(id, "Direct", false, true),
+    c = await newPeer(id, "Behind the coordinator", false, false);
+  const peers = [h, a, c];
+  const shown = (who, text, timeout = 30000) =>
+    who.p.waitForFunction(
+      (text) => window.chat.some((m) => m.text === text),
+      text,
+      { timeout },
+    );
+  const arrival = (who, text) =>
+    who.p.evaluate(
+      (text) => window.chat.find((m) => m.text === text)?.at,
+      text,
+    );
+  async function sendFile(from, name, size) {
+    return from.p.evaluate(
+      async ({ name, size }) => {
+        const bytes = new Uint8Array(size);
+        for (let i = 0; i < size; i += 65536)
+          crypto.getRandomValues(bytes.subarray(i, Math.min(size, i + 65536)));
+        const digest = Array.from(
+          new Uint8Array(await crypto.subtle.digest("SHA-512", bytes)),
+          (b) => b.toString(16).padStart(2, "0"),
+        ).join("");
+        const started = Date.now();
+        await window.room.sendFile(
+          new File([bytes], name),
+          new AbortController().signal,
+          () => {},
+        );
+        return { digest, started, confirmed: Date.now() };
+      },
+      { name, size },
+    );
+  }
+  async function received(who, from, name, digest) {
+    await who.p.waitForFunction(
+      ({ from, name }) =>
+        window.files.some((f) => f.from === from && f.name === name),
+      { from: from.card.identity, name },
+      { timeout: 60000 },
+    );
+    const file = await who.p.evaluate(
+      ({ from, name }) =>
+        window.files.find((f) => f.from === from && f.name === name),
+      { from: from.card.identity, name },
+    );
+    assert.equal(file.sha512, digest);
+    return file.size;
+  }
+  try {
+    await invite(h, a);
+    await ready([h, a]);
+    await invite(h, c);
+    for (const peer of peers)
+      await peer.p.waitForFunction(
+        () =>
+          window.current.canSend &&
+          window.current.members.length === 3 &&
+          window.current.reachable.length === 2,
+        null,
+        { timeout: 20000 },
+      );
+    assert.equal(await c.p.evaluate(() => window.current.relayed.length), 1);
+    // Let each member hold the others' first prekeys, as after joining.
+    await a.p.waitForTimeout(3000);
+    const timings = {};
+    for (const [from, to, text] of [
+      [a, c, "path/A to C"],
+      [c, a, "path/C to A"],
+    ]) {
+      const sent = Date.now();
+      await call(from, "send", text);
+      await shown(to, text);
+      timings[text] = (await arrival(to, text)) - sent;
+    }
+    const burst = Array.from({ length: 10 }, (_, i) => "burst/" + i);
+    const burstStart = Date.now();
+    await a.p.evaluate(async (texts) => {
+      for (const text of texts) await window.room.send(text, () => {});
+    }, burst);
+    for (const text of burst) for (const to of [h, c]) await shown(to, text);
+    const burstArrivals = await Promise.all(
+      burst.map((text) => arrival(c, text)),
+    );
+    const files = {};
+    for (const [from, to, name, size] of [
+      [a, c, "from-direct.bin", 1_500_000],
+      [c, a, "from-behind.bin", 700_000],
+    ]) {
+      const sent = await sendFile(from, name, size);
+      files[name] = {
+        bytes: await received(to, from, name, sent.digest),
+        coordinatorBytes: await received(h, from, name, sent.digest),
+        confirmedMs: sent.confirmed - sent.started,
+      };
+    }
+    const hostRelayed = await h.p.evaluate(
+      (author) =>
+        window.sealedLog.filter(
+          (r) => r.direction === "out" && r.author === author,
+        ).length,
+      c.card.identity,
+    );
+    assert.ok(hostRelayed > 0);
+    return {
+      singleTextMs: timings,
+      burstOfTenMs: Math.max(...burstArrivals) - burstStart,
+      burstFirstMs: Math.min(...burstArrivals) - burstStart,
+      files,
+      relayedByCoordinator: hostRelayed,
+    };
+  } finally {
+    for (const peer of peers) await peer.context.close();
+  }
+}
 async function missedCommit() {
   const id = crypto.randomUUID().replaceAll("-", "");
   const host = await newPeer(id, "Coordinator", true);
@@ -745,7 +887,8 @@ async function dualLoss() {
     const survivors = members.slice(2),
       t = performance.now();
     await Promise.all([host.context.close(), members[1].context.close()]);
-    await ready(survivors, 43000);
+    // Both absent members keep their seats.
+    await ready(survivors, 43000, 2);
     const recoveryMs = elapsed(t);
     const successor = survivors[0];
     assert.equal(
@@ -756,7 +899,7 @@ async function dualLoss() {
     members.push(fresh);
     await invite(successor, fresh);
     survivors.push(fresh);
-    await ready(survivors);
+    await ready(survivors, 16000, 2);
     return {
       initialMembers: 6,
       initialLinks,
@@ -810,7 +953,10 @@ async function partition() {
     await invite(h, b);
     for (const peer of [h, a, b])
       await peer.p.waitForFunction(
-        () => window.current.canSend && window.current.members.length === 3,
+        () =>
+          window.current.canSend &&
+          window.current.members.length === 3 &&
+          window.current.reachable.length === 2,
       );
     const delivered = await chat([h, a, b], "before-cut/");
     await h.context.close();
@@ -936,7 +1082,8 @@ async function sparseLoss(keepOnePath = false) {
       };
     }
     await leaf.context.close();
-    await ready(others, 45000);
+    // The lost leaf keeps its seat; the others continue without it.
+    await ready(others, 45000, 1);
     const removalMs = elapsed(started);
     const observations = await Promise.all(
       others.map((p) =>
@@ -955,7 +1102,7 @@ async function sparseLoss(keepOnePath = false) {
     const fresh = await newPeer(id, "Guest after leaf recovery");
     members.push(fresh);
     await invite(h, fresh);
-    await ready([...others, fresh]);
+    await ready([...others, fresh], 16000, 1);
     return {
       initialMembers: 12,
       lostLeafPhysicalNeighbors: before.links,
@@ -978,13 +1125,17 @@ async function partialFounderLoss() {
   let fresh;
   const members = [h, a, b, c],
     survivors = [a, b, c];
-  const reachable = (peers, timeout) =>
+  // `paused` counts the seats kept by members lost without a Leave vote; a
+  // lost member must also have left every survivor's reachable set.
+  const reachable = (peers, timeout, paused = 0) =>
     Promise.all(
       peers.map((p) =>
         p.p.waitForFunction(
-          (count) =>
-            window.current.canSend && window.current.members.length === count,
-          peers.length,
+          ({ seats, live }) =>
+            window.current.canSend &&
+            window.current.members.length === seats &&
+            window.current.reachable.length === live - 1,
+          { seats: peers.length + paused, live: peers.length },
           { timeout },
         ),
       ),
@@ -1022,7 +1173,7 @@ async function partialFounderLoss() {
     const t = performance.now();
     await h.context.close();
     try {
-      await reachable(survivors, 37000);
+      await reachable(survivors, 37000, 1);
     } catch (error) {
       console.error(
         "survivor graph",
@@ -1050,7 +1201,7 @@ async function partialFounderLoss() {
     );
     fresh = await newPeer(id, "Invited across the path");
     await invite(c, fresh);
-    await reachable([...survivors, fresh], 20000);
+    await reachable([...survivors, fresh], 20000, 1);
     const withGuest = await chat([...survivors, fresh], "path-newcomer/");
     for (const peer of [a, b])
       await peer.p.waitForFunction(
@@ -1062,7 +1213,7 @@ async function partialFounderLoss() {
     await a.context.close();
     const remaining = [b, c, fresh];
     try {
-      await reachable(remaining, 38000);
+      await reachable(remaining, 38000, 2);
     } catch (e) {
       console.error(
         "peripheral",
@@ -1125,7 +1276,8 @@ async function run() {
   const t = performance.now();
   await host.context.close();
   const surviving = members.slice(1);
-  await ready(surviving, 35000);
+  // A successor takes over; the founder keeps its seat while it is away.
+  await ready(surviving, 35000, 1);
   const handoffMs = elapsed(t),
     ids = await Promise.all(
       surviving.map((p) => p.p.evaluate(() => window.current.coordinator)),
@@ -1138,7 +1290,7 @@ async function run() {
     when = performance.now();
   await invite(next, late);
   surviving.push(late);
-  await ready(surviving);
+  await ready(surviving, 16000, 1);
   const lateJoinMs = elapsed(when);
   postChat = await chat(surviving, "after/");
   const after = await links(surviving);
@@ -1146,7 +1298,7 @@ async function run() {
   const removalAt = performance.now();
   await departed.context.close();
   const remaining = surviving.filter((m) => m !== departed);
-  await ready(remaining, 35000);
+  await ready(remaining, 35000, 2);
   assert.equal(
     await next.p.evaluate(() => window.current.coordinator),
     next.card.identity,
@@ -1156,13 +1308,14 @@ async function run() {
   const extra = await newPeer(id, "Joined after ordinary departure");
   await invite(next, extra);
   remaining.push(extra);
-  await ready(remaining);
+  await ready(remaining, 16000, 2);
   const postRemovalInviteDisplays = await chat(remaining, "rolling/");
   await call(next, "createInvite");
   const gracefulAt = performance.now();
   await call(extra, "leave");
+  // A Leave vote retires the seat for good.
   const stayed = remaining.filter((m) => m !== extra);
-  await ready(stayed, 10000);
+  await ready(stayed, 10000, 2);
   assert.equal(await next.p.evaluate(() => window.current.canInvite), true);
   const gracefulGuestMs = elapsed(gracefulAt),
     afterGraceful = await chat(stayed, "graceful/");
@@ -1170,7 +1323,7 @@ async function run() {
   await call(next, "leave");
   const rest = stayed.filter((m) => m !== next);
   if (rest.length >= 2) {
-    await ready(rest, 10000);
+    await ready(rest, 10000, 2);
     await chat(rest, "voluntary-handoff/");
   }
   const gracefulHostMs = rest.length >= 2 ? elapsed(coordinatorAt) : null;
@@ -1181,14 +1334,15 @@ async function run() {
   await invite(a, b);
   await ready([a, b]);
   await a.context.close();
+  // The prepared standby certifies itself; the founder keeps its seat.
   await b.p.waitForFunction(
-    () => window.current?.canInvite && window.current.members.length === 1,
+    () => window.current?.canInvite && window.current.members.length === 2,
     null,
     { timeout: 35000 },
   );
   const replacement = await newPeer(secondId, "After prepared pair");
   await invite(b, replacement);
-  await ready([b, replacement]);
+  await ready([b, replacement], 16000, 1);
   await replacement.context.close();
   await b.context.close();
   const hostedResult = await hosted();
@@ -1240,34 +1394,36 @@ async function mixedSigningGroup() {
 }
 let deadline;
 try {
-  const scenarios = process.argv.includes("--envelopes")
-    ? sealedEnvelopes()
-    : process.argv.includes("--identity")
-      ? mixedSigningGroup()
-      : process.argv.includes("--partial-host")
-        ? partialFounderLoss()
-        : process.argv.includes("--sparse-leaf")
-          ? sparseLoss()
-          : process.argv.includes("--live-leaf")
-            ? sparseLoss(true)
-            : process.argv.includes("--auto-help")
-              ? automaticHelp()
-              : process.argv.includes("--partition")
-                ? partition()
-                : process.argv.includes("--history-only")
-                  ? longHistory()
-                  : process.argv.includes("--dual-loss")
-                    ? dualLoss()
-                    : process.argv.includes("--pair-leave")
-                      ? pairLeave()
-                      : process.argv.includes("--catch-up-only")
-                        ? missedCommit()
-                        : process.argv.includes("--hosted-only")
-                          ? (async () => ({
-                              optOut: await hosted(),
-                              blockedIce: await hosted(true),
-                            }))()
-                          : run();
+  const scenarios = process.argv.includes("--coordinator-path")
+    ? coordinatorPath()
+    : process.argv.includes("--envelopes")
+      ? sealedEnvelopes()
+      : process.argv.includes("--identity")
+        ? mixedSigningGroup()
+        : process.argv.includes("--partial-host")
+          ? partialFounderLoss()
+          : process.argv.includes("--sparse-leaf")
+            ? sparseLoss()
+            : process.argv.includes("--live-leaf")
+              ? sparseLoss(true)
+              : process.argv.includes("--auto-help")
+                ? automaticHelp()
+                : process.argv.includes("--partition")
+                  ? partition()
+                  : process.argv.includes("--history-only")
+                    ? longHistory()
+                    : process.argv.includes("--dual-loss")
+                      ? dualLoss()
+                      : process.argv.includes("--pair-leave")
+                        ? pairLeave()
+                        : process.argv.includes("--catch-up-only")
+                          ? missedCommit()
+                          : process.argv.includes("--hosted-only")
+                            ? (async () => ({
+                                optOut: await hosted(),
+                                blockedIce: await hosted(true),
+                              }))()
+                            : run();
   const result = await Promise.race([
     scenarios,
     new Promise((_, reject) => {
