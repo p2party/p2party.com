@@ -66,7 +66,6 @@ import MessageItem from "../components/MessageItem";
 import MessageInput from "../components/MessageInput";
 import { RoomFileDrop } from "../components/MessageInput/FileButton";
 import { RoomName } from "../components/room/RoomName";
-import { RoomConnectionChoice } from "../components/RoomConnectionChoice";
 import InvitePanel from "../components/room/InvitePanel";
 import NotJoined from "../components/room/NotJoined";
 
@@ -190,6 +189,13 @@ const ChatPage = () => {
       console.error("Could not leave the room cleanly", error);
     });
   }, [leave]);
+  // The banners' Reconnect: drop this room's connection and open it again.
+  const restartRoom = async () => {
+    if (!roomUrl) return;
+    if (roomId && signalingServerConnectionState.isConnected)
+      await disconnectFromRoom(roomId, false);
+    await connectRoom(roomUrl);
+  };
 
   const liveHandles = useRef(new Map<string, MessageTransferHandle>());
   const cancelledTransfersRef = useRef(new Set<string>());
@@ -543,24 +549,7 @@ const ChatPage = () => {
     >
       <div className='relative z-10 flex min-h-0 flex-1 flex-col'>
         {roomUrl && (
-          <RoomStatusBar
-            status={status}
-            onLeave={leaveRoom}
-            connection={
-              <RoomConnectionChoice
-                showReport
-                privateGroup={Boolean(sharedRoomName(roomUrl))}
-                reconnect={
-                  roomId && signalingServerConnectionState.isConnected
-                    ? async () => {
-                        await disconnectFromRoom(roomId, false);
-                        await connectRoom(roomUrl);
-                      }
-                    : undefined
-                }
-              />
-            }
-          >
+          <RoomStatusBar status={status} onLeave={leaveRoom}>
             <RoomName key={roomUrl} roomUrl={roomUrl} />
           </RoomStatusBar>
         )}
@@ -578,6 +567,7 @@ const ChatPage = () => {
               relayProblem={relayFailure[1]}
               room={roomUrl}
               reconnect={() => connectRoom(roomUrl)}
+              restart={restartRoom}
             />
           ) : (
             failure &&
@@ -589,6 +579,7 @@ const ChatPage = () => {
                 failure={failure.status}
                 room={roomUrl}
                 reconnect={() => connectRoom(roomUrl)}
+                restart={restartRoom}
               />
             )
           )}

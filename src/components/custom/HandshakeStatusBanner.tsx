@@ -36,15 +36,14 @@ const describe = (
           remaining > 0
             ? `Too many PIN attempts — try again in ${countdown(remaining)}`
             : "Too many PIN attempts — you can try again now",
-        detail:
-          "Repeated PIN failures are rate limited per peer identity to make guessing expensive.",
+        detail: "Wrong PINs are limited to make guessing slow.",
       };
     }
     case "policy":
       return {
         text: "Room settings do not match",
         detail:
-          "This peer's room settings differ from yours — the ML-KEM suite, PIN requirement, or cover schedule. Room settings are fixed when the room is created, so both sides must open the same invitation link.",
+          "You and this member opened different invitations. Both of you need the same link.",
       };
     case "transport-exhausted":
       return {
@@ -55,7 +54,7 @@ const describe = (
       return {
         text: "Could not reach this peer securely",
         detail:
-          "The connection closed before it could be verified. Keep both tabs open and use the same invitation if you reconnect.",
+          "The connection closed before it could be checked. Keep both tabs open and reconnect.",
       };
   }
 };
@@ -71,6 +70,7 @@ const HandshakeStatusBanner = ({
   failure,
   room,
   reconnect,
+  restart,
   relayProblem,
 }: (
   | {
@@ -84,6 +84,8 @@ const HandshakeStatusBanner = ({
 ) & {
   room: string;
   reconnect: () => Promise<void>;
+  /** Reconnect the whole room, offered where retrying one peer would not help. */
+  restart?: () => Promise<void>;
 }) => {
   const { open: openConnectDialog } = useConnectDialog(room);
   const [now, setNow] = useState(() => Date.now());
@@ -113,6 +115,28 @@ const HandshakeStatusBanner = ({
         detail: connectionProblemWords[relayProblem],
       }
     : describe(failure, now);
+
+  const tryAgain =
+    relayProblem === "relay-busy" || failure?.reason === "transport-exhausted";
+  const canRestart =
+    !!restart &&
+    !tryAgain &&
+    !retry.offered &&
+    failure?.reason !== "policy" &&
+    failure?.reason !== "pin-mismatch";
+  const run = async (action: () => Promise<void>) => {
+    setRestarting(true);
+    setRestartError("");
+    try {
+      await action();
+    } catch (error) {
+      setRestartError(
+        error instanceof Error ? error.message : "Could not reconnect.",
+      );
+    } finally {
+      setRestarting(false);
+    }
+  };
 
   // The held PIN is the one the room just rejected, so a retry that reuses it
   // is not a retry. Dropping it forces the dialog to ask for a new one; the
@@ -146,28 +170,22 @@ const HandshakeStatusBanner = ({
             : "Enter the PIN again"}
         </Button>
       )}
-      {(relayProblem === "relay-busy" ||
-        failure?.reason === "transport-exhausted") && (
+      {tryAgain && (
         <Button
           type='button'
           disabled={restarting}
-          onClick={async () => {
-            setRestarting(true);
-            setRestartError("");
-            try {
-              await reconnect();
-            } catch (error) {
-              setRestartError(
-                error instanceof Error
-                  ? error.message
-                  : "Could not restart the connection.",
-              );
-            } finally {
-              setRestarting(false);
-            }
-          }}
+          onClick={() => void run(reconnect)}
         >
           {restarting ? "Retrying…" : "Try again"}
+        </Button>
+      )}
+      {canRestart && (
+        <Button
+          type='button'
+          disabled={restarting}
+          onClick={() => void run(restart)}
+        >
+          {restarting ? "Reconnecting…" : "Reconnect"}
         </Button>
       )}
       {restartError && <p role='alert'>{restartError}</p>}

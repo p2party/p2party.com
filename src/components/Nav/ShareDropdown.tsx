@@ -23,8 +23,8 @@ export interface ShareProps {
 
 const Share: FC<ShareProps> = ({ named, inviteUrl, setShowQRCode }) => {
   const shareData: ShareData = {
-    title: "P2Party room invitation",
-    text: "Join this protocol-v4 room. If it uses a PIN, send the PIN separately.",
+    title: "p2party room",
+    text: "Join my p2party room.",
     url: inviteUrl,
   };
 

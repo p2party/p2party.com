@@ -21,12 +21,10 @@ const RoomStatusBar = ({
   status,
   onLeave,
   children,
-  connection,
 }: {
   status: RoomStatus | null;
   onLeave: () => void;
   children?: ReactNode;
-  connection?: ReactNode;
 }) => (
   <header className='room-heading'>
     <div className='room-heading-identity'>
@@ -54,7 +52,6 @@ const RoomStatusBar = ({
         </p>
       )}
     </div>
-    {connection}
     {status && (
       <Button
         outline

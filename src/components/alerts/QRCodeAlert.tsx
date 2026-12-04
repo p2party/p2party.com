@@ -1,15 +1,13 @@
 import { NamedRoomInvitation } from "../room/NamedRoomInvitation";
 import { sharedRoomName } from "../../protocol/roomUiKeys";
-import { RoomInviteWords } from "../room/RoomInviteWords";
 import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertActions, AlertTitle, AlertBody } from "../alert";
 import { Button } from "../button";
-import { coverModeSummary } from "../../protocol/v4";
 import { openFileInApp } from "../../protocol/nativeFiles";
 import { nativePlatform } from "../../lib/nativeShell";
 import { drawInviteQr, INVITE_QR_PIXELS } from "../../lib/inviteQr";
-import { INVITE_FRAGMENT } from "../../lib/inviteWords";
+import { INVITE_PIN, INVITE_WHO } from "../../lib/inviteWords";
 
 import type { Dispatch, SetStateAction } from "react";
 import type { RoomPolicyV2 } from "p2party";
@@ -31,22 +29,10 @@ export const ShareRoomWords = ({
 }: {
   roomPolicy: RoomPolicyV2;
 }) => (
-  <>
-    <p className='mt-4 text-sm text-zinc-700 dark:text-zinc-300'>
-      {INVITE_FRAGMENT}{" "}
-      {roomPolicy.authMode === "pin"
-        ? "This room needs a PIN as well: send it separately."
-        : "This room has no PIN."}
-    </p>
-    <details className='mt-2 text-xs text-zinc-500 dark:text-zinc-400'>
-      <summary className='cursor-pointer'>Details</summary>
-      <p className='mt-1 font-mono'>
-        ML-KEM-1024 ·{" "}
-        {roomPolicy.authMode === "pin" ? "PIN required" : "no room PIN"} ·{" "}
-        {coverModeSummary(roomPolicy)}
-      </p>
-    </details>
-  </>
+  <p className='mt-4 text-sm text-zinc-700 dark:text-zinc-300'>
+    {INVITE_WHO}
+    {roomPolicy.authMode === "pin" && <> {INVITE_PIN}</>}
+  </p>
 );
 
 const QRCodeAlert = ({
@@ -194,7 +180,6 @@ const QRCodeAlert = ({
               : downloadError}
           </p>
         )}
-        <RoomInviteWords key={inviteUrl} inviteUrl={inviteUrl} />
         <ShareRoomWords roomPolicy={roomPolicy} />
         <p aria-live='polite' className='mt-2 min-h-4 font-mono text-xs'>
           {copyStatus}

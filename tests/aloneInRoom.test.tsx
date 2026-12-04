@@ -28,8 +28,7 @@ const { default: InvitePanel } =
 const { default: MessageInput, COMPOSER_WAITING } =
   await import("../src/components/MessageInput");
 const { ShareRoomWords } = await import("../src/components/alerts/QRCodeAlert");
-const { INVITE_FRAGMENT, INVITE_PIN, INVITE_WHO } =
-  await import("../src/lib/inviteWords");
+const { INVITE_PIN, INVITE_WHO } = await import("../src/lib/inviteWords");
 const { peopleHere, roomTitle } = await import("../src/lib/roomPeople");
 const { immediateRoomPolicy } = await import("../src/protocol/v4");
 
@@ -64,7 +63,7 @@ describe("a room whose creator is alone", () => {
     expect(words(html)).toContain(INVITE_WHO);
     expect(html).toContain(`value="${LINK}"`);
     expect(html).toMatch(/<label[^>]*>Invitation link<\/label>/u);
-    expect(buttons(html)).toEqual(["Show 24 invite words", "Copy link"]);
+    expect(buttons(html)).toEqual(["Copy link"]);
     expect(html).toMatch(/<canvas[^>]*role="img"[^>]*aria-hidden="true"/u);
   });
 
@@ -72,11 +71,7 @@ describe("a room whose creator is alone", () => {
     const html = renderToString(
       <InvitePanel inviteUrl={LINK} pinRequired={false} canShare />,
     );
-    expect(buttons(html)).toEqual([
-      "Show 24 invite words",
-      "Copy link",
-      "Share",
-    ]);
+    expect(buttons(html)).toEqual(["Copy link", "Share"]);
   });
 
   test("a PIN room's panel says the PIN travels separately", () => {
@@ -134,20 +129,18 @@ describe("a room whose creator is alone", () => {
 });
 
 describe("the share dialog explains the link in plain words", () => {
-  test("one sentence on what the part after # is for, and no protocol words outside Details", () => {
-    expect(INVITE_FRAGMENT).toMatch(/^The part after # is [^.]*\.$/u);
+  test("who the link is for, the PIN only when the room has one, and no protocol words", () => {
     for (const policy of [
       immediateRoomPolicy("nopin"),
       immediateRoomPolicy("pin"),
     ]) {
       const html = renderToString(<ShareRoomWords roomPolicy={policy} />);
-      const [outside, details = ""] = html.split("<details");
-      expect(words(outside)).toContain(INVITE_FRAGMENT);
-      expect(words(outside)).not.toMatch(
-        /capability|request line|ML-KEM|cover|immediate delivery/iu,
+      expect(words(html)).toContain(INVITE_WHO);
+      expect(words(html).includes(INVITE_PIN)).toBe(policy.authMode === "pin");
+      expect(html).not.toContain("<details");
+      expect(words(html)).not.toMatch(
+        /capability|request line|ML-KEM|cover|immediate delivery|#/iu,
       );
-      expect(details).toMatch(/<summary[^>]*>Details<\/summary>/u);
-      expect(words(details)).toContain("ML-KEM-1024");
     }
   });
 });

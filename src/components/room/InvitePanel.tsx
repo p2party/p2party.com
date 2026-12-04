@@ -1,4 +1,3 @@
-import { RoomInviteWords } from "./RoomInviteWords";
 import { useEffect, useId, useState } from "react";
 
 import { Button } from "../button";
@@ -102,7 +101,6 @@ const InvitePanel = ({
             className='mt-1 block w-full min-w-0 border-2 border-zinc-950 bg-white px-3 py-2 font-mono text-sm text-zinc-950 dark:border-zinc-200 dark:bg-black dark:text-white'
           />
 
-          <RoomInviteWords key={inviteUrl} inviteUrl={inviteUrl} />
           <div className='mt-3 flex flex-wrap items-center gap-2'>
             <Button
               color='orange'

@@ -24,20 +24,18 @@ const aggregateCoverStatus = (
   return "active";
 };
 
-const PILL: Record<
-  AggregateCoverStatus,
-  { color: "zinc" | "amber" | "orange" | "red" | "green"; text: string }
+/** Only a problem earns a pill; a healthy or idle schedule shows nothing. */
+const PILL: Partial<
+  Record<AggregateCoverStatus, { color: "orange" | "red"; text: string }>
 > = {
-  idle: { color: "zinc", text: "cover idle" },
-  starting: { color: "amber", text: "cover starting" },
-  active: { color: "green", text: "cover active" },
-  degraded: { color: "orange", text: "cover degraded" },
-  suspended: { color: "red", text: "cover gap — not sending" },
+  degraded: { color: "orange", text: "Sending unevenly" },
+  suspended: { color: "red", text: "Sending paused" },
 };
 
 /**
- * Live scheduled-cover status for the current room, driven by the library's
- * per-edge CoverScheduler reports. Renders nothing in immediate rooms.
+ * Scheduled-cover trouble for the current room, from the library's per-edge
+ * CoverScheduler reports. Renders nothing in immediate rooms or when the
+ * schedule is running as it should.
  */
 const CoverStatusPill = () => {
   const { roomPolicy, coverStatusByPeer } = useRoom({
@@ -49,16 +47,13 @@ const CoverStatusPill = () => {
   const statuses = Object.values(coverStatusByPeer);
   const aggregate = aggregateCoverStatus(statuses);
   const pill = PILL[aggregate];
+  if (!pill) return null;
   const liveEdges = statuses.filter((status) => status !== "stopped").length;
 
   return (
     <Badge
       color={pill.color}
-      title={
-        liveEdges > 0
-          ? `${String(liveEdges)} peer edge${liveEdges === 1 ? "" : "s"} on the cover schedule`
-          : "No peer edge is on the cover schedule yet"
-      }
+      title={`${String(liveEdges)} connection${liveEdges === 1 ? "" : "s"} on this room’s sending schedule`}
       aria-live='polite'
       className='rounded-none border-2 border-zinc-950 font-mono text-[10px] font-bold tracking-[0.1em] whitespace-nowrap uppercase dark:border-zinc-200'
     >
