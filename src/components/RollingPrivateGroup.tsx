@@ -628,7 +628,10 @@ export default function RollingPrivateGroup({
   const isCoordinator = !!own && own.identity === snapshot?.coordinator;
   const admissionQuorum = snapshot?.admissionQuorum;
   const canAnswerReturn =
-    recovery && snapshot?.reusableInvitation && (!handoff || heldVerifiedEdge);
+    recovery &&
+    !snapshot?.checkingReturnHead &&
+    snapshot?.reusableInvitation &&
+    (!handoff || heldVerifiedEdge);
   useEffect(() => {
     const group = session.current,
       ticket = currentTicket;

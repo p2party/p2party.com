@@ -121,6 +121,7 @@ export type DynamicGroupState = {
   invitationReady?: boolean;
   reusableInvitation?: true;
   admissionQuorum?: true;
+  checkingReturnHead?: true;
   epoch: number;
   connected: string[];
   reachable: string[];
@@ -659,6 +660,7 @@ export async function createDynamicGroup(
     const relayed = reachable.filter((id) => !online(id));
     const admissionQuorum =
       !!view &&
+      !checkingReturnHead &&
       localMember() &&
       connected.length + 1 >= rollingMajority(voters.length);
     let phase: DynamicGroupState["phase"];
@@ -673,6 +675,7 @@ export async function createDynamicGroup(
     return {
       phase,
       ...(admissionQuorum && { admissionQuorum: true as const }),
+      ...(checkingReturnHead && { checkingReturnHead: true as const }),
       members,
       connected,
       reachable,
@@ -943,6 +946,7 @@ export async function createDynamicGroup(
     return edge.send(frame);
   }
   async function prepareRecovery(edge: DynamicGroupLink, requested = false) {
+    if (checkingReturnHead) return;
     const id = edge.peer?.identity;
     if (
       options.recovery &&
@@ -1097,6 +1101,7 @@ export async function createDynamicGroup(
     const slot =
       options.recovery &&
       view?.host === self &&
+      !checkingReturnHead &&
       localMember() &&
       view.members.length > 1 &&
       !view.reusableInvitation &&
@@ -2082,6 +2087,8 @@ export async function createDynamicGroup(
         f.head === view.head
       ) {
         checkingReturnHead = false;
+        for (const ready of edges.values()) void prepareRecovery(ready);
+        syncRecoveryListener();
         changed();
       }
       if (
@@ -3146,6 +3153,7 @@ export async function createDynamicGroup(
       live();
       const acceptsReturn = !!(
         roomReturn &&
+        !checkingReturnHead &&
         options.recovery &&
         view &&
         view.host === self &&
