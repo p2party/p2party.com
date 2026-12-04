@@ -614,6 +614,7 @@ export async function createDynamicGroup(
         },
         reseal,
       },
+      wasmBinary,
     )
       .then((session) => {
         // An instance and its delegated key expire. Start a new instance

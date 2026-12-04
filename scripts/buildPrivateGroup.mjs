@@ -52,7 +52,6 @@ const result = await build({
           { filter: /^session$/, namespace: "embedded-wasm" },
           () => ({
             contents: `let bytes;
-          export const SELF_HOSTED_WASM_PATH = ${JSON.stringify(SELF_HOSTED_WASM_PATH)};
           export function loadSessionWasmBinary() {
             bytes ??= Uint8Array.from(atob("${wasm.toString("base64")}"), c => c.charCodeAt(0)).buffer;
             return Promise.resolve(bytes);
@@ -84,4 +83,5 @@ await writeOfflinePage({
   css,
   wasm: true,
   localMedia: true,
+  blobWorkers: true,
 });

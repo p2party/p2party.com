@@ -9,6 +9,7 @@ export async function writeOfflinePage({
   css,
   wasm = false,
   localMedia = false,
+  blobWorkers = false,
 }) {
   if (/<\/script/i.test(script) || /<\/style/i.test(css))
     throw Error("Unexpected closing HTML element in offline client");
@@ -18,6 +19,8 @@ export async function writeOfflinePage({
     "default-src 'none'",
     "connect-src 'none'",
     ...(localMedia ? ["media-src blob:"] : []),
+    // The SDK starts its HQC worker from a Blob of its own bundled code.
+    ...(blobWorkers ? ["worker-src blob:"] : []),
     "base-uri 'none'",
     "form-action 'none'",
     "script-src " + hash(script) + (wasm ? " 'wasm-unsafe-eval'" : ""),

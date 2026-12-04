@@ -312,7 +312,13 @@ export class GroupEnvelopeSession {
   private sealing: Promise<unknown> = Promise.resolve();
   private closed = false;
 
-  static async create(module: GroupEnvelopeModule, host: EnvelopeHost) {
+  /** `wasmBinary` is the page's pinned cryptography module, embedded in the
+   * saved client and fetched under its SHA-512 integrity on the website. */
+  static async create(
+    module: GroupEnvelopeModule,
+    host: EnvelopeHost,
+    wasmBinary?: ArrayBuffer | Uint8Array,
+  ) {
     const instance = newInstance();
     const [policyDigest, self, contact] = await Promise.all([
       groupPolicyDigest(),
@@ -339,12 +345,15 @@ export class GroupEnvelopeSession {
           ),
         ),
       };
-      const envelopes = await module.createGroupEnvelopes({
-        groupAnchor: unhex(host.anchor),
-        policyDigest,
-        self: self.bytes,
-        sign: async (message) => unhex(await signer.sign(message)),
-      });
+      const envelopes = await module.createGroupEnvelopes(
+        {
+          groupAnchor: unhex(host.anchor),
+          policyDigest,
+          self: self.bytes,
+          sign: async (message) => unhex(await signer.sign(message)),
+        },
+        wasmBinary && { wasmBinary },
+      );
       return new GroupEnvelopeSession(
         module,
         host,
