@@ -218,7 +218,7 @@ async function copy(page, name) {
   return page.evaluate(() => window.__groupClipboard);
 }
 
-function assertV5Frames(frames, host) {
+function assertNamedFrames(frames, host) {
   const keys = {
     challenge: [
       "type",
@@ -248,14 +248,14 @@ function assertV5Frames(frames, host) {
   for (const f of frames) {
     assert.ok(
       Object.hasOwn(keys, f.type),
-      "Host sent a frame outside normal sole-member v5 activity",
+      "Host sent a frame outside normal sole-member v7 activity",
     );
     assert.ok(
       Object.keys(f).every((k) => keys[f.type].includes(k)),
       "Host sent unexpected signaling fields",
     );
     if (f.type !== "pong" || "protocolVersion" in f)
-      assert.equal(f.protocolVersion, 5);
+      assert.equal(f.protocolVersion, 7);
     if (f.type === "challenge") {
       assert.ok(
         f.publicKey === host.key &&
@@ -288,7 +288,7 @@ function assertV5Frames(frames, host) {
   assert.ok(
     frames.some((f) => f.type === "challenge") &&
       frames.some((f) => f.type === "room"),
-    "Missing genuine v5 login or room frame",
+    "Missing genuine v7 login or room frame",
   );
   return Object.fromEntries(
     [...new Set(frames.map((f) => f.type))].map((k) => [
@@ -370,12 +370,14 @@ async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
   await host.page.goto(offline ? fileUrl : origin + "/");
   if (!offline) await button(host.page, "Create a room").click();
   if (entry === "named") {
-    await button(host.page, "Create room").click();
+    await host.page
+      .getByRole("button", { name: /^(?:Agree and create room|Create room)$/ })
+      .click();
     await host.page.locator("[data-room-invite-name]").waitFor();
-    assertV5Frames(host.evidence.signals, await checkpoint());
+    assertNamedFrames(host.evidence.signals, await checkpoint());
     const connection = host.page.locator("details.room-connection");
     if (!(await connection.evaluate((d) => d.open)))
-      await connection.locator("summary").click();
+      await connection.locator(":scope > summary").click();
     await button(connection, "Privacy settings").click();
   } else {
     const setup = offline ? host.page : host.page.getByRole("dialog");
@@ -386,9 +388,21 @@ async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
     await checkpoint();
   }
   if (!offline) {
-    await host.page
-      .getByRole("radio", { name: /Exchange an invitation and reply/ })
-      .check();
+    await button(host.page, "Start group").waitFor();
+    assert.equal(
+      await host.page.getByRole("group", { name: "How people join" }).count(),
+      0,
+    );
+    assert.equal(
+      await host.page
+        .getByRole("radio", { name: /Exchange an invitation and reply/ })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await host.page.evaluate(() => window.__groupConnectionCount()),
+      0,
+    );
   }
 }
 
@@ -535,7 +549,7 @@ export {
   readLinks,
   reciprocal,
   deliver,
-  assertV5Frames,
+  assertNamedFrames,
   assertGroupNetwork,
   publicStun,
 };

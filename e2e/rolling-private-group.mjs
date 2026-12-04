@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   assertGroupNetwork,
-  assertV5Frames,
+  assertNamedFrames,
   button,
   copy,
   downloadHash,
@@ -449,11 +449,67 @@ async function currentCoordinator(group, paused) {
   return coordinator;
 }
 
+async function checkHostedInvitation(visitor, origin, invitation) {
+  const { page } = visitor;
+  await page.setViewportSize({ width: 390, height: 700 });
+  const open = async (fragment, heading) => {
+    await page.goto("about:blank");
+    await page.goto(origin + "/" + fragment);
+    await page.getByRole("heading", { name: heading, exact: true }).waitFor();
+    assert.equal(new URL(page.url()).hash, "");
+    assert.equal(await page.evaluate(() => window.__groupConnectionCount()), 0);
+    assert.equal(await button(page, "Copy reply").count(), 0);
+    assert.equal(await button(page, "Join group").count(), 0);
+  };
+  await open(invitation.hash, "Open this invitation in the offline client");
+  const download = page.getByRole("link", { name: "Download offline client" });
+  assert.equal(
+    await download.getAttribute("href"),
+    "/downloads/private-group.html",
+  );
+  assert.equal(await download.getAttribute("download"), "private-group.html");
+  for (const control of [button(page, "Copy invitation"), download]) {
+    assert.ok(
+      await control.evaluate((node) => {
+        const r = node.getBoundingClientRect();
+        return (
+          r.width > 0 &&
+          r.height > 0 &&
+          node.contains(
+            document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+          )
+        );
+      }),
+    );
+  }
+  const copied = await copy(page, "Copy invitation");
+  assert.ok(
+    copied === invitation.href,
+    "The offline reader needs the complete original invitation",
+  );
+  const [prefix, payload] = invitation.hash.split(".");
+  const fields = JSON.parse(
+    Buffer.from(payload, "base64url").toString("ascii"),
+  );
+  fields[5] = Date.now() - 1000;
+  await open(
+    prefix + "." + Buffer.from(JSON.stringify(fields)).toString("base64url"),
+    "This invitation has expired",
+  );
+  await open(
+    "#p2party-private-group-v3.retired",
+    "This invitation uses an older room format",
+  );
+  assertGroupNetwork([visitor], "standalone");
+  return new URL(copied);
+}
+
 export async function exerciseRollingGroup({
   origin,
   signaling,
   entry,
-  fileUrl,
+  fileUrl = new URL("../dist/downloads/private-group.html", import.meta.url)
+    .href,
   checkpoint,
   publicSmoke = false,
   participantCount = 4,
@@ -474,23 +530,38 @@ export async function exerciseRollingGroup({
   assert.ok(engines.length > 0);
   const browsers = new Map();
   const people = [];
-  const offline = entry === "offline";
+  assert.ok(["offline", "named", "standalone"].includes(entry));
   try {
-    const makeMember = async () => {
-      const i = people.length;
-      const engine = engines[i % engines.length];
+    const profileFor = async (engine, role) => {
       if (!browsers.has(engine))
         browsers.set(
           engine,
           await groupBrowser(origin, signaling, publicSmoke, stockIce, engine),
         );
-      const browser = browsers.get(engine);
-      const profile = await participant(
-        browser,
+      return participant(
+        browsers.get(engine),
         origin,
         signaling,
-        i ? "guest" : entry === "named" ? "namedHost" : "host",
+        role,
         publicSmoke,
+      );
+    };
+    let webHost,
+      hostedGuest,
+      hostFrameCounts = {};
+    if (entry !== "offline") {
+      webHost = await profileFor(
+        engines[0],
+        entry === "named" ? "namedHost" : "host",
+      );
+      await openGroup(webHost, { origin, entry, checkpoint });
+      hostedGuest = await profileFor(engines[0], "guest");
+    }
+    const makeMember = async () => {
+      const i = people.length;
+      const profile = await profileFor(
+        engines[i % engines.length],
+        i ? "guest" : "host",
       );
       const lookup =
         stun === "default"
@@ -500,7 +571,7 @@ export async function exerciseRollingGroup({
         ...profile,
         name: names[i] ?? "Member " + (i + 1),
         lookup,
-        permitsLookup: lookup ?? !offline,
+        permitsLookup: lookup ?? false,
         inviterOnly: inviterOnly && i > 0,
       };
       people.push(person);
@@ -509,24 +580,26 @@ export async function exerciseRollingGroup({
     const founder = await makeMember();
     const live = [founder];
     const paused = [];
-    await openGroup(founder, { origin, entry, fileUrl, checkpoint });
-    await enterGroup(founder, true, offline);
+    await openGroup(founder, { origin, entry: "offline", fileUrl, checkpoint });
+    await enterGroup(founder, true, true);
     await checkMembers(live, founder);
     let firstInvitation = true;
     async function invite(coordinator) {
       const guest = await makeMember();
       if (!firstInvitation)
         await button(coordinator.page, "Invite someone").click();
-      firstInvitation = false;
-      const card = new URL(await copy(coordinator.page, "Copy invitation"));
+      let card = new URL(await copy(coordinator.page, "Copy invitation"));
       assert.ok(
         card.origin === "https://p2party.com" &&
           card.pathname === "/" &&
           !card.search &&
           card.hash.length > 100,
       );
-      await openInvitation(guest, card, { origin, entry, fileUrl });
-      await enterGroup(guest, false, offline);
+      if (firstInvitation && hostedGuest)
+        card = await checkHostedInvitation(hostedGuest, origin, card);
+      firstInvitation = false;
+      await openInvitation(guest, card, { origin, entry: "offline", fileUrl });
+      await enterGroup(guest, false, true);
       const reply = await copy(guest.page, "Copy reply");
       await textbox(coordinator.page, "Guest reply").fill(reply);
       await button(coordinator.page, "Admit guest").click();
@@ -593,16 +666,20 @@ export async function exerciseRollingGroup({
       await checkMobileConversation(founder.page);
       await checkMobileConversation(live[1].page);
     }
-    if (offline && participantCount === 2) {
+    if (participantCount === 2) {
       const { verifyPrivateGroupChatHistory } =
         await import("./private-group-chat-history.mjs");
       await verifyPrivateGroupChatHistory(live[0].page, live[1].page);
     }
     const registered = await checkpoint();
-    const hostFrameCounts =
-      entry === "named"
-        ? assertV5Frames(founder.evidence.signals, registered)
-        : {};
+    if (webHost) {
+      if (entry === "named")
+        hostFrameCounts = assertNamedFrames(
+          webHost.evidence.signals,
+          registered,
+        );
+      assertGroupNetwork([webHost], entry);
+    }
     for (let i = 0; i < churn; i++) {
       const temporary = await invite(founder);
       await button(temporary.page, "Leave group").click();
@@ -638,9 +715,13 @@ export async function exerciseRollingGroup({
     if (departure !== "planned")
       await Promise.all(lost.map((p) => p.context.close()));
     for (const p of lost) live.splice(live.indexOf(p), 1);
+    // The named host keeps its original registration while the saved client chats.
+    await webHost?.context.close();
     const common = {
       fileDelivery,
       entry,
+      manualExchangeClient: "offline",
+      hostedGuidanceChecked: Boolean(hostedGuest),
       simultaneousMembers: participantCount,
       engines,
       directLinks,
@@ -671,7 +752,7 @@ export async function exerciseRollingGroup({
           )
         ).every((v) => !v),
       );
-      assertGroupNetwork(people, entry);
+      assertGroupNetwork(people, "offline");
       await checkpoint({ hostClosed: true });
       return { ...common, isolatedStar: true };
     }
@@ -706,7 +787,7 @@ export async function exerciseRollingGroup({
       await button(next.page, "Invite someone").waitFor();
     }
     await checkpoint({ hostClosed: true });
-    assertGroupNetwork(people, entry);
+    assertGroupNetwork(people, "offline");
     const epochs = await Promise.all(
       live.map((p) =>
         p.page
