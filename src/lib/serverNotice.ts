@@ -138,15 +138,6 @@ export const canonicalServer = (serverUrl: string): string => {
   }
 };
 
-/** The host a visitor recognises, or the address as typed if it is not one. */
-export const serverHost = (serverUrl: string): string => {
-  try {
-    return new URL(serverUrl.trim()).host || serverUrl.trim();
-  } catch {
-    return serverUrl.trim();
-  }
-};
-
 /** Whatever storage held, as a list of addresses. */
 export const acknowledgedServers = (stored: unknown): string[] =>
   Array.isArray(stored)

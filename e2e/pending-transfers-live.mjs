@@ -213,7 +213,7 @@ async function join(page, invite, navigate = true) {
     "room consent/admission",
     async () => {
       const button = page.getByRole("button", {
-        name: /^(?:Agree and connect|Connect)$/,
+        name: "Join room",
       });
       const state = await page.evaluate(snapshot, invite.capability);
       if (

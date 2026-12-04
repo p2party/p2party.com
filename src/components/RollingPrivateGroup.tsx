@@ -6,6 +6,7 @@ import { ConnectionReport } from "./VolunteerControls";
 import IntroductionOperatorSettings from "./IntroductionOperatorSettings";
 import { operatorConsent, savedOperators } from "../lib/introductionOperators";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
+import { RoomAgreement } from "./alerts/ServerNotice";
 import {
   useInvitationConsent,
   useServerNotices,
@@ -1420,6 +1421,7 @@ export default function RollingPrivateGroup({
       <section className='vol-card group-setup'>
         <div className='group-setup-scroll'>{sharing}</div>
         <footer className='group-setup-footer'>
+          <RoomAgreement action='Join' offline={offline} />
           <button
             type='button'
             className='ex-button'
@@ -1696,6 +1698,12 @@ export default function RollingPrivateGroup({
         </div>
         {!(offer && expired) && (
           <footer className='group-setup-footer'>
+            {isGuest && (
+              <RoomAgreement
+                action={invited && servers.length ? "Join" : "Join group"}
+                offline={offline}
+              />
+            )}
             <button
               type='button'
               className='vol-secondary group-sharing-jump'

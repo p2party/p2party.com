@@ -51,7 +51,7 @@ import { tryRoomUiTag } from "../protocol/roomUiKeys";
 import { absoluteRoomInviteUrl } from "../protocol/roomAccess";
 import { useJoinRoom } from "../hooks/useJoinRoom";
 import { useSignalingRecovery } from "../hooks/useSignalingRecovery";
-import { serverHost } from "../lib/serverNotice";
+import { serverHost } from "../lib/roomConnection";
 import { roomStatus } from "../lib/roomStatus";
 import { roomTitle } from "../lib/roomPeople";
 import RoomStatusBar from "../components/room/RoomStatusBar";

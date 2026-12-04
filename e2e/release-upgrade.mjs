@@ -61,7 +61,9 @@ try {
         });
       await page.goto(roomUrl);
       await page
-        .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
+        .getByRole("button", {
+          name: /^(?:Join room|Agree and connect|Connect)$/,
+        })
         .click();
       return page;
     }),
@@ -116,7 +118,7 @@ try {
   await sender.evaluate(() => sessionStorage.setItem("resume", "1"));
   await sender.reload();
   const connect = sender.getByRole("button", {
-    name: /^(?:Agree and connect|Connect)$/,
+    name: /^(?:Join room|Agree and connect|Connect)$/,
   });
   // A reload can restore consent automatically. Poll both normal outcomes.
   await sender.waitForFunction(

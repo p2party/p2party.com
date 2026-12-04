@@ -152,3 +152,12 @@ export function operatorName(value: unknown): value is string {
     !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)
   );
 }
+
+/** The host a visitor recognises, or the address as typed if it is not one. */
+export const serverHost = (serverUrl: string): string => {
+  try {
+    return new URL(serverUrl.trim()).host || serverUrl.trim();
+  } catch {
+    return serverUrl.trim();
+  }
+};

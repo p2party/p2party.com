@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RoomAgreement } from "./alerts/ServerNotice";
 import {
   checkGroupInviteTime,
   groupContactText,
@@ -422,6 +423,12 @@ export default function PrivateGroupSession({
                   />
                   Allow direct connections for this group only
                 </label>
+              )}
+              {!isHost && (
+                <RoomAgreement
+                  action='Join peer-hosted group'
+                  offline={offline}
+                />
               )}
               <button
                 type='button'

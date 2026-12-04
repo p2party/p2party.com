@@ -477,7 +477,7 @@ try {
                   // the PIN room's dialog is the one that also says so.
                   "PIN Join",
                   "Join this room",
-                  ["Cancel", "Agree and connect"],
+                  ["Cancel", "Join room"],
                   "Cancel",
                 ],
                 [

@@ -9,7 +9,7 @@ import { Alert, AlertActions, AlertTitle, AlertBody } from "../alert";
 import { Button } from "../button";
 import RoomWordInput from "../room/RoomWordInput";
 import { Input } from "../input";
-import { ServerNotice } from "./ServerNotice";
+import { RoomAgreement, ServerNotice } from "./ServerNotice";
 
 import { useRoom } from "../../hooks/useRoom";
 import { useServerNotice } from "../../hooks/useServerNotice";
@@ -69,6 +69,7 @@ export const JoinRoomWords = ({
     {!acknowledged && (
       <ServerNotice
         serverUrl={serverUrl}
+        joining
         allowRelay={roomPolicy.coverMode === "immediate"}
       />
     )}
@@ -85,6 +86,7 @@ export const JoinRoomWords = ({
       </p>
     )}
     <JoinDetails roomPolicy={roomPolicy} />
+    <RoomAgreement />
   </>
 );
 
@@ -229,11 +231,7 @@ const ConnectAlert = ({
           onClick={handleConnectNow}
           disabled={isConnecting}
         >
-          {isConnecting
-            ? "Connecting…"
-            : acknowledged
-              ? "Connect"
-              : "Agree and connect"}
+          {isConnecting ? "Connecting…" : "Join room"}
         </Button>
       </AlertActions>
     </Alert>
