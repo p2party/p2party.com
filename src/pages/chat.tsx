@@ -608,10 +608,17 @@ const ChatPage = () => {
             roomTag={roomTag}
             onRetried={(results) => {
               for (const result of results) {
+                // A deleted pending row is never evidence of delivery. Update only a
+                // transfer this room still owns, using the SDK's recipient receipts.
+                const saved = readUnconfirmedDelivery(
+                  roomTag,
+                  result.transferId,
+                );
+                if (!saved) continue;
                 const previous =
                   recentTransfers.current.find(
                     (row) => row.transferId === result.transferId,
-                  ) ?? readUnconfirmedDelivery(roomTag, result.transferId);
+                  ) ?? saved;
                 const retry = settledTransfer(
                   result.transferId,
                   "",
@@ -619,7 +626,7 @@ const ChatPage = () => {
                   undefined,
                   false,
                 );
-                const row = previous ? applyRetry(previous, retry) : retry;
+                const row = applyRetry(previous, retry);
                 saveDelivery(roomTag, row);
                 recordTransfer(row);
               }

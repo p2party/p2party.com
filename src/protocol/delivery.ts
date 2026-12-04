@@ -13,6 +13,8 @@ import type { SendMessageResult } from "./v4";
 export type TransferStatus =
   "preparing" | "cancelling" | "delivered" | "partial" | "failed" | "cancelled";
 
+const waitingForDirect = "This file is waiting for a direct connection";
+
 type SdkOutcome = SendMessageResult["outcomes"][number];
 type DisplayOutcome =
   | Exclude<SdkOutcome, { status: "failed" }>
@@ -62,8 +64,12 @@ export function saveDelivery(
     const key = deliveryKey(tag, row.transferId);
     if (row.status === "failed" || row.status === "partial") {
       const receipts =
-        row.result?.outcomes.map((o) => [o.peerId, o.status === "delivered"]) ??
-        [];
+        row.result?.outcomes.map((o) => [
+          o.peerId,
+          o.status === "failed" && o.reason === waitingForDirect
+            ? "direct-connection-required"
+            : o.status === "delivered",
+        ]) ?? [];
       storage().setItem(key, JSON.stringify(receipts));
     } else if (row.status === "delivered" || row.status === "cancelled") {
       storage().removeItem(key);
@@ -91,17 +97,21 @@ export function readUnconfirmedDelivery(
         !Array.isArray(pair) ||
         pair.length !== 2 ||
         typeof pair[0] !== "string" ||
-        typeof pair[1] !== "boolean"
+        (typeof pair[1] !== "boolean" &&
+          pair[1] !== "direct-connection-required")
       )
         return;
       outcomes.push(
-        pair[1]
+        pair[1] === true
           ? { peerId: pair[0], status: "delivered" }
           : {
               peerId: pair[0],
               status: "failed",
               phase: "transfer",
-              reason: "No delivery receipt",
+              reason:
+                pair[1] === "direct-connection-required"
+                  ? waitingForDirect
+                  : "No delivery receipt",
             },
       );
     }
@@ -331,6 +341,8 @@ export const summariseDelivery = (
     if (outcome.status === "delivered") return `${peer} · delivered`;
     if (outcome.status === "skipped")
       return `${peer} · skipped (${outcome.reason})`;
+    if (reasonText(outcome.reason) === waitingForDirect)
+      return `${peer} · waiting for direct connection`;
     return `${peer} · failed (${reasonText(outcome.reason)})`;
   });
 
@@ -371,6 +383,23 @@ export const summariseDelivery = (
       cancellable: false,
       ticks: 2,
     };
+
+  if (
+    outcomes.length > 0 &&
+    outcomes.every(
+      (outcome) =>
+        outcome.status === "failed" &&
+        reasonText(outcome.reason) === waitingForDirect,
+    )
+  ) {
+    return {
+      tone: "pending",
+      label: "Waiting for a direct connection",
+      detail,
+      cancellable: false,
+      ticks: 0,
+    };
+  }
 
   // failed
   return {

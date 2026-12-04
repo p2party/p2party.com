@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import p2party from "../../protocol/sdk";
 import { guardReceiptAfterPurge } from "../../protocol/roomUiStorage";
@@ -21,6 +21,16 @@ interface PendingTransfersProps {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : "Could not update pending transfers";
 
+function waitingForDirect(message: PendingMessage) {
+  return (
+    message.phase === "pending" &&
+    message.remainingRecipients.length > 0 &&
+    message.remainingRecipients.every(
+      (recipient) => recipient.pendingReason === "direct-connection-required",
+    )
+  );
+}
+
 type RoomError = { roomId: string; message: string } | null;
 
 export default function PendingTransfers({
@@ -32,6 +42,20 @@ export default function PendingTransfers({
   onRetried,
   onCancelled,
 }: PendingTransfersProps) {
+  const handleResult = useEffectEvent((result: SendMessageResult) =>
+    onRetried?.([result]),
+  );
+  useEffect(() => {
+    if (!roomId) return;
+    const controller = new AbortController();
+    p2party.observePendingMessageResults(
+      roomId,
+      handleResult,
+      controller.signal,
+    );
+    return () => controller.abort();
+  }, [roomId]);
+
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [readError, setReadError] = useState<RoomError>(null);
   const [actionError, setActionError] = useState<RoomError>(null);
@@ -140,30 +164,36 @@ export default function PendingTransfers({
       {rows.length > 0 && (
         <div className='mb-2 flex items-center justify-between gap-3'>
           <p className='font-semibold'>Pending transfers</p>
-          <button
-            type='button'
-            disabled={
-              retrying ||
-              cancelling ||
-              !rows.some(
-                (message) => message.retryable && message.retryAfter <= clock,
-              )
-            }
-            onClick={() =>
-              void act(retryKey, async () => {
-                const results = await p2party.resumePendingMessages(roomId);
-                return () => onRetried?.(results);
-              })
-            }
-            className='border border-current px-2 py-1 font-medium disabled:opacity-50'
-          >
-            {retrying ? "Retrying…" : "Retry pending transfers"}
-          </button>
+          {rows.some((message) => !waitingForDirect(message)) && (
+            <button
+              type='button'
+              disabled={
+                retrying ||
+                cancelling ||
+                !rows.some(
+                  (message) =>
+                    !waitingForDirect(message) &&
+                    message.retryable &&
+                    message.retryAfter <= clock,
+                )
+              }
+              onClick={() =>
+                void act(retryKey, async () => {
+                  await p2party.resumePendingMessages(roomId);
+                  return () => {};
+                })
+              }
+              className='border border-current px-2 py-1 font-medium disabled:opacity-50'
+            >
+              {retrying ? "Retrying…" : "Retry pending transfers"}
+            </button>
+          )}
         </div>
       )}
       <ul className='space-y-2'>
         {rows.map((message) => {
           const cancelKey = `${cancelPrefix}${message.transferId}`;
+          const direct = waitingForDirect(message);
           const cancellingMessage = operations.has(cancelKey);
           return (
             <li
@@ -177,15 +207,17 @@ export default function PendingTransfers({
                     : "Message"}
                 </p>
                 <p className='text-xs text-zinc-600 dark:text-zinc-300'>
-                  {message.phase === "staging"
-                    ? message.retryAfter <= clock
-                      ? "Preparation was interrupted. Choose the file again or cancel this transfer."
-                      : "Saving for delivery…"
-                    : message.phase === "sending"
-                      ? "Sending or waiting for the current transfer to finish…"
-                      : "Saved on this device. Resumes when the recipients reconnect."}
+                  {direct
+                    ? "Waiting for a direct connection. Delivery resumes automatically."
+                    : message.phase === "staging"
+                      ? message.retryAfter <= clock
+                        ? "Preparation was interrupted. Choose the file again or cancel this transfer."
+                        : "Saving for delivery…"
+                      : message.phase === "sending"
+                        ? "Sending or waiting for the current transfer to finish…"
+                        : "Saved on this device. Resumes when the recipients reconnect."}
                 </p>
-                {message.lastError && (
+                {!direct && message.lastError && (
                   <p className='text-xs'>{message.lastError}</p>
                 )}
               </div>

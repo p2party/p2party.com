@@ -45,6 +45,7 @@ window.retryResolvers = {};
 window.cancelCalls = [];
 window.failReads = false;
 window.pendingSdk = {
+  observePendingMessageResults: () => {},
   listPendingMessages: async room => { if (window.failReads) throw new Error("temporary storage failure"); return structuredClone(window.pendingRows[room]); },
   resumePendingMessages: room => {
     window.pendingRows[room].forEach(row => { row.phase = "sending"; row.retryAfter = Date.now()+30000; });
@@ -140,6 +141,26 @@ try {
   await expect(
     page.getByRole("button", { name: "Retry pending transfers", exact: true }),
   ).toBeDisabled();
+  await expect(
+    page.getByRole("button", {
+      name: "Cancel pending interrupted.bin",
+      exact: true,
+    }),
+  ).toBeEnabled();
+  await page.evaluate(() => {
+    const row = window.pendingRows["room-a"][0];
+    row.phase = "pending";
+    row.remainingRecipients[0].pendingReason = "direct-connection-required";
+    row.retryable = true;
+  });
+  await expect(
+    page.getByText(
+      "Waiting for a direct connection. Delivery resumes automatically.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Retry pending transfers", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", {
       name: "Cancel pending interrupted.bin",
