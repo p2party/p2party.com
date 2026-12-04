@@ -13,6 +13,7 @@ import {
   type VoteCheckpoint,
 } from "./rollingGroupContext";
 import type { GroupEntry, GroupIntroductionContact } from "./groupIntroduction";
+import type { RoomLookupPolicy, SignedRoomLookup } from "./roomLookup";
 import type { GroupReload } from "./groupReload";
 import { PRIVATE_GROUP_RECEIVE_WIDTH } from "./privateGroupDelivery";
 import { GroupElection } from "./dynamicGroupElection";
@@ -89,6 +90,7 @@ import {
 
 export type DynamicGroupContact = RollingMember;
 export type DynamicGroupInvite = {
+  lookup?: SignedRoomLookup;
   version: typeof ROLLING_VERSION;
   groupId: string;
   id: string;
@@ -124,6 +126,9 @@ export type DynamicGroupState = {
   canInvite: boolean;
 };
 export type DynamicGroupOptions = {
+  lookupPolicy?: RoomLookupPolicy;
+  carriedLookupPolicy?: RoomLookupPolicy;
+  confirmLookup?: () => Promise<string[]>;
   groupId: string;
   founder?: boolean;
   allowDirect?: boolean;
@@ -163,12 +168,14 @@ export type DynamicGroup = {
   contact: RollingMember;
   groupId: string;
   invitationOrigin(): { anchor: string; head: string } | undefined;
+  signInvitationLookup(entry: GroupEntry): Promise<void>;
   setIntroduction(contact: GroupIntroductionContact | null): Promise<void>;
   activeIntroduction():
     { entry: GroupEntry; contact: GroupIntroductionContact } | undefined;
   createInvite(
     returningMember?: string,
     ticket?: string,
+    handCarried?: boolean,
   ): Promise<DynamicGroupInvite>;
   waitForAdmission(
     invite: DynamicGroupInvite,
@@ -282,6 +289,9 @@ export async function createDynamicGroup(
       throw Error("The saved identity is outside the certified group.");
     restoreVoteCheckpoint(signer, view, saved?.vote);
   }
+  // A restored identity and room chain have been verified locally. Confirm
+  // the named lookup origin before any edge or recovery listener can start.
+  const lookupUrls = (await options.confirmLookup?.()) ?? [];
   const storage = await options.storage?.(identity, certificate);
   let sponsor: Sponsor | undefined,
     guestInvite: DynamicGroupInvite | undefined,
@@ -658,6 +668,7 @@ export async function createDynamicGroup(
         groupId,
         anchor,
         useStun: ice,
+        lookupUrls,
       },
       offerer,
       {
@@ -843,6 +854,7 @@ export async function createDynamicGroup(
           entry,
           host: self === entry.coordinator,
           lookup: Boolean(options.useStun),
+          lookupUrls,
           signal: controller.signal,
           reserve: returning,
           reconnect: id,
@@ -2438,6 +2450,38 @@ export async function createDynamicGroup(
     },
     contact,
     groupId,
+    async signInvitationLookup(entry) {
+      if (!options.lookupPolicy) return;
+      if (
+        !view ||
+        self !== view.host ||
+        entry.coordinator !== self ||
+        entry.groupId !== groupId ||
+        (entry.authority &&
+          (entry.authority.anchor !== view.anchor ||
+            entry.authority.parent !== view.head))
+      )
+        throw Error("The group changed while signing the lookup policy.");
+      const { groupLookupBinding, groupEntryLink } =
+        await import("./groupIntroduction");
+      const { MAX_BLIND_GROUP_CODE } =
+        await import("./privateGroupInviteRoute");
+      const { signRoomLookup } = await import("./roomLookupAuthority");
+      const authority = entry.authority;
+      const signed = await signRoomLookup(
+        signer,
+        groupLookupBinding(entry),
+        options.lookupPolicy,
+        (lookup) =>
+          groupEntryLink(
+            authority
+              ? { ...entry, authority: { ...authority, lookup } }
+              : { ...entry, lookup },
+          ).length,
+        MAX_BLIND_GROUP_CODE,
+      );
+      if (signed) (authority ?? entry).lookup = signed;
+    },
     invitationOrigin() {
       if (
         !view ||
@@ -2547,7 +2591,7 @@ export async function createDynamicGroup(
           );
       })();
     },
-    async createInvite(target, ticket) {
+    async createInvite(target, ticket, handCarried = true) {
       live();
       if (
         !view ||
@@ -2589,7 +2633,7 @@ export async function createDynamicGroup(
         const description = await edge.description("offer");
         if (sponsor !== active || view.head !== head)
           throw new Error("The invitation changed.");
-        return {
+        const invitation: DynamicGroupInvite = {
           version: ROLLING_VERSION,
           groupId,
           id,
@@ -2599,6 +2643,22 @@ export async function createDynamicGroup(
           coordinator: contact,
           description,
         };
+        const policy = options.carriedLookupPolicy ?? options.lookupPolicy;
+        if (handCarried && policy) {
+          const { rollingLookupBinding, rollingInviteLink } =
+            await import("./rollingGroupInvite");
+          const { MAX_EXTENDED_GROUP_CODE } =
+            await import("./privateGroupInviteRoute");
+          const { signRoomLookup } = await import("./roomLookupAuthority");
+          invitation.lookup = await signRoomLookup(
+            signer,
+            rollingLookupBinding(invitation),
+            policy,
+            (lookup) => rollingInviteLink({ ...invitation, lookup }).length,
+            MAX_EXTENDED_GROUP_CODE,
+          );
+        }
+        return invitation;
       } catch (e) {
         if (sponsor === active) finishInvite(false);
         edge.close();

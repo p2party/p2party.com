@@ -175,9 +175,11 @@ export function PastePrivateCode({
 export function NetworkChoice({
   enabled,
   change,
+  selected,
 }: {
   enabled: boolean;
   change: (value: boolean) => void;
+  selected?: import("../lib/roomLookup").LookupHint | null;
 }) {
   const detail = useId();
   return (
@@ -192,9 +194,21 @@ export function NetworkChoice({
         Help this device connect across different networks
       </label>
       <p className='vol-note' id={detail}>
-        If you’re on different Wi-Fi or mobile networks, each person can enable
-        this before connecting. p2party’s address service (STUN) sees your IP
-        address and the time of the lookup. Chat and files stay with the peers.
+        {selected === undefined ? (
+          <>
+            If you’re on different Wi-Fi or mobile networks, each person can
+            enable this before connecting. p2party’s address service (STUN) sees
+            your IP address and the time of the lookup. Chat and files stay with
+            the peers.
+          </>
+        ) : selected ? (
+          <>
+            <bdi>{selected.name}</bdi> at <bdi>{selected.origin}</bdi> provides{" "}
+            <bdi>{selected.url}</bdi> and can see your IP and request time.
+          </>
+        ) : (
+          "The browsers try without STUN. Some networks may fail to connect."
+        )}
       </p>
     </div>
   );

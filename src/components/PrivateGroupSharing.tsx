@@ -1,9 +1,11 @@
 import IntroductionOperatorNotice from "./IntroductionOperatorNotice";
-import { DEFAULT_STUN_URLS, type PrivateOptions } from "../lib/roomConnection";
+import type { PrivateOptions } from "../lib/roomConnection";
+import type { LookupHint } from "../lib/roomLookup";
 import { hostedStores } from "../lib/hostedBlindChat";
 
 type Props = {
   config: PrivateOptions;
+  selectedLookup?: LookupHint;
   volunteer?: boolean;
   restrictDirect: boolean;
   namedRoom: boolean;
@@ -14,6 +16,7 @@ type Props = {
 
 export function PrivateGroupSharing({
   config,
+  selectedLookup,
   volunteer = false,
   restrictDirect,
   namedRoom,
@@ -21,7 +24,7 @@ export function PrivateGroupSharing({
   paid,
   id,
 }: Props) {
-  const { discovery, recovery, lookup, service } = config;
+  const { discovery, recovery, service } = config;
   const custom =
     discovery === "blind" && service?.kind === "custom" ? service : undefined;
   const operators =
@@ -107,13 +110,14 @@ export function PrivateGroupSharing({
             </dd>
           </div>
         )}
-        {lookup ? (
+        {selectedLookup ? (
           <div>
             <dt>Address lookup (STUN)</dt>
             <dd>
-              <bdi>{DEFAULT_STUN_URLS.join(", ")}</bdi> returns your IP address
-              and port so peers can reach you. It sees the request time and
-              receives no room name or member list.
+              <bdi>{selectedLookup.name}</bdi> at{" "}
+              <bdi>{selectedLookup.origin}</bdi> confirms its signed entry if
+              needed. Its <bdi>{selectedLookup.url}</bdi> service sees your IP
+              address, port and request time, even on the same Wi-Fi.
             </dd>
           </div>
         ) : (
@@ -126,7 +130,7 @@ export function PrivateGroupSharing({
             <dd>
               {discovery === "exchange" && !usesHostedStores
                 ? "Your browser sends no introductions or address lookups to p2party."
-                : "Your browser tries the addresses it already has and sends no STUN requests."}
+                : "Your browser tries the addresses it already has and sends no STUN requests. Some networks may fail to connect."}
               {!offline &&
                 " Loading p2party.com itself shares your IP with the website."}
             </dd>

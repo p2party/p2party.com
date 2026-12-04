@@ -1,0 +1,527 @@
+{
+  "version": 1,
+  "fixtureOnly": true,
+  "now": 1796385600000,
+  "introductions": [
+    {
+      "origin": "https://primary.operator.test",
+      "key": "ed25519.jS9BifNbayHs4f_S9loKdYOung2kU1K2EKE_mXG4hX4",
+      "name": "primary"
+    },
+    {
+      "origin": "https://secondary.operator.test",
+      "key": "ed25519.hWjdY8mnBFMENXXJcPLoDZIbYuRFniEl7vCcbWWcg6E",
+      "name": "secondary"
+    }
+  ],
+  "operatorAliases": [
+    {
+      "id": "primary",
+      "keys": [
+        "ed25519.jS9BifNbayHs4f_S9loKdYOung2kU1K2EKE_mXG4hX4",
+        "ed25519.MD1LIsaLYPRVW3PsRNjpizob8UBm-ACpvyOGXqksHoo"
+      ],
+      "origins": [
+        "https://primary.operator.test",
+        "https://primary-alias.operator.test"
+      ],
+      "hosts": [
+        "primary.operator.test",
+        "primary-alias.operator.test",
+        "lookup.primary.test",
+        "other.primary.test"
+      ]
+    },
+    {
+      "id": "secondary",
+      "keys": ["ed25519.hWjdY8mnBFMENXXJcPLoDZIbYuRFniEl7vCcbWWcg6E"],
+      "origins": [
+        "https://secondary.operator.test",
+        "https://secondary-alias.operator.test"
+      ],
+      "hosts": [
+        "secondary.operator.test",
+        "secondary-alias.operator.test",
+        "lookup.secondary.test",
+        "other.secondary.test"
+      ]
+    },
+    {
+      "id": "alpha",
+      "keys": ["ed25519.3h5o1sYQTjpdAhAi98jz3VPIASZ6zGDakKzgb0LCH4g"],
+      "origins": [
+        "https://alpha.operator.test",
+        "https://alpha-alias.operator.test"
+      ],
+      "hosts": [
+        "alpha.operator.test",
+        "alpha-alias.operator.test",
+        "one.alpha.test",
+        "two.alpha.test",
+        "three.alpha.test"
+      ]
+    },
+    {
+      "id": "beta",
+      "keys": ["ed25519.86qld4rb0e6x7ih3-L82WHlYhCOv1ZnEk7EszyrtE-E"],
+      "origins": ["https://beta.operator.test"],
+      "hosts": ["beta.operator.test", "one.beta.test"]
+    },
+    {
+      "id": "gamma",
+      "keys": ["ed25519.kpDsQG31LXBuspx5bSxhGsGnOFbJG08NAqyiHVVUEBM"],
+      "origins": ["https://gamma.operator.test"],
+      "hosts": ["gamma.operator.test", "one.gamma.test"]
+    },
+    {
+      "id": "empty",
+      "keys": ["ed25519.xBvwk4n4RFuGNmbvKuJPTH3ejkvPq0cL-XocZ4KAaK0"],
+      "origins": ["https://no-lookup.operator.test"],
+      "hosts": ["no-lookup.operator.test"]
+    },
+    {
+      "id": "stale",
+      "keys": ["ed25519.2JmFhssds3-U2iSer1kmEkoy75k8VrPmFXzj8xblRwI"],
+      "origins": ["https://stale.operator.test"],
+      "hosts": ["stale.operator.test"]
+    },
+    {
+      "id": "future",
+      "keys": ["ed25519.aVipenAqvfPKfDiskqLSpwmgmWIpRDDY9fY9e63XmvU"],
+      "origins": ["https://future.operator.test"],
+      "hosts": ["future.operator.test"]
+    }
+  ],
+  "documents": [
+    {
+      "id": "primary",
+      "origin": "https://primary.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://primary.operator.test",
+        "operator": {
+          "name": "primary",
+          "contact": "https://primary.operator.test/contact",
+          "key": "ed25519.jS9BifNbayHs4f_S9loKdYOung2kU1K2EKE_mXG4hX4"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "introduce": {
+            "url": "https://primary.operator.test",
+            "seats": 6
+          },
+          "lookup": {
+            "urls": ["stun:lookup.primary.test:3478"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "w1sUxzQe7paoIiMsFt7Yqiygv9OQv-jtIn_f6Rpn5ar3CCxMoRnZuZY4OJvtm_zrQwq2euEv1bCmKVATSAErAA"
+      }
+    },
+    {
+      "id": "secondary",
+      "origin": "https://secondary.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://secondary.operator.test",
+        "operator": {
+          "name": "secondary",
+          "contact": "https://secondary.operator.test/contact",
+          "key": "ed25519.hWjdY8mnBFMENXXJcPLoDZIbYuRFniEl7vCcbWWcg6E"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "introduce": {
+            "url": "https://secondary.operator.test",
+            "seats": 6
+          },
+          "lookup": {
+            "urls": ["stun:lookup.secondary.test:3478"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "X4IiSG4I8Zc11DXQtJVJOtrBHj-n_WDlnRGW_2xwQKdGGd5OsySK_9x5aEzZEVxnOq6BRcNDudoOTCAo1DzZCA"
+      }
+    },
+    {
+      "id": "primary-alias",
+      "origin": "https://primary-alias.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://primary-alias.operator.test",
+        "operator": {
+          "name": "primary-alias",
+          "contact": "https://primary-alias.operator.test/contact",
+          "key": "ed25519.MD1LIsaLYPRVW3PsRNjpizob8UBm-ACpvyOGXqksHoo"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "lookup": {
+            "urls": ["stuns:other.primary.test:5349"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "wlSaG8518YLT528k59RxjSQbN0yyJTvh5gZvPyGEJO5jsVdKm26_fMTSxmzNV1xkGe9t1qdcokLoIpo5NdNfDA"
+      }
+    },
+    {
+      "id": "secondary-alias",
+      "origin": "https://secondary-alias.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://secondary-alias.operator.test",
+        "operator": {
+          "name": "secondary-alias",
+          "contact": "https://secondary-alias.operator.test/contact",
+          "key": "ed25519.hWjdY8mnBFMENXXJcPLoDZIbYuRFniEl7vCcbWWcg6E"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "lookup": {
+            "urls": ["stun:other.secondary.test:3478"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "1ikDrGYogg75wOz-pizqQKItX7GvRZwUKCLEx_IOdHLj1tERlX1bYdTS6Mvsi7Cd7SBoseVfXIimS9HUTqGPDw"
+      }
+    },
+    {
+      "id": "alpha",
+      "origin": "https://alpha.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://alpha.operator.test",
+        "operator": {
+          "name": "alpha",
+          "contact": "https://alpha.operator.test/contact",
+          "key": "ed25519.3h5o1sYQTjpdAhAi98jz3VPIASZ6zGDakKzgb0LCH4g"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "lookup": {
+            "urls": ["stun:one.alpha.test:3478", "stun:two.alpha.test:3478"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "iJX9j67LYmdbcjUdodSPSFiGxlsmb-IAdI9_-cvuH71kLmaHs3p6yG8MBHVdgPjeYqq9YJIRoFfxP_F297IaAw"
+      }
+    },
+    {
+      "id": "alpha-alias",
+      "origin": "https://alpha-alias.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://alpha-alias.operator.test",
+        "operator": {
+          "name": "alpha-alias",
+          "contact": "https://alpha-alias.operator.test/contact",
+          "key": "ed25519.3h5o1sYQTjpdAhAi98jz3VPIASZ6zGDakKzgb0LCH4g"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "lookup": {
+            "urls": ["stun:one.alpha.test:3478", "stun:three.alpha.test:3478"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "XTBalrNygSroMcBtWPTzGafa4M9i-l-s71YH3m3s_hfhvc6pW4QJNGT6WkdiMu4bHGIrDVZbf22U6sV6q9MECA"
+      }
+    },
+    {
+      "id": "beta",
+      "origin": "https://beta.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://beta.operator.test",
+        "operator": {
+          "name": "beta",
+          "contact": "https://beta.operator.test/contact",
+          "key": "ed25519.86qld4rb0e6x7ih3-L82WHlYhCOv1ZnEk7EszyrtE-E"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "lookup": {
+            "urls": ["stun:one.beta.test:3478"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "bUuxF-uTLdEaqeAFOr5EqRxhkBEtmER5ca93bDdP_RdpGNW9577-_T_hwnUrZYQUZ0mr2DBqK340EnADRReUDA"
+      }
+    },
+    {
+      "id": "gamma",
+      "origin": "https://gamma.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://gamma.operator.test",
+        "operator": {
+          "name": "gamma",
+          "contact": "https://gamma.operator.test/contact",
+          "key": "ed25519.kpDsQG31LXBuspx5bSxhGsGnOFbJG08NAqyiHVVUEBM"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "lookup": {
+            "urls": [
+              "stun:one.gamma.test:3478",
+              "stun:lookup.secondary.test:3478"
+            ]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "yyjkg-4QceBgxC4sE0_T9yf8WDs3hoKsxbvyDe4OCG3IJPiFsmfTWcoopKiqOCCbgJQvO7e7u4pw2gi6DCewAw"
+      }
+    },
+    {
+      "id": "no-lookup",
+      "origin": "https://no-lookup.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://no-lookup.operator.test",
+        "operator": {
+          "name": "no-lookup",
+          "contact": "https://no-lookup.operator.test/contact",
+          "key": "ed25519.xBvwk4n4RFuGNmbvKuJPTH3ejkvPq0cL-XocZ4KAaK0"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {},
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "xC5LFPoD7FF4VKazaiEssCFNbNlcuX0JVaBRmEPEQ8Hz-mrQn5Vxwd3_mnqHbs2qzXxCIdPFQ3PwYp_lgn3KCw"
+      }
+    },
+    {
+      "id": "stale",
+      "origin": "https://stale.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://stale.operator.test",
+        "operator": {
+          "name": "stale",
+          "contact": "https://stale.operator.test/contact",
+          "key": "ed25519.2JmFhssds3-U2iSer1kmEkoy75k8VrPmFXzj8xblRwI"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "lookup": {
+            "urls": ["stun:stale.test:3478"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796378399999,
+        "signature": "0xcp8IpBIkOdXXBOfhF3xdcbcl5pdvITPPbr9KaeUdvTXNMhQj9ATCBLcqlPuuhOHGsSWxof7FweTn8UWKOyBw"
+      }
+    },
+    {
+      "id": "future",
+      "origin": "https://future.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://future.operator.test",
+        "operator": {
+          "name": "future",
+          "contact": "https://future.operator.test/contact",
+          "key": "ed25519.aVipenAqvfPKfDiskqLSpwmgmWIpRDDY9fY9e63XmvU"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "lookup": {
+            "urls": ["stun:future.test:3478"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385900001,
+        "signature": "5nU1RZIT0drASiOA_x03s_ura1kVh5abqK6HT_CC0sVzgMEppJwPhQsbt9Dll_sE4MrTQ9PypLRZ_tOqPm9CCw"
+      }
+    },
+    {
+      "id": "tampered",
+      "origin": "https://alpha.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://alpha.operator.test",
+        "operator": {
+          "name": "alpha",
+          "contact": "https://alpha.operator.test/contact",
+          "key": "ed25519.3h5o1sYQTjpdAhAi98jz3VPIASZ6zGDakKzgb0LCH4g"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "lookup": {
+            "urls": ["stun:tampered.test:3478"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "iJX9j67LYmdbcjUdodSPSFiGxlsmb-IAdI9_-cvuH71kLmaHs3p6yG8MBHVdgPjeYqq9YJIRoFfxP_F297IaAw"
+      }
+    },
+    {
+      "id": "wrong-origin",
+      "origin": "https://replacement.operator.test",
+      "descriptor": {
+        "v": 1,
+        "origin": "https://beta.operator.test",
+        "operator": {
+          "name": "beta",
+          "contact": "https://beta.operator.test/contact",
+          "key": "ed25519.86qld4rb0e6x7ih3-L82WHlYhCOv1ZnEk7EszyrtE-E"
+        },
+        "software": {
+          "protocol": 5,
+          "version": "0.10.1"
+        },
+        "roles": {
+          "lookup": {
+            "urls": ["stun:one.beta.test:3478"]
+          }
+        },
+        "peers": [],
+        "issuedAt": 1796385540000,
+        "signature": "bUuxF-uTLdEaqeAFOr5EqRxhkBEtmER5ca93bDdP_RdpGNW9577-_T_hwnUrZYQUZ0mr2DBqK340EnADRReUDA"
+      }
+    }
+  ],
+  "sessions": [
+    "a941556bd273bd84007ed5647355bbd3",
+    "fa2cc5ead03a8d771a86faf11eb31469",
+    "781f39b80f36edab7e068a73bb5c0c5e",
+    "5b24152b26fade7e741b77c983008371",
+    "38d498e5fff81f7f4f4afcea6d70b8ee",
+    "a9d343e63c0cbcc008598e1ab9a1bad8",
+    "5034204e69886dd137e117b35a6f484e",
+    "8d74e5532a108495eb298772c472fa59",
+    "9fe638489b3f9248f80107db94efeccf",
+    "736dc1466dc97c2032e8727070f95fc3",
+    "3d3292c488ef18a65244221ff3069402",
+    "d2eb5a96871d78d5372a6476c2b4262e",
+    "af988aadfe96e6df13dd42dde3f25cac",
+    "bb38d88c89a376b83379d8c42c3e395b",
+    "2c7749ee81d2a7a40f5dae20bc3031d4",
+    "0abb915b0ab208db5338d7027ba58f8e",
+    "ad338d2d3fff8d34f97170c2bba615ae",
+    "b30ea149fde41fbacf00780964c42c1d",
+    "fb33a24ef6c67e7fe9f65506e18df80d",
+    "1485df608355bdbb2ed80b6983925327",
+    "b694ed4df0acc97c9ca4719165faf84b",
+    "86d0e7a5417fab45e598040ca9b43e18",
+    "375dcc084e2ea4bb34a0f672750fa780",
+    "3b4fe1705fe2170bf81b6e203c751849",
+    "95271c1ae5528c36cdbaa14ba33821fd",
+    "b083393f4b8850d43631fd52ba63ebcb",
+    "54a7c0a5380bc29c48f03f0ade4c69ef",
+    "e1cc4b3ede9ea5be246225300a358eb9",
+    "4b6d07408c9efcef3606fc6c17f05f6a",
+    "b1109e88ca2f95b7e64f332972881088",
+    "132a36cd96e9805c7c2c0d126a5eb61a",
+    "a4a45421a54c777d6129d8bc7fc26a86",
+    "f7ee08ecb5137e5e37f9b574fb95a067",
+    "d8b5cf139bdcfa77534eb6894baa2ec4",
+    "56152adde38b06a0ef0183903535eb76",
+    "b4e6a23c8014887b767bd3ff68ddff0f",
+    "08c4bf7423a5da1d7f3c8cd676bc3ad5",
+    "3a182243c21f57f4852f4652b7707fa3",
+    "ade81063897d6a18ad8073562fe31de6",
+    "0dd2e73488272ee3abfa810ee89ac45b",
+    "8de03b6db1fc3a970c0ef18fd51eeebc",
+    "37bf1f02763261229aa084b59b125bed",
+    "817874592a920f6e70ce1c02c6b9d0a7",
+    "a263427753391ceb101559057b23cdc9",
+    "867bf73bc0b6fe900ed5b35ea33568fd",
+    "53c2e47ca606706c7137a7469789200c",
+    "35c65da2da49228ef478e83c82968eaa",
+    "b7129a95ce7c650eababcde29a9db61a",
+    "982bcfb7ed07b1220c1f016ba7dc3ef6",
+    "92a166c3a4f314c6f1f97a82f1f59a6e"
+  ],
+  "scenarios": {
+    "random": [
+      "primary",
+      "secondary",
+      "primary-alias",
+      "secondary-alias",
+      "alpha",
+      "alpha-alias",
+      "beta",
+      "gamma",
+      "no-lookup",
+      "stale",
+      "future",
+      "tampered",
+      "wrong-origin"
+    ],
+    "empty": [],
+    "blockedOnly": [
+      "primary",
+      "secondary",
+      "primary-alias",
+      "secondary-alias",
+      "stale",
+      "future",
+      "tampered",
+      "wrong-origin",
+      "no-lookup"
+    ],
+    "never": [
+      "primary",
+      "secondary",
+      "primary-alias",
+      "secondary-alias",
+      "alpha",
+      "alpha-alias",
+      "beta",
+      "gamma",
+      "no-lookup",
+      "stale",
+      "future",
+      "tampered",
+      "wrong-origin"
+    ],
+    "explicitEligible": "alpha",
+    "explicitBlocked": "secondary"
+  }
+}

@@ -89,6 +89,7 @@ type Options = {
   seat: PrivateGroupSeat;
   expiresAt?: number;
   useStun?: boolean;
+  lookupUrls?: string[];
   directGuests?: boolean;
   onTopology?: (topology: PrivateGroupTopology) => void;
   onForward?: (stats: { records: number; bytes: number }) => void;
@@ -227,6 +228,7 @@ export async function createPrivateGroup(
         initiator: seat === "guest1",
         enabled: options.directGuests === true,
         useStun: options.useStun,
+        lookupUrls: options.lookupUrls ?? [],
         certificate,
         label: LABEL,
         frameLength: sdk.WIRE_CHUNK_FRAME_LEN,
@@ -324,6 +326,7 @@ export async function createPrivateGroup(
       initiator,
       certificate,
       useStun: options.useStun,
+      lookupUrls: options.lookupUrls ?? [],
       label: LABEL,
       onFailure: remote === "host" ? hostLeft : fail,
       onRecord(record) {

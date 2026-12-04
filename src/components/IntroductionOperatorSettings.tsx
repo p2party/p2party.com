@@ -5,11 +5,15 @@ import {
   type OperatorService,
 } from "../lib/introductionOperators";
 import { resolveOperators } from "../lib/verifyIntroductionOperators";
+import { checkLookupOrigin } from "../lib/roomLookup";
+import type { ServerDescriptor } from "p2party/session";
 
 export default function IntroductionOperatorSettings({
   onChange,
+  onLookup,
 }: {
   onChange?: (service: OperatorService | undefined) => void;
+  onLookup?: (entry: ServerDescriptor) => void;
 }) {
   const [selected, setSelected] = useState(savedOperators);
   const [feedback, setFeedback] = useState("");
@@ -111,6 +115,62 @@ export default function IntroductionOperatorSettings({
         >
           Use the default introduction service
         </button>
+      )}
+      {onLookup && (
+        <form
+          className='blind-store-form'
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (pending.current) return;
+            const origin = String(
+              new FormData(event.currentTarget).get("lookupOrigin") ?? "",
+            )
+              .trim()
+              .replace(/\/$/u, "");
+            const controller = new AbortController();
+            pending.current = controller;
+            setBusy(true);
+            setFeedback("");
+            try {
+              const entry = await checkLookupOrigin(origin, controller.signal);
+              controller.signal.throwIfAborted();
+              onLookup(entry);
+              setFeedback(
+                "Checked " +
+                  entry.operator.name +
+                  ". Eligible rooms can now use its signed lookup service.",
+              );
+            } catch (error) {
+              if (!controller.signal.aborted)
+                setFeedback(
+                  error instanceof Error
+                    ? error.message
+                    : "The lookup operator could not be checked.",
+                );
+            } finally {
+              pending.current = null;
+              if (!controller.signal.aborted) setBusy(false);
+            }
+          }}
+        >
+          <label>
+            Lookup operator’s HTTPS origin
+            <input
+              required
+              name='lookupOrigin'
+              type='url'
+              maxLength={512}
+              placeholder='https://…'
+            />
+          </label>
+          <p>
+            Checking sends your address to this origin and saves its signed
+            entry for private rooms.
+          </p>
+          <button className='ex-button' type='submit' disabled={busy}>
+            Check lookup operator
+          </button>
+        </form>
       )}
       {feedback && <p role='status'>{feedback}</p>}
     </details>

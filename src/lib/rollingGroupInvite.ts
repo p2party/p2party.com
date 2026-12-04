@@ -6,11 +6,12 @@ import {
 import {
   ROLLING_GROUP_INVITE_PREFIX,
   LEGACY_ROLLING_GROUP_PREFIX,
-  MAX_GROUP_CODE as maxCode,
+  MAX_EXTENDED_GROUP_CODE as maxCode,
   privateGroupInviteFragment,
 } from "./privateGroupInviteRoute";
 import { rollingMember, validRollingRoomId } from "./rollingGroupRecords";
 import { isKey } from "./rollingGroupKeys";
+import { readSignedLookup, signedLookupFields } from "./roomLookupAuthority";
 import { ROLLING_VERSION } from "./rollingGroupProtocol";
 import { fingerprint } from "./volunteerChannels";
 import type {
@@ -98,6 +99,7 @@ export function rollingInviteLink(value: DynamicGroupInvite): string {
       invite.expiresAt,
       packContact(invite.coordinator),
       invite.description.sdp,
+      ...(invite.lookup ? [signedLookupFields(invite.lookup)] : []),
     ])
   );
 }
@@ -106,9 +108,9 @@ export function readRollingInvite(input: string): DynamicGroupInvite {
   const fields = decodePrivateFields(raw, ROLLING_GROUP_INVITE_PREFIX, maxCode);
   if (fields.shift() !== ROLLING_VERSION)
     throw Error("Invalid private group protocol version.");
-  const [groupId, id, anchor, head, expiresAt, contact, sdp] = fields;
+  const [groupId, id, anchor, head, expiresAt, contact, sdp, lookup] = fields;
   if (
-    fields.length !== 7 ||
+    (fields.length !== 7 && fields.length !== 8) ||
     !validRollingRoomId(groupId) ||
     !validRollingRoomId(id) ||
     typeof anchor !== "string" ||
@@ -126,7 +128,11 @@ export function readRollingInvite(input: string): DynamicGroupInvite {
     expiresAt,
     coordinator: unpackContact(contact),
     description: { type: "offer", sdp },
+    ...(lookup === undefined ? {} : { lookup: readSignedLookup(lookup) }),
   });
+}
+export function rollingLookupBinding(invite: DynamicGroupInvite) {
+  return ["hand-carried", rollingInviteLink({ ...invite, lookup: undefined })];
 }
 function validateReply(
   answer: DynamicGroupAnswer,

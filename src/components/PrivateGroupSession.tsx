@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   checkGroupInviteTime,
   groupContactText,
@@ -14,7 +14,12 @@ import {
   type GroupContact,
   type GroupInvite,
 } from "../lib/privateGroupInvite";
-import { requiresDirectConsent } from "../lib/roomConnection";
+import {
+  requiresDirectConsent,
+  roomConfiguration,
+} from "../lib/roomConnection";
+import { useRoomLookup } from "../hooks/useRoomLookup";
+import { confirmRoomLookup } from "../lib/roomLookup";
 import type {
   createPrivateGroup,
   PrivateGroupGuestSeat,
@@ -60,6 +65,11 @@ export default function PrivateGroupSession({
   const [phase, setPhase] = useState<Phase>("review");
   const [name, setName] = useState("");
   const [stun, setStun] = useState(false);
+  const config = useMemo(
+    () => roomConfiguration("exchange", { lookup: stun && !offline }),
+    [stun, offline],
+  );
+  const lookup = useRoomLookup(config);
   const [directGuests, setDirectGuests] = useState(false);
   const [topology, setTopology] = useState<PrivateGroupTopology>("hosted");
   const [needsDirect, setNeedsDirect] = useState(false);
@@ -142,6 +152,7 @@ export default function PrivateGroupSession({
     }
   };
   const begin = async () => {
+    if (!lookup || lookup.error) return;
     if (starting.current || phase !== "review") return;
     if (!offline && !allowDirectOnce && requiresDirectConsent()) {
       setNeedsDirect(true);
@@ -172,12 +183,24 @@ export default function PrivateGroupSession({
         await import("../lib/privateGroupTransport");
       if (run.current !== generation) return;
       const { issuedAt, expiresAt } = offer ?? newPrivateGroupDates();
+      const selected = lookup.selected;
+      const urls: string[] = [];
+      if (selected) {
+        try {
+          await confirmRoomLookup(selected, AbortSignal.timeout(6000));
+          urls.push(selected.url);
+        } catch {
+          setNotice("Trying without STUN. Some networks may fail to connect.");
+        }
+      }
+      if (run.current !== generation) return;
       let joined = false;
       const group = await createPrivateGroup({
         groupId: offer?.host.card.groupId ?? newPrivateGroupId(),
         seat,
         expiresAt,
-        useStun: stun,
+        useStun: urls.length > 0,
+        lookupUrls: urls,
         directGuests: !isHost && directGuests,
         onTopology: (value) => {
           if (run.current === generation) setTopology(value);
@@ -382,7 +405,11 @@ export default function PrivateGroupSession({
                   </p>
                 </div>
               )}
-              <NetworkChoice enabled={stun} change={setStun} />
+              <NetworkChoice
+                enabled={stun}
+                change={setStun}
+                selected={lookup?.selected ?? null}
+              />
               {needsDirect && (
                 <label className='vol-check'>
                   <input

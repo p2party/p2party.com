@@ -260,16 +260,20 @@ const PrivacyPage = () => {
         <Para>
           In the one-device trial both stores run in your browser. For a chat
           with another person, the standalone blind-chat page waits for the
-          guest to choose Connect. A member-kept room invitation can start
-          discovery when its link opens. Once discovery starts, the browser
-          contacts the selected stores. Each operator can see your IP address,
-          request times, traffic volume and the encrypted objects you submit.
-          Each operator controls its own retention and logging. The secret in
-          the invitation fragment stays in the browsers. Anyone you share it
-          with can try to join. When address lookup is enabled, WebRTC contacts
-          the configured STUN service to find a direct route. A peer you connect
-          to directly can see your network address. Chat text stays with the
-          participants.
+          guest to choose Connect. A member-kept room asks for Join on an
+          unfamiliar invitation. Returning with an invitation this browser
+          already authenticated can start discovery when its link opens. Once
+          discovery starts, the browser contacts the selected stores. Each
+          operator can see your IP address, request times, traffic volume and
+          the encrypted objects you submit. Each operator controls its own
+          retention and logging. The secret in the invitation fragment stays in
+          the browsers. Anyone you share it with can try to join. A private room
+          can use a signed lookup service outside its known introduction
+          operators. The browser shows the chosen operator and STUN address
+          before first contact. The lookup can see an IP and request time even
+          on a shared local network. Without an eligible service the browser
+          tries to connect without STUN. A peer you connect to directly can see
+          your network address. Chat text stays with the participants.
         </Para>
 
         <Para>

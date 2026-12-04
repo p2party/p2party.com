@@ -35,6 +35,7 @@ type SavedMessage = Omit<GroupChatMessage, "attachment"> & {
 const filePartBytes = 256 * 1024;
 export type GroupHandoff = {
   consentGeneration?: string;
+  lookupSession?: import("./roomLookup").RoomLookupSession;
   id: string;
   claim: string;
   key: string;

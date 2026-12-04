@@ -1,5 +1,15 @@
 # Recorded validation history
 
+## December 4 · Address lookup in a member-kept room
+
+On one Mac, 50 fresh Chromium 159 profiles opened the same two-operator invitation on release candidate `index-CkaETvHT.js`. Three eligible lookup operators were selected 16, 13 and 21 times. Neither introduction operator nor its identified aliases were selected. The guest made zero operator requests and created zero peer connections before Join. After Join each guest requested only its displayed lookup operator’s signed entry. The room’s explicit pin, never and empty-directory cases passed. This browser trial measured selection and consent. The Linux network lab measured the STUN packets separately.
+
+At 390 × 700 and 1366 × 800, Chromium 159, Firefox 159 and WebKit 27.2 showed both introduction operators, the selected lookup name and addresses, and Join in the viewport. The settings panel remained open through all 42 successful checks. Invitation signature and length tests covered Ed25519, ML-DSA-65 and SLH-DSA-SHA2-192s. The default without hints retained its original encoding. [Lookup policy tests](../tests/roomLookup.test.ts)
+
+In the Linux VM, Chromium 159 exchanged text in both directions across two port-restricted NATs in 7.633 seconds with automatic selection and 7.315 seconds with a pinned lookup. Both browsers sent two STUN Binding requests each, all to their displayed operator. Across the same NATs an empty directory made zero STUN requests and the browsers did not connect within 65 seconds. On the shared virtual Ethernet link, empty-directory and lookup-disabled rooms delivered text in 4.798 and 4.777 seconds with zero STUN. A guest whose selected lookup directory went offline continued on that LAN without STUN or another operator. A previously authenticated invitation migrated from the preceding website and reopened without a tap. Physical mobile networks have yet to be measured with this entry.
+
+In the release before the room recovery change, a connected survivor can still ask the introduction operator about an individual lost peer. The lookup selection change applies to the STUN route used by recovery.
+
 ## December 4 · An unfamiliar private invitation asks before connecting
 
 On the previous website entry, `index-DSFjFzDN.js`, a Chromium 159 guest joined a member-kept room and exchanged messages. Opening a different room with the same introduction servers then made 113 operator requests and created one peer connection before the guest touched Join. Both browsers ran on one Linux machine behind separate port-restricted NATs.

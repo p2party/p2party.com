@@ -1,3 +1,5 @@
+import { operatorOrigin, operatorName } from "./roomConnection";
+export { operatorOrigin, operatorName } from "./roomConnection";
 /** The two participants can read these public hints before making any request. */
 export type IntroductionOperator = {
   name: string;
@@ -8,21 +10,6 @@ export type IntroductionOperator = {
 export type OperatorPair = [IntroductionOperator, IntroductionOperator];
 export type OperatorService = { kind: "operators"; operators: OperatorPair };
 
-export function operatorOrigin(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > 512 || !URL.canParse(value))
-    return false;
-  const parsed = new URL(value);
-  return parsed.protocol === "https:" && parsed.origin === value;
-}
-export function operatorName(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    value.length <= 128 &&
-    value.trim() === value &&
-    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)
-  );
-}
 export function operatorFields({
   name,
   origin,

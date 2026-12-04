@@ -24,6 +24,7 @@ type DirectOptions = {
   initiator: boolean;
   enabled: boolean;
   useStun?: boolean;
+  lookupUrls?: string[];
   certificate: RTCCertificate;
   label: string;
   frameLength: number;
@@ -75,6 +76,7 @@ export function privateGroupDirect(o: DirectOptions) {
       certificate: o.certificate,
       label: o.label,
       useStun: o.useStun,
+      lookupUrls: o.lookupUrls ?? [],
       onRecord(record) {
         if (record[0] !== ROOT && record[0] !== CHUNK)
           throw new Error("Invalid direct guest record.");

@@ -37,6 +37,7 @@ import {
 } from "./privateInviteFields";
 import {
   BLIND_GROUP_INVITE_PREFIX,
+  MAX_BLIND_GROUP_CODE,
   privateGroupInviteFragment,
 } from "./privateGroupInviteRoute";
 import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
@@ -57,11 +58,9 @@ import {
   rollingInviteLink,
   rollingReplyText,
 } from "./rollingGroupInvite";
-import {
-  DEFAULT_STUN_URLS,
-  type BlindService,
-  type PrivateOptions,
-} from "./roomConnection";
+import { type BlindService, type PrivateOptions } from "./roomConnection";
+import type { SignedRoomLookup } from "./roomLookup";
+import { readSignedLookup, signedLookupFields } from "./roomLookupAuthority";
 import type { DynamicGroup, DynamicGroupInvite } from "./dynamicGroupTransport";
 
 import type { GroupOpening } from "./groupOpenings";
@@ -100,7 +99,6 @@ export function privateGroupServers(options: PrivateOptions): string[] {
   }
   if (!selected && options.recovery === "blind")
     for (const origin of hostedStores) servers.add(origin);
-  if (options.lookup) for (const url of DEFAULT_STUN_URLS) servers.add(url);
   return [...servers];
 }
 
@@ -111,12 +109,15 @@ export type GroupEntry = {
   secret: string;
   expires: number;
   recovery: boolean;
+  /** One-use inviter links can carry a signed policy without a transferable membership capability. */
+  lookup?: SignedRoomLookup;
   authority?: {
     anchor: string;
     parent: string;
     verifier: string;
     seed?: string;
     hostSeatHash?: string;
+    lookup?: SignedRoomLookup;
   };
   service?:
     | OperatorService
@@ -159,7 +160,7 @@ export function groupEntryLink(e: GroupEntry) {
                 ? ["custom", ...e.service.origins, e.service.windowMs]
                 : ["reserved", e.service.guest],
           ]
-        : e.authority
+        : e.authority || e.lookup
           ? [null]
           : []),
       ...(e.authority
@@ -170,9 +171,14 @@ export function groupEntryLink(e: GroupEntry) {
               e.authority.verifier,
               e.authority.seed ?? null,
               e.authority.hostSeatHash ?? null,
+              ...(e.authority.lookup
+                ? [signedLookupFields(e.authority.lookup)]
+                : []),
             ],
           ]
-        : []),
+        : e.lookup
+          ? [["lookup", signedLookupFields(e.lookup)]]
+          : []),
     ])
   );
 }
@@ -190,7 +196,7 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
   ] = decodePrivateFields(
     privateGroupInviteFragment(hash)?.slice(1) ?? "",
     BLIND_GROUP_INVITE_PREFIX,
-    8192,
+    MAX_BLIND_GROUP_CODE,
   );
   if (
     !validRollingRoomId(groupId) ||
@@ -219,10 +225,21 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
     expires,
     recovery,
   };
-  if (authority !== undefined) {
-    if (!Array.isArray(authority) || authority.length !== 5)
+  if (
+    Array.isArray(authority) &&
+    authority.length === 2 &&
+    authority[0] === "lookup"
+  ) {
+    if (expires === 0)
+      throw Error("A reusable invitation requires a membership authority.");
+    entry.lookup = readSignedLookup(authority[1]);
+  } else if (authority !== undefined) {
+    if (
+      !Array.isArray(authority) ||
+      (authority.length !== 5 && authority.length !== 6)
+    )
       throw Error("Invalid invitation authority.");
-    const [anchor, parent, verifier, seed, hostSeatHash] = authority;
+    const [anchor, parent, verifier, seed, hostSeatHash, lookup] = authority;
     const credential = readSigningIdentityId(verifier)?.credential;
     if (
       !isKey(anchor) ||
@@ -243,6 +260,7 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
       verifier,
       ...(seed ? { seed } : {}),
       ...(hostSeatHash ? { hostSeatHash } : {}),
+      ...(lookup === undefined ? {} : { lookup: readSignedLookup(lookup) }),
     };
   }
   if (service === undefined || (authority && service === null)) return entry;
@@ -280,6 +298,21 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
 /** Admitted members can pass on a reusable group link. For a one-person
  * introduction the backup receives only the guest verification key. */
 export type GroupIntroductionContact = { link: string; hostSeat?: string };
+/** Host checkpoint copies of one-use invitations omit the bearer signing seed. */
+export function groupLookupBinding(entry: GroupEntry) {
+  return [
+    "member-kept",
+    groupEntryLink({
+      ...entry,
+      lookup: undefined,
+      authority: entry.authority && {
+        ...entry.authority,
+        seed: undefined,
+        lookup: undefined,
+      },
+    }),
+  ];
+}
 export async function protectGroupEntry(
   entry: GroupEntry,
   anchor: string,
@@ -339,11 +372,11 @@ export function introductionContact(
 ): GroupIntroductionContact {
   if (!entry.authority) throw Error("Missing group invitation authority.");
   if (reusableGroupEntry(entry)) return { link: groupEntryLink(entry) };
-  const { anchor, parent, verifier, hostSeatHash } = entry.authority;
+  const { anchor, parent, verifier, hostSeatHash, lookup } = entry.authority;
   return {
     link: groupEntryLink({
       ...entry,
-      authority: { anchor, parent, verifier, hostSeatHash },
+      authority: { anchor, parent, verifier, hostSeatHash, lookup },
     }),
     ...(hostSeat ? { hostSeat } : {}),
   };
@@ -362,7 +395,7 @@ export async function readIntroductionContact(
     typeof raw !== "object" ||
     !("link" in raw) ||
     typeof raw.link !== "string" ||
-    raw.link.length > 8400
+    raw.link.length > MAX_BLIND_GROUP_CODE + 100
   )
     throw Error("Invalid group introduction contact.");
   const url = new URL(raw.link);
@@ -457,6 +490,7 @@ type Meet = {
   entry: GroupEntry;
   host: boolean;
   lookup: boolean;
+  lookupUrls?: string[];
   signal: AbortSignal;
   hostSeat?: string;
   opening?: GroupOpening;
@@ -579,6 +613,7 @@ export async function meetGroup({
   entry,
   host,
   lookup,
+  lookupUrls = [],
   signal,
   onStep,
   reconnect,
@@ -644,6 +679,7 @@ export async function meetGroup({
           ? await operatorAccess(pair, scopedSeats, active)
           : undefined,
       lookup,
+      lookupUrls,
       signal: active,
       onProgress: onStep,
     });
@@ -654,7 +690,8 @@ export async function meetGroup({
       ? await introductionCommitment(introductionContact(entry))
       : undefined;
     if (host) {
-      const request = await group.createInvite(reconnect, ticket);
+      // The certified outer invitation already supplied the room's lookup policy.
+      const request = await group.createInvite(reconnect, ticket, false);
       await peer.send(encoder.encode(rollingInviteLink(request)));
       const message = decoder.decode(await peer.receive(45_000));
       const answer = readRollingReply(

@@ -23,6 +23,7 @@ function fromDescriptor(entry: ServerDescriptor): IntroductionOperator {
 export async function resolveOperators(
   proposed: [Proposed, Proposed],
   signal: AbortSignal,
+  checked?: (entries: ServerDescriptor[]) => void,
 ) {
   if (
     proposed[0].origin === proposed[1].origin ||
@@ -34,7 +35,7 @@ export async function resolveOperators(
     proposed.map((p) => p.origin),
     signal,
   );
-  return readOperators(
+  const pair = readOperators(
     proposed.map((p) => {
       const entry = entries.find(
         (d) => d.origin === p.origin && d.operator.name === p.name,
@@ -46,10 +47,17 @@ export async function resolveOperators(
       return operatorFields(fromDescriptor(entry));
     }),
   );
+  const { cacheCheckedOperators } = await import("./roomLookup");
+  cacheCheckedOperators(entries);
+  checked?.(entries);
+  return pair;
 }
 
 export async function verifyOperators(pair: OperatorPair, signal: AbortSignal) {
-  const fresh = await resolveOperators(pair, signal);
+  let entries: ServerDescriptor[] = [];
+  const fresh = await resolveOperators(pair, signal, (checked) => {
+    entries = checked;
+  });
   if (operatorConsent(fresh) !== operatorConsent(pair))
     throw Error(
       "An operator’s key or store has changed. Ask the inviter to review both operators and share a new invitation.",
@@ -69,4 +77,5 @@ export async function verifyOperators(pair: OperatorPair, signal: AbortSignal) {
         );
     }),
   );
+  return entries;
 }

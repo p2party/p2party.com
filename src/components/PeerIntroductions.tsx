@@ -1,6 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation } from "react-router";
-import { PRIVATE_GROUP_HOST_EVENT } from "../lib/openPrivateGroup";
+import {
+  PRIVATE_GROUP_HOST_EVENT,
+  loadGroup,
+  type PrivateGroupRequest,
+} from "../lib/openPrivateGroup";
 import {
   GROUP_HANDOFF_KEY,
   isPrivateGroupInviteFragment,
@@ -17,7 +21,6 @@ import {
 const loadDialog = () => import("./VolunteerDialog");
 const VolunteerDialog = lazy(loadDialog);
 const RoomSetupAlert = lazy(() => import("./RoomSetupAlert"));
-const loadGroup = () => import("./PrivateGroupDialog");
 const GroupHost = lazy(async () => ({
   default: (await loadGroup()).PrivateGroupHostDialog,
 }));
@@ -29,6 +32,7 @@ type GroupRequest =
       host: true;
       namedRoom: boolean;
       configure: boolean;
+      initialLookup?: PrivateGroupRequest["initialLookup"];
       handoff?: GroupHandoff;
       volunteer?: VolunteerGroup;
     }
@@ -47,10 +51,10 @@ export default function PeerIntroductions() {
   useEffect(() => {
     const show = () => setRequest({});
     const host = (event: Event) => {
-      const { namedRoom, configure } = (
-        event as CustomEvent<{ namedRoom: boolean; configure: boolean }>
-      ).detail;
-      setGroup({ host: true, namedRoom, configure });
+      setGroup({
+        host: true,
+        ...(event as CustomEvent<PrivateGroupRequest>).detail,
+      });
     };
     const readLocation = () => {
       const { pathname, search, hash } = window.location;
@@ -117,6 +121,7 @@ export default function PeerIntroductions() {
           <GroupHost
             namedRoom={group.namedRoom}
             configure={group.configure}
+            initialLookup={group.initialLookup}
             handoff={group.handoff}
             volunteer={group.volunteer}
             onDismiss={() => setGroup(null)}

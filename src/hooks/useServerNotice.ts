@@ -30,37 +30,40 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useInvitationConsent(binding?: string, anchor?: string) {
+export function useInvitationConsent(bindings?: string[], anchor?: string) {
   const [checked, setChecked] = useState<{
-    binding: string;
-    digest?: string;
+    bindings: string[];
+    digests: string[];
   }>();
   useEffect(() => {
-    if (!binding) return;
+    if (!bindings) return;
     let active = true;
-    void invitationDigest(binding).then(
-      (digest) => {
-        if (active) setChecked({ binding, digest });
+    void Promise.all(bindings.map(invitationDigest)).then(
+      (digests) => {
+        if (active) setChecked({ bindings, digests });
       },
       () => {
-        if (active) setChecked({ binding });
+        if (active) setChecked({ bindings, digests: [] });
       },
     );
     return () => {
       active = false;
     };
-  }, [binding]);
-  const digest =
-    binding && checked?.binding === binding ? checked.digest : undefined;
-  const status = useSyncExternalStore(
-    subscribe,
-    () => (binding ? invitationConsent(digest, anchor) : "new room"),
-    () => "new room",
-  );
+  }, [bindings]);
+  const digests =
+    bindings && checked?.bindings === bindings ? checked.digests : [];
+  const readStatus = () =>
+    !bindings
+      ? "new room"
+      : digests.some((d) => invitationConsent(d, anchor) === "accepted")
+        ? "accepted"
+        : invitationConsent(digests[0], anchor);
+  const status = useSyncExternalStore(subscribe, readStatus, () => "new room");
   return {
-    digest,
+    digest: digests[0],
+    readStatus,
     status,
-    checking: Boolean(binding && binding !== checked?.binding),
+    checking: Boolean(bindings && bindings !== checked?.bindings),
   };
 }
 

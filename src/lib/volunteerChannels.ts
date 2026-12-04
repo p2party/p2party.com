@@ -189,6 +189,7 @@ export function packet(tag: number, payload?: Uint8Array) {
 export interface LinkOptions {
   label?: string;
   useStun?: boolean;
+  lookupUrls?: string[];
   certificate?: RTCCertificate;
   initiator: boolean;
   onRecord: (data: Uint8Array<ArrayBuffer>) => void;
@@ -207,7 +208,11 @@ export class VolunteerLink {
   }
   constructor(options: LinkOptions) {
     this.pc = new RTCPeerConnection({
-      iceServers: options.useStun === true ? [{ urls: DEFAULT_STUN_URLS }] : [],
+      iceServers:
+        options.useStun === true &&
+        (options.lookupUrls ?? DEFAULT_STUN_URLS).length
+          ? [{ urls: options.lookupUrls ?? DEFAULT_STUN_URLS }]
+          : [],
       certificates: options.certificate ? [options.certificate] : undefined,
     });
     const fail = (message: string) => {

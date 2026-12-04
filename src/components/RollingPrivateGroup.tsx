@@ -12,7 +12,6 @@ import {
 } from "../hooks/useServerNotice";
 import {
   hasServerConsent,
-  invitationConsent,
   currentInvitationGeneration,
   startInvitationGeneration,
   rememberJoinedInvitation,
@@ -41,6 +40,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  DEFAULT_STUN_URLS,
   onRoomConnection,
   roomConfiguration,
   requiresDirectConsent,
@@ -51,6 +51,7 @@ import { displayFileName } from "../lib/roomAttachment";
 import { dailyAllowanceReset } from "../lib/hostedBlindChat";
 import {
   groupEntryLink,
+  groupLookupBinding,
   enterGroup,
   privateGroupServers,
   expiredGroupEntry,
@@ -74,8 +75,23 @@ import {
   readRollingReply,
   rollingInviteExpired,
   rollingInviteLink,
+  rollingLookupBinding,
   rollingReplyText,
 } from "../lib/rollingGroupInvite";
+import { useRoomLookup } from "../hooks/useRoomLookup";
+import {
+  automaticLookup,
+  confirmRoomLookup,
+  roomLookupHints,
+  selectRoomLookup,
+  lookupConsent,
+  lookupFields,
+  readLookupHint,
+  type RoomLookupPolicy,
+  type RoomLookupSession,
+} from "../lib/roomLookup";
+import { verifyRoomLookup } from "../lib/roomLookupAuthority";
+import type { ServerDescriptor } from "p2party/session";
 import type {
   createDynamicGroup,
   DynamicGroupContact,
@@ -202,10 +218,38 @@ const GroupConnections = memo(function GroupConnections({
   );
 });
 
+function invitationBindings(
+  entry: GroupEntry | undefined,
+  scopes: string,
+  operatorScope?: string,
+) {
+  if (!entry) return;
+  const link = groupEntryLink(entry);
+  const priorServers = JSON.parse(scopes) as string[];
+  // The deployed D20 records included the configured route in their digest.
+  // Both old spellings describe this exact invitation, without granting a new operator.
+  const old = [[], DEFAULT_STUN_URLS].map((urls) =>
+    JSON.stringify([
+      "p2party/member-invitation-consent/v1",
+      link,
+      JSON.stringify([
+        ...priorServers,
+        ...urls,
+        ...(operatorScope ? [operatorScope] : []),
+      ]),
+    ]),
+  );
+  return [
+    JSON.stringify(["p2party/member-invitation-consent/v2", link]),
+    ...old,
+  ];
+}
+
 export default function RollingPrivateGroup({
   offer,
   entry,
   handoff,
+  initialLookup,
   volunteer,
   namedRoom = false,
   offline = false,
@@ -217,6 +261,7 @@ export default function RollingPrivateGroup({
   offer?: DynamicGroupInvite;
   entry?: GroupEntry;
   handoff?: GroupHandoff;
+  initialLookup?: RoomLookupSession;
   volunteer?: VolunteerGroup;
   namedRoom?: boolean;
   offline?: boolean;
@@ -235,7 +280,11 @@ export default function RollingPrivateGroup({
       ...(savedRecovery === undefined
         ? {}
         : { recovery: savedRecovery ? "blind" : "peers" }),
-      lookup: handoff?.lookup ?? volunteer?.lookup ?? !offline,
+      lookup:
+        (entry?.authority?.lookup ?? entry?.lookup ?? offer?.lookup)?.policy
+          .mode === "never"
+          ? false
+          : (handoff?.lookup ?? volunteer?.lookup ?? !offline),
       inviterOnly: handoff?.inviterOnly ?? inviterOnlyPreference(),
       service:
         handoff?.custom ??
@@ -249,36 +298,72 @@ export default function RollingPrivateGroup({
   });
   const { discovery, lookup: networkHelp, inviterOnly } = config;
   const recovery = config.recovery === "blind";
-  const servers =
-    !offline && (discovery === "blind" || recovery)
-      ? privateGroupServers(config)
-      : [];
   const invited = !!(entry || handoff);
-  const operators =
-    config.service?.kind === "operators" && (discovery === "blind" || recovery)
-      ? config.service.operators
-      : undefined;
-  const consent = operators
-    ? [...servers, operatorConsent(operators)]
-    : servers;
-  const { acknowledged, acknowledge } = useServerNotices(consent);
-  const consentRoute = JSON.stringify(consent);
-  const binding = useMemo(
-    () =>
-      entry
-        ? JSON.stringify([
-            "p2party/member-invitation-consent/v1",
-            groupEntryLink(entry),
-            consentRoute,
-          ])
-        : undefined,
-    [entry, consentRoute],
-  );
+  const route = useMemo(() => {
+    const blind = config.discovery === "blind" || config.recovery === "blind";
+    const servers = !offline && blind ? privateGroupServers(config) : [];
+    const operators =
+      blind && config.service?.kind === "operators"
+        ? config.service.operators
+        : undefined;
+    const operatorScope = operators ? operatorConsent(operators) : undefined;
+    return {
+      servers,
+      operators,
+      introductionConsent: operatorScope
+        ? [...servers, operatorScope]
+        : servers,
+      bindings: invitationBindings(
+        entry,
+        JSON.stringify(servers),
+        operatorScope,
+      ),
+    };
+  }, [entry, config, offline]);
+  const { servers, operators, introductionConsent, bindings } = route;
   const savedInvitation = useInvitationConsent(
-    binding,
+    bindings,
     entry?.authority?.anchor,
   );
   const needsInvitationTap = !!entry && savedInvitation.status !== "accepted";
+  const [hostLookup, setHostLookup] =
+    useState<RoomLookupPolicy>(automaticLookup);
+  const [inspected, setInspected] = useState<ServerDescriptor>();
+  const signedLookup =
+    entry?.authority?.lookup ?? entry?.lookup ?? offer?.lookup;
+  const verifyLookup = useMemo(() => {
+    if (!signedLookup) return;
+    if (entry)
+      return () =>
+        verifyRoomLookup(
+          entry.coordinator,
+          groupLookupBinding(entry),
+          signedLookup,
+        );
+    if (offer)
+      return () =>
+        verifyRoomLookup(
+          offer.coordinator.identity,
+          rollingLookupBinding(offer),
+          signedLookup,
+        );
+  }, [entry, offer, signedLookup]);
+  const lookup = useRoomLookup(
+    config,
+    signedLookup?.policy ?? hostLookup,
+    savedInvitation.status === "accepted",
+    handoff?.lookupSession ?? initialLookup,
+    inspected,
+    verifyLookup,
+    savedInvitation.checking,
+  );
+  const selectedLookup = lookup?.selected;
+  const consent = [
+    ...introductionConsent,
+    ...(selectedLookup ? lookupConsent(selectedLookup) : []),
+  ];
+  const { acknowledged, acknowledge } = useServerNotices(consent);
+  const sessionLookup = useRef<RoomLookupSession | undefined>(undefined);
   const getService = useRef(config.service);
   const chooseService = useCallback((service?: BlindService) => {
     getService.current = service;
@@ -384,6 +469,7 @@ export default function RollingPrivateGroup({
         discovery,
         recovery,
         lookup: networkHelp,
+        lookupSession: sessionLookup.current,
         inviterOnly,
         namedRoom,
         custom:
@@ -478,6 +564,9 @@ export default function RollingPrivateGroup({
             completingIntroduction.current = controller;
         },
         lookup: networkHelp,
+        lookupUrls: sessionLookup.current?.selected
+          ? [sessionLookup.current.selected.url]
+          : [],
         signal: controller.signal,
         onStep: (message, problem) => {
           if (!controller.signal.aborted) {
@@ -635,8 +724,10 @@ export default function RollingPrivateGroup({
             hostSeat,
             !card.service || card.service.kind === "operators",
           );
+          await group.signInvitationLookup(card);
           await group.setIntroduction(introductionContact(card, hostSeat));
         } else {
+          await group.signInvitationLookup(card);
           hostListener(group, card, hostSeat, token);
         }
         if (version.current === token) setInvitation(card);
@@ -661,6 +752,7 @@ export default function RollingPrivateGroup({
   };
   const begin = async (explicitJoin = false) => {
     if (working.current || session.current || stopped) return;
+    if (!lookup || lookup.error) return;
     if (
       handoff?.consentGeneration !== undefined &&
       handoff.consentGeneration !== currentInvitationGeneration()
@@ -673,9 +765,7 @@ export default function RollingPrivateGroup({
     if (
       entry &&
       (savedInvitation.checking ||
-        (!explicitJoin &&
-          invitationConsent(savedInvitation.digest, entry.authority?.anchor) !==
-            "accepted"))
+        (!explicitJoin && savedInvitation.readStatus() !== "accepted"))
     )
       return;
     const attempt = beginConnectionTimeline("members");
@@ -762,7 +852,79 @@ export default function RollingPrivateGroup({
           return store;
         },
         allowDirect: !restrictDirect,
-        useStun: networkHelp ? "auto" : false,
+        useStun: selectedLookup ? "auto" : false,
+        lookupPolicy: lookup.policy,
+        carriedLookupPolicy: lookup.carriedPolicy,
+        confirmLookup: async () => {
+          if (
+            version.current !== token ||
+            currentInvitationGeneration() !== approvalGeneration ||
+            ((invited || operators) && !consent.every(hasServerConsent)) ||
+            (entry &&
+              !explicitJoin &&
+              savedInvitation.readStatus() !== "accepted")
+          )
+            throw Error(
+              "Your saved permissions changed. Open the invitation again to join.",
+            );
+          let checkedOperators: ServerDescriptor[] = [];
+          if (operators) {
+            const check = new AbortController();
+            operatorCheck.current = check;
+            try {
+              checkedOperators = await verifyOperators(
+                operators,
+                AbortSignal.any([attempt.signal, check.signal]),
+              );
+            } finally {
+              if (operatorCheck.current === check) operatorCheck.current = null;
+            }
+          }
+          if (
+            version.current !== token ||
+            currentInvitationGeneration() !== approvalGeneration ||
+            ((invited || operators) && !consent.every(hasServerConsent))
+          )
+            throw Error(
+              "Your saved permissions changed. Open the invitation again to join.",
+            );
+          sessionLookup.current = { policy: lookup.policy };
+          if (!selectedLookup) return [];
+          try {
+            // An introducer can advertise a STUN endpoint at a different hostname.
+            // Its just-verified role must constrain this very first session too.
+            if (
+              checkedOperators.length &&
+              !selectRoomLookup(
+                { mode: "pin", hint: selectedLookup },
+                roomLookupHints(checkedOperators),
+                operators,
+              )
+            )
+              throw Error("Lookup is operated by a room introducer.");
+            await confirmRoomLookup(selectedLookup, attempt.signal);
+            if (
+              version.current !== token ||
+              currentInvitationGeneration() !== approvalGeneration
+            )
+              throw Error("Your saved permissions changed.");
+            sessionLookup.current.selected = selectedLookup;
+            return [selectedLookup.url];
+          } catch {
+            attempt.signal.throwIfAborted();
+            if (
+              version.current !== token ||
+              currentInvitationGeneration() !== approvalGeneration
+            )
+              throw Error(
+                "Your saved permissions changed. Open the invitation again to join.",
+              );
+            setNotice(
+              "The selected lookup service could not be confirmed. Trying without STUN. Some networks may fail to connect.",
+            );
+            return [];
+          }
+        },
         ...(displayName ? { name: displayName } : {}),
         onState: (next) => {
           if (version.current !== token) return;
@@ -847,26 +1009,11 @@ export default function RollingPrivateGroup({
       if (
         currentInvitationGeneration() !== approvalGeneration ||
         ((invited || operators) && !consent.every(hasServerConsent)) ||
-        (entry &&
-          !explicitJoin &&
-          invitationConsent(savedInvitation.digest, entry.authority?.anchor) !==
-            "accepted")
+        (entry && !explicitJoin && savedInvitation.readStatus() !== "accepted")
       )
         throw Error(
           "Your saved permissions changed. Open the invitation again to join.",
         );
-      if (operators) {
-        const check = new AbortController();
-        operatorCheck.current = check;
-        try {
-          await verifyOperators(
-            operators,
-            AbortSignal.any([attempt.signal, check.signal]),
-          );
-        } finally {
-          if (operatorCheck.current === check) operatorCheck.current = null;
-        }
-      }
       if (version.current !== token) return;
       setOwn(group.contact);
       if (restored) {
@@ -908,6 +1055,9 @@ export default function RollingPrivateGroup({
           entry,
           host: false,
           lookup: networkHelp,
+          lookupUrls: sessionLookup.current?.selected
+            ? [sessionLookup.current.selected.url]
+            : [],
           signal: controller.signal,
           onAdmitted: (anchor) => {
             if (
@@ -985,6 +1135,8 @@ export default function RollingPrivateGroup({
   useEffect(() => {
     if (
       !autoStart ||
+      !lookup ||
+      lookup.error ||
       savedInvitation.checking ||
       needsInvitationTap ||
       needsDirectConsent ||
@@ -1000,6 +1152,7 @@ export default function RollingPrivateGroup({
     };
   }, [
     autoStart,
+    lookup,
     needsDirectConsent,
     invited,
     operators,
@@ -1161,6 +1314,7 @@ export default function RollingPrivateGroup({
       )}
       <PrivateGroupSharing
         config={config}
+        selectedLookup={selectedLookup}
         restrictDirect={restrictDirect}
         volunteer={!!volunteer}
         offline={offline}
@@ -1175,6 +1329,8 @@ export default function RollingPrivateGroup({
   );
   if (!own && !starting && savedInvitation.checking)
     return <p role='status'>Checking this invitation…</p>;
+  if (!own && !starting && lookup?.error)
+    return <p role='alert'>{lookup.error}</p>;
   if (
     !own &&
     !starting &&
@@ -1191,6 +1347,7 @@ export default function RollingPrivateGroup({
             type='button'
             className='ex-button'
             aria-describedby={choiceId + "-data"}
+            disabled={!lookup}
             onClick={() => void begin(true)}
           >
             Join
@@ -1289,7 +1446,10 @@ export default function RollingPrivateGroup({
                   </label>
                   {!offline && !isGuest && discovery === "blind" && (
                     <div className='group-introduction'>
-                      <IntroductionOperatorSettings onChange={chooseService} />
+                      <IntroductionOperatorSettings
+                        onChange={chooseService}
+                        onLookup={setInspected}
+                      />
                       <p>
                         {config.service?.kind === "custom" ? (
                           <>
@@ -1373,20 +1533,59 @@ export default function RollingPrivateGroup({
                         </span>
                       </label>
                     )}
+                    {!isGuest &&
+                      !offline &&
+                      networkHelp &&
+                      (lookup?.eligible.length ?? 0) > 0 && (
+                        <label>
+                          Lookup for this room
+                          <select
+                            value={
+                              hostLookup.mode === "pin"
+                                ? JSON.stringify(lookupFields(hostLookup.hint))
+                                : "auto"
+                            }
+                            onChange={(e) =>
+                              setHostLookup(
+                                e.target.value === "auto"
+                                  ? automaticLookup
+                                  : {
+                                      mode: "pin",
+                                      hint: readLookupHint(
+                                        JSON.parse(e.target.value),
+                                      ),
+                                    },
+                              )
+                            }
+                          >
+                            <option value='auto'>
+                              Each visitor chooses an eligible operator
+                            </option>
+                            {(lookup?.eligible ?? []).map((h) => (
+                              <option
+                                key={JSON.stringify(lookupFields(h))}
+                                value={JSON.stringify(lookupFields(h))}
+                              >
+                                {h.name} · {h.url}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                     <label className='group-option'>
                       <input
                         type='checkbox'
                         checked={networkHelp}
+                        disabled={signedLookup?.policy.mode === "never"}
                         onChange={(e) =>
                           setConfig({ ...config, lookup: e.target.checked })
                         }
                       />
                       <span>
-                        <strong>
-                          Allow an internet address lookup if needed
-                        </strong>
+                        <strong>Allow an internet address lookup</strong>
                         <small>
-                          Helps peers on different networks reach each other.
+                          Peers can use it across networks. It can also receive
+                          a request on the same Wi-Fi.
                         </small>
                       </span>
                     </label>
@@ -1430,7 +1629,7 @@ export default function RollingPrivateGroup({
             <button
               className='ex-button'
               type='button'
-              disabled={needsPermission}
+              disabled={needsPermission || !lookup}
               aria-describedby={choiceId + "-data"}
               onClick={() => void begin(true)}
             >

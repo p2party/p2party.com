@@ -18,6 +18,24 @@ import PrivateGroupSession from "./PrivateGroupSession";
 import RollingPrivateGroup, {
   type PrivateGroupLeaveRef,
 } from "./RollingPrivateGroup";
+import { resolveRoomLookup } from "../hooks/useRoomLookup";
+import { lookupConsent } from "../lib/roomLookup";
+import { roomConfiguration } from "../lib/roomConnection";
+import type { OperatorPair } from "../lib/introductionOperators";
+
+// Share the existing lazy room entry so a cached preference never adds a cold route request.
+// eslint-disable-next-line react-refresh/only-export-components
+export async function previewRoomLookup(pair?: OperatorPair) {
+  const { policy, selected } = await resolveRoomLookup(
+    roomConfiguration("blind", {
+      service: pair ? { kind: "operators", operators: pair } : undefined,
+    }),
+  );
+  return {
+    session: { policy, selected },
+    consent: selected ? lookupConsent(selected) : [],
+  };
+}
 
 export interface VolunteerGroup {
   channel: VolunteerExchange;
@@ -144,6 +162,7 @@ export function PrivateGroupHostDialog({
   namedRoom = false,
   offline = false,
   configure = offline,
+  initialLookup,
   handoff,
   volunteer,
 }: {
@@ -152,6 +171,7 @@ export function PrivateGroupHostDialog({
   namedRoom?: boolean;
   offline?: boolean;
   configure?: boolean;
+  initialLookup?: import("../lib/roomLookup").RoomLookupSession;
   handoff?: GroupHandoff;
   volunteer?: VolunteerGroup;
 }) {
@@ -168,6 +188,7 @@ export function PrivateGroupHostDialog({
           namedRoom={namedRoom}
           offline={offline}
           startOnOpen={!configure}
+          initialLookup={initialLookup}
           handoff={handoff}
           volunteer={volunteer}
           offer={volunteer?.offer}

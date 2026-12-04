@@ -44,6 +44,7 @@ type Runtime = {
   groupId: string;
   anchor: string;
   useStun: boolean | "auto";
+  lookupUrls: string[];
 };
 export class DynamicGroupLink {
   private readonly report = connectionAttempt();
@@ -108,6 +109,7 @@ export class DynamicGroupLink {
     const link = new VolunteerLink({
       label: "p2party-incremental-group-v" + ROLLING_VERSION,
       useStun,
+      lookupUrls: this.runtime.lookupUrls,
       certificate: this.runtime.certificate,
       initiator,
       onRecord: (record) => {

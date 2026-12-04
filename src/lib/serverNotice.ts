@@ -1,6 +1,8 @@
+import { LOOKUP_DIRECTORY_KEY } from "./privateGroupInviteRoute";
 /** Explicit agreement to use a named room server on this device. Earlier
  * versions recorded only that a notice was displayed. */
 export const SERVER_NOTICE_KEY = "namedRoomServerConsent.v1";
+
 const tabOnly = new Set<string>();
 const joinedPrefix = "p2party.memberInvitation.v1.";
 const resetKey = "p2party.memberInvitationReset.v1";
@@ -120,8 +122,7 @@ export function forgetJoinedInvitations(getStorage: () => Storage) {
     window.dispatchEvent(new Event(SERVER_NOTICE_KEY));
 }
 
-/** The server a browser uses until Settings names another. */
-export const DEFAULT_SIGNALING_URL = "wss://signaling.p2party.com/ws";
+export { DEFAULT_SIGNALING_URL } from "./roomConnection";
 
 /** Where Settings keeps the server this browser uses (usehooks-ts JSON). */
 export const SIGNALING_SERVER_KEY = "signalingServerUrl";
@@ -198,6 +199,7 @@ export function forgetServerNotices(getStorage: () => Storage) {
   forgetJoinedInvitations(getStorage);
   const storage = getStorage();
   storage.removeItem(SERVER_NOTICE_KEY);
+  storage.removeItem(LOOKUP_DIRECTORY_KEY);
   storage.removeItem("signalingServersAcknowledged");
   if (typeof window !== "undefined")
     window.dispatchEvent(new Event(SERVER_NOTICE_KEY));

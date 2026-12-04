@@ -5,6 +5,8 @@ import {
 } from "./connectionTimeline";
 import type { OperatorService } from "./introductionOperators";
 
+/** The server a browser uses until Settings names another. */
+export const DEFAULT_SIGNALING_URL = "wss://signaling.p2party.com/ws";
 export const DEFAULT_STUN_URLS = ["stun:stun.p2party.com:3478"];
 
 // The create dialog can join before navigation resolves its local /r alias.
@@ -121,4 +123,20 @@ export function onRoomConnection(listener: () => void) {
     window.removeEventListener(key, listener);
     window.removeEventListener("storage", storage);
   };
+}
+
+export function operatorOrigin(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 512 || !URL.canParse(value))
+    return false;
+  const parsed = new URL(value);
+  return parsed.protocol === "https:" && parsed.origin === value;
+}
+export function operatorName(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 128 &&
+    value.trim() === value &&
+    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)
+  );
 }

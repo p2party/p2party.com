@@ -1,8 +1,11 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "./button";
 import { ConnectionReport } from "./VolunteerControls";
-import { openPrivateGroupHost } from "../lib/openPrivateGroup";
-import { DEFAULT_STUN_URLS } from "../lib/roomConnection";
+import {
+  openPrivateGroupHost,
+  previewPrivateGroup,
+  type PrivateRoomPreview,
+} from "../lib/openPrivateGroup";
 import {
   operatorConsent,
   savedOperators,
@@ -126,23 +129,48 @@ export function RoomConnectionChoice({
 export function PrivateGroupActions({
   namedRoom = false,
   onOpen,
-  operators: pair = savedOperators()?.operators,
+  operators,
 }: {
   namedRoom?: boolean;
   onOpen?: () => void;
   operators?: OperatorPair;
 }) {
+  const [storedPair] = useState(() => savedOperators()?.operators);
+  const pair = operators ?? storedPair;
+  const [preview, setPreview] = useState<{
+    pair?: OperatorPair;
+    value: PrivateRoomPreview;
+  }>();
+  useEffect(() => {
+    let active = true;
+    void previewPrivateGroup(pair).then((value) => {
+      if (active) setPreview({ pair, value });
+    });
+    return () => {
+      active = false;
+    };
+  }, [pair]);
+  const lookup =
+    preview && preview.pair === pair ? preview.value.session : undefined;
   const open = (configure: boolean) => {
-    if (!configure && pair) {
+    if (!configure) {
+      if (!lookup || !preview) return;
       for (const endpoint of new Set([
-        ...pair.flatMap((p) => [p.origin, p.store]),
-        ...DEFAULT_STUN_URLS,
-        operatorConsent(pair),
+        ...(pair
+          ? [...pair.flatMap((p) => [p.origin, p.store]), operatorConsent(pair)]
+          : []),
+        ...preview.value.consent,
       ]))
         acceptServerTerms(endpoint);
     }
     onOpen?.();
-    openPrivateGroupHost(namedRoom, configure);
+    openPrivateGroupHost(
+      namedRoom,
+      configure,
+      !configure && lookup
+        ? { policy: lookup.policy, selected: lookup.selected }
+        : undefined,
+    );
   };
   return (
     <div className='space-y-2 border-t border-current/20 pt-3'>
@@ -157,13 +185,27 @@ export function PrivateGroupActions({
       {pair && (
         <div className='text-sm'>
           <IntroductionOperatorNotice operators={pair} />
-          <p>
-            Address lookup uses <bdi>{DEFAULT_STUN_URLS.join(", ")}</bdi>.
-          </p>
         </div>
       )}
+      <p className='text-sm'>
+        {lookup?.selected ? (
+          <>
+            <bdi>{lookup.selected.name}</bdi> at{" "}
+            <bdi>{lookup.selected.origin}</bdi> provides address lookup at{" "}
+            <bdi>{lookup.selected.url}</bdi> and can see your IP and request
+            time.
+          </>
+        ) : (
+          "Without an eligible lookup operator, the browsers try without STUN. Some networks may fail to connect."
+        )}
+      </p>
       <div className='flex flex-wrap items-center gap-x-4 gap-y-1'>
-        <Button type='button' outline onClick={() => open(false)}>
+        <Button
+          type='button'
+          outline
+          disabled={!lookup}
+          onClick={() => open(false)}
+        >
           Create peer-hosted group
         </Button>
         <button
