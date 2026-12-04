@@ -86,6 +86,8 @@ async function newPeer(
       window.blocked = new Set();
       window.groupEdges = new Map();
       window.probes = { nonces: new Set(), loss: new Set(), alive: new Set() };
+      // Signed disconnect observations carried with pause proposals.
+      window.observations = { sent: [], seen: [] };
       // Sealed records seen on this browser's links, and the plaintexts that
       // must never appear inside them.
       window.marks = [];
@@ -130,6 +132,12 @@ async function newPeer(
           const frame = this.callbacks.frame;
           this.callbacks.frame = (edge, item) => {
             note("in", edge.peer?.identity, item);
+            if (item.kind === "propose" && item.observation)
+              window.observations.seen.push({
+                from: edge.peer?.identity,
+                observer: item.observation.observer,
+                departed: item.observation.departed,
+              });
             return frame(edge, item);
           };
         }
@@ -143,6 +151,8 @@ async function newPeer(
         if (frame.kind === "probe-alive")
           window.probes.alive.add(frame.answer.nonce);
         window.sentKinds[frame.kind] = (window.sentKinds[frame.kind] ?? 0) + 1;
+        if (frame.kind === "propose" && frame.observation)
+          window.observations.sent.push(frame.observation.departed);
         note("out", this.peer?.identity, frame);
         return send.call(this, frame);
       };
@@ -351,6 +361,26 @@ const state = (who) =>
     errors: window.errors,
   }));
 const elapsed = (t) => Math.round(performance.now() - t);
+/** A pause rests on an observed disconnect: the coordinator signed its own
+ * and sent it with the proposal, and the voters received it from it. */
+async function observedPause(coordinator, voters, departed) {
+  const sent = await coordinator.p.evaluate(() => window.observations.sent);
+  assert.ok(sent.includes(departed), "The coordinator signed no observation.");
+  let received = 0;
+  for (const v of voters) {
+    const seen = await v.p.evaluate(() => window.observations.seen);
+    if (
+      seen.some(
+        (o) =>
+          o.departed === departed &&
+          o.observer === coordinator.card.identity &&
+          o.from === coordinator.card.identity,
+      )
+    )
+      received++;
+  }
+  return received;
+}
 /** Pause on disconnect: wait until every peer's certified roster holds
  * exactly these seats as paused (kept, not retired). */
 async function pausedOn(peers, ids, timeout = 45000) {
@@ -804,6 +834,9 @@ async function recipientReload() {
     const reply = await call(c, "answerInvite", back, h.card, undefined, true);
     await call(h, "acceptAnswer", reply, c.card);
     await showsAll(c, held);
+    // Its join proof over the current head and the coordinator's fresh
+    // grant restored the seat and its vote; nobody approved anything.
+    await pausedOn(peers, []);
     const heldAfterReloadMs = Date.now() - reloadAt;
     const after = ["after/0", "after/1", "after/2"];
     await sendAll(after);
@@ -1315,12 +1348,23 @@ async function sparseLoss(keepOnePath = false) {
         removalPrevented: true,
       };
     }
+    const linked = await leaf.p.evaluate(() => window.current.connected);
     await leaf.context.close();
     // Pause on disconnect: the lost leaf keeps its seat, paused, and the
-    // others continue without it. No probe evidence is required.
+    // others continue without it. The pause rests on an observed
+    // disconnect: fewer members than a majority had a link to the leaf, so
+    // the others voted on the coordinator's signed observation. No probe is
+    // required.
     await ready(others, 45000, 1);
     const removalMs = elapsed(started);
     await pausedOn(others, [leaf.card.identity]);
+    assert.ok(linked.length < 7);
+    const observationReceivers = await observedPause(
+      h,
+      others.slice(1),
+      leaf.card.identity,
+    );
+    assert.equal(observationReceivers, others.length - 1);
     for (const m of others) {
       assert.equal(
         await m.p.evaluate(() => window.current.coordinator),
@@ -1348,6 +1392,8 @@ async function sparseLoss(keepOnePath = false) {
       initialMembers: 12,
       lostLeafPhysicalNeighbors: before.links,
       pausedSeatKept: true,
+      leafLinks: linked.length,
+      observationReceivers,
       votersWithIndependentChallenges,
       witnesses,
       removalMs,
@@ -1478,6 +1524,19 @@ async function partialFounderLoss() {
     // The lost ordinary member is paused too, with no probe evidence
     // required; any probes are only a chance for it to answer.
     await pausedOn(remaining, [h.card.identity, a.card.identity]);
+    // The founder's seat was paused by an election; the ordinary member's
+    // by the new coordinator's signed observation of its own lost link.
+    const coordinator = remaining.find(
+      (p) => p.card.identity === c.card.identity,
+    );
+    assert.equal(
+      await observedPause(
+        coordinator,
+        remaining.filter((p) => p !== coordinator),
+        a.card.identity,
+      ),
+      remaining.length - 1,
+    );
     const independentlyProbed = await b.p.evaluate(
       () => window.probes.nonces.size > 0,
     );

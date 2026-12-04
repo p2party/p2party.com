@@ -321,3 +321,84 @@ export async function checkRollingLossEvidence(
       "The member answered or the local liveness challenge was superseded.",
     );
 }
+
+/** A member's signed statement that its own authenticated direct link to
+ * `departed` dropped involuntarily at `lostAt`, bound to the current head.
+ * The coordinator attaches its own to a pause proposal, so a voter that never
+ * had a link to that member can still vote to pause its seat. It never
+ * justifies retiring a seat. */
+export type RollingDisconnect = RollingEpochContext &
+  Readonly<{
+    observer: string;
+    departed: string;
+    lostAt: number;
+    signature: string;
+  }>;
+function disconnectFields(d: Omit<RollingDisconnect, "signature">) {
+  return [...rollingContextFields(d), d.observer, d.departed, d.lostAt];
+}
+function disconnectPair(
+  view: RollingView,
+  observer: unknown,
+  departed: unknown,
+) {
+  const from = requireRollingMember(view, observer),
+    gone = requireRollingMember(view, departed);
+  if (from === gone) throw Error("A member cannot observe its own disconnect.");
+  return { observer: from, departed: gone };
+}
+/** The transport supplies the time its own direct edge to the member dropped,
+ * after the grace period has passed without a replacement link. */
+export async function signRollingDisconnect(
+  view: RollingView,
+  signer: RollingSigner,
+  departed: string,
+  lostAt: number,
+): Promise<RollingDisconnect> {
+  const pair = disconnectPair(view, signer.identity, departed);
+  if (
+    !validRollingTime(lostAt) ||
+    lostAt > Date.now() ||
+    Date.now() - lostAt < ROLLING_PROBE_GRACE_MS
+  )
+    throw Error(
+      "Observe the direct link loss for the full grace period first.",
+    );
+  observeRollingView(signer, view);
+  const fields = { ...rollingContext(view), ...pair, lostAt };
+  const signature = await signer.sign(
+    rollingBytes("observed-member-disconnect", disconnectFields(fields)),
+  );
+  return Object.freeze({ ...fields, signature });
+}
+/** Verify an observation for this exact head. A record from another room,
+ * epoch or head, about another member, by a non-member or by the departed
+ * member itself, dated in the future, or with a bad signature is refused. */
+export async function verifyRollingDisconnect(
+  view: RollingView,
+  value: unknown,
+): Promise<RollingDisconnect> {
+  const raw = exact(value, [
+    ...rollingEpochKeys,
+    "observer",
+    "departed",
+    "lostAt",
+    "signature",
+  ]);
+  const c = checkRollingContext(view, raw),
+    pair = disconnectPair(view, raw.observer, raw.departed);
+  const { lostAt, signature } = raw;
+  if (
+    !validRollingTime(lostAt) ||
+    !isSignature(signature) ||
+    lostAt > Date.now() + ROLLING_PROBE_GRACE_MS
+  )
+    throw Error("Invalid disconnect observation.");
+  const d = { ...c, ...pair, lostAt, signature };
+  await verifyRollingSignature(
+    d.observer,
+    rollingBytes("observed-member-disconnect", disconnectFields(d)),
+    signature,
+  );
+  return Object.freeze(d);
+}

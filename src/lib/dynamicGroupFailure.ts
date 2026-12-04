@@ -8,6 +8,7 @@ import {
   verifyRollingAlive,
   ROLLING_PROBE_GRACE_MS,
   ROLLING_PROBE_TTL_MS,
+  type RollingDisconnect,
   type RollingProbe,
   type RollingLoss,
   type RollingView,
@@ -20,15 +21,23 @@ type Evidence = {
   challengeUnanswered: string;
   lossEvidence: RollingLoss[];
 };
-/** `answered`: the member signed a reply through a neighbour, so it is still
- * here. `evidence`: two witnesses that lost their own edge corroborate the
- * absence. Pausing a seat does not wait for it or use it. */
-export type ProbeOutcome = { answered: boolean; evidence?: Evidence };
+/** "answered": the member signed a reply through a neighbour or this tab
+ * reaches it, so it is still here. "unanswered": a complete round at this
+ * head got no reply; `evidence` holds two witnesses that lost their own link,
+ * when there were two. "inconclusive": no round could run or finish (another
+ * head, the coordinator as target, no neighbour, a group under four). It is
+ * never a reason to pause. */
+export type ProbeOutcome =
+  | { status: "answered" }
+  | { status: "unanswered"; evidence?: Evidence }
+  | { status: "inconclusive" };
+const INCONCLUSIVE: ProbeOutcome = Object.freeze({ status: "inconclusive" });
 type Round = {
   view: RollingView;
   probe: RollingProbe;
   via: string[];
   losses: Map<string, RollingLoss>;
+  answered: boolean;
   alive: ReturnType<typeof deferred<void>>;
 };
 type Runtime = {
@@ -46,11 +55,13 @@ type Runtime = {
 export class GroupLossChecks {
   private round?: Round;
   private recent?: Round;
-  private pending?: {
-    target: string;
-    view: RollingView;
-    result: Promise<ProbeOutcome>;
-  };
+  // One round runs at a time. A probe for another target or head waits for
+  // its turn; a second probe for the same target and head shares the first.
+  private queue: Promise<unknown> = Promise.resolve();
+  private pending = new Map<
+    string,
+    { view: RollingView; result: Promise<ProbeOutcome> }
+  >();
   // At most one recent request per certified participant at this epoch.
   private seen = new Map<
     string,
@@ -61,22 +72,21 @@ export class GroupLossChecks {
     this.round?.alive.resolve();
     this.round = undefined;
     this.recent = undefined;
-    this.pending = undefined;
+    this.pending.clear();
     this.seen.clear();
   }
   /** Ask the member, through every authenticated neighbour, to answer. */
   probe(view: RollingView, target: string): Promise<ProbeOutcome> {
-    if (this.pending)
-      return this.pending.view === view && this.pending.target === target
-        ? this.pending.result
-        : Promise.resolve({ answered: false });
-    const result = this.check(view, target);
-    this.pending = { view, target, result };
-    void result
-      .finally(() => {
-        if (this.pending?.result === result) this.pending = undefined;
-      })
-      .catch(() => {});
+    const shared = this.pending.get(target);
+    if (shared?.view === view) return shared.result;
+    const run = () => this.check(view, target).catch(() => INCONCLUSIVE);
+    const result = this.queue.then(run, run);
+    this.queue = result;
+    this.pending.set(target, { view, result });
+    void result.finally(() => {
+      if (this.pending.get(target)?.result === result)
+        this.pending.delete(target);
+    });
     return result;
   }
   private async check(
@@ -87,21 +97,19 @@ export class GroupLossChecks {
       via = [...new Set(r.witnesses())].filter(
         (id) => id !== target && id !== r.signer.identity && r.online(id),
       );
-    const silent = { answered: false };
-    if (
-      r.current() !== view ||
-      target === view.host ||
-      r.online(target) ||
-      !via.length
-    )
-      return silent;
+    // Coordinator changes are elections, not probes.
+    if (r.current() !== view || target === view.host) return INCONCLUSIVE;
+    if (r.online(target)) return { status: "answered" };
+    // A signed challenge needs an ordinary member in a group of four or more.
+    if (view.members.length < 4 || !via.length) return INCONCLUSIVE;
     const probe = await signRollingProbe(view, r.signer, target);
-    if (r.current() !== view) return silent;
+    if (r.current() !== view) return INCONCLUSIVE;
     const round: Round = {
       view,
       probe,
       via,
       losses: new Map(),
+      answered: false,
       alive: deferred<void>(),
     };
     this.round = round;
@@ -120,22 +128,21 @@ export class GroupLossChecks {
           timer = setTimeout(ok, ROLLING_PROBE_GRACE_MS + 750);
         }),
       ]);
-      if (r.current() !== view) return silent;
-      // A verified answer ends the round early and clears it.
-      if (this.round !== round || r.online(target)) return { answered: true };
+      if (round.answered || r.online(target)) return { status: "answered" };
+      if (r.current() !== view || this.round !== round) return INCONCLUSIVE;
       const observed = [...round.losses.values()].filter((w) =>
         r.online(w.from),
       );
-      return view.members.length >= 4 && via.length >= 2 && observed.length >= 2
+      return observed.length >= 2
         ? {
-            answered: false,
+            status: "unanswered",
             evidence: {
               challenge: probe,
               challengeUnanswered: target,
               lossEvidence: observed.slice(0, 2),
             },
           }
-        : silent;
+        : { status: "unanswered" };
     } finally {
       clearTimeout(retry);
       clearTimeout(timer!);
@@ -169,6 +176,7 @@ export class GroupLossChecks {
           round.losses.set(source, loss);
       } else {
         await verifyRollingAlive(v, round.probe, f.answer);
+        round.answered = true;
         if (this.recent === round) this.recent = undefined;
         if (this.round === round) {
           this.round = undefined;
@@ -247,5 +255,53 @@ export class GroupLossChecks {
           .send(source, { kind: "probe-loss", nonce: probe.nonce, answer })
           .catch(() => {});
     }
+  }
+}
+
+/** What a voter may cite to pause `departed`'s seat. `ownLoss`: this voter's
+ * own authenticated direct link to it dropped involuntarily, past the grace
+ * period. `observation`: a disconnect signed for this head by a member that
+ * had a direct link, verified by the caller. A voter that still reaches the
+ * member, or whose probe was answered, never pauses it. A probe that went
+ * unanswered or was inconclusive is never a reason on its own. */
+export function pauseGrounds(input: {
+  departed: string;
+  reachable: boolean;
+  ownLoss: boolean;
+  observation?: RollingDisconnect;
+  probe?: ProbeOutcome;
+}):
+  | { disconnectedMember: string }
+  | { observedDisconnect: RollingDisconnect }
+  | undefined {
+  if (input.reachable || input.probe?.status === "answered") return;
+  if (input.ownLoss) return { disconnectedMember: input.departed };
+  if (input.observation?.departed === input.departed)
+    return { observedDisconnect: input.observation };
+}
+
+export const PAUSE_AFTER_RESTORE_MS = 30_000;
+/** Pause rounds per seat: one per certified head, and none within 30 s of
+ * the seat's restore. */
+export class PauseLimiter {
+  private heads = new Map<string, string>();
+  private restoredAt = new Map<string, number>();
+  constructor(private readonly quietMs = PAUSE_AFTER_RESTORE_MS) {}
+  /** The paused seat came back. */
+  restored(id: string, now = Date.now()) {
+    this.restoredAt.set(id, now);
+    this.heads.delete(id);
+  }
+  /** How long before a pause of `id` may be proposed or voted for. */
+  quiet(id: string, now = Date.now()) {
+    const at = this.restoredAt.get(id);
+    return at === undefined ? 0 : Math.max(0, at + this.quietMs - now);
+  }
+  /** Begin a pause round for `id` at `head`. False during the quiet period
+   * or when a round for this seat already began at this head. */
+  start(id: string, head: string, now = Date.now()) {
+    if (this.quiet(id, now) > 0 || this.heads.get(id) === head) return false;
+    this.heads.set(id, head);
+    return true;
   }
 }

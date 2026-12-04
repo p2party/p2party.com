@@ -20,7 +20,11 @@ import type { RoomLookupPolicy, SignedRoomLookup } from "./roomLookup";
 import type { GroupReload } from "./groupReload";
 import { PRIVATE_GROUP_RECEIVE_WIDTH } from "./privateGroupDelivery";
 import { GroupElection } from "./dynamicGroupElection";
-import { GroupLossChecks } from "./dynamicGroupFailure";
+import {
+  GroupLossChecks,
+  PauseLimiter,
+  pauseGrounds,
+} from "./dynamicGroupFailure";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 import { roomCryptoEnabled } from "./inviteProblems";
 import { certificatePin } from "./volunteerTransport";
@@ -89,6 +93,9 @@ import {
   proveRollingJoin,
   signRollingLeave,
   verifyRollingLeave,
+  signRollingDisconnect,
+  verifyRollingDisconnect,
+  type RollingDisconnect,
   type RollingLeave,
   observeRollingView,
   rollingHandoff,
@@ -332,6 +339,8 @@ type Poll = {
   proposal: RollingProposal;
   id: string;
   votes: Map<string, RollingVote>;
+  // The coordinator's own signed disconnect, sent with a pause proposal.
+  observation?: RollingDisconnect;
 };
 type Attempt = {
   id: string;
@@ -790,7 +799,8 @@ export async function createDynamicGroup(
   });
   // Pause votes in progress or cast at the current head.
   const pausing = new Set<string>(),
-    pauseVotes = new Map<string, RollingVote>();
+    pauseVotes = new Map<string, RollingVote>(),
+    pauseLimiter = new PauseLimiter();
   const election = new GroupElection({
     signer,
     current: () => view,
@@ -1712,6 +1722,9 @@ export async function createDynamicGroup(
           "The roster changed before this invitation was accepted.",
         );
     }
+    // A restored seat gets a quiet period before it can be paused again.
+    for (const seat of previous.paused ?? [])
+      if (member(seat.identity)) pauseLimiter.restored(seat.identity);
     // A retired seat takes its prekeys and pending envelopes with it.
     for (const before of [...previous.members, ...(previous.paused ?? [])])
       if (!retainsSeat(before.identity))
@@ -1965,6 +1978,26 @@ export async function createDynamicGroup(
     poll ??= { id, proposal: p, votes: new Map() };
     const proof = localLoss(p);
     if (!proof) return;
+    // A pause carries the coordinator's own signed disconnect, so voters
+    // that never had a link to the member can rely on it.
+    if (
+      p.type === "remove" &&
+      p.retain &&
+      view.host === self &&
+      !poll.observation
+    ) {
+      const current = view,
+        lostAt = lost.get(p.departed);
+      if (lostAt === undefined) return;
+      const observation = await signRollingDisconnect(
+        current,
+        signer,
+        p.departed,
+        lostAt,
+      );
+      if (view !== current || !poll || poll.id !== id) return;
+      poll.observation = observation;
+    }
     const retiring =
       p.type === "handoff"
         ? view.host
@@ -1987,11 +2020,82 @@ export async function createDynamicGroup(
             ...(p.type === "invitation" &&
               p.ticket && { introduction: contacts.get(p.ticket)?.contact }),
             ...(notice ? { notice } : {}),
+            ...(poll?.observation && { observation: poll.observation }),
           }),
         ),
     );
     await finishPoll();
     changed();
+  }
+  /** Pause on disconnect. A voter pauses a seat only on an observed
+   * disconnect: its own direct link to the member dropped, or the
+   * coordinator's signed observation for this head. It needs no probe. A
+   * voter relying on the coordinator's observation first asks the member
+   * once through its neighbours; only a signed answer stops the vote. */
+  async function pauseVote(
+    edge: DynamicGroupLink,
+    p: Extract<RollingProposal, { type: "remove" }>,
+    signed: unknown,
+  ) {
+    const current = view;
+    if (!current || online(p.departed) || pauseLimiter.quiet(p.departed) > 0)
+      return;
+    const own = localLoss(p);
+    if (own) {
+      const grounds = pauseGrounds({
+        departed: p.departed,
+        reachable: online(p.departed),
+        ownLoss: "disconnectedMember" in own,
+      });
+      if (!grounds) return;
+      let vote: RollingVote;
+      try {
+        vote = await voter.vote(current, p, grounds);
+      } catch {
+        return;
+      }
+      await edge.send({ kind: "vote", vote }).catch(() => {});
+      return;
+    }
+    let observation: RollingDisconnect;
+    try {
+      observation = await verifyRollingDisconnect(current, signed);
+    } catch {
+      return;
+    }
+    if (
+      observation.departed !== p.departed ||
+      observation.observer !== current.host
+    )
+      return;
+    const cacheKey = p.parent + p.departed,
+      cached = pauseVotes.get(cacheKey);
+    if (cached) {
+      await edge.send({ kind: "vote", vote: cached }).catch(() => {});
+      return;
+    }
+    if (pausing.has(cacheKey)) return;
+    pausing.add(cacheKey);
+    // Off the read loop: the member's answer may arrive on this same link.
+    void lossChecks
+      .probe(current, p.departed)
+      .then(async (probe) => {
+        const grounds = pauseGrounds({
+          departed: p.departed,
+          reachable: online(p.departed),
+          ownLoss: false,
+          observation,
+          probe,
+        });
+        if (!grounds || closed || view !== current || !edge.ready) return;
+        const vote = await voter.vote(current, p, grounds);
+        if (view === current) {
+          pauseVotes.set(cacheKey, vote);
+          await edge.send({ kind: "vote", vote });
+        }
+      })
+      .catch(() => {})
+      .finally(() => pausing.delete(cacheKey));
   }
   function localLoss(p: RollingProposal) {
     if (!view) return;
@@ -2043,6 +2147,7 @@ export async function createDynamicGroup(
     const wait = Math.max(
       (waitUntil.get(id) ?? 0) - Date.now(),
       removalGrace - (Date.now() - lost.get(id)!),
+      pauseLimiter.quiet(id),
       removalTries ? retryDelay(450, removalTries) : 50,
     );
     removalTimer = setTimeout(() => {
@@ -2059,6 +2164,14 @@ export async function createDynamicGroup(
         return;
       }
       const head = view.head;
+      // One pause round per seat and head, none soon after a restore. A
+      // round in progress may still ask the voters it has not heard from.
+      const resending =
+        poll?.proposal.type === "remove" && poll.proposal.departed === id;
+      if (!resending && !pauseLimiter.start(id, head)) {
+        if (pauseLimiter.quiet(id) > 0) scheduleRemoval();
+        return;
+      }
       const work = serialized.then(async () => {
         if (view?.head === head && observedLoss(id))
           await begin(rollingDeparture(view, id, true));
@@ -2393,44 +2506,11 @@ export async function createDynamicGroup(
         p.successor !== election.selected(view)
       )
         return;
-      const evidence = localLoss(p);
-      if (!evidence && p.type === "remove" && p.retain && !online(p.departed)) {
-        // Pause on disconnect: a voter with no link to the member needs no
-        // proof that it is gone. It asks the member once through its
-        // neighbours; only a signed answer, showing it is still here, stops
-        // the vote. A voter that still reaches the member never pauses it.
-        const current = view,
-          cacheKey = p.parent + p.departed,
-          cached = pauseVotes.get(cacheKey);
-        if (cached) {
-          await edge.send({ kind: "vote", vote: cached }).catch(() => {});
-          return;
-        }
-        if (pausing.has(cacheKey)) return;
-        pausing.add(cacheKey);
-        void lossChecks
-          .probe(current, p.departed)
-          .then(async ({ answered }) => {
-            if (
-              answered ||
-              closed ||
-              view !== current ||
-              online(p.departed) ||
-              !edge.ready
-            )
-              return;
-            const vote = await voter.vote(current, p, {
-              unreachableMember: p.departed,
-            });
-            if (view === current) {
-              pauseVotes.set(cacheKey, vote);
-              await edge.send({ kind: "vote", vote });
-            }
-          })
-          .catch(() => {})
-          .finally(() => pausing.delete(cacheKey));
+      if (p.type === "remove" && p.retain) {
+        await pauseVote(edge, p, f.observation);
         return;
       }
+      const evidence = localLoss(p);
       if (!evidence) return;
       let vote: RollingVote;
       try {

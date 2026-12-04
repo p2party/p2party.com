@@ -24,6 +24,8 @@ export {
 } from "./rollingGroupContext";
 import {
   checkRollingLossEvidence,
+  verifyRollingDisconnect,
+  type RollingDisconnect,
   type RollingProbe,
   type RollingLoss,
 } from "./rollingGroupLiveness";
@@ -34,11 +36,14 @@ export {
   verifyRollingLoss,
   signRollingAlive,
   verifyRollingAlive,
+  signRollingDisconnect,
+  verifyRollingDisconnect,
   ROLLING_PROBE_GRACE_MS,
   ROLLING_PROBE_TTL_MS,
   type RollingProbe,
   type RollingLoss,
   type RollingAlive,
+  type RollingDisconnect,
 } from "./rollingGroupLiveness";
 import { hex } from "./volunteerChannels";
 import {
@@ -402,9 +407,10 @@ export type RollingVoter = {
     options?: {
       hostDisconnected?: boolean;
       disconnectedMember?: string;
-      /** This voter has no live link to the member. Enough to pause its
-       * seat (retain), never to retire it. */
-      unreachableMember?: string;
+      /** A disconnect signed by a member whose own direct link to the
+       * departing member dropped, usually the coordinator. Enough to pause
+       * the seat (retain), never to retire it. */
+      observedDisconnect?: RollingDisconnect;
       signedLeave?: RollingLeave;
       selfDeparture?: boolean;
       challenge?: RollingProbe;
@@ -580,14 +586,22 @@ export function createRollingVoter(signer: RollingSigner): RollingVoter {
               "Only an explicit voluntary departure can reserve the departing member's vote.",
             );
         } else {
-          // Pause on disconnect: a kept seat needs no liveness proof. A
-          // voter that cannot reach the member may pause it; the member
-          // keeps the seat until it returns or chooses Leave.
+          // Pause on disconnect: a kept seat needs no liveness proof, but it
+          // needs an observed disconnect, this voter's own or one signed for
+          // this head by a member that had a direct link. The member keeps
+          // the seat until it returns or chooses Leave.
           const observed =
             p.type === "handoff"
               ? options?.hostDisconnected === true
               : options?.disconnectedMember === p.departed ||
-                (!!p.retain && options?.unreachableMember === p.departed);
+                (!!p.retain &&
+                  !!options?.observedDisconnect &&
+                  (
+                    await verifyRollingDisconnect(
+                      view,
+                      options.observedDisconnect,
+                    )
+                  ).departed === p.departed);
           if (!observed && options?.signedLeave) {
             const notice = await verifyRollingLeave(view, options.signedLeave);
             if (notice.from !== leaveId || notice.vote.proposal !== id)

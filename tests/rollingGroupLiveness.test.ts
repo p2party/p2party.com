@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { group, member, randomHex } from "./support/rollingGroup";
+import { group, member, randomHex, register } from "./support/rollingGroup";
 import {
   applyRollingCertificate,
+  authorizeRollingJoin,
   certifyRollingChange,
+  proveRollingJoin,
+  signRollingDisconnect,
+  verifyRollingDisconnect,
   rollingDeparture,
   rollingHandoff,
   signRollingAlive,
@@ -251,31 +255,163 @@ describe("corroborating a disconnected ordinary member", () => {
 });
 
 describe("pausing a disconnected member's seat", () => {
-  test("voters without a link pause the seat with no liveness probe; the same claim cannot retire it", async () => {
+  async function paused5() {
+    const g = await group(5, true);
+    const [host, , , , target] = g.devices;
+    const targetId = target.card.identity,
+      pause = rollingDeparture(g.view, targetId, true);
+    const lostAt = Date.now();
+    setSystemTime(lostAt + ROLLING_PROBE_GRACE_MS);
+    const observation = await signRollingDisconnect(
+      g.view,
+      host.signer,
+      targetId,
+      lostAt,
+    );
+    return { ...g, host, target, targetId, pause, observation, lostAt };
+  }
+
+  test("a voter with no link and no signed observation cannot pause anyone", async () => {
     const {
       view,
+      devices: [, , , d],
+      pause,
+    } = await paused5();
+    await expect(d.voter.vote(view, pause)).rejects.toThrow("disconnect");
+    await expect(d.voter.vote(view, pause, {})).rejects.toThrow("disconnect");
+  });
+
+  test("the coordinator's signed disconnect lets voters without a link pause the seat, never retire it", async () => {
+    const {
+      view,
+      devices: [host, a, b, c],
+      targetId,
+      pause,
+      observation,
+    } = await paused5();
+    const votes = [
+      await host.voter.vote(view, pause, { disconnectedMember: targetId }),
+      ...(await Promise.all(
+        [a, b].map((d) =>
+          d.voter.vote(view, pause, {
+            observedDisconnect: structuredClone(observation),
+          }),
+        ),
+      )),
+    ];
+    const paused = await applyRollingCertificate(
+      view,
+      await certifyRollingChange(view, pause, votes),
+    );
+    expect(paused.members.map((m) => m.identity)).not.toContain(targetId);
+    expect(paused.paused?.map((m) => m.identity)).toEqual([targetId]);
+    await expect(
+      c.voter.vote(view, rollingDeparture(view, targetId), {
+        observedDisconnect: observation,
+      }),
+    ).rejects.toThrow("disconnect");
+  });
+
+  test("a forged or replayed observation is refused", async () => {
+    const {
+      view,
+      chain,
       devices: [host, a, b, c, target],
-    } = await group(5, true);
-    const targetId = target.card.identity;
-    const pause = rollingDeparture(view, targetId, true);
+      targetId,
+      pause,
+      observation,
+      lostAt,
+    } = await paused5();
+    // Altered after signing, or claimed for another observer.
+    await expect(
+      verifyRollingDisconnect(view, { ...observation, lostAt: lostAt - 1 }),
+    ).rejects.toThrow();
+    await expect(
+      verifyRollingDisconnect(view, {
+        ...observation,
+        observer: a.card.identity,
+      }),
+    ).rejects.toThrow();
+    // About another member, or signed by the departed member itself.
+    await expect(
+      c.voter.vote(view, rollingDeparture(view, b.card.identity, true), {
+        observedDisconnect: observation,
+      }),
+    ).rejects.toThrow("disconnect");
+    await expect(
+      signRollingDisconnect(view, target.signer, targetId, lostAt),
+    ).rejects.toThrow("own disconnect");
+    // Dated in the future, or before its grace period ended.
+    await expect(
+      signRollingDisconnect(view, host.signer, targetId, Date.now()),
+    ).rejects.toThrow("grace");
+    await expect(
+      verifyRollingDisconnect(view, {
+        ...observation,
+        lostAt: Date.now() + 10 * ROLLING_PROBE_GRACE_MS,
+      }),
+    ).rejects.toThrow();
+    // Replayed at a later head, after the member came back.
     const votes = await Promise.all(
       [host, a, b].map((d) =>
-        d.voter.vote(view, pause, { unreachableMember: targetId }),
+        d.voter.vote(view, pause, { observedDisconnect: observation }),
       ),
     );
     const certificate = await certifyRollingChange(view, pause, votes);
+    chain.certificates.push(certificate);
     const paused = await applyRollingCertificate(view, certificate);
-    expect(paused.members.map((m) => m.identity)).not.toContain(targetId);
-    expect(paused.paused?.map((m) => m.identity)).toEqual([targetId]);
-    // Reaching the member is not the claim: it must name this member.
+    const back = await register(chain, paused, [host, a, b, c], target);
+    await expect(verifyRollingDisconnect(back, observation)).rejects.toThrow(
+      "room or epoch",
+    );
     await expect(
-      c.voter.vote(view, pause, { unreachableMember: a.card.identity }),
-    ).rejects.toThrow("disconnect");
-    // Retiring the seat for good still needs an observed disconnect, a
-    // signed departure or corroborated loss evidence.
-    const retire = rollingDeparture(view, targetId);
+      c.voter.vote(back, rollingDeparture(back, targetId, true), {
+        observedDisconnect: observation,
+      }),
+    ).rejects.toThrow("room or epoch");
+  });
+
+  test("a pause is lifted by proof of presence, and the member votes again", async () => {
+    const {
+      view,
+      chain,
+      devices: [host, a, b, c, target],
+      targetId,
+      pause,
+      observation,
+    } = await paused5();
+    const votes = await Promise.all(
+      [host, a, b].map((d) =>
+        d.voter.vote(view, pause, { observedDisconnect: observation }),
+      ),
+    );
+    const certificate = await certifyRollingChange(view, pause, votes);
+    chain.certificates.push(certificate);
+    const paused = await applyRollingCertificate(view, certificate);
+    // The returning tab signs the coordinator's fresh grant over the current
+    // head with its certified identity; the members certify its return.
+    const grant = await authorizeRollingJoin(paused, target.card, host.signer);
+    await expect(proveRollingJoin(paused, grant, c.signer)).rejects.toThrow(
+      "different candidate",
+    );
+    const proof = await proveRollingJoin(paused, grant, target.signer);
+    const restored = await applyRollingCertificate(
+      paused,
+      await certifyRollingChange(
+        paused,
+        proof,
+        await Promise.all(
+          [host, a, b, c].map((d) => d.voter.vote(paused, proof)),
+        ),
+      ),
+    );
+    expect(restored.members.map((m) => m.identity)).toContain(targetId);
+    expect(restored.paused ?? []).toEqual([]);
+    const next = rollingDeparture(restored, c.card.identity, true);
     await expect(
-      c.voter.vote(view, retire, { unreachableMember: targetId }),
-    ).rejects.toThrow("disconnect");
+      target.voter.vote(restored, next, {
+        disconnectedMember: c.card.identity,
+      }),
+    ).resolves.toBeDefined();
   });
 });
