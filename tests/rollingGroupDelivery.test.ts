@@ -20,6 +20,31 @@ import {
 } from "../src/lib/rollingGroupMembership";
 
 describe("signed texts and recipient receipts for a certified roster", () => {
+  test("a random salt keeps a relay from testing guesses of a short text against its digest", async () => {
+    const {
+      view,
+      devices: [a, b],
+    } = await group(2);
+    const first = await signRollingText(view, a.signer, "1", "yes");
+    const second = await signRollingText(view, a.signer, "2", "yes");
+    expect(first.salt).toMatch(/^[0-9a-f]{32}$/);
+    expect(first.salt).not.toBe(second.salt);
+    expect((await verifyRollingText(view, first, b.card.identity)).id).toBe(
+      first.id,
+    );
+    const unsalted: Record<string, unknown> = { ...first };
+    delete unsalted.salt;
+    await expect(
+      verifyRollingText(view, unsalted, b.card.identity),
+    ).rejects.toThrow();
+    await expect(
+      verifyRollingText(
+        view,
+        { ...first, salt: "0".repeat(32) },
+        b.card.identity,
+      ),
+    ).rejects.toThrow("signed room broadcast");
+  });
   test("a paused seat can receipt an earlier message only after proving its return; a later admission cannot read it", async () => {
     const {
       view,

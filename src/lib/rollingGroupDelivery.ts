@@ -30,6 +30,9 @@ export type RollingText = Context &
   Readonly<{
     from: string;
     n: string;
+    /** 128 random bits. A relay that sees the digest in a receipt cannot test
+     * guesses of a short text against it. */
+    salt: string;
     text: string;
     id: string;
     signature: string;
@@ -72,6 +75,11 @@ function messageText(body: unknown): string {
     throw Error("Invalid group message text.");
   return body;
 }
+function textSalt(value: unknown): string {
+  if (typeof value !== "string" || !/^[0-9a-f]{32}$/u.test(value))
+    throw Error("Invalid group message salt.");
+  return value;
+}
 function recipient(view: RollingView, id: unknown) {
   const seat =
     typeof id === "string" && view.paused?.find((m) => m.identity === id);
@@ -85,6 +93,7 @@ async function textId(
   view: RollingView,
   from: string,
   n: string,
+  salt: string,
   text: string,
   digest?: string,
 ) {
@@ -92,7 +101,7 @@ async function textId(
   // selects everyone except the origin without serializing every key per text.
   if (view.members.length + (view.paused?.length ?? 0) < 2)
     throw Error("This broadcast needs another certified member.");
-  const fields = [...contextFields(view), from, n, text];
+  const fields = [...contextFields(view), from, n, salt, text];
   if (!digest)
     return rollingHash("broadcast-to-certified-roster-except-author", fields);
   if (!/^[a-f0-9]{32}$/.test(text))
@@ -110,8 +119,9 @@ function remember(text: RollingText, digest?: string): RollingText {
   return frozen;
 }
 
-/** Sign one immutable message for the complete certified room. An encrypted
- * coordinator hop sees the same text it receives as an intended participant. */
+/** Sign one immutable message for the complete certified room. The transport
+ * seals the signed record in a per-recipient envelope; a forwarding
+ * coordinator that is not a recipient carries it without reading it. */
 export async function signRollingText(
   view: RollingView,
   signer: RollingSigner,
@@ -124,12 +134,13 @@ export async function signRollingText(
     seq = sequence(n),
     text = messageText(body);
   const digest = await digestOf(bytes);
-  const id = await textId(view, from, seq, text, digest);
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  const id = await textId(view, from, seq, salt, text, digest);
   observeRollingView(signer, view);
   const signature = await signer.sign(
     rollingBytes("broadcast-signature", [id]),
   );
-  return remember({ ...c, from, n: seq, text, id, signature }, digest);
+  return remember({ ...c, from, n: seq, salt, text, id, signature }, digest);
 }
 export async function verifyRollingText(
   view: RollingView,
@@ -141,6 +152,7 @@ export async function verifyRollingText(
     ...contextKeys,
     "from",
     "n",
+    "salt",
     "text",
     "id",
     "signature",
@@ -148,6 +160,7 @@ export async function verifyRollingText(
   const c = matchContext(view, raw),
     from = member(view, raw.from),
     n = sequence(raw.n),
+    salt = textSalt(raw.salt),
     text = messageText(raw.text);
   if (recipientIdentity !== undefined)
     distinct(from, recipient(view, recipientIdentity));
@@ -156,7 +169,7 @@ export async function verifyRollingText(
   if (
     !isRollingDigest(id) ||
     !isSignature(signature) ||
-    id !== (await textId(view, from, n, text, digest))
+    id !== (await textId(view, from, n, salt, text, digest))
   )
     throw Error("The message does not match the signed room broadcast.");
   await verifyRollingSignature(
@@ -164,7 +177,7 @@ export async function verifyRollingText(
     rollingBytes("broadcast-signature", [id]),
     signature,
   );
-  return remember({ ...c, from, n, text, id, signature }, digest);
+  return remember({ ...c, from, n, salt, text, id, signature }, digest);
 }
 function requireChecked(view: RollingView, text: RollingText) {
   assertRollingView(view);
