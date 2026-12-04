@@ -4,7 +4,7 @@ import {
   readSigningIdentityId,
 } from "p2party/session";
 import type { P2PartySession } from "p2party/session";
-import { DEFAULT_STUN_URLS } from "./roomConnection";
+import { roomIceConfig } from "./roomConnection";
 import {
   VOLUNTEER_DEFAULT_BYTES,
   VOLUNTEER_INTRO_MS,
@@ -40,7 +40,6 @@ export type VolunteerOptions<
   Status extends VolunteerEndpointStatus = VolunteerStatus,
 > = {
   expiresAt?: number;
-  useStun?: boolean;
   onStatus?: (value: Status) => void;
   onError?: (message: string) => void;
 };
@@ -208,11 +207,7 @@ export class VolunteerLink {
   }
   constructor(options: LinkOptions) {
     this.pc = new RTCPeerConnection({
-      iceServers:
-        options.useStun === true &&
-        (options.lookupUrls ?? DEFAULT_STUN_URLS).length
-          ? [{ urls: options.lookupUrls ?? DEFAULT_STUN_URLS }]
-          : [],
+      ...roomIceConfig(options.useStun ? (options.lookupUrls ?? []) : []),
       certificates: options.certificate ? [options.certificate] : undefined,
     });
     const fail = (message: string) => {

@@ -284,7 +284,7 @@ export default function RollingPrivateGroup({
         (entry?.authority?.lookup ?? entry?.lookup ?? offer?.lookup)?.policy
           .mode === "never"
           ? false
-          : (handoff?.lookup ?? volunteer?.lookup ?? !offline),
+          : (handoff?.lookup ?? (!offline && (!volunteer || !!offer?.lookup))),
       inviterOnly: handoff?.inviterOnly ?? inviterOnlyPreference(),
       service:
         handoff?.custom ??
@@ -358,6 +358,8 @@ export default function RollingPrivateGroup({
     savedInvitation.checking,
   );
   const selectedLookup = lookup?.selected;
+  const needsServerConsent =
+    invited || !!operators || (!!volunteer && !!selectedLookup);
   const consent = [
     ...introductionConsent,
     ...(selectedLookup ? lookupConsent(selectedLookup) : []),
@@ -796,7 +798,7 @@ export default function RollingPrivateGroup({
     )
       acknowledge();
     if (
-      (invited || operators) &&
+      needsServerConsent &&
       consent.some((server) => !hasServerConsent(server))
     )
       return;
@@ -868,7 +870,7 @@ export default function RollingPrivateGroup({
           if (
             version.current !== token ||
             currentInvitationGeneration() !== approvalGeneration ||
-            ((invited || operators) && !consent.every(hasServerConsent)) ||
+            (needsServerConsent && !consent.every(hasServerConsent)) ||
             (entry &&
               !explicitJoin &&
               savedInvitation.readStatus() !== "accepted")
@@ -892,7 +894,7 @@ export default function RollingPrivateGroup({
           if (
             version.current !== token ||
             currentInvitationGeneration() !== approvalGeneration ||
-            ((invited || operators) && !consent.every(hasServerConsent))
+            (needsServerConsent && !consent.every(hasServerConsent))
           )
             throw Error(
               "Your saved permissions changed. Open the invitation again to join.",
@@ -1150,7 +1152,7 @@ export default function RollingPrivateGroup({
       savedInvitation.checking ||
       needsInvitationTap ||
       needsDirectConsent ||
-      ((invited || operators) && !acknowledged)
+      (needsServerConsent && !acknowledged)
     )
       return;
     let active = true;
@@ -1164,8 +1166,7 @@ export default function RollingPrivateGroup({
     autoStart,
     lookup,
     needsDirectConsent,
-    invited,
-    operators,
+    needsServerConsent,
     acknowledged,
     savedInvitation.checking,
     needsInvitationTap,
@@ -1284,8 +1285,8 @@ export default function RollingPrivateGroup({
         <ConnectionReport />
         {volunteer && (
           <p>
-            Ask the volunteer for a fresh invitation. Keep both tabs open and
-            allow address lookup if you’re on different networks.
+            Keep both tabs open. If these networks can’t connect directly, try
+            another network and ask the volunteer for a fresh invitation.
           </p>
         )}
         {namedAction}
@@ -1344,7 +1345,7 @@ export default function RollingPrivateGroup({
   if (
     !own &&
     !starting &&
-    invited &&
+    (invited || (volunteer && selectedLookup)) &&
     (!acknowledged || needsInvitationTap) &&
     !needsDirectConsent &&
     !confirmHostChange
@@ -1371,7 +1372,7 @@ export default function RollingPrivateGroup({
     (!autoStart ||
       needsPermission ||
       needsInvitationTap ||
-      ((invited || operators) && !acknowledged))
+      (needsServerConsent && !acknowledged))
   )
     return (
       <section className='vol-card group-setup'>

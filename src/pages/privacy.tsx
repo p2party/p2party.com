@@ -306,9 +306,10 @@ const PrivacyPage = () => {
           peer can observe your network address, timing and traffic size. This
           introduction uses fresh public contact keys and certificates. It
           registers no named room membership with the signaling server and makes
-          no ledger entry. If you select the optional STUN lookup, that service
-          receives your address and request time. Share the invitation, reply
-          and contact codes through private channels you trust.
+          no ledger entry. Your browser contacts the volunteer without using an
+          address lookup. Once you receive a room invitation, its lookup policy
+          applies to the room connection. Share the invitation, reply and
+          contact codes through private channels you trust.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>

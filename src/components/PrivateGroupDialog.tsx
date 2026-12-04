@@ -40,7 +40,6 @@ export async function previewRoomLookup(pair?: OperatorPair) {
 export interface VolunteerGroup {
   channel: VolunteerExchange;
   offer?: DynamicGroupInvite;
-  lookup: boolean;
 }
 
 function GroupPanel({

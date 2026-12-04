@@ -57,12 +57,19 @@ async function page() {
     const Native = window.RTCPeerConnection;
     window.RTCPeerConnection = class extends Native {
       constructor(config) {
+        assertNoLookup(config);
         super(config);
         window.ice.push(config.iceServers);
       }
     };
+    function assertNoLookup(config) {
+      if (config.iceServers?.length)
+        throw new Error("The volunteer connection configured an ICE service.");
+    }
     window.api = await import("/adapter.js");
     window.handlers = {
+      // Older callers could opt into STUN before receiving a room policy.
+      useStun: true,
       onStatus: (s) => window.states.push(s),
       onStats: (s) => {
         window.stats = s;

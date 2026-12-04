@@ -186,7 +186,6 @@ export function createVolunteerRelay(
       if (legs.has(role))
         throw new Error("An offer already exists for this endpoint.");
       const link = new VolunteerLink({
-        useStun: options.useStun,
         initiator: true,
         onRecord: (data) => record(role, data),
         onFailure: (message) => fail(message),
@@ -461,7 +460,6 @@ export async function createVolunteerEndpoint(
       if (hop)
         throw new Error("This endpoint already answered a volunteer link.");
       hop = new VolunteerLink({
-        useStun: options.useStun,
         certificate,
         initiator: false,
         onRecord(data) {

@@ -1,5 +1,11 @@
 # Recorded validation history
 
+## December 4 · Volunteer connections without an address lookup
+
+On one Linux VM, three Chromium 159 browsers on a shared virtual Ethernet completed a volunteer introduction in 1.386 seconds, measured from verification until both guests saw the room. They exchanged messages after the volunteer left. Across three separate restricted NATs neither guest reached the room in 65.092 seconds. In both trials the lookup service counted zero requests from the three participants. ICE still uses peer-to-peer STUN connectivity checks.
+
+On Mac at 390 × 700, Chromium, Firefox and WebKit showed the full Connect button and accepted a click without scrolling. Default browser profiles timed out in the same-device volunteer trial. Chromium with explicit loopback support completed the introduction. The saved offline invitation reader worked without networking. Physical iPhone Safari over 5G remains unverified. [Local volunteer flow](../e2e/volunteer-introduction.mjs)
+
 ## December 4 · First room message and idle backup
 
 On one Mac, three Chromium 159 browsers waited until every direct peer link was ready before anyone typed. The coordinator forwarded a newcomer's first text to the third peer. Both recipients displayed it within 61 ms of the composer action. The next text used the direct connection and arrived within 67 ms. With the third peer's handshake held open, first delivery through the coordinator took 59 ms.

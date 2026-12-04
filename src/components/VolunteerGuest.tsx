@@ -11,11 +11,7 @@ import { readRollingInvite } from "../lib/rollingGroupInvite";
 import type { VolunteerGroup } from "./PrivateGroupDialog";
 import type { createVolunteerEndpoint } from "../lib/volunteerTransport";
 import { requiresDirectConsent } from "../lib/roomConnection";
-import {
-  CopyPrivateCode,
-  NetworkChoice,
-  PastePrivateCode,
-} from "./VolunteerControls";
+import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
 
 type Endpoint = Awaited<ReturnType<typeof createVolunteerEndpoint>>;
 type Step =
@@ -40,7 +36,6 @@ export default function VolunteerGuest({
 }) {
   const [step, setStep] = useState<Step>("review");
   const [validity, setValidity] = useState(() => volunteerInviteStatus(offer));
-  const [useStun, setUseStun] = useState(false);
   const [reply, setReply] = useState("");
   const [contact, setContact] = useState("");
   const [notice, setNotice] = useState("");
@@ -99,7 +94,6 @@ export default function VolunteerGuest({
       const peer = await createVolunteerEndpoint({
         role: offer.role,
         expiresAt: offer.expiresAt,
-        useStun,
         onStatus: (status) => {
           if (run !== generation.current) return;
           if (status === "contacting-volunteer") {
@@ -110,7 +104,7 @@ export default function VolunteerGuest({
           }
           if (status === "volunteer-unconfirmed")
             setNotice(
-              "Your browser hasn’t reached the volunteer. If they’re still pasting your reply, keep this tab open. If they already accepted it, ask for a fresh invitation and enable the address check on both devices, or try another network.",
+              "Your browser hasn’t reached the volunteer. Keep this tab open while they paste your reply. If they already accepted it, try another network and ask for a fresh invitation.",
             );
           if (status === "waiting-for-person") {
             setStep(status);
@@ -142,7 +136,7 @@ export default function VolunteerGuest({
                 ? "This introduction has expired. Ask the volunteer for a fresh invitation."
                 : reason.includes("direct connection") ||
                     reason.includes("reach")
-                  ? "Your browser could not keep a direct connection to the volunteer. Ask for a fresh invitation and enable the address check on both devices, or try another network."
+                  ? "Your browser lost its direct connection to the volunteer. Try another network and ask for a fresh invitation."
                   : "The connection closed. Make sure both people exchanged their contact codes directly and kept their tabs open.",
             );
           }
@@ -183,7 +177,7 @@ export default function VolunteerGuest({
       // messages use the regular group implementation.
       endpoint.current = null;
       generation.current++;
-      onIntroduced({ channel, offer: groupOffer, lookup: useStun });
+      onIntroduced({ channel, offer: groupOffer });
     } catch {
       if (endpoint.current === peer) {
         close();
@@ -204,9 +198,7 @@ export default function VolunteerGuest({
       {step === "review" && (
         <>
           <p>
-            A volunteer offered to introduce you to one person in a private
-            group. You can chat and share files after the volunteer leaves.
-            Opening p2party.com shares your IP with the website. The invitation
+            Opening this page shares your IP with p2party.com. Your invitation
             stays in this browser until you connect.
           </p>
           <dl className='vol-facts'>
@@ -226,11 +218,11 @@ export default function VolunteerGuest({
           {validity === "available" ? (
             <>
               <p>
-                To continue, you’ll send a reply to the volunteer and exchange
-                contact codes privately with the person you want to meet. The
-                volunteer and that person may see your network address.
+                Send the volunteer a reply and exchange contact codes privately
+                with the person you’re meeting. Both may see your IP address.
+                You connect without an address lookup. Some networks may block
+                the connection.
               </p>
-              <NetworkChoice enabled={useStun} change={setUseStun} />
               <button
                 type='button'
                 className='ex-button'

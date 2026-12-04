@@ -15,17 +15,12 @@ import type {
 } from "../lib/volunteerTransport";
 import { requiresDirectConsent } from "../lib/roomConnection";
 import { volunteeringAllowed } from "../lib/volunteerPreference";
-import {
-  CopyPrivateCode,
-  NetworkChoice,
-  PastePrivateCode,
-} from "./VolunteerControls";
+import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
 
 type Relay = ReturnType<typeof createVolunteerRelay>;
 const roles: readonly VolunteerRole[] = ["initiator", "responder"];
 
 export default function VolunteerHost() {
-  const [useStun, setUseStun] = useState(false);
   const [maxBytes, setMaxBytes] = useState(VOLUNTEER_DEFAULT_BYTES as number);
   const [offers, setOffers] = useState<VolunteerOffer[]>([]);
   const [accepted, setAccepted] = useState<VolunteerRole[]>([]);
@@ -77,7 +72,6 @@ export default function VolunteerHost() {
       const relay = createVolunteerRelay({
         expiresAt: job.expiresAt,
         maxBytes: job.maxBytes,
-        useStun,
         onStats: (stats) => {
           if (run === generation.current) setBytes(stats.bytes);
         },
@@ -103,7 +97,7 @@ export default function VolunteerHost() {
             setFinished(true);
             setNotice(
               reason.includes("20 seconds")
-                ? "One person could not reach you directly. For different networks, try a fresh invitation with the optional STUN address check."
+                ? "One person could not reach you directly. Try another network, then create fresh invitations."
                 : reason.includes("limit")
                   ? "Your forwarding limit was reached. This introduction has stopped."
                   : reason.includes("expired")
@@ -138,7 +132,9 @@ export default function VolunteerHost() {
         <>
           <p>
             Help one pair for up to {VOLUNTEER_INTRO_MS / 60000} minutes. You
-            choose who gets the links. Closing this tab stops the introduction.
+            choose who gets the links. Each person connects directly to you
+            without an address lookup. Some networks may block the connection.
+            Closing this tab stops the introduction.
           </p>
           <label className='vol-field vol-limit'>
             Forwarding limit
@@ -153,7 +149,6 @@ export default function VolunteerHost() {
               ))}
             </select>
           </label>
-          <NetworkChoice enabled={useStun} change={setUseStun} />
           <button
             type='button'
             className='ex-button'
