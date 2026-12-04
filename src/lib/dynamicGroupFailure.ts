@@ -20,6 +20,10 @@ type Evidence = {
   challengeUnanswered: string;
   lossEvidence: RollingLoss[];
 };
+/** `answered`: the member signed a reply through a neighbour, so it is still
+ * here. `evidence`: two witnesses that lost their own edge corroborate the
+ * absence. Pausing a seat does not wait for it or use it. */
+export type ProbeOutcome = { answered: boolean; evidence?: Evidence };
 type Round = {
   view: RollingView;
   probe: RollingProbe;
@@ -45,7 +49,7 @@ export class GroupLossChecks {
   private pending?: {
     target: string;
     view: RollingView;
-    result: Promise<Evidence | undefined>;
+    result: Promise<ProbeOutcome>;
   };
   // At most one recent request per certified participant at this epoch.
   private seen = new Map<
@@ -60,11 +64,12 @@ export class GroupLossChecks {
     this.pending = undefined;
     this.seen.clear();
   }
-  evidence(view: RollingView, target: string): Promise<Evidence | undefined> {
+  /** Ask the member, through every authenticated neighbour, to answer. */
+  probe(view: RollingView, target: string): Promise<ProbeOutcome> {
     if (this.pending)
       return this.pending.view === view && this.pending.target === target
         ? this.pending.result
-        : Promise.resolve(undefined);
+        : Promise.resolve({ answered: false });
     const result = this.check(view, target);
     this.pending = { view, target, result };
     void result
@@ -77,21 +82,21 @@ export class GroupLossChecks {
   private async check(
     view: RollingView,
     target: string,
-  ): Promise<Evidence | undefined> {
+  ): Promise<ProbeOutcome> {
     const r = this.runtime,
       via = [...new Set(r.witnesses())].filter(
         (id) => id !== target && id !== r.signer.identity && r.online(id),
       );
+    const silent = { answered: false };
     if (
       r.current() !== view ||
-      view.members.length < 4 ||
       target === view.host ||
       r.online(target) ||
-      via.length < 2
+      !via.length
     )
-      return;
+      return silent;
     const probe = await signRollingProbe(view, r.signer, target);
-    if (r.current() !== view) return;
+    if (r.current() !== view) return silent;
     const round: Round = {
       view,
       probe,
@@ -115,17 +120,22 @@ export class GroupLossChecks {
           timer = setTimeout(ok, ROLLING_PROBE_GRACE_MS + 750);
         }),
       ]);
-      if (this.round !== round || r.current() !== view || r.online(target))
-        return;
+      if (r.current() !== view) return silent;
+      // A verified answer ends the round early and clears it.
+      if (this.round !== round || r.online(target)) return { answered: true };
       const observed = [...round.losses.values()].filter((w) =>
         r.online(w.from),
       );
-      if (observed.length >= 2)
-        return {
-          challenge: probe,
-          challengeUnanswered: target,
-          lossEvidence: observed.slice(0, 2),
-        };
+      return view.members.length >= 4 && via.length >= 2 && observed.length >= 2
+        ? {
+            answered: false,
+            evidence: {
+              challenge: probe,
+              challengeUnanswered: target,
+              lossEvidence: observed.slice(0, 2),
+            },
+          }
+        : silent;
     } finally {
       clearTimeout(retry);
       clearTimeout(timer!);

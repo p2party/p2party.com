@@ -249,3 +249,33 @@ describe("corroborating a disconnected ordinary member", () => {
     ).rejects.toThrow("disconnect");
   });
 });
+
+describe("pausing a disconnected member's seat", () => {
+  test("voters without a link pause the seat with no liveness probe; the same claim cannot retire it", async () => {
+    const {
+      view,
+      devices: [host, a, b, c, target],
+    } = await group(5, true);
+    const targetId = target.card.identity;
+    const pause = rollingDeparture(view, targetId, true);
+    const votes = await Promise.all(
+      [host, a, b].map((d) =>
+        d.voter.vote(view, pause, { unreachableMember: targetId }),
+      ),
+    );
+    const certificate = await certifyRollingChange(view, pause, votes);
+    const paused = await applyRollingCertificate(view, certificate);
+    expect(paused.members.map((m) => m.identity)).not.toContain(targetId);
+    expect(paused.paused?.map((m) => m.identity)).toEqual([targetId]);
+    // Reaching the member is not the claim: it must name this member.
+    await expect(
+      c.voter.vote(view, pause, { unreachableMember: a.card.identity }),
+    ).rejects.toThrow("disconnect");
+    // Retiring the seat for good still needs an observed disconnect, a
+    // signed departure or corroborated loss evidence.
+    const retire = rollingDeparture(view, targetId);
+    await expect(
+      c.voter.vote(view, retire, { unreachableMember: targetId }),
+    ).rejects.toThrow("disconnect");
+  });
+});

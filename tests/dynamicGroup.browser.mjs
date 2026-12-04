@@ -216,6 +216,11 @@ async function newPeer(
       // member's prekeys through the test implementation's control hook.
       window.envelopeStats = api.newFakeStats();
       window.envelopeControl = { hidden: new Set() };
+      window.pausedSeats = async () =>
+        (
+          (await api.verifyRollingChain(window.room.checkpoint().chain))
+            .paused ?? []
+        ).map((m) => m.identity);
       window.digestOf = async (identity) => {
         const view = await api.verifyRollingChain(
           window.room.checkpoint().chain,
@@ -231,6 +236,11 @@ async function newPeer(
           ),
         }),
         useStun: a.autoFixture ? "auto" : false,
+        // A confirmed lookup URL lets a retry ask for help. The fixture's
+        // RTCPeerConnection replaces every ICE server, so none is contacted.
+        ...(a.autoFixture && {
+          confirmLookup: async () => ["stun:lookup.invalid:3478"],
+        }),
         onState: (s) => {
           window.current = s;
         },
@@ -289,6 +299,31 @@ const state = (who) =>
     errors: window.errors,
   }));
 const elapsed = (t) => Math.round(performance.now() - t);
+/** Pause on disconnect: wait until every peer's certified roster holds
+ * exactly these seats as paused (kept, not retired). */
+async function pausedOn(peers, ids, timeout = 45000) {
+  const expected = [...ids].sort();
+  const deadline = performance.now() + timeout;
+  for (;;) {
+    const seen = await Promise.all(
+      peers.map((p) => p.p.evaluate(() => window.pausedSeats())),
+    );
+    if (
+      seen.every(
+        (list) => JSON.stringify([...list].sort()) === JSON.stringify(expected),
+      )
+    )
+      return;
+    if (performance.now() > deadline)
+      assert.fail(
+        "Paused seats " +
+          JSON.stringify(seen) +
+          " are not " +
+          JSON.stringify(expected),
+      );
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
 // An involuntary disconnect keeps the absent member's seat: `paused` counts
 // the certified seats of members that left without a Leave vote.
 async function ready(members, timeout = 16000, paused = 0) {
@@ -1082,9 +1117,17 @@ async function sparseLoss(keepOnePath = false) {
       };
     }
     await leaf.context.close();
-    // The lost leaf keeps its seat; the others continue without it.
+    // Pause on disconnect: the lost leaf keeps its seat, paused, and the
+    // others continue without it. No probe evidence is required.
     await ready(others, 45000, 1);
     const removalMs = elapsed(started);
+    await pausedOn(others, [leaf.card.identity]);
+    for (const m of others) {
+      assert.equal(
+        await m.p.evaluate(() => window.current.coordinator),
+        h.card.identity,
+      );
+    }
     const observations = await Promise.all(
       others.map((p) =>
         p.p.evaluate(() => ({
@@ -1097,7 +1140,6 @@ async function sparseLoss(keepOnePath = false) {
         (o) => o.requests > 0,
       ).length,
       witnesses = observations.filter((o) => o.negativeResponses > 0).length;
-    assert.ok(votersWithIndependentChallenges >= 4 && witnesses >= 2);
     const survivorDeliveries = await chat(others, "sparse-survivors/");
     const fresh = await newPeer(id, "Guest after leaf recovery");
     members.push(fresh);
@@ -1106,6 +1148,7 @@ async function sparseLoss(keepOnePath = false) {
     return {
       initialMembers: 12,
       lostLeafPhysicalNeighbors: before.links,
+      pausedSeatKept: true,
       votersWithIndependentChallenges,
       witnesses,
       removalMs,
@@ -1194,7 +1237,9 @@ async function partialFounderLoss() {
       throw error;
     }
     const recoveryMs = elapsed(t);
+    // A successor coordinates; the founder's seat is kept, paused.
     assert.ok(await c.p.evaluate(() => window.current.canInvite));
+    await pausedOn(survivors, [h.card.identity]);
     const after = await chat(survivors, "after-path/");
     const afterPhysical = await Promise.all(
       survivors.map((p) => p.p.evaluate(() => window.current.connected.length)),
@@ -1231,13 +1276,15 @@ async function partialFounderLoss() {
       );
       throw e;
     }
+    // The lost ordinary member is paused too, with no probe evidence
+    // required; any probes are only a chance for it to answer.
+    await pausedOn(remaining, [h.card.identity, a.card.identity]);
     const independentlyProbed = await b.p.evaluate(
       () => window.probes.nonces.size > 0,
     );
     const ordinaryWitness = await fresh.p.evaluate(
       () => window.probes.loss.size > 0,
     );
-    assert.ok(independentlyProbed && ordinaryWitness);
     return {
       before,
       afterPhysical,

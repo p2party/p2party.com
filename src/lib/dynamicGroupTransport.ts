@@ -770,8 +770,9 @@ export async function createDynamicGroup(
       ),
     send: route,
   });
-  const checkingVotes = new Set<string>(),
-    checkedVotes = new Map<string, RollingVote>();
+  // Pause votes in progress or cast at the current head.
+  const pausing = new Set<string>(),
+    pauseVotes = new Map<string, RollingVote>();
   const election = new GroupElection({
     signer,
     current: () => view,
@@ -1664,8 +1665,8 @@ export async function createDynamicGroup(
     signedLeaves.clear();
     lossChecks.reset();
     election.reset();
-    checkingVotes.clear();
-    checkedVotes.clear();
+    pausing.clear();
+    pauseVotes.clear();
     protectedBackups.clear();
     lastBackupReport = "";
     delegation = undefined;
@@ -2375,41 +2376,44 @@ export async function createDynamicGroup(
       )
         return;
       const evidence = localLoss(p);
-      if (!evidence) {
-        if (p.type === "remove" && p.retain && view.members.length >= 4) {
-          const current = view,
-            cacheKey = p.parent + p.departed,
-            cached = checkedVotes.get(cacheKey);
-          if (cached) {
-            await edge.send({ kind: "vote", vote: cached }).catch(() => {});
-            return;
-          }
-          if (checkingVotes.has(cacheKey)) return;
-          checkingVotes.add(cacheKey);
-          // Keep the signaling reader available for the voter's own positive
-          // reply and independent witness observations while the probe runs.
-          void lossChecks
-            .evidence(current, p.departed)
-            .then(async (checked) => {
-              if (
-                !checked ||
-                closed ||
-                view !== current ||
-                online(p.departed) ||
-                !edge.ready
-              )
-                return;
-              const vote = await voter.vote(current, p, checked);
-              if (view === current) {
-                checkedVotes.set(cacheKey, vote);
-                await edge.send({ kind: "vote", vote });
-              }
-            })
-            .catch(() => {})
-            .finally(() => checkingVotes.delete(cacheKey));
+      if (!evidence && p.type === "remove" && p.retain && !online(p.departed)) {
+        // Pause on disconnect: a voter with no link to the member needs no
+        // proof that it is gone. It asks the member once through its
+        // neighbours; only a signed answer, showing it is still here, stops
+        // the vote. A voter that still reaches the member never pauses it.
+        const current = view,
+          cacheKey = p.parent + p.departed,
+          cached = pauseVotes.get(cacheKey);
+        if (cached) {
+          await edge.send({ kind: "vote", vote: cached }).catch(() => {});
+          return;
         }
+        if (pausing.has(cacheKey)) return;
+        pausing.add(cacheKey);
+        void lossChecks
+          .probe(current, p.departed)
+          .then(async ({ answered }) => {
+            if (
+              answered ||
+              closed ||
+              view !== current ||
+              online(p.departed) ||
+              !edge.ready
+            )
+              return;
+            const vote = await voter.vote(current, p, {
+              unreachableMember: p.departed,
+            });
+            if (view === current) {
+              pauseVotes.set(cacheKey, vote);
+              await edge.send({ kind: "vote", vote });
+            }
+          })
+          .catch(() => {})
+          .finally(() => pausing.delete(cacheKey));
         return;
       }
+      if (!evidence) return;
       let vote: RollingVote;
       try {
         vote = await voter.vote(view, p, evidence);

@@ -402,6 +402,9 @@ export type RollingVoter = {
     options?: {
       hostDisconnected?: boolean;
       disconnectedMember?: string;
+      /** This voter has no live link to the member. Enough to pause its
+       * seat (retain), never to retire it. */
+      unreachableMember?: string;
       signedLeave?: RollingLeave;
       selfDeparture?: boolean;
       challenge?: RollingProbe;
@@ -577,10 +580,14 @@ export function createRollingVoter(signer: RollingSigner): RollingVoter {
               "Only an explicit voluntary departure can reserve the departing member's vote.",
             );
         } else {
+          // Pause on disconnect: a kept seat needs no liveness proof. A
+          // voter that cannot reach the member may pause it; the member
+          // keeps the seat until it returns or chooses Leave.
           const observed =
             p.type === "handoff"
               ? options?.hostDisconnected === true
-              : options?.disconnectedMember === p.departed;
+              : options?.disconnectedMember === p.departed ||
+                (!!p.retain && options?.unreachableMember === p.departed);
           if (!observed && options?.signedLeave) {
             const notice = await verifyRollingLeave(view, options.signedLeave);
             if (notice.from !== leaveId || notice.vote.proposal !== id)
