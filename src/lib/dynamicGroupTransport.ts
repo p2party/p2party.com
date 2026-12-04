@@ -23,7 +23,8 @@ import { GroupElection } from "./dynamicGroupElection";
 import { GroupLossChecks } from "./dynamicGroupFailure";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 import { roomCryptoEnabled } from "./inviteProblems";
-import { certificatePin, PRIVATE_SESSION_POLICY } from "./volunteerTransport";
+import { certificatePin } from "./volunteerTransport";
+import { GROUP_SESSION_POLICY } from "./groupMessagePolicy";
 import {
   deadline,
   deferred,
@@ -320,7 +321,7 @@ export async function createDynamicGroup(
     throw new Error(
       "Choose whether to allow extra connections to admitted members.",
     );
-  if (!roomCryptoEnabled(PRIVATE_SESSION_POLICY))
+  if (!roomCryptoEnabled(GROUP_SESSION_POLICY))
     throw new Error("This room's cryptographic suite was retired.");
   if (options.restored && options.restored.state.version !== ROLLING_VERSION)
     throw new Error("This saved group uses a retired room format.");

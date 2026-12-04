@@ -42,6 +42,11 @@ export {
 } from "./rollingGroupLiveness";
 import { hex } from "./volunteerChannels";
 import {
+  GROUP_MESSAGE_POLICY,
+  messagePolicyFields,
+  type GroupMessagePolicy,
+} from "./groupMessagePolicy";
+import {
   isGroupIdentity,
   isSignature,
   rollingBytes,
@@ -115,12 +120,14 @@ function context(
 function genesisFields(
   roomId: string,
   member: RollingMember,
+  policy: GroupMessagePolicy,
   retainSeats?: true,
 ) {
   return [
     roomId,
     memberFields(member),
     ...(retainSeats ? ["retain-seats"] : []),
+    messagePolicyFields(policy),
   ];
 }
 export async function createRollingGenesis(
@@ -132,12 +139,18 @@ export async function createRollingGenesis(
   const member = rollingMember(founder);
   if (!validRollingRoomId(roomId) || member.identity !== signer.identity)
     throw Error("Invalid founding room identity.");
-  const policy = retainSeats ? { retainSeats: true as const } : {};
-  const fields = genesisFields(roomId, member, policy.retainSeats);
+  const seats = retainSeats ? { retainSeats: true as const } : {};
+  const messagePolicy = GROUP_MESSAGE_POLICY;
+  const fields = genesisFields(
+    roomId,
+    member,
+    messagePolicy,
+    seats.retainSeats,
+  );
   bind(signer, await rollingHash("genesis", fields));
   const signature = await signer.sign(rollingBytes("founder", fields));
   return {
-    genesis: { roomId, founder: member, signature, ...policy },
+    genesis: { roomId, founder: member, messagePolicy, signature, ...seats },
     certificates: [],
   };
 }
@@ -145,8 +158,14 @@ export async function verifyRollingGenesis(
   value: unknown,
   expectedAnchor?: string,
 ) {
+  // genesisRecord rejects a missing policy or any other suite.
   const g = genesisRecord(value);
-  const fields = genesisFields(g.roomId, g.founder, g.retainSeats);
+  const fields = genesisFields(
+    g.roomId,
+    g.founder,
+    g.messagePolicy,
+    g.retainSeats,
+  );
   const anchor = await rollingHash("genesis", fields);
   if (expectedAnchor !== undefined && anchor !== expectedAnchor)
     throw Error("This chain has a different founding contact.");

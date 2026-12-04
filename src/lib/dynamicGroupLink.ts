@@ -32,7 +32,7 @@ import {
   unhex,
   type VolunteerDescription,
 } from "./volunteerChannels";
-import { PRIVATE_SESSION_POLICY } from "./volunteerTransport";
+import { GROUP_SESSION_POLICY } from "./groupMessagePolicy";
 const encoder = new TextEncoder();
 export type { DynamicFrame } from "./dynamicGroupWire";
 type Runtime = {
@@ -234,8 +234,9 @@ export class DynamicGroupLink {
           },
           recv: () => this.inbox.read(HELLO, signal),
         },
-        mode: PRIVATE_SESSION_POLICY.authMode,
-        pqMode: PRIVATE_SESSION_POLICY.pqMode,
+        // The certified genesis names this hop suite for every member pair.
+        mode: GROUP_SESSION_POLICY.authMode,
+        pqMode: GROUP_SESSION_POLICY.pqMode,
         crypto: { wasmBinary: r.wasmBinary },
       });
       if (signal.aborted) {

@@ -2,6 +2,10 @@ import { isRollingDigest } from "./rollingGroupProtocol";
 import { validGroupId } from "./privateGroupRoster";
 import { isGroupIdentity, isSignature, rollingHash } from "./rollingGroupKeys";
 import { VOLUNTEER_INTRO_MS } from "./volunteerLimits";
+import {
+  messagePolicyRecord,
+  type GroupMessagePolicy,
+} from "./groupMessagePolicy";
 
 export { validGroupId as validRollingRoomId };
 export { ROLLING_VERSION, ROLLING_TEXT_BYTES } from "./rollingGroupProtocol";
@@ -15,6 +19,8 @@ export type RollingGenesis = {
   roomId: string;
   founder: RollingMember;
   retainSeats?: true;
+  /** Certified with the founding record and bound into its anchor. */
+  messagePolicy: GroupMessagePolicy;
   signature: string;
 };
 type Position = { roomId: string; parent: string; epoch: number };
@@ -114,12 +120,10 @@ export function memberFields(m: RollingMember) {
   return [m.identity, m.fingerprint, m.name ?? ""];
 }
 export function genesisRecord(value: unknown): RollingGenesis {
-  const { roomId, founder, signature, retainSeats } = exact(value, [
-    "roomId",
-    "founder",
-    "signature",
-    "retainSeats",
-  ]);
+  const { roomId, founder, signature, retainSeats, messagePolicy } = exact(
+    value,
+    ["roomId", "founder", "signature", "retainSeats", "messagePolicy"],
+  );
   if (
     !validGroupId(roomId) ||
     !isSignature(signature) ||
@@ -129,6 +133,7 @@ export function genesisRecord(value: unknown): RollingGenesis {
   return {
     roomId,
     founder: rollingMember(founder),
+    messagePolicy: messagePolicyRecord(messagePolicy),
     signature,
     ...(retainSeats && { retainSeats }),
   };
