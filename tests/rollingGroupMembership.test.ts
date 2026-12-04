@@ -107,11 +107,11 @@ describe("room-scoped membership certificates", () => {
     ).toThrow();
   });
 
-  test("a valid v3 founder signature cannot open a v4 room with the same keys and contacts", async () => {
+  test("a valid v4 founder signature cannot open a v5 room with the same keys and contacts", async () => {
     const { host, chain, view } = await group(1);
     const oldFounder = new TextEncoder().encode(
       JSON.stringify([
-        "p2party/rolling-membership/v3",
+        "p2party/rolling-membership/v4",
         "founder",
         view.roomId,
         [host.card.identity, host.card.fingerprint, host.card.name ?? ""],

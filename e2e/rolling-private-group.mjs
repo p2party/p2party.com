@@ -31,7 +31,7 @@ const names = [
   "Bay",
   "Cedar",
 ];
-const channel = "p2party-incremental-group-v4";
+const channel = "p2party-incremental-group-v5";
 const prepared =
   "This browser is prepared for the person managing invitations to leave.";
 
@@ -496,10 +496,12 @@ async function checkHostedInvitation(visitor, origin, invitation) {
     prefix + "." + Buffer.from(JSON.stringify(fields)).toString("base64url"),
     "This invitation has expired",
   );
-  await open(
+  for (const retired of [
     "#p2party-private-group-v3.retired",
-    "This invitation uses an older room format",
-  );
+    "#p2party-private-group-v4.retired",
+    "#p2party-group-blind-v2.retired",
+  ])
+    await open(retired, "This invitation uses an older room format");
   assertGroupNetwork([visitor], "standalone");
   return new URL(copied);
 }

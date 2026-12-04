@@ -174,6 +174,7 @@ export type DynamicGroupOptions = {
   onError?: (text: string) => void;
 };
 export type GroupCheckpoint = {
+  version: typeof ROLLING_VERSION;
   groupId: string;
   contact: RollingMember;
   chain: RollingChain;
@@ -321,6 +322,8 @@ export async function createDynamicGroup(
     );
   if (!roomCryptoEnabled(PRIVATE_SESSION_POLICY))
     throw new Error("This room's cryptographic suite was retired.");
+  if (options.restored && options.restored.state.version !== ROLLING_VERSION)
+    throw new Error("This saved group uses a retired room format.");
   const algorithm: EcKeyGenParams = { name: "ECDSA", namedCurve: "P-256" };
   const [sdk, wasmBinary, certificate] = await Promise.all([
     import("p2party/session"),
@@ -3052,6 +3055,7 @@ export async function createDynamicGroup(
     checkpoint() {
       if (closed || leaveToken || !view || !chain || !localMember()) return;
       return {
+        version: ROLLING_VERSION,
         groupId,
         contact,
         chain,

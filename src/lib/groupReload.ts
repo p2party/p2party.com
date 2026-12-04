@@ -14,6 +14,7 @@ import {
   GROUP_HANDOFF_KEY as handoffKey,
 } from "./privateGroupInviteRoute";
 import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
+import { ROLLING_VERSION } from "./rollingGroupProtocol";
 
 const fields = [
   "ed25519PublicKey",
@@ -119,7 +120,7 @@ function liveHandoffs(): GroupHandoff[] {
       freshRoomReload(h.expires) &&
       /^[0-9a-f]{64}$/.test(h.key) &&
       typeof h.claim === "string" &&
-      h.state,
+      h.state?.version === ROLLING_VERSION,
   );
 }
 function keepHandoffs(entries: GroupHandoff[]) {

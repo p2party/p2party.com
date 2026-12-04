@@ -30,7 +30,7 @@ const server = Bun.serve({
 // the parent’s certified seat. Check two room claims coexisting in one tab.
 async function navigationClaims(page, origin) {
   const links = ["A", "B"].map(
-    (name) => "#p2party-group-blind-v2.fixture-" + name,
+    (name) => "#p2party-group-blind-v3.fixture-" + name,
   );
   for (const fragment of links) {
     await page.goto(origin + "/room-" + fragment.slice(-1));
@@ -53,7 +53,10 @@ async function navigationClaims(page, origin) {
       await vault.put(["room-marker"], fragment);
       if (
         !vault.handoff({
-          state: { introduction: { link: "https://p2party.com/" + fragment } },
+          state: {
+            version: 5,
+            introduction: { link: "https://p2party.com/" + fragment },
+          },
           discovery: "blind",
           recovery: true,
           lookup: false,
@@ -75,14 +78,14 @@ async function navigationClaims(page, origin) {
   assert.equal(
     await child.evaluate(async () => {
       const { takeGroupHandoff } = await import("/vault.js");
-      if (!sessionStorage.getItem("p2party.groupReload.v2"))
+      if (!sessionStorage.getItem("p2party.groupReload.v3"))
         throw Error("the child did not receive copied storage");
       return !!takeGroupHandoff();
     }),
     false,
   );
   await child.close();
-  await page.goto(origin + "/#p2party-group-blind-v2.unfamiliar");
+  await page.goto(origin + "/#p2party-group-blind-v3.unfamiliar");
   assert.equal(
     await page.evaluate(
       async () => !!(await import("/vault.js")).takeGroupHandoff(),
