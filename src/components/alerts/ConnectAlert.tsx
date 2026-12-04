@@ -61,7 +61,12 @@ export const JoinRoomWords = ({
   roomPolicy: RoomPolicyV1;
 }) => (
   <>
-    {!acknowledged && <ServerNotice serverUrl={serverUrl} />}
+    {!acknowledged && (
+      <ServerNotice
+        serverUrl={serverUrl}
+        allowRelay={roomPolicy.coverMode === "immediate"}
+      />
+    )}
     {acknowledged && !pinLoaded && roomPolicy.authMode === "pin" && (
       <p className='text-sm text-zinc-700 dark:text-zinc-300'>
         This room needs the PIN from the person who invited you.

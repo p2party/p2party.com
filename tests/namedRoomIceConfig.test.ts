@@ -19,8 +19,11 @@ test("rooms ignore saved relay endpoints and retain STUN lookups", () => {
 });
 
 test("discovery and recovery are independent choices on the same direct transport", () => {
-  expect(roomConfiguration("named")).toEqual({
+  expect(roomConfiguration("named", "immediate")).toEqual({
     discovery: "named",
+    transport: { hostedRelay: true },
+  });
+  expect(roomConfiguration("named", "scheduled").transport).toEqual({
     directOnly: true,
   });
   expect(roomConfiguration("blind").recovery).toBe("blind");

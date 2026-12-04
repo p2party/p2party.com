@@ -93,6 +93,8 @@ describe("what the visitor is told, where they decide", () => {
       "which devices join this room. Peers you connect to can also see your IP.",
     );
     expect(text).toContain("agree to the Terms of Service and Privacy Policy.");
+    expect(text).toContain("If a direct connection fails");
+    expect(text).toContain("timing and size");
     expect(html).not.toContain("<details");
     expect(html).toMatch(
       /<a[^>]*href="\/privacy-policy\/?"[^>]*>Privacy Policy<\/a>/u,

@@ -205,7 +205,6 @@ export const useRoom = ({
         (event) => recordNamedEvent(report, event),
         report.signal,
       );
-      const config = roomConfiguration("named");
       const rtcConfig = roomIceConfig(stunServerUrls);
       const policy =
         getTransientRoomPolicy(canonicalRoomUrl) ??
@@ -229,7 +228,11 @@ export const useRoom = ({
           canonicalRoomUrl,
           signalingServerUrl,
           rtcConfig,
-          { policy, pin, directOnly: config.directOnly },
+          {
+            policy,
+            pin,
+            ...roomConfiguration("named", policy.coverMode).transport,
+          },
         );
       } catch (cause) {
         // The library fail-closes on a persisted pre-v4 room policy (it will

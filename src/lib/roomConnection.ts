@@ -42,10 +42,15 @@ export type PrivateOptions = {
   service?: BlindService;
 };
 export type RoomConfiguration =
-  { discovery: "named"; directOnly: true } | PrivateOptions;
+  | {
+      discovery: "named";
+      transport: { hostedRelay: true } | { directOnly: true };
+    }
+  | PrivateOptions;
 
 export function roomConfiguration(
   discovery: "named",
+  cover: import("../protocol/v4").RoomPolicyV1["coverMode"],
 ): Extract<RoomConfiguration, { discovery: "named" }>;
 export function roomConfiguration(
   discovery: "blind" | "exchange",
@@ -53,16 +58,23 @@ export function roomConfiguration(
 ): PrivateOptions;
 export function roomConfiguration(
   discovery: RoomConfiguration["discovery"],
-  overrides: Partial<Omit<PrivateOptions, "discovery" | "directOnly">> = {},
+  options:
+    | Partial<Omit<PrivateOptions, "discovery" | "directOnly">>
+    | import("../protocol/v4").RoomPolicyV1["coverMode"] = {},
 ): RoomConfiguration {
-  if (discovery === "named") return { discovery, directOnly: true };
+  if (discovery === "named")
+    return {
+      discovery,
+      transport:
+        options === "immediate" ? { hostedRelay: true } : { directOnly: true },
+    };
   return {
     discovery,
     directOnly: true,
     lookup: true,
     inviterOnly: inviterOnlyPreference(),
     recovery: discovery === "blind" ? "blind" : "peers",
-    ...overrides,
+    ...(typeof options === "object" && options),
   };
 }
 export function roomIceConfig(urls: string[]): RTCConfiguration {

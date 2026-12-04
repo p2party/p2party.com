@@ -2,7 +2,7 @@ import { isRollingDigest } from "./rollingGroupProtocol";
 import { LOOKUP_DIRECTORY_KEY } from "./privateGroupInviteRoute";
 /** Explicit agreement to use a named room server on this device. Earlier
  * versions recorded only that a notice was displayed. */
-export const SERVER_NOTICE_KEY = "namedRoomServerConsent.v1";
+export const SERVER_NOTICE_KEY = "namedRoomServerConsent.v2";
 
 const tabOnly = new Set<string>();
 const joinedPrefix = "p2party.memberInvitation.v1.";
@@ -200,6 +200,7 @@ export function forgetServerNotices(getStorage: () => Storage) {
   forgetJoinedInvitations(getStorage);
   const storage = getStorage();
   storage.removeItem(SERVER_NOTICE_KEY);
+  storage.removeItem("namedRoomServerConsent.v1");
   storage.removeItem(LOOKUP_DIRECTORY_KEY);
   storage.removeItem("signalingServersAcknowledged");
   if (typeof window !== "undefined")
