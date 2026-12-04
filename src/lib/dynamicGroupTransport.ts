@@ -160,6 +160,7 @@ export type GroupCheckpoint = {
   chain: RollingChain;
   vote?: VoteCheckpoint;
   sequence: string;
+  firstChatPending?: boolean;
   received: [string, string][];
   recoveryLinks: [string, GroupEntry][];
   introduction?: GroupIntroductionContact;
@@ -358,6 +359,7 @@ export async function createDynamicGroup(
   let closed = false,
     joinFailed = false,
     sending = false,
+    firstChat = saved?.firstChatPending ?? (!saved || saved.sequence === "0"),
     sendingFile = false,
     sequence = BigInt(saved?.sequence ?? "0"),
     electionTries = 0,
@@ -2326,7 +2328,12 @@ export async function createDynamicGroup(
     const direct: string[] = [],
       relayed: string[] = [];
     for (const id of targets) {
-      if (id !== v.host && v.host !== self && (throughHost || !online(id))) {
+      if (
+        id !== v.host &&
+        v.host !== self &&
+        (!online(id) ||
+          (throughHost && online(v.host) && viaCoordinator.has(id)))
+      ) {
         if (!audience || audience.has(v.host)) relayed.push(id);
         else if (online(id)) direct.push(id);
       } else direct.push(id);
@@ -2386,13 +2393,16 @@ export async function createDynamicGroup(
     signal.addEventListener("abort", stop, { once: true });
     let retry: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(stop, 10_000);
+    // Keep an idle backup ready. The first chat can use the introducer as
+    // soon as it advertises a path, even if a direct link has also opened.
+    const startThroughHost = !bytes && firstChat;
     try {
       void dispatchBroadcast(
         room.view,
         signed,
         room.targets,
         bytes,
-        false,
+        startThroughHost,
         fileDelivery?.audience,
       ).then(() => {
         if (!pending.has(signed.id) || !members.size || signal.aborted) return;
@@ -2403,7 +2413,7 @@ export async function createDynamicGroup(
               signed,
               [...members.keys()],
               bytes,
-              true,
+              !startThroughHost,
               fileDelivery?.audience,
             );
         }, 2500);
@@ -2727,6 +2737,7 @@ export async function createDynamicGroup(
         chain,
         vote: voteCheckpoint(signer, view),
         sequence: String(sequence),
+        firstChatPending: firstChat,
         received: [...received].map(([id, w]) => [id, w.checkpoint()]),
         recoveryLinks: [...recoveryLinks],
         ...(recoveryContact && { roomRecovery: recoveryContact }),
@@ -3065,6 +3076,7 @@ export async function createDynamicGroup(
       sending = true;
       try {
         await broadcast(room, text, epoch.signal);
+        firstChat = false;
       } finally {
         sending = false;
       }

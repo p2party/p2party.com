@@ -1,5 +1,11 @@
 # Recorded validation history
 
+## December 4 · First room message and idle backup
+
+On one Mac, three Chromium 159 browsers waited until every direct peer link was ready before anyone typed. The coordinator forwarded a newcomer's first text to the third peer. Both recipients displayed it within 61 ms of the composer action. The next text used the direct connection and arrived within 67 ms. With the third peer's handshake held open, first delivery through the coordinator took 59 ms.
+
+On the release build, three Chromium 159 browsers behind separate restricted NATs on one Linux VM displayed both texts in 223 and 220 ms. In a separate idle room the founder closed its tab before anyone typed. The survivors agreed on a successor in 11.871 seconds, then exchanged text in both directions. An earlier trial delivered the first text and timed out waiting for the second. Two detailed repeats and the final build delivered both. The cause of the earlier timeout is unknown.
+
 ## December 4 · Returning through the room coordinator
 
 On one Mac, the prior website made four pair polls from two connected survivors while the third browser reloaded. In the room-scoped recovery candidate, `index-B6kyooKf.js`, four successive same-tab guest reloads restored the full three-member mesh. Each recovered the original native group certificate, transcript and two-way text. Each guest obtained one successful room booking. Both connected survivors made zero unsolicited pair polls. The continuing coordinator answered the matching booking. The operator could still observe attempts at occupied checkout positions. In a separate concurrent return, both guests obtained one booking each and their public membership histories and identities matched the original ones.
