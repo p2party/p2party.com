@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "./link";
 import { documentHref } from "../lib/nativeShell";
-import { openVolunteerSettings } from "../lib/openVolunteerSettings";
 import {
   forgetSharedWalletBalance,
   useSharedWalletBalance,
@@ -202,15 +201,6 @@ export function AccountMenu({
               >
                 Restore account
               </Link>
-              <button
-                type='button'
-                onClick={() => {
-                  close();
-                  openVolunteerSettings();
-                }}
-              >
-                Volunteer introductions
-              </button>
             </div>
             {error && <p role='status'>{error}</p>}
           </>

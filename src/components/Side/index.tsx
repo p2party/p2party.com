@@ -165,7 +165,7 @@ const SideBar = () => {
 
         <SidebarSection>
           <details className='sidebar-connection-info'>
-            <summary>Server details</summary>
+            <summary>Server</summary>
             <SignalingDropdown />
             {roomUrl && (
               <SidebarItem onClick={() => setShowDiagnostics(true)}>

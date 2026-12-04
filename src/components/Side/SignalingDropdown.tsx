@@ -9,10 +9,10 @@ import { SidebarItem } from "../sidebar";
 import { XMarkIcon, CheckIcon } from "@heroicons/react/20/solid";
 
 import { useRoom } from "../../hooks/useRoom";
+import { serverHost } from "../../lib/roomConnection";
 
 const SignalingDropdown = () => {
   const {
-    stunServerUrls,
     signalingServerUrl,
     signalingServerConnectionState,
     connectToSignalingServer,
@@ -25,17 +25,12 @@ const SignalingDropdown = () => {
       <DropdownButton as={SidebarItem}>
         <span className='flex min-w-0 items-center gap-3'>
           <span className='min-w-0'>
-            <span className='block font-mono text-xs/5 font-normal break-all text-zinc-400'>
-              {signalingServerUrl}
+            <span className='block text-xs/5 font-normal break-all text-zinc-400'>
+              {serverHost(signalingServerUrl)} ·{" "}
+              {signalingServerConnectionState.isConnected
+                ? "discoverable"
+                : "not discoverable"}
             </span>
-            {stunServerUrls?.map((v, i) => (
-              <span
-                key={i}
-                className='block font-mono text-xs/5 font-normal break-all text-zinc-400'
-              >
-                {v}
-              </span>
-            ))}
           </span>
         </span>
       </DropdownButton>
@@ -44,7 +39,7 @@ const SignalingDropdown = () => {
           <>
             <DropdownItem onClick={disconnectFromSignalingServer}>
               <XMarkIcon />
-              Become undiscoverable
+              Stop being discoverable
             </DropdownItem>
 
             {/*
