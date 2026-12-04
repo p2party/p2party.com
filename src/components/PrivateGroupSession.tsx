@@ -3,14 +3,12 @@ import { RoomAgreement } from "./alerts/ServerNotice";
 import {
   checkGroupInviteTime,
   groupContactText,
-  groupInviteLink,
   groupReplyText,
   guestSeats,
   newPrivateGroupDates,
   otherGuest,
   privateGroupName,
   readGroupContact,
-  readGroupReply,
   seatLabel,
   type GroupContact,
   type GroupInvite,
@@ -48,16 +46,13 @@ type Phase =
   | "connected"
   | "ended";
 type ContactList = Partial<Record<PrivateGroupSeat, GroupContact>>;
-type Invitations = Partial<Record<PrivateGroupGuestSeat, GroupInvite>>;
 
 export default function PrivateGroupSession({
   offer,
-  namedRoom = false,
   offline = false,
   setActive,
 }: {
   offer?: GroupInvite;
-  namedRoom?: boolean;
   offline?: boolean;
   setActive: (active: boolean) => void;
 }) {
@@ -76,17 +71,14 @@ export default function PrivateGroupSession({
   const [needsDirect, setNeedsDirect] = useState(false);
   const [allowDirectOnce, setAllowDirectOnce] = useState(false);
   const [notice, setNotice] = useState("");
-  const [invites, setInvites] = useState<Invitations>({});
   const [contacts, setContacts] = useState<ContactList>({});
   const [reply, setReply] = useState("");
-  const [accepted, setAccepted] = useState<PrivateGroupGuestSeat[]>([]);
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const messageSequence = useRef(0);
   const [now, setNow] = useState(Date.now);
   const run = useRef(0);
   const session = useRef<Session | null>(null);
   const roster = useRef<ContactList>({});
-  const hostAccepted = useRef(new Set<PrivateGroupGuestSeat>());
   const starting = useRef(false);
   const connecting = useRef(false);
   const stop = useCallback(() => {
@@ -100,7 +92,7 @@ export default function PrivateGroupSession({
     const leave = () => {
       stop();
       setPhase("ended");
-      setNotice("You left this peer-hosted group.");
+      setNotice("You left this room.");
       setActive(false);
     };
     window.addEventListener("pagehide", leave);
@@ -127,7 +119,6 @@ export default function PrivateGroupSession({
     setNotice(message);
     setActive(false);
     setReply("");
-    setInvites({});
     setContacts({});
   };
   const append = (message: Omit<GroupMessage, "id">) => {
@@ -143,7 +134,6 @@ export default function PrivateGroupSession({
       if (run.current !== generation) return;
       setPhase("connected");
       setReply("");
-      setInvites({});
       setNotice("");
     } catch {
       finish(
@@ -183,7 +173,7 @@ export default function PrivateGroupSession({
       const { createPrivateGroup, newPrivateGroupId } =
         await import("../lib/privateGroupTransport");
       if (run.current !== generation) return;
-      const { issuedAt, expiresAt } = offer ?? newPrivateGroupDates();
+      const { expiresAt } = offer ?? newPrivateGroupDates();
       const selected = lookup.selected;
       const urls: string[] = [];
       if (selected) {
@@ -191,7 +181,9 @@ export default function PrivateGroupSession({
           await confirmRoomLookup(selected, AbortSignal.timeout(6000));
           urls.push(selected.url);
         } catch {
-          setNotice("Trying without STUN. Some networks may fail to connect.");
+          setNotice(
+            "Couldn’t check the address lookup. Trying without it; some networks may not connect.",
+          );
         }
       }
       if (run.current !== generation) return;
@@ -225,14 +217,14 @@ export default function PrivateGroupSession({
           if (status === "closed")
             finish(
               generation,
-              "A group connection closed. To reconnect, start a new peer-hosted group with fresh invitations.",
+              "A connection closed. To meet again, start a new room and send new invitations.",
             );
         },
         onError: (reason) => {
           if (joined) {
             finish(
               generation,
-              "The group connection ended. To meet again, create fresh invitations and share them with your guests.",
+              "The room’s connection ended. To meet again, start a new room and send new invitations.",
             );
             return;
           }
@@ -242,7 +234,7 @@ export default function PrivateGroupSession({
             );
           const next = stun
             ? "Try another network that permits direct WebRTC connections."
-            : "If you’re on different networks, you can start again with the optional STUN lookup enabled on each device.";
+            : "If you’re on different networks, start again with the address lookup turned on for each device.";
           finish(
             generation,
             network
@@ -260,25 +252,6 @@ export default function PrivateGroupSession({
       const known = offer ? { host: offer.host, [seat]: own } : { host: own };
       roster.current = known;
       setContacts(known);
-      if (!offer) {
-        const cards = await Promise.all(
-          guestSeats.map(
-            async (guest) =>
-              [
-                guest,
-                {
-                  host: own,
-                  seat: guest,
-                  issuedAt,
-                  expiresAt,
-                  description: await group.createOffer(guest),
-                },
-              ] as const,
-          ),
-        );
-        if (run.current !== generation) return;
-        setInvites(Object.fromEntries(cards));
-      }
       setPhase("contacts");
     } catch {
       finish(
@@ -325,20 +298,6 @@ export default function PrivateGroupSession({
       throw Error();
     }
   };
-  const acceptReply = async (target: PrivateGroupGuestSeat, value: string) => {
-    const group = session.current,
-      invitation = invites[target],
-      contact = roster.current[target],
-      generation = run.current;
-    if (!group || !invitation || !contact || hostAccepted.current.has(target))
-      throw Error();
-    const answer = readGroupReply(value, invitation, contact.card);
-    await group.acceptAnswer(target, answer);
-    if (generation !== run.current) return;
-    hostAccepted.current.add(target);
-    setAccepted([...hostAccepted.current]);
-    if (hostAccepted.current.size === 2) void connect(group, generation);
-  };
   const expectedGuests = offer ? [otherGuest(offer.seat)] : guestSeats;
   const available = !offer || (now >= offer.issuedAt && now < offer.expiresAt);
   const own = contacts[seat];
@@ -346,36 +305,15 @@ export default function PrivateGroupSession({
     <section className='vol-card'>
       {phase === "review" && (
         <>
-          <h3>
-            {isHost
-              ? "Invite two people"
-              : "You’ve been invited to a three-person group"}
-          </h3>
+          <h3>Join a three-person room</h3>
           <p>
-            {isHost
-              ? "Invite two guests to a private text conversation. You take part and introduce your guests. All three of you can read the group’s messages."
-              : "You’ll talk with the host and one other guest. Everyone in the group can read its messages. Connecting directly can reveal your network address to the other members."}
+            You, the host and one other guest can read the room’s messages.
+            Members you connect to directly see your IP.
           </p>
-          {isHost ? (
-            <p className='vol-note'>
-              {namedRoom
-                ? "Your existing named-room registration stays open. Joining this group creates no signaling registration for either guest."
-                : "This group can start without registering anyone with a signaling server."}{" "}
-              Share each invitation in a private conversation you trust. Your
-              guests can choose whether to connect directly to each other.
-            </p>
-          ) : (
-            <p className='vol-note'>
-              Invitation for {seatLabel(seat)} from {offer!.host.name}, valid
-              until {new Date(offer!.expiresAt).toLocaleTimeString()} on your
-              clock.{" "}
-              {offline
-                ? "This file reads the invitation on your device."
-                : "Opening the link visits the ordinary homepage. The invitation stays in your browser."}{" "}
-              Use a link you received directly from the host. Joining uses a
-              fresh identity without registering with room signaling.
-            </p>
-          )}
+          <p className='vol-note'>
+            From {offer!.host.name}, for {seatLabel(seat).toLowerCase()}, valid
+            until {new Date(offer!.expiresAt).toLocaleTimeString()}.
+          </p>
           {available ? (
             <>
               <label className='vol-field'>
@@ -389,7 +327,7 @@ export default function PrivateGroupSession({
                   autoComplete='off'
                 />
               </label>
-              {!isHost && (
+              {
                 <div>
                   <label className='vol-check'>
                     <input
@@ -405,7 +343,7 @@ export default function PrivateGroupSession({
                     opens. Otherwise, your messages go through the host.
                   </p>
                 </div>
-              )}
+              }
               <NetworkChoice
                 enabled={stun}
                 change={setStun}
@@ -424,18 +362,13 @@ export default function PrivateGroupSession({
                   Allow direct connections for this group only
                 </label>
               )}
-              {!isHost && (
-                <RoomAgreement
-                  action='Join peer-hosted group'
-                  offline={offline}
-                />
-              )}
+              <RoomAgreement action='Join room' offline={offline} />
               <button
                 type='button'
                 className='ex-button'
                 onClick={() => void begin()}
               >
-                {isHost ? "Create two invitations" : "Join peer-hosted group"}
+                Join room
               </button>
             </>
           ) : (
@@ -455,49 +388,19 @@ export default function PrivateGroupSession({
       )}
       {phase === "contacts" && (
         <>
-          {isHost ? (
+          {own && (
             <>
-              <h3>Invite each guest privately</h3>
+              <h3>Exchange contact codes</h3>
               <p>
-                Send each person their own link. It includes your host contact.
-                Ask each guest to send their contact code directly to you and to
-                the other guest. You have ten minutes to finish setup.
+                Send your code separately to the host and the other guest using
+                conversations you trust. Get the other guest’s code directly
+                from them. Your host’s contact came in the original invitation.
               </p>
-              {offline && (
-                <p className='vol-note'>
-                  Guests can paste these links into their saved group client to
-                  join without opening the website.
-                </p>
-              )}
-              {guestSeats.map(
-                (guest) =>
-                  invites[guest] && (
-                    <CopyPrivateCode
-                      key={guest}
-                      value={groupInviteLink(invites[guest]!)}
-                      label={
-                        "Copy invitation for " + seatLabel(guest).toLowerCase()
-                      }
-                    />
-                  ),
-              )}
+              <CopyPrivateCode
+                value={groupContactText(own)}
+                label='Copy my contact'
+              />
             </>
-          ) : (
-            own && (
-              <>
-                <h3>Exchange contact codes</h3>
-                <p>
-                  Send your code separately to the host and the other guest
-                  using conversations you trust. Get the other guest’s code
-                  directly from them. Your host’s contact came in the original
-                  invitation.
-                </p>
-                <CopyPrivateCode
-                  value={groupContactText(own)}
-                  label='Copy my contact'
-                />
-              </>
-            )
           )}
           {expectedGuests.map((guest) =>
             contacts[guest] ? (
@@ -520,53 +423,25 @@ export default function PrivateGroupSession({
           )}
         </>
       )}
-      {phase === "replies" &&
-        (isHost ? (
-          <>
-            <h3>Accept each guest’s reply</h3>
-            <p>
-              Their replies open the two private connections to you. Each guest
-              must first check the other guest’s contact.
-            </p>
-            {guestSeats.map((guest) =>
-              accepted.includes(guest) ? (
-                <p className='vol-note' key={guest}>
-                  {seatLabel(guest)} reply accepted.
-                </p>
-              ) : (
-                <PastePrivateCode
-                  key={guest}
-                  label={seatLabel(guest) + " reply code"}
-                  action={"Accept " + seatLabel(guest).toLowerCase() + " reply"}
-                  problem={
-                    "Use the reply code from " +
-                    seatLabel(guest) +
-                    " for this invitation."
-                  }
-                  accept={(value) => acceptReply(guest, value)}
-                />
-              ),
-            )}
-          </>
-        ) : (
-          <>
-            <h3>Send your reply to the host</h3>
-            <p>
-              Send this code privately to the host. Keep this dialog open while
-              the host accepts both replies and everyone verifies the group.
-            </p>
-            <CopyPrivateCode value={reply} label='Copy reply to host' />
-            {own && (
-              <details className='vol-options'>
-                <summary>Need your contact code again?</summary>
-                <CopyPrivateCode
-                  value={groupContactText(own)}
-                  label='Copy my contact'
-                />
-              </details>
-            )}
-          </>
-        ))}
+      {phase === "replies" && (
+        <>
+          <h3>Send your reply to the host</h3>
+          <p>
+            Send this code privately to the host. Keep this dialog open while
+            the host accepts both replies and everyone verifies the room.
+          </p>
+          <CopyPrivateCode value={reply} label='Copy reply to host' />
+          {own && (
+            <details className='vol-options'>
+              <summary>Need your contact code again?</summary>
+              <CopyPrivateCode
+                value={groupContactText(own)}
+                label='Copy my contact'
+              />
+            </details>
+          )}
+        </>
+      )}
       {phase === "connecting" && (
         <p role='status'>Verifying both guests and opening the group…</p>
       )}
@@ -594,7 +469,7 @@ export default function PrivateGroupSession({
           {phase === "connected" && (
             <>This tab keeps the latest {GROUP_HISTORY_LIMIT} messages. </>
           )}
-          Closing this dialog leaves the peer-hosted group.
+          Closing this dialog leaves the room.
         </p>
       )}
     </section>

@@ -30,12 +30,10 @@ export default function SavedGroup() {
         </div>
       </header>
       <main className='mx-auto w-full max-w-2xl px-6 py-12'>
-        <h1 className='text-4xl font-black tracking-tight'>
-          Peer-hosted group
-        </h1>
+        <h1 className='text-4xl font-black tracking-tight'>Offline rooms</h1>
         <p className='my-5'>
-          Start a group or paste the invitation someone sent you. Everyone can
-          use a copy of this file without visiting p2party.com.
+          Host a room or open an invitation. Anyone can use a copy of this file
+          without visiting p2party.com.
         </p>
         <div className='flex flex-wrap items-center gap-5'>
           <button
@@ -43,20 +41,18 @@ export default function SavedGroup() {
             className='ex-button'
             onClick={() => setDialog("host")}
           >
-            Host a peer-hosted group
+            Host a room
           </button>
           <button
             type='button'
             className='vol-secondary'
             onClick={() => setDialog("guest")}
           >
-            Read a private invitation
+            Open an invitation
           </button>
         </div>
         <p className='vol-note mt-5'>
-          This file starts with internet address lookups turned off. You can
-          change that in Connection settings. Share invitations and replies
-          privately.
+          Share invitations and replies privately.
         </p>
       </main>
       {dialog === "host" && (
