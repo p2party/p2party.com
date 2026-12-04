@@ -73,6 +73,13 @@ export const JoinRoomWords = ({
         This room needs the PIN from the person who invited you.
       </p>
     )}
+    {roomPolicy.coverMode === "scheduled" && (
+      <p className='mt-2 text-sm text-zinc-700 dark:text-zinc-300'>
+        This room sends on a fixed schedule over a direct connection. If peers
+        can only reach each other through a relay, messages and delivery
+        receipts wait until they reconnect directly.
+      </p>
+    )}
     <JoinDetails roomPolicy={roomPolicy} />
   </>
 );

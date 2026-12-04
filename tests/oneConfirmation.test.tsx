@@ -120,6 +120,30 @@ describe("what the visitor is told, where they decide", () => {
     expect(words(again)).not.toContain("IP address");
   });
 
+  test("scheduled rooms explain the wait before the first and returning joins", () => {
+    const policy = immediateRoomPolicy("pin");
+    for (const acknowledged of [false, true]) {
+      const render = (coverMode: "immediate" | "scheduled") =>
+        words(
+          renderToString(
+            <JoinRoomWords
+              serverUrl={SERVER}
+              acknowledged={acknowledged}
+              roomPolicy={{ ...policy, coverMode }}
+            />,
+          ).split("<details")[0],
+        );
+      expect(render("scheduled")).toContain(
+        "fixed schedule over a direct connection",
+      );
+      expect(render("scheduled")).toContain(
+        "receipts wait until they reconnect directly",
+      );
+      expect(render("scheduled")).not.toContain("briefly carry");
+      expect(render("immediate")).not.toContain("fixed schedule");
+    }
+  });
+
   test("protocol terms are only behind Details", () => {
     for (const policy of [
       immediateRoomPolicy("nopin"),
