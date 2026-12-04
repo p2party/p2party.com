@@ -366,16 +366,12 @@ try {
       .getByRole("link", { name: "Rooms", exact: true })
       .click();
   await openRooms();
+  // A words-and-PIN room is opened, and so created, from Join.
+  await A.page.getByLabel("Link or room name").fill("Garden Party");
   await A.page
-    .getByRole("button", { name: "Create a room", exact: true })
-    .click();
-  await A.page
-    .getByRole("dialog", { name: "Create a room" })
-    .getByLabel("Two-word room name")
-    .fill("Garden Party");
-  await A.page
-    .getByRole("button", { name: "Create room", exact: true })
-    .click();
+    .getByLabel("Four-word PIN", { exact: true })
+    .fill("abandon ability able about");
+  await A.page.getByRole("button", { name: "Join room", exact: true }).click();
   await until(A.page, bodyHas, "Invite someone", "A's second room");
   check(
     "an edited room name appears on its invitation",

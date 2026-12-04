@@ -489,12 +489,7 @@ try {
                 [
                   "Room setup",
                   "Create a room",
-                  [
-                    "Cancel",
-                    "Agree and create room",
-                    "Create peer-hosted group",
-                    "Privacy settings",
-                  ],
+                  ["Cancel", "Create room"],
                   "Cancel",
                 ],
                 [
@@ -532,9 +527,8 @@ try {
                         }),
                       )),
                     });
-                  await expect(
-                    actual.getByLabel("Two-word room name"),
-                  ).toBeVisible();
+                  // One button, no room-type choice and no words to type.
+                  await expect(actual.getByRole("textbox")).toHaveCount(0);
                   await expect(actual.getByRole("switch")).toHaveCount(0);
                 }
                 if (name === "Identity backup") {

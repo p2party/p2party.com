@@ -360,58 +360,23 @@ export async function scanInviteQr(page, label) {
   });
 }
 
-async function chooseGroupSettings(page) {
-  await button(page.getByRole("dialog"), "Privacy settings").click();
-}
-
 async function openGroup(host, { origin, entry, fileUrl, checkpoint }) {
   const offline = entry === "offline";
   if (offline) assert.equal(new URL(fileUrl).protocol, "file:");
   await host.page.goto(offline ? fileUrl : origin + "/");
-  if (!offline) await button(host.page, "Create a room").click();
-  if (entry === "named") {
-    await host.page
-      .getByRole("button", { name: /^(?:Agree and create room|Create room)$/ })
-      .click();
-    await host.page.locator("[data-room-invite-name]").waitFor();
-    assertNamedFrames(host.evidence.signals, await checkpoint());
-    const connection = host.page.locator("details.room-connection");
-    if (!(await connection.evaluate((d) => d.open)))
-      await connection.locator(":scope > summary").click();
-    await button(connection, "Privacy settings").click();
-  } else {
-    const setup = offline ? host.page : host.page.getByRole("dialog");
-    if (offline) await button(setup, "Host a peer-hosted group").click();
-    else {
-      await chooseGroupSettings(host.page);
-    }
-    await checkpoint();
-  }
-  if (!offline) {
-    await button(host.page, "Start group").waitFor();
-    assert.equal(
-      await host.page.getByRole("group", { name: "How people join" }).count(),
-      0,
-    );
-    assert.equal(
-      await host.page
-        .getByRole("radio", { name: /Exchange an invitation and reply/ })
-        .count(),
-      0,
-    );
-    assert.equal(
-      await host.page.evaluate(() => window.__groupConnectionCount()),
-      0,
-    );
-  }
+  // Only the saved client opens a group's setup before starting it. On the
+  // website, Create a room starts a member-kept room at once.
+  assert.ok(offline, "Open the setup from the saved client");
+  await button(host.page, "Host a room").click();
+  await checkpoint();
 }
 
 async function openInvitation(guest, invitation, { origin, entry, fileUrl }) {
   const offline = entry === "offline";
   if (offline) {
     await guest.page.goto(fileUrl);
-    await button(guest.page, "Read a private invitation").click();
-    await textbox(guest.page, "Group invitation").fill(invitation.href);
+    await button(guest.page, "Open an invitation").click();
+    await textbox(guest.page, "Invitation").fill(invitation.href);
     await button(guest.page, "Read invitation").click();
   } else {
     await guest.page.goto(origin + "/" + invitation.hash);
@@ -540,7 +505,6 @@ export {
   button,
   textbox,
   groupBrowser,
-  chooseGroupSettings,
   openGroup,
   openInvitation,
   participant,

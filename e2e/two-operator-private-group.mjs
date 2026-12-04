@@ -145,7 +145,7 @@ async function send(page, text) {
 async function roster(page, count) {
   await page.waitForFunction(
     (count) =>
-      document.querySelectorAll('ul[aria-label="Group members"] li').length ===
+      document.querySelectorAll('ul[aria-label="Room members"] li').length ===
       count,
     count,
     { timeout: 75000 },
@@ -156,12 +156,13 @@ try {
     b = await visitor(390);
   const host = await a.newPage(),
     guest = await b.newPage();
-  await host.goto(app.origin);
-  await button(host, "Create a room").click();
-  await button(host, "Privacy settings").click();
+  // Introduction operators are an Advanced setting, chosen before Create.
+  await host.goto(app.origin + "/rooms/");
+  await button(host, "Open room menu").click();
+  await button(host, "Settings").first().click();
   await host
     .locator("summary")
-    .filter({ hasText: /^Introduction operators$/ })
+    .filter({ hasText: /^Advanced$/ })
     .click();
   for (const [i, p] of pair.entries()) {
     await host.locator('input[name="name' + i + '"]').fill(p.name);
@@ -169,16 +170,18 @@ try {
   }
   assert.equal(a.calls.length, 0);
   await button(host, "Check and use both operators").click();
-  await host.getByText(/Each selected operator supplies one store/).waitFor();
+  await host
+    .getByText("Both entries match. New rooms will use these operators.")
+    .waitFor();
   assert(a.calls.every((c) => c.path === "/.well-known/p2party-server.json"));
 
   await host.goto(app.origin);
   const setupCalls = a.calls.length;
   await button(host, "Create a room").click();
-  await disclosed(host, "Create peer-hosted group");
+  await disclosed(host, "Create room");
   assert.equal(a.calls.length, setupCalls);
-  await button(host, "Create peer-hosted group").click();
-  await button(host, "Copy invitation").click();
+  await button(host, "Create room").click();
+  await button(host, "Copy link").click();
   const link = await host.evaluate(() => window.__copiedInvite);
   const target = app.origin + "/" + new URL(link).hash;
   await guest.goto(target);

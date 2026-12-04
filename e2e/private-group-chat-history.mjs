@@ -6,7 +6,7 @@ export async function verifyPrivateGroupChatHistory(senderPage, receiverPage) {
   const sender = { page: senderPage };
   const receiver = { page: receiverPage };
   const own = senderPage
-    .getByRole("list", { name: "Group members" })
+    .getByRole("list", { name: "Room members" })
     .getByRole("listitem")
     .filter({ hasText: / · You$/u });
   const name = (await own.innerText()).replace(/ · You$/u, "");

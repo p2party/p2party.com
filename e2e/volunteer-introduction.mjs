@@ -103,7 +103,7 @@ async function openLink(visitor, invitation, paste) {
       .getByRole("button", { name: "Join a room", exact: true })
       .click();
     await visitor.page
-      .getByLabel("Two-word room name")
+      .getByLabel("Link or room name")
       .evaluate((input, text) => {
         const clipboardData = new DataTransfer();
         clipboardData.setData("text/plain", text);
@@ -139,15 +139,31 @@ try {
   const host = await visitor(1100),
     left = await visitor(390),
     right = await visitor(760);
+  // Volunteering lives in Settings → Advanced, not in the account menu.
   await host.page.goto(origin + "/roadmap/");
   await host.page.getByRole("button", { name: /^Account/ }).click();
+  assert.equal(
+    await host.page
+      .getByRole("button", { name: "Volunteer introductions" })
+      .count(),
+    0,
+  );
+  await host.page.goto(origin + "/rooms/");
+  await host.page
+    .getByRole("button", { name: "Settings", exact: true })
+    .first()
+    .click();
+  await host.page
+    .locator("summary")
+    .filter({ hasText: /^Advanced$/ })
+    .click();
   await host.page
     .getByRole("button", { name: "Volunteer introductions" })
     .click();
   const preference = host.page.getByRole("switch", {
     name: "Allow volunteer introductions on this device",
   });
-  assert.equal(new URL(host.page.url()).pathname, "/roadmap/");
+  assert.equal(new URL(host.page.url()).pathname, "/rooms/");
   assert.equal(await preference.isChecked(), false);
   assert.deepEqual(await host.page.evaluate(() => window.__rtc), []);
   await preference.check();
@@ -268,11 +284,10 @@ try {
     createHash("sha512").update(file).digest("hex"),
   );
   // Joining a second room must not remove someone from the first.
-  await left.page.getByText("Room details", { exact: true }).click();
-  await left.page.getByText("Connection details", { exact: true }).click();
-  await left.page
-    .getByRole("button", { name: "Volunteer introductions", exact: true })
-    .click();
+  // The room dialog keeps no volunteer button; its settings link opens it.
+  await left.page.evaluate(() => {
+    location.hash = "#volunteer-preferences";
+  });
   const settingsDialog = left.page.getByRole("dialog", {
     name: "Volunteer introductions",
     exact: true,

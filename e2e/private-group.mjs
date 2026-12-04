@@ -47,7 +47,7 @@ export async function exercisePrivateGroup({
     // New groups use the current protocol. This archived host issues genuine
     // independent-contact invitations to guests opening the current client.
     await host.page.goto(pathToFileURL(resolve(legacyFile)).href);
-    await button(host.page, "Host a peer-hosted group").click();
+    await button(host.page, "Host a room").click();
     await checkpoint();
     await host.page
       .getByText("Verify contacts separately (3 people)", { exact: true })

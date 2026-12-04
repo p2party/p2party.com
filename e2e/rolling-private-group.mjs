@@ -32,17 +32,15 @@ const names = [
   "Cedar",
 ];
 const channel = "p2party-incremental-group-v5";
-const prepared =
-  "This browser is prepared for the person managing invitations to leave.";
 
 async function enterGroup(person, founder, offline) {
   const { page } = person;
   await textbox(page, "Your display name (optional)").fill(person.name);
   assert.equal(await page.evaluate(() => window.__groupConnectionCount()), 0);
-  const privacy = page.getByRole("group", { name: "Connection settings" });
+  const privacy = page.getByRole("group", { name: "Settings" });
   assert.equal(await privacy.isVisible(), true);
   const lookup = privacy.getByRole("checkbox", {
-    name: /Allow an internet address lookup/,
+    name: /Use an address lookup/,
     includeHidden: true,
   });
   assert.equal(await lookup.isChecked(), !offline);
@@ -53,7 +51,7 @@ async function enterGroup(person, founder, offline) {
     if (person.inviterOnly)
       await privacy
         .getByRole("checkbox", {
-          name: "Share my network address only with the person who invited me",
+          name: /Connect only to my inviter/,
         })
         .check();
   }
@@ -62,9 +60,9 @@ async function enterGroup(person, founder, offline) {
       await page.getByRole("button", { name: /^Join (through|with)/ }).count(),
       0,
     );
-    assert.equal(await button(page, "Join group").count(), 1);
+    assert.equal(await button(page, "Join").count(), 1);
   }
-  await button(page, founder ? "Start group" : "Join group").click();
+  await button(page, founder ? "Create room" : "Join").click();
 }
 
 async function checkMembers(group, coordinator, paused = []) {
@@ -74,16 +72,20 @@ async function checkMembers(group, coordinator, paused = []) {
       page.waitForFunction(
         ({ expected, coordinator }) => {
           const roster = document.querySelector(
-            'ul[aria-label="Group members"]',
+            'ul[aria-label="Room members"]',
           );
           const names = Array.from(
             roster?.children ?? [],
             (el) => el.textContent.split(" · ")[0],
           ).sort();
+          // The roster marks the member who hosts.
+          const host = Array.from(
+            roster?.children ?? [],
+            (el) => el.textContent,
+          ).find((text) => text.endsWith(" · Host"));
           return (
             JSON.stringify(names) === JSON.stringify(expected) &&
-            document.querySelector('[aria-label="Group coordinator"] strong')
-              ?.textContent === coordinator
+            host?.split(" · ")[0] === coordinator
           );
         },
         { expected, coordinator: coordinator.name },
@@ -183,7 +185,7 @@ async function standbyPair(group) {
   await Promise.all(
     group.map((p) =>
       p.page
-        .getByText(prepared, { exact: true })
+        .locator('ul[aria-label="Room members"][data-standby-ready]')
         .waitFor({ state: "attached", timeout: 20000 }),
     ),
   );
@@ -459,10 +461,12 @@ async function checkHostedInvitation(visitor, origin, invitation) {
     assert.equal(new URL(page.url()).hash, "");
     assert.equal(await page.evaluate(() => window.__groupConnectionCount()), 0);
     assert.equal(await button(page, "Copy reply").count(), 0);
-    assert.equal(await button(page, "Join group").count(), 0);
+    assert.equal(await button(page, "Join").count(), 0);
   };
-  await open(invitation.hash, "Open this invitation in the offline client");
-  const download = page.getByRole("link", { name: "Download offline client" });
+  await open(invitation.hash, "This invitation opens in the offline app");
+  const download = page.getByRole("link", {
+    name: "Download the offline app",
+  });
   assert.equal(
     await download.getAttribute("href"),
     "/downloads/private-group.html",
@@ -551,14 +555,13 @@ export async function exerciseRollingGroup({
     let webHost,
       hostedGuest,
       hostFrameCounts = {};
-    if (entry !== "offline") {
-      webHost = await profileFor(
-        engines[0],
-        entry === "named" ? "namedHost" : "host",
-      );
-      await openGroup(webHost, { origin, entry, checkpoint });
+    // The website no longer opens a group setup without starting it, and a
+    // named room no longer starts a member-kept one: Create a room starts the
+    // room at once. The saved client hosts this group; the website still
+    // checks how it answers the client's invitations.
+    assert.notEqual(entry, "named", "Start member-kept rooms from Create");
+    if (entry !== "offline")
       hostedGuest = await profileFor(engines[0], "guest");
-    }
     const makeMember = async () => {
       const i = people.length;
       const profile = await profileFor(
@@ -684,7 +687,7 @@ export async function exerciseRollingGroup({
     }
     for (let i = 0; i < churn; i++) {
       const temporary = await invite(founder);
-      await button(temporary.page, "Leave group").click();
+      await button(temporary.page, "Leave room").click();
       live.pop();
       await checkMembers(live, founder);
       await temporary.context.close();
@@ -706,14 +709,14 @@ export async function exerciseRollingGroup({
       // Backup hubs have links to every survivor. Let the room itself advertise
       // its ranked primary so this exercises losing the first choice as well.
       const id = await founder.page
-        .locator('[aria-label="Prepared successor"]')
-        .textContent();
+        .locator('ul[aria-label="Room members"]')
+        .getAttribute("data-successor");
       const standby = live.find((p) => p.name === id);
       assert.ok(standby && standby !== founder);
       lost.push(standby);
     }
     if (departure === "planned")
-      await button(founder.page, "Leave group").click();
+      await button(founder.page, "Leave room").click();
     if (departure !== "planned")
       await Promise.all(lost.map((p) => p.context.close()));
     for (const p of lost) live.splice(live.indexOf(p), 1);
@@ -793,7 +796,7 @@ export async function exerciseRollingGroup({
     const epochs = await Promise.all(
       live.map((p) =>
         p.page
-          .locator('ul[aria-label="Group members"]')
+          .locator('ul[aria-label="Room members"]')
           .getAttribute("data-membership-epoch"),
       ),
     );

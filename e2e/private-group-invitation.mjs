@@ -126,14 +126,19 @@ try {
   );
   await host.goto(origin);
   await button(host, "Create a room").click();
-  await button(host.getByRole("dialog"), "Create peer-hosted group").click();
-  const link = await copy(host, "Copy invitation");
+  await button(host.getByRole("dialog"), "Create room").click();
+  const link = await copy(host, "Copy link");
   assert(new URL(link).hash.startsWith("#p2party-group-blind-v3."));
-  const hostDialog = host.getByRole("dialog", { name: "Peer-hosted group" });
+  const hostDialog = host.getByRole("dialog", { name: "Your room" });
+  // The host sees who learns what once, as one line beside the link.
+  assert.match(
+    await hostDialog.locator(".room-facts-line").innerText(),
+    /sees your IP when someone joins; members see each other’s IP\.$/u,
+  );
   for (const width of [320, 390, 768, 1100]) {
     await host.setViewportSize({ width, height: 844 });
     const [copyBox, qrBox] = await Promise.all(
-      ["Copy invitation", "Show QR code"].map((name) =>
+      ["Copy link", "Show QR code"].map((name) =>
         button(hostDialog, name).boundingBox(),
       ),
     );
@@ -150,9 +155,9 @@ try {
   }
   await button(host, "Show QR code").click();
   const qr = host.getByRole("img", {
-    name: "QR code for the group invitation",
+    name: "QR code for the room link",
   });
-  const scanned = await scanInviteQr(host, "QR code for the group invitation");
+  const scanned = await scanInviteQr(host, "QR code for the room link");
   for (const [width, height] of [
     [320, 568],
     [667, 220],
@@ -190,6 +195,32 @@ try {
       }),
     );
   }
+  // The QR is sized from the app's viewport variable, which follows a resize
+  // a moment later. Measure the resting position, not the last resize step.
+  await host.waitForFunction(
+    () =>
+      new Promise((resolve) => {
+        const canvas = document.querySelector(".group-qr-dialog[open] canvas");
+        const settled =
+          getComputedStyle(document.documentElement).getPropertyValue(
+            "--app-viewport-height",
+          ) ===
+          innerHeight + "px";
+        const before = canvas?.getBoundingClientRect();
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const after = canvas?.getBoundingClientRect();
+            resolve(
+              settled &&
+                !!before &&
+                !!after &&
+                before.y === after.y &&
+                before.height === after.height,
+            );
+          }),
+        );
+      }),
+  );
   const originalQr = await qr.boundingBox();
   assert.ok(
     scanned === link,
@@ -207,7 +238,7 @@ try {
     );
   }
   await button(guest, "Join a room").click();
-  const words = guest.getByLabel("Two-word room name", { exact: true });
+  const words = guest.getByLabel("Link or room name", { exact: true });
   await words.evaluate((field, value) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData("text/plain", value);
@@ -219,14 +250,34 @@ try {
       }),
     );
   }, scanned);
+  {
+    // Before Join: three lines at most, each naming who sees what.
+    const guestDialog = guest.getByRole("dialog", { name: "Join this room" });
+    const said = guestDialog
+      .getByRole("region", { name: "Who sees what" })
+      .getByRole("listitem");
+    await said.first().waitFor();
+    const lines = await said.allInnerTexts();
+    assert.ok(lines.length <= 3, lines.join(" | "));
+    assert.ok(
+      lines.join(" ").split(/\s+/u).length <= 25,
+      "Who sees what stays within 25 words: " + lines.join(" | "),
+    );
+    assert.equal(
+      await guestDialog
+        .getByRole("button", { name: "Who sees my data?" })
+        .count(),
+      0,
+    );
+  }
   await button(guest.getByRole("dialog"), "Join").click();
   {
     await guest
-      .getByRole("heading", { name: "Couldn’t join the group" })
+      .getByRole("heading", { name: "Couldn’t join the room" })
       .waitFor();
     assert.equal(reservations, 3);
     assert.equal(
-      await host.locator('ul[aria-label="Group members"] li').count(),
+      await host.locator('ul[aria-label="Room members"] li').count(),
       1,
     );
     const failure = await copy(guest, "Copy connection report");
@@ -240,8 +291,8 @@ try {
   for (const p of [host, guest]) {
     await p.waitForFunction(
       () =>
-        document.querySelectorAll('ul[aria-label="Group members"] li')
-          .length === 2,
+        document.querySelectorAll('ul[aria-label="Room members"] li').length ===
+        2,
       null,
       { timeout: 75000 },
     );
@@ -253,17 +304,15 @@ try {
       );
       await button(host, "Hide QR code").click();
     }
-    const dialog = p.getByRole("dialog", { name: "Peer-hosted group" });
-    const details = dialog
-      .locator("summary")
-      .filter({ hasText: /^Room details$/ });
-    await details.click();
-    assert.ok(
+    const dialog = p.getByRole("dialog", { name: "Your room" });
+    // No nested room or connection details: facts stay visible or absent.
+    assert.equal(
       await dialog
-        .getByRole("region", { name: "Who receives what" })
-        .isVisible(),
+        .locator("summary")
+        .filter({ hasText: /^(Room details|Connection details)$/ })
+        .count(),
+      0,
     );
-    await details.click();
     assert.ok(
       await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     );
@@ -306,7 +355,7 @@ try {
   ]) {
     await page
       .locator("summary")
-      .filter({ hasText: /^Room details$/ })
+      .filter({ hasText: /^\d+ members?$/ })
       .click();
     const report = await copy(page, "Copy connection report");
     for (const stage of [

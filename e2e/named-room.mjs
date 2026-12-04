@@ -126,30 +126,65 @@ try {
   finishStage("homeReady", navigate);
   const joinRoom = a.getByRole("button", { name: "Join a room", exact: true });
   assert.equal(await joinRoom.getAttribute("aria-expanded"), "false");
+  // Create makes a room its members keep: one button, no room-type choice
+  // and no words. Its disclosure sits beside the agreement it governs.
+  await createRoom.click();
+  const createDialog = a.getByRole("dialog", { name: "Create a room" });
+  await expect(
+    createDialog.getByRole("button", { name: "Create room", exact: true }),
+  ).toBeVisible();
+  await expect(createDialog.getByText("By clicking Create room")).toBeVisible();
+  assert.equal(await createDialog.getByRole("textbox").count(), 0);
+  assert.equal(
+    await createDialog
+      .getByRole("button", { name: /Privacy settings|peer-hosted/iu })
+      .count(),
+    0,
+  );
+  await createDialog
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  // Words and a PIN still open a named room from Join, which creates it.
   await joinRoom.click();
   assert(await a.getByLabel("Four-word PIN", { exact: true }).isVisible());
-  await joinRoom.click();
-  await createRoom.click();
-  const nameField = a.getByLabel("Two-word room name");
-  await expect(nameField).toHaveValue(/^[a-z]+ [a-z]+$/u);
+  const nameField = a.getByLabel("Link or room name");
   await nameField.fill("Friday—abando");
   await a.getByRole("option", { name: "abandon", exact: true }).waitFor();
   await nameField.press("ArrowDown");
   await nameField.press("Enter");
   await expect(nameField).toHaveValue("Friday—abandon");
-  await nameField.fill("Friday Poker");
-  await a.getByRole("button", { name: "Cancel", exact: true }).click();
-  await createRoom.click();
-  await expect(nameField).toHaveValue(/^[a-z]+ [a-z]+$/u);
-  const suggestion = await nameField.inputValue();
+  const pick = (list) => list[randomBytes(1)[0] % list.length];
+  const suggestion =
+    pick(["amber", "brisk", "cedar", "dusty", "eager", "fable", "gusty"]) +
+    " " +
+    pick(["otter", "maple", "comet", "harbor", "lantern", "meadow", "pebble"]);
+  const chosenPin = Array.from({ length: 4 }, () =>
+    pick([
+      "abandon",
+      "ability",
+      "able",
+      "about",
+      "above",
+      "absent",
+      "absorb",
+      "abstract",
+      "absurd",
+      "abuse",
+      "access",
+      "accident",
+    ]),
+  ).join(" ");
+  await nameField.fill(suggestion);
+  await a.getByLabel("Four-word PIN", { exact: true }).fill(chosenPin);
   const create = performance.now();
   assert.equal(
     hostSockets,
     0,
-    "Opening the create dialog must not connect the host.",
+    "Opening the create and join forms must not connect the host.",
   );
   await a
-    .getByRole("button", { name: "Agree and create room", exact: true })
+    .locator("#home-join-form")
+    .getByRole("button", { name: "Join room", exact: true })
     .click();
   await a.locator("[data-room-invite-pin]").waitFor({ timeout: 30000 });
   finishStage("createToInvite", create);
@@ -157,7 +192,7 @@ try {
   const pin = await a.locator("[data-room-invite-pin]").innerText();
   assert.equal(name, suggestion);
   assert.equal(name.split(" ").length, 2);
-  assert.equal(pin.split(" ").length, 4);
+  assert.equal(pin, chosenPin);
   await a.setViewportSize({ width: 320, height: 700 });
   const copyInvite = a.getByRole("button", {
     name: "Copy invite",
@@ -203,12 +238,8 @@ try {
     await expect(
       heading.getByRole("button", { name: "Leave room" }),
     ).toBeVisible();
-    const connection = heading.locator(".room-connection > summary");
-    await connection.click();
-    await expect(
-      heading.getByRole("group", { name: "Peer connections" }),
-    ).toBeVisible();
-    await connection.click();
+    // The header no longer folds connection choices or facts away.
+    await expect(heading.locator(".room-connection, details")).toHaveCount(0);
   }
   await a.getByRole("button", { name: "Open room menu" }).click();
   const drawer = a.getByRole("dialog", { name: "Room menu", exact: true });
@@ -288,7 +319,7 @@ try {
   await expect(
     b.getByRole("button", { name: "Create a room", exact: true }),
   ).toHaveCount(0);
-  await expect(b.getByLabel("Two-word room name")).toHaveValue(name, {
+  await expect(b.getByLabel("Link or room name")).toHaveValue(name, {
     timeout: 30000,
   });
   finishStage("openNameLink", openInvite);
@@ -297,7 +328,7 @@ try {
     "",
   );
   await b
-    .getByLabel("Two-word room name")
+    .getByLabel("Link or room name")
     .fill(name.toUpperCase().replace(" ", "—"));
   const pinField = b.getByLabel("Four-word PIN", { exact: true });
   await expect(pinField).toHaveAttribute("type", "password");
@@ -326,7 +357,7 @@ try {
       );
     }, value);
   await pasteInvitation(invitationUrl.href);
-  assert.equal(await b.getByLabel("Two-word room name").inputValue(), name);
+  assert.equal(await b.getByLabel("Link or room name").inputValue(), name);
   await expect(pinField).toHaveValue("");
   await expect(pinField).toBeFocused();
   await pasteInvitation(copied.replace("p2party.com", "example.org"));
@@ -342,7 +373,7 @@ try {
   assert.equal(await pinField.inputValue(), "");
   await pasteInvitation(copied);
   assert.equal(await pinField.inputValue(), pin);
-  assert.equal(await b.getByLabel("Two-word room name").inputValue(), name);
+  assert.equal(await b.getByLabel("Link or room name").inputValue(), name);
   assert(
     await b
       .getByRole("link", { name: "Privacy Policy", exact: true })
@@ -488,9 +519,28 @@ try {
           },
         });
       });
-      const choice = page.locator("details.room-connection");
-      await choice.locator(":scope > summary").click();
-      await choice
+      // The report lives with the other diagnostics now, not in the header:
+      // in the menu's Server section, which a phone opens from the room menu.
+      const menu = page.getByRole("button", { name: "Open room menu" });
+      const usesMenu = await menu.isVisible();
+      if (usesMenu) await menu.click();
+      await page
+        .locator("summary")
+        .filter({ hasText: /^Server$/ })
+        .filter({ visible: true })
+        .first()
+        .click();
+      const openDiagnostics = page
+        .getByRole("button", { name: "Advanced diagnostics" })
+        .first();
+      // A keyboard press: the sidebar item's touch-target span confuses
+      // Playwright's hit test, though a pointer lands on the button.
+      await openDiagnostics.focus();
+      await page.keyboard.press("Enter");
+      const diagnostics = page.getByRole("dialog", {
+        name: "Advanced diagnostics",
+      });
+      await diagnostics
         .getByRole("button", { name: "Copy connection report" })
         .click();
       const report = await page.evaluate(() => window.testConnectionReport);
@@ -516,7 +566,12 @@ try {
         /localType=(host|srflx|prflx) remoteType=(host|srflx|prflx)/,
       );
       console.log("Named room connection report\n" + report);
-      await choice.locator(":scope > summary").click();
+      await diagnostics.getByRole("button", { name: "Close" }).click();
+      if (usesMenu)
+        await page
+          .getByRole("button", { name: "Close room menu" })
+          .first()
+          .click();
     }
   }
   const attachment = randomBytes(140_193);
@@ -570,7 +625,8 @@ try {
         ["guest", b],
       ]) {
         const report = await page
-          .locator(".room-connection details pre")
+          .getByRole("region", { name: "Room status" })
+          .locator("details pre")
           .first()
           .textContent({ timeout: 1000 })
           .catch(() => undefined);

@@ -117,13 +117,11 @@ async function report(page) {
   const button = btn(page, "Copy connection report");
   const visible = button.filter({ visible: true }).first();
   if (!(await visible.isVisible())) {
+    // The member-kept room keeps its report in the members list; a named
+    // room keeps it under Advanced diagnostics.
     const opener = page
-      .locator("details.room-connection:not([open]) > summary")
-      .or(
-        page
-          .locator("details:not([open]) > summary")
-          .filter({ hasText: /^Room details$/ }),
-      )
+      .locator("details:not([open]) > summary")
+      .filter({ hasText: /^\d+ members?$/ })
       .first();
     if (await opener.isVisible()) await opener.click({ timeout: 1500 });
   }
@@ -193,13 +191,12 @@ async function clockOffset(page, expectedMs) {
 }
 
 async function joinRoom(kind, host, guest, progress) {
-  progress("host opens the home page and chooses Create a room");
   await host.goto(site);
-  await btn(host, "Create a room").click();
   if (kind === "members") {
-    progress("host creates a member-kept room and copies the invitation");
-    await btn(host.getByRole("dialog"), "Create peer-hosted group").click();
-    const invitation = new URL(await copy(host, "Copy invitation"));
+    progress("host chooses Create a room, creates it and copies the link");
+    await btn(host, "Create a room").click();
+    await btn(host.getByRole("dialog"), "Create room").click();
+    const invitation = new URL(await copy(host, "Copy link"));
     assert.equal(invitation.origin, site);
     assert.ok(invitation.hash);
     const start = performance.now();
@@ -208,8 +205,26 @@ async function joinRoom(kind, host, guest, progress) {
     await btn(guest.getByRole("dialog"), "Join").click();
     return start;
   }
-  progress("host creates a named room and reads the PIN");
-  await btn(host, "Agree and create room").click();
+  progress("host opens a named room from Join with words and a PIN");
+  await btn(host, "Join a room").click();
+  await host
+    .getByLabel("Link or room name")
+    .fill("netlab " + ["otter", "maple", "comet"][Date.now() % 3]);
+  await host
+    .getByLabel("Four-word PIN", { exact: true })
+    .fill(
+      Array.from(
+        { length: 4 },
+        (_, i) =>
+          ["abandon", "ability", "able", "about", "above", "absent"][
+            (Date.now() >> (i * 3)) % 6
+          ],
+      ).join(" "),
+    );
+  await host
+    .locator("#home-join-form")
+    .getByRole("button", { name: "Join room" })
+    .click();
   const pin = await host.locator("[data-room-invite-pin]").innerText();
   const roomName = await host.locator("[data-room-invite-name]").innerText();
   progress("host copies the named invitation");
@@ -234,7 +249,7 @@ async function sendMessage(kind, from, to, body) {
     [from, to].map((page) =>
       (kind === "members"
         ? page
-            .getByRole("list", { name: "Group members" })
+            .getByRole("list", { name: "Room members" })
             .getByRole("listitem")
             .nth(1)
         : page.getByRole("status").filter({ hasText: "You and 1 other" })
@@ -378,7 +393,10 @@ async function run(kind, browsers) {
           ])
         : await delivered;
       if (result === "too slow") {
-        await btn(guest, "Create a named room").click();
+        await btn(
+          guest,
+          "Use words and a PIN instead (our server will see who joins)",
+        ).click();
         await guest.getByLabel("Two-word room name").waitFor();
         outcome = {
           status: "pass",

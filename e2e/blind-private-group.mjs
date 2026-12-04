@@ -3,12 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { randomBytes, createHash } from "node:crypto";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
-import {
-  button,
-  chooseGroupSettings,
-  copy,
-  downloadHash,
-} from "./private-group-browser.mjs";
+import { button, copy, downloadHash } from "./private-group-browser.mjs";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const { proxy: port, stun: testStunPort } = hostedFixture(origin);
@@ -97,23 +92,30 @@ try {
   const host = await visitor();
   await host.goto(origin);
   if (useSettings || !recovery) {
-    await button(host, "Create a room").click();
-    await chooseGroupSettings(host);
+    // Recovery through the introduction servers is a Settings default for
+    // the rooms this browser creates; Create itself offers no choice.
+    await host.goto(origin + "/rooms/");
+    await button(host, "Settings").first().click();
     await host
-      .getByRole("checkbox", { name: /Reconnect automatically/ })
-      .setChecked(recovery);
-    await button(host, "Start group").click();
-  } else {
-    await button(host, "Create a room").click();
-    await button(host.getByRole("dialog"), "Create peer-hosted group").click();
+      .locator("summary")
+      .filter({ hasText: /^Advanced$/ })
+      .click();
+    const reconnect = host.getByRole("switch", {
+      name: "Reconnect through introduction servers",
+    });
+    if ((await reconnect.getAttribute("aria-checked")) !== String(recovery))
+      await reconnect.click();
+    assert.equal(
+      await reconnect.getAttribute("aria-checked"),
+      String(recovery),
+    );
+    await button(host, "Done").click();
   }
+  await button(host, "Create a room").click();
+  await button(host.getByRole("dialog"), "Create room").click();
   const readLink = async (source) => {
-    const groupLink = source
-      .locator("details:not([open]) > summary")
-      .filter({ hasText: /^Group link$/ });
-    await button(source, "Copy invitation").or(groupLink).first().waitFor();
-    if (await groupLink.isVisible()) await groupLink.click();
-    return new URL(await copy(source, "Copy invitation"));
+    await button(source, "Copy link").waitFor();
+    return new URL(await copy(source, "Copy link"));
   };
   const original = await readLink(host);
   const openLink = async (url) => {
@@ -126,7 +128,7 @@ try {
     for (const p of pages)
       await p.waitForFunction(
         (n) =>
-          document.querySelectorAll('ul[aria-label="Group members"] li')
+          document.querySelectorAll('ul[aria-label="Room members"] li')
             .length === n,
         count,
         { timeout },
@@ -193,24 +195,24 @@ try {
     if (cancelFirst) {
       const issued = Number(
         await host
-          .getByLabel("Group members")
+          .getByLabel("Room members")
           .getAttribute("data-membership-epoch"),
       );
-      await button(host, "Revoke group link").click();
+      await button(host, "Revoke link").click();
       await Promise.all(
         pages.map((page) =>
           page.waitForFunction(
             (epoch) =>
               Number(
                 document
-                  .querySelector('[aria-label="Group members"]')
+                  .querySelector('[aria-label="Room members"]')
                   ?.getAttribute("data-membership-epoch"),
               ) > epoch,
             issued,
           ),
         ),
       );
-      await button(host, "Create new group link").click();
+      await button(host, "Create a new link").click();
       const replacement = await readLink(host);
       assert.ok(
         replacement.hash !== earlier.hash,
@@ -256,20 +258,18 @@ try {
                 stamp("iceLoss");
             });
           }
-          const status = document.querySelector(
-            '[aria-label="Group coordinator"]',
-          );
+          // The host-change banner appears only when hosting changes.
           const observer = new MutationObserver(() => {
-            if (status.textContent.includes("Choosing the next host"))
-              stamp("electing");
-            if (
-              status.textContent.includes("Hosting transferred automatically")
-            ) {
+            const status = document.querySelector(
+              '[aria-label="Group coordinator"]',
+            )?.textContent;
+            if (status?.includes("Choosing the next host")) stamp("electing");
+            if (status?.includes("Hosting transferred automatically")) {
               stamp("certified");
               observer.disconnect();
             }
           });
-          observer.observe(status, {
+          observer.observe(document.body, {
             childList: true,
             subtree: true,
             characterData: true,
@@ -278,7 +278,7 @@ try {
       ),
     );
     const before = Date.now();
-    if (handoff === "graceful") await button(host, "Leave group").click();
+    if (handoff === "graceful") await button(host, "Leave room").click();
     else if (handoff === "navigate") await host.goto("about:blank");
     else await host.context().close();
     pages.shift();
@@ -302,7 +302,7 @@ try {
     await say("A new guest arrived using the original host’s invitation.");
     if (revokedVisitor) {
       assert.equal(
-        await revokedVisitor.getByLabel("Group members").count(),
+        await revokedVisitor.getByLabel("Room members").count(),
         0,
         "An old link must not admit a visitor during handoff",
       );
@@ -383,14 +383,19 @@ try {
       assert.equal(await button(pages[3], "Download " + name).count(), 0);
   } else if (recovery) {
     const returning = process.env.GROUP_HOST_REFRESH === "1" ? host : guest;
-    const originalHost = await guest
-      .getByLabel("Group coordinator")
-      .innerText();
+    // The roster marks the member who hosts.
+    const hostEntry = (page) =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('ul[aria-label="Room members"] li')]
+          .map((item) => item.textContent)
+          .find((text) => text.endsWith(" · Host")),
+      );
+    const originalHost = await hostEntry(guest);
+    assert.ok(originalHost, "The roster names its host");
     await returning.reload();
     await say("The same member is back after refresh.");
     assert.ok(
-      (await guest.getByLabel("Group coordinator").innerText()) ===
-        originalHost,
+      (await hostEntry(guest)) === originalHost,
       "A prompt refresh must keep the original coordinator and roster",
     );
     await guest

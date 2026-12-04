@@ -201,10 +201,7 @@ try {
     .getByRole("button", { name: "Create a room", exact: true })
     .click();
   const dialog = host.page.getByRole("dialog");
-  assert.match(
-    await dialog.getByLabel("Two-word room name").inputValue(),
-    /\S+ \S+/u,
-  );
+  await dialog.getByRole("button", { name: "Create room" }).waitFor();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await host.page
     .getByRole("link", { name: /How browsers find each other/ })

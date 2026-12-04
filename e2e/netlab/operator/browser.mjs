@@ -81,7 +81,7 @@ function install() {
 async function roster(p, n) {
   await p.waitForFunction(
     (n) =>
-      document.querySelectorAll('ul[aria-label="Group members"] li').length ===
+      document.querySelectorAll('ul[aria-label="Room members"] li').length ===
       n,
     n,
     { timeout: 75000 },
@@ -129,7 +129,7 @@ try {
   phase = "open cold founder page";
   await pages[0].goto(app);
   await button(pages[0], "Create a room").click();
-  await button(pages[0], "Create peer-hosted group").click();
+  await button(pages[0], "Create room").click();
   await button(pages[0], "Copy invitation").click();
   const copied = await pages[0].evaluate(() => window.__copy);
   const invite = new URL(copied);
