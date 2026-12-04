@@ -4,14 +4,14 @@ import { CELL_BYTES, PAYLOAD_BYTES_PER_CELL } from "./wire";
 import type {
   MessageTransferHandle as PackageMessageTransferHandle,
   Room,
-  RoomPolicyV1,
+  RoomPolicyV2,
 } from "p2party";
 
-export type { RoomPolicyV1 };
-export type RoomAuthMode = RoomPolicyV1["authMode"];
-export type RoomCoverMode = RoomPolicyV1["coverMode"];
-export type RoomPqMode = RoomPolicyV1["pqMode"];
-export type RoomRendezvousMode = RoomPolicyV1["rendezvousMode"];
+export type { RoomPolicyV2 };
+export type RoomAuthMode = RoomPolicyV2["authMode"];
+export type RoomCoverMode = RoomPolicyV2["coverMode"];
+export type RoomPqMode = RoomPolicyV2["pqMode"];
+export type RoomRendezvousMode = RoomPolicyV2["rendezvousMode"];
 export type MessageTransferHandle = PackageMessageTransferHandle;
 export type SendMessageResult = Exclude<
   Awaited<PackageMessageTransferHandle["done"]>,
@@ -57,8 +57,8 @@ export const protocolV4 = {
 
 export const immediateRoomPolicy = (
   authMode: RoomAuthMode,
-  pqMode: RoomPqMode = "hybrid-mlkem768",
-): RoomPolicyV1 => immediateRoomPolicyFrom(authMode, pqMode);
+  pqMode: RoomPqMode = "hybrid-mlkem1024",
+): RoomPolicyV2 => immediateRoomPolicyFrom(authMode, pqMode);
 
 export interface ScheduledCoverPreset {
   id: "10s" | "60s" | "5min";
@@ -76,7 +76,7 @@ export interface ScheduledCoverPreset {
  * MAX_COVER_CADENCE_MS], lanes ≤ MAX_COVER_LANES, frames ≤
  * MAX_COVER_FRAMES_PER_CELL, and cadence / (lanes × frames) ≥
  * MIN_COVER_SLOT_MS) — asserted by tests against the real
- * validateRoomPolicyV1 round-trip.
+ * validateRoomPolicyV2 round-trip.
  */
 export const SCHEDULED_COVER_PRESETS: readonly ScheduledCoverPreset[] = [
   {
@@ -115,7 +115,7 @@ export const scheduledCoverPresetById = (
 
 /** The preset whose schedule matches the policy exactly, if any. */
 export const scheduledCoverPresetOfPolicy = (
-  policy: RoomPolicyV1,
+  policy: RoomPolicyV2,
 ): ScheduledCoverPreset | undefined =>
   policy.coverMode === "scheduled"
     ? SCHEDULED_COVER_PRESETS.find(
@@ -132,7 +132,7 @@ export const scheduledRoomPolicy = (
   authMode: RoomAuthMode,
   pqMode: RoomPqMode,
   preset: ScheduledCoverPreset,
-): RoomPolicyV1 =>
+): RoomPolicyV2 =>
   scheduledRoomPolicyFrom(authMode, pqMode, {
     coverCadenceMs: preset.coverCadenceMs,
     coverLanes: preset.coverLanes,
@@ -140,16 +140,8 @@ export const scheduledRoomPolicy = (
     coverDurationEpochs: preset.coverDurationEpochs,
   });
 
-export const roomPqModeParameterSet = (
-  pqMode: RoomPqMode,
-): 512 | 768 | 1024 => {
-  if (pqMode === "hybrid-mlkem512") return 512;
-  if (pqMode === "hybrid-mlkem768") return 768;
-  return 1024;
-};
-
 /** Short human label for a policy's traffic mode ("immediate" / "10 s cycles"). */
-export const coverModeSummary = (policy: RoomPolicyV1): string => {
+export const coverModeSummary = (policy: RoomPolicyV2): string => {
   if (policy.coverMode !== "scheduled") return "immediate delivery";
   const preset = scheduledCoverPresetOfPolicy(policy);
   if (preset) return `scheduled cover, ${preset.label}`;
@@ -222,8 +214,8 @@ export const validateCoverSchedule = (schedule: CoverSchedule): string => {
   // Final word belongs to the library: the messages above are friendlier, but
   // legality is decided in exactly one place.
   try {
-    p2party.validateRoomPolicyV1(
-      scheduledRoomPolicyFrom("nopin", "hybrid-mlkem768", schedule),
+    p2party.validateRoomPolicyV2(
+      scheduledRoomPolicyFrom("nopin", "hybrid-mlkem1024", schedule),
     );
   } catch (error) {
     return error instanceof Error ? error.message : "Invalid cover schedule.";
@@ -248,8 +240,8 @@ export const scheduledRoomPolicyFrom = (
   schedule: CoverSchedule,
   rendezvousMode: RoomRendezvousMode = "legacy-signaling",
   revision = 0,
-): RoomPolicyV1 => ({
-  version: 1,
+): RoomPolicyV2 => ({
+  ...p2party.DEFAULT_ROOM_POLICY_V2,
   revision,
   wireVersion: 4,
   authMode,
@@ -264,8 +256,8 @@ export const immediateRoomPolicyFrom = (
   pqMode: RoomPqMode,
   rendezvousMode: RoomRendezvousMode = "legacy-signaling",
   revision = 0,
-): RoomPolicyV1 => ({
-  version: 1,
+): RoomPolicyV2 => ({
+  ...p2party.DEFAULT_ROOM_POLICY_V2,
   revision,
   wireVersion: 4,
   authMode,

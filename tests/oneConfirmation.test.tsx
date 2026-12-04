@@ -136,7 +136,9 @@ describe("what the visitor is told, where they decide", () => {
         const [outside, details = ""] = html.split("<details");
         expect(withoutHost(words(outside))).not.toMatch(PROTOCOL_TERMS);
         expect(details).toMatch(/<summary[^>]*>Details<\/summary>/u);
-        expect(words(details)).toContain("hybrid ML-KEM-768 + interactive 3DH");
+        expect(words(details)).toContain(
+          "hybrid ML-KEM-1024 + interactive 3DH",
+        );
       }
   });
 });

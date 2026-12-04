@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { roomCryptoEnabled } from "../src/lib/inviteProblems";
+import {
+  namedRoomCryptoEnabled,
+  roomCryptoEnabled,
+} from "../src/lib/inviteProblems";
 import release from "../src/content/crypto-policy.json";
-import type { RoomPolicyV1 } from "p2party";
 
 const room = {
   wireVersion: 4,
@@ -9,6 +11,23 @@ const room = {
   pqMode: "hybrid-mlkem768",
 } as const;
 describe("a room keeps its authenticated suite", () => {
+  test("named rooms require the authenticated message suite and strongest handshake", () => {
+    const strongest = {
+      ...room,
+      version: 2,
+      pqMode: "hybrid-mlkem1024",
+      messageSuite: "mlkem1024-hqc5-v510-v1",
+    };
+    expect(namedRoomCryptoEnabled(strongest)).toBe(true);
+    for (const change of [
+      { version: 1 },
+      { messageSuite: undefined },
+      { messageSuite: "other" },
+      { pqMode: "hybrid-mlkem768" },
+    ])
+      expect(namedRoomCryptoEnabled({ ...strongest, ...change })).toBe(false);
+  });
+
   test("the release accepts all three reviewed hybrid parameters", () => {
     for (const pqMode of [
       "hybrid-mlkem512",
@@ -51,7 +70,7 @@ describe("a room keeps its authenticated suite", () => {
     expect(
       roomCryptoEnabled({
         ...room,
-        pqMode: "unknown" as RoomPolicyV1["pqMode"],
+        pqMode: "unknown",
       }),
     ).toBe(false);
   });

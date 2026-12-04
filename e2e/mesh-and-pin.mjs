@@ -77,7 +77,7 @@ const run = async () => {
     {
       const capability = randomBytes(32);
       const roomUrl = capability.toString("hex");
-      const roomPath = `${APP}/r#v3.${capability.toString("base64url")}`;
+      const roomPath = `${APP}/r#v5.${capability.toString("base64url")}`;
       const ctxs = [];
       for (const tag of ["A", "B", "C"])
         ctxs.push(await newContext(browser, tag));
@@ -161,7 +161,7 @@ const run = async () => {
     {
       const capability = randomBytes(32);
       const roomUrl = capability.toString("hex");
-      const roomPath = `${APP}/r#v3.${capability.toString("base64url")}&auth=pin`;
+      const roomPath = `${APP}/r#v5.${capability.toString("base64url")}&auth=pin`;
       const host = await newContext(browser, "host");
       const joiner = await newContext(browser, "joiner");
 
@@ -289,7 +289,7 @@ const run = async () => {
       // retry button on the host clears its limits by design, and repeating a
       // rejected peer's handshake without user consent is also disallowed.
       const nextCapability = randomBytes(32);
-      const nextPath = `${APP}/r#v3.${nextCapability.toString("base64url")}&auth=pin`;
+      const nextPath = `${APP}/r#v5.${nextCapability.toString("base64url")}&auth=pin`;
       const locator = createHash("sha512")
         .update(nextCapability.toString("hex"))
         .digest("hex");

@@ -159,7 +159,7 @@ const B = await profile(browser, "B", { width: 390, height: 844 });
 try {
   // Start from a direct invitation for the routing, storage and history checks.
   // named-room.mjs covers the creator and guest entry forms.
-  await A.page.goto(app + "/r/#v3." + randomBytes(32).toString("base64url"), {
+  await A.page.goto(app + "/r/#v5." + randomBytes(32).toString("base64url"), {
     waitUntil: "networkidle",
   });
   await A.page
@@ -195,7 +195,7 @@ try {
     new URL(copied).origin,
   );
   const fragment = copied.slice(copied.indexOf("#") + 1).split("&")[0];
-  check("the copied link carries the invitation", fragment.startsWith("v3."));
+  check("the copied link carries the invitation", fragment.startsWith("v5."));
 
   // 3. B joins from it.
   await B.page.goto(app + copied.slice(new URL(copied).origin.length), {

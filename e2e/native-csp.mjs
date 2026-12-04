@@ -142,7 +142,7 @@ try {
   report.steps.push("room dialog open");
 
   // An invitation: no Connect click, which would start signaling.
-  await page.goto(origin + "/r#v3." + randomBytes(32).toString("base64url"), {
+  await page.goto(origin + "/r#v5." + randomBytes(32).toString("base64url"), {
     waitUntil: "networkidle",
   });
   await page

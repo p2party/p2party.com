@@ -11,7 +11,7 @@ import {
 import { Button } from "../button";
 
 import { useRoom } from "../../hooks/useRoom";
-import { coverModeSummary, roomPqModeParameterSet } from "../../protocol/v4";
+import { coverModeSummary } from "../../protocol/v4";
 import { displayFileName } from "../../lib/roomAttachment";
 
 import type { Dispatch, ReactNode, SetStateAction } from "react";
@@ -121,10 +121,7 @@ const DiagnosticsAlert = ({ isOpen, setIsOpen }: DiagnosticsAlertProps) => {
 
         <Section title='Authenticated room policy'>
           <Row label='Protocol' value={`v${String(roomPolicy.wireVersion)}`} />
-          <Row
-            label='Key exchange'
-            value={`3DH + ML-KEM-${String(roomPqModeParameterSet(roomPolicy.pqMode))} (hybrid)`}
-          />
+          <Row label='Key exchange' value='3DH + ML-KEM-1024 (hybrid)' />
           <Row
             label='Room PIN'
             value={roomPolicy.authMode === "pin" ? "required (CPace)" : "none"}

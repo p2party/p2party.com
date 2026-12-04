@@ -37,7 +37,7 @@ import {RoomContext} from "./src/hooks/useRoom";
 // The fixture's server is one this browser was told about, as a joined
 // room's would be; otherwise the room waits on its join dialog.
 localStorage.setItem("namedRoomServerConsent.v2", JSON.stringify(["wss://fixture.invalid/ws"]));
-const roomPolicy = {version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
+const roomPolicy = {version:2,messageSuite:"mlkem1024-hqc5-v510-v1",revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem1024",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
 // One state object: a selector given a new one on every read never settles.
 const state = {keyPair:{peerId:"local-peer",publicKey:"11".repeat(32)}};
 const store = {getState:()=>state,subscribe:()=>()=>{},dispatch:()=>{}};
@@ -137,7 +137,7 @@ const bundle = await build({
   "root-unsaved":{message:"from a key not saved",size:20,filename:"",category:"Text",extension:"txt",percentage:100,mimeType:"text/plain"},
 };
 const placeholder={message:"No message",percentage:0,size:0,filename:"",mimeType:"text/plain",extension:"",category:"Text"};
-export default {normalizeRoomCapability:value=>value,decodeRoomCapability:()=>new Uint8Array(32),encodeRoomInviteFragment:()=>"v3."+"A".repeat(43),decodeRoomPolicyV1:()=>(${"{"}version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0${"}"}),WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,MessageCategory:{Text:"Text"},keyPairSelector:state=>state.keyPair,roomSelector:()=>window.fixtureRooms??[],store:{getState:()=>({})},readMessage:async root=>reads[root]??placeholder,getRoomStats:async()=>{throw new Error("no stats in this fixture")},getPeerAddressBookEntry:async key=>window.savedContacts?.[key],getPeerIsBlacklisted:async()=>false,listPendingMessages:async()=>[],cancelPendingMessage:async()=>{},getTransferAcks:()=>[]};`,
+export default {normalizeRoomCapability:value=>value,decodeRoomCapability:()=>new Uint8Array(32),encodeRoomInviteFragment:()=>"v5."+"A".repeat(43),decodeRoomPolicyV2:()=>(${"{"}version:2,messageSuite:"mlkem1024-hqc5-v510-v1",revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem1024",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0${"}"}),WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,MessageCategory:{Text:"Text"},keyPairSelector:state=>state.keyPair,roomSelector:()=>window.fixtureRooms??[],store:{getState:()=>({})},readMessage:async root=>reads[root]??placeholder,getRoomStats:async()=>{throw new Error("no stats in this fixture")},getPeerAddressBookEntry:async key=>window.savedContacts?.[key],getPeerIsBlacklisted:async()=>false,listPendingMessages:async()=>[],cancelPendingMessage:async()=>{},getTransferAcks:()=>[]};`,
           loader: "js",
         }));
       },

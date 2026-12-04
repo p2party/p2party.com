@@ -158,6 +158,14 @@ const discovery = JSON.parse(
   readFileSync(path.join(trial, "provenance.json"), "utf8"),
 );
 if (
+  !/^\/vendor\/p2party-[0-9.]+\/libcrypto\.wasm$/u.test(discovery.wasmPath) ||
+  "sha512-" +
+    createHash("sha512")
+      .update(
+        readFileSync(path.join(projectRoot, "public", discovery.wasmPath)),
+      )
+      .digest("base64") !==
+    discovery.wasmIntegrity ||
   !/^https:\/\/github\.com\/p2party\/p2party-js\/tree\/[0-9a-f]{40}\/examples\/browser-rendezvous$/.test(
     discovery.source,
   ) ||

@@ -16,20 +16,21 @@ describe("name-only room links", () => {
     expect(nameFromRoomLink(link.hash)).toBe("café σπίτι");
   });
   test("old name links request a replacement and never fill the join form", () => {
-    const hash = "#name=orchard-studio";
-    expect(isRetiredNamedRoomLink(hash)).toBe(true);
-    expect(nameFromRoomLink(hash)).toBe("");
-    expect(
-      readCopiedRoomInvitation("https://p2party.com/rooms/" + hash),
-    ).toBeUndefined();
+    for (const hash of ["#name=orchard-studio", "#name-v2=orchard-studio"]) {
+      expect(isRetiredNamedRoomLink(hash)).toBe(true);
+      expect(nameFromRoomLink(hash)).toBe("");
+      expect(
+        readCopiedRoomInvitation("https://p2party.com/rooms/" + hash),
+      ).toBeUndefined();
+    }
   });
   test("extra fields, malformed text and older capability fragments never prefill the PIN", () => {
     for (const hash of [
-      "#name-v2=one-two&pin=1234",
-      "#name-v2=one%26two",
-      "#name-v2=%ab",
-      "#name-v2=three-of-them",
-      "#name-v2=" + "x".repeat(39) + "-n",
+      "#name-v3=one-two&pin=1234",
+      "#name-v3=one%26two",
+      "#name-v3=%ab",
+      "#name-v3=three-of-them",
+      "#name-v3=" + "x".repeat(39) + "-n",
       "#v3.abc",
     ])
       expect(nameFromRoomLink(hash)).toBe("");

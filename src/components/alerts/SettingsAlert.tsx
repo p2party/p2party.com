@@ -23,7 +23,7 @@ import { useRoom } from "../../hooks/useRoom";
 import { DEFAULT_STUN_URLS } from "../../lib/roomConnection";
 import { openPrivateGroupHost } from "../../lib/openPrivateGroup";
 import { DEFAULT_SIGNALING_URL } from "../../lib/serverNotice";
-import { coverModeSummary, roomPqModeParameterSet } from "../../protocol/v4";
+import { coverModeSummary } from "../../protocol/v4";
 import { connectDialogDismissedKey } from "../../protocol/roomUiKeys";
 
 // import { Checkbox, CheckboxField } from "../checkbox";
@@ -290,8 +290,8 @@ const SettingsAlert: FC<SettingsAlertProps> = ({ isOpen, setIsOpen }) => {
               {roomPolicy.authMode === "pin"
                 ? "CPace PIN authentication"
                 : "no room PIN"}{" "}
-              · ML-KEM-{roomPqModeParameterSet(roomPolicy.pqMode)} hybrid root ·{" "}
-              {coverModeSummary(roomPolicy)} · legacy signaling rendezvous.
+              · ML-KEM-1024 hybrid root · {coverModeSummary(roomPolicy)} ·
+              legacy signaling rendezvous.
             </Description>
             <div className='grid gap-2 sm:grid-cols-2'>
               <div

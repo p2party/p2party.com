@@ -14,7 +14,7 @@ import {
   localRoomIdForTag,
   tagForLocalRoomId,
 } from "./roomUiStorage";
-import { immediateRoomPolicy, type RoomPolicyV1 } from "./v4";
+import type { RoomPolicyV2 } from "./v4";
 
 import type { UniqueRoom } from "p2party";
 
@@ -55,7 +55,7 @@ export const EVERYTHING_SPECIFIED: Specified = {
 
 interface KnownRoom {
   roomUrl: string;
-  policy: RoomPolicyV1;
+  policy: RoomPolicyV2;
   specified: Specified;
 }
 
@@ -88,7 +88,7 @@ export const localRoomPath = (localId: string): string =>
  */
 export const rememberLocalRoom = (
   roomUrl: string,
-  policy: RoomPolicyV1,
+  policy: RoomPolicyV2,
   specified: Specified,
   storage: () => Storage = () => localStorage,
 ): string => {
@@ -111,7 +111,7 @@ export const rememberLocalRoom = (
  * The address of a room saved in this browser, for the rooms list. Its saved
  * policy is the room's policy, so nothing about it is "stated" by a link.
  */
-export const savedRoomPath = (roomUrl: string, policy: RoomPolicyV1): string =>
+export const savedRoomPath = (roomUrl: string, policy: RoomPolicyV2): string =>
   localRoomPath(rememberLocalRoom(roomUrl, policy, NOTHING_SPECIFIED));
 
 /** Resolve once as the rooms list loads. Retired policies remain readable
@@ -119,9 +119,8 @@ export const savedRoomPath = (roomUrl: string, policy: RoomPolicyV1): string =>
 export const savedRoomListEntry = async (room: UniqueRoom) => {
   try {
     await prepareRoomUiTag(room.roomUrl);
-    const policy = room.roomPolicy
-      ? p2party.decodeRoomPolicyV1(new Uint8Array(room.roomPolicy))
-      : immediateRoomPolicy("nopin");
+    if (!room.roomPolicy) return { ...room, inviteHref: undefined };
+    const policy = p2party.decodeRoomPolicyV2(new Uint8Array(room.roomPolicy));
     return { ...room, inviteHref: savedRoomPath(room.roomUrl, policy) };
   } catch {
     return { ...room, inviteHref: undefined };
@@ -268,11 +267,10 @@ export const lookUpLocalRoom = async (
   } catch {
     return { kind: "invalid", problem: "not-saved" };
   }
-  let policy: RoomPolicyV1;
+  let policy: RoomPolicyV2;
   try {
-    policy = room.roomPolicy
-      ? p2party.decodeRoomPolicyV1(new Uint8Array(room.roomPolicy))
-      : immediateRoomPolicy("nopin");
+    if (!room.roomPolicy) return { kind: "invalid", problem: "outdated" };
+    policy = p2party.decodeRoomPolicyV2(new Uint8Array(room.roomPolicy));
   } catch {
     // Saved by the retired protocol v3 build.
     return { kind: "invalid", problem: "outdated" };

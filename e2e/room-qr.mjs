@@ -18,7 +18,7 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import QRCode from "qrcode";
 import QRCodeAlert from "./src/components/alerts/QRCodeAlert";
-const roomPolicy = {version:1,revision:0,wireVersion:4,authMode:"none",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
+const roomPolicy = {version:2,messageSuite:"mlkem1024-hqc5-v510-v1",revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem1024",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
 const originalQrCanvas = QRCode.toCanvas.bind(QRCode);
 window.pendingQr = [];
 window.deferQr = false;
@@ -33,8 +33,8 @@ QRCode.toCanvas = (...args) => {
 };
 function Fixture() {
   const [open, setOpen] = useState(new URLSearchParams(location.search).get("initial") === "open");
-  const [inviteUrl, setInviteUrl] = useState(location.origin + "/r#v3.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
-  useEffect(() => {window.changeFixtureInvite = (value, prefix = location.origin + "/r#v3.") => setInviteUrl(prefix + value);}, []);
+  const [inviteUrl, setInviteUrl] = useState(location.origin + "/r#v5.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+  useEffect(() => {window.changeFixtureInvite = (value, prefix = location.origin + "/r#v5.") => setInviteUrl(prefix + value);}, []);
   return <><button onClick={() => setOpen(true)}>Open room QR</button><QRCodeAlert inviteUrl={inviteUrl} roomPolicy={roomPolicy} isOpen={open} setIsOpen={setOpen}/></>;
 }
 createRoot(document.getElementById("root")).render(<Fixture/>);
@@ -658,7 +658,7 @@ try {
                   });
                   await writeFile(
                     new URL(`${browserName}-invite.txt`, out),
-                    `${origin}/r#v3.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n`,
+                    `${origin}/r#v5.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n`,
                   );
                 }
                 const downloadPromise = page.waitForEvent("download");

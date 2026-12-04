@@ -42,7 +42,7 @@ const newContext = async () => {
   return ctx;
 };
 const join = async (page, cap) => {
-  await page.goto(origin + "/r#v3." + cap.toString("base64url"));
+  await page.goto(origin + "/r#v5." + cap.toString("base64url"));
   await page
     .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
     .click();

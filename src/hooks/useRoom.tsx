@@ -30,11 +30,11 @@ import {
   immediateRoomPolicy,
   protocolV4,
   type MessageTransferHandle,
-  type RoomPolicyV1,
+  type RoomPolicyV2,
 } from "../protocol/v4";
 import { useRoomInvite } from "./useRoomInvite";
 import {
-  roomCryptoEnabled,
+  namedRoomCryptoEnabled,
   inviteProblemMessage,
   type InviteProblem,
   type PolicyConflict,
@@ -172,7 +172,7 @@ export const useRoom = ({
   }, [retainedPolicy, roomInvite]);
   // Why this address cannot be opened, as a kind: the words for it are a
   // fixed set (lib/inviteProblems), never anything taken from the address.
-  const roomPolicy = useMemo<RoomPolicyV1>(() => {
+  const roomPolicy = useMemo<RoomPolicyV2>(() => {
     return (
       retainedPolicy ??
       (roomInvite.kind === "valid" ? roomInvite.policy : undefined) ??
@@ -182,7 +182,7 @@ export const useRoom = ({
   const roomInviteProblem = useMemo((): InviteProblem | undefined => {
     if (roomInvite.kind === "invalid") return { kind: roomInvite.problem };
     if (policyConflict) return { kind: "conflict", field: policyConflict };
-    if (!roomCryptoEnabled(roomPolicy)) return { kind: "retired-crypto" };
+    if (!namedRoomCryptoEnabled(roomPolicy)) return { kind: "retired-crypto" };
     return undefined;
   }, [roomInvite, policyConflict, roomPolicy]);
 
@@ -212,7 +212,7 @@ export const useRoom = ({
         (roomInvite.kind === "valid"
           ? roomInvite.policy
           : immediateRoomPolicy("nopin"));
-      if (!roomCryptoEnabled(policy))
+      if (!namedRoomCryptoEnabled(policy))
         throw new Error(inviteProblemMessage({ kind: "retired-crypto" }));
       await localNetwork.beginRoom();
       const pin =

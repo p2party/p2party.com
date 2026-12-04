@@ -83,7 +83,7 @@ beforeEach(async () => {
 const spellings = (roomUrl: string): string[] => {
   const capability = p2party.decodeRoomCapability(roomUrl);
   const compact = p2party.encodeRoomCapabilityBase64Url(capability);
-  return [roomUrl, roomUrl.toUpperCase(), compact, `v3.${compact}`];
+  return [roomUrl, roomUrl.toUpperCase(), compact, `v5.${compact}`];
 };
 
 /** The tag as the decision states it, computed with node's own SHA-512. */

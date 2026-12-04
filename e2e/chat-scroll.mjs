@@ -38,7 +38,7 @@ const keyPair = {peerId:"local-peer",publicKey:""};
 // for anyone who has joined a room before; otherwise the room waits on the
 // join dialog and shows no status.
 localStorage.setItem("namedRoomServerConsent.v2",JSON.stringify(["wss://fixture.invalid/ws"]));
-const roomPolicy = {version:1,revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem768",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
+const roomPolicy = {version:2,messageSuite:"mlkem1024-hqc5-v510-v1",revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem1024",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
 const store = {getState:()=>({keyPair}),subscribe:()=>()=>{},dispatch:()=>{}};
 window.payloads = JSON.parse(sessionStorage.getItem("fixture-payloads")??"{}");
 function message(id, text, own=false, channel="main") {

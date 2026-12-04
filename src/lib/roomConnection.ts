@@ -50,7 +50,7 @@ export type RoomConfiguration =
 
 export function roomConfiguration(
   discovery: "named",
-  cover: import("../protocol/v4").RoomPolicyV1["coverMode"],
+  cover: import("../protocol/v4").RoomPolicyV2["coverMode"],
 ): Extract<RoomConfiguration, { discovery: "named" }>;
 export function roomConfiguration(
   discovery: "blind" | "exchange",
@@ -60,7 +60,7 @@ export function roomConfiguration(
   discovery: RoomConfiguration["discovery"],
   options:
     | Partial<Omit<PrivateOptions, "discovery" | "directOnly">>
-    | import("../protocol/v4").RoomPolicyV1["coverMode"] = {},
+    | import("../protocol/v4").RoomPolicyV2["coverMode"] = {},
 ): RoomConfiguration {
   if (discovery === "named")
     return {

@@ -14,8 +14,8 @@ export function RoomInviteWords({ inviteUrl }: { inviteUrl: string }) {
     return null;
   }
   if (invite.kind !== "valid") return null;
-  const actual = p2party.encodeRoomPolicyV1(invite.policy);
-  const standard = p2party.encodeRoomPolicyV1(immediateRoomPolicy("nopin"));
+  const actual = p2party.encodeRoomPolicyV2(invite.policy);
+  const standard = p2party.encodeRoomPolicyV2(immediateRoomPolicy("nopin"));
   if (
     actual.length !== standard.length ||
     !actual.every((byte, i) => byte === standard[i])

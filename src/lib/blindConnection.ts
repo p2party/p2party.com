@@ -2,7 +2,7 @@ import type {
   BrowserPeer,
   connectBrowserPeer,
 } from "../../vendor/blind-rendezvous/trial.mjs";
-import { loadSessionWasmBinary } from "../protocol/wasm";
+import discovery from "../../vendor/blind-rendezvous/provenance.json";
 import { connectionAttempt } from "./connectionTimeline";
 import { type BlindChatInvite } from "./blindChatInvite";
 import { activateHosted, pilot } from "./hostedBlindChat";
@@ -43,7 +43,13 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
   const report = connectionAttempt();
   const [sdk, wasm] = await Promise.all([
     import("../../vendor/blind-rendezvous/trial.mjs"),
-    loadSessionWasmBinary(),
+    fetch(discovery.wasmPath, { integrity: discovery.wasmIntegrity }).then(
+      (response) => {
+        if (!response.ok)
+          throw Error("Could not load introduction cryptography.");
+        return response.arrayBuffer();
+      },
+    ),
   ]);
   signal.throwIfAborted();
   if (!roomCryptoEnabled(sdk.trialRoomPolicy, undefined, "Ed25519"))

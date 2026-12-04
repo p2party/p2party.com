@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 // Type-only: erased at compile time, so it cannot import the SDK before the
 // localStorage stub below is in place.
-import type { RoomPolicyV1 } from "../src/protocol/v4";
+import type { RoomPolicyV2 } from "../src/protocol/v4";
 import type { InviteProblemKind } from "../src/protocol/roomAccess";
 
 const stored = new Map<string, string>();
@@ -84,7 +84,7 @@ describe("room invitation routing", () => {
     // room's shape has to live after it, next to the capability: a query
     // string would tell the origin server and every CDN in front of it, once
     // per invitation click, that this room is PIN-protected.
-    expect(path).toBe(`/r#v3.${compact}&auth=pin`);
+    expect(path).toBe(`/r#v5.${compact}&auth=pin`);
     expect(path).not.toContain("?");
     expect(splitInvitePath(path).search).toBe("");
 
@@ -96,20 +96,23 @@ describe("room invitation routing", () => {
     expect(resolved.specifiedPolicy.authMode).toBe(true);
   });
 
-  test("a non-default ML-KEM suite stays out of the query string too", () => {
-    const path = roomInvitePath(
-      canonicalRoomUrl,
-      immediateRoomPolicy("nopin", "hybrid-mlkem512"),
-    );
-
-    expect(path).toBe(`/r#v3.${compact}&pq=512`);
-    expect(path).not.toContain("?");
-
-    const resolved = resolvePath(path);
-    expect(resolved.kind).toBe("valid");
-    if (resolved.kind !== "valid") throw new Error("invite did not resolve");
-    expect(resolved.policy.pqMode).toBe("hybrid-mlkem512");
-    expect(resolved.specifiedPolicy.pqMode).toBe(true);
+  test("a current compact marker rejects weaker suites and retired versions", () => {
+    for (const pq of [512, 768]) {
+      expect(resolvePath(`/r#v5.${compact}&pq=${pq}`)).toEqual({
+        kind: "invalid",
+        problem: "outdated",
+      });
+    }
+    for (const version of [1, 2, 3, 4]) {
+      const path = `/r#v${version}.${compact}`;
+      expect(resolveUniversalLinkTarget("https://p2party.com" + path)).toBe(
+        path,
+      );
+      expect(resolvePath(path)).toEqual({
+        kind: "invalid",
+        problem: "outdated",
+      });
+    }
   });
 
   test("an invitation that still states its policy in the query is refused", () => {
@@ -127,7 +130,7 @@ describe("room invitation routing", () => {
       `?policy=${"A".repeat(43)}`,
       "?v=3&auth=pin&pq=1024",
     ]) {
-      const stale = resolveRoomInvite("/r", `#v3.${compact}`, search);
+      const stale = resolveRoomInvite("/r", `#v5.${compact}`, search);
       expect(`${search} -> ${stale.kind}`).toBe(`${search} -> invalid`);
       if (stale.kind !== "invalid") throw new Error("stale invite resolved");
       expect(stale.problem).toBe("outdated");
@@ -136,7 +139,7 @@ describe("room invitation routing", () => {
 
   test("an empty query resolves", () => {
     for (const search of ["", "?"]) {
-      const bare = resolveRoomInvite("/r", `#v3.${compact}`, search);
+      const bare = resolveRoomInvite("/r", `#v5.${compact}`, search);
       expect(bare.kind).toBe("valid");
       if (bare.kind !== "valid") throw new Error("invite did not resolve");
       expect(bare.roomUrl).toBe(canonicalRoomUrl);
@@ -191,39 +194,39 @@ describe("room invitation routing", () => {
       problem: InviteProblemKind;
     }[] = [
       {
-        hash: `#v3.${compact}&pq=2048`,
+        hash: `#v5.${compact}&pq=2048`,
         search: tracking,
         problem: "unsupported",
       },
       {
-        hash: `#v3.${compact}&auth=maybe`,
+        hash: `#v5.${compact}&auth=maybe`,
         search: tracking,
         problem: "unsupported",
       },
       {
-        hash: `#v3.${compact}&pq=768&pq=1024`,
+        hash: `#v5.${compact}&pq=768&pq=1024`,
         search: tracking,
         problem: "malformed",
       },
       {
-        hash: `#v3.${compact}&policy=${"A".repeat(43)}`,
+        hash: `#v5.${compact}&policy=${"A".repeat(43)}`,
         search: tracking,
         problem: "malformed",
       },
       {
-        hash: `#v3.${compact}&v=2`,
+        hash: `#v5.${compact}&v=2`,
         search: tracking,
         problem: "unsupported",
       },
       // A policy parameter in the query is still an older build's link, even
       // when a tracker has appended its own keys around it.
       {
-        hash: `#v3.${compact}`,
+        hash: `#v5.${compact}`,
         search: `${tracking}&auth=pin`,
         problem: "outdated",
       },
       {
-        hash: `#v3.${compact}`,
+        hash: `#v5.${compact}`,
         search: `?pq=1024${tracking.replace("?", "&")}`,
         problem: "outdated",
       },
@@ -242,7 +245,7 @@ describe("room invitation routing", () => {
   test("the retired protocol v3 is rejected", () => {
     const retired = resolveRoomInvite(
       "/r",
-      `#v3.${compact}&v=3&auth=pin&pq=1024`,
+      `#v5.${compact}&v=3&auth=pin&pq=1024`,
       "",
     );
     expect(retired.kind).toBe("invalid");
@@ -251,13 +254,13 @@ describe("room invitation routing", () => {
   });
 
   test("an unknown or repeated fragment parameter is rejected", () => {
-    const unknown = resolveRoomInvite("/r", `#v3.${compact}&secret=value`, "");
+    const unknown = resolveRoomInvite("/r", `#v5.${compact}&secret=value`, "");
     expect(unknown.kind).toBe("invalid");
     if (unknown.kind !== "invalid") throw new Error("invite resolved");
     expect(unknown.problem).toBe("unsupported");
 
     // The single-occurrence rule travels with it.
-    const twice = resolveRoomInvite("/r", `#v3.${compact}&pq=768&pq=1024`, "");
+    const twice = resolveRoomInvite("/r", `#v5.${compact}&pq=768&pq=1024`, "");
     expect(twice.kind).toBe("invalid");
     if (twice.kind !== "invalid") throw new Error("invite resolved");
     expect(twice.problem).toBe("malformed");
@@ -266,15 +269,15 @@ describe("room invitation routing", () => {
   test("uses the shortest fragment URL for the exact default policy", () => {
     const path = roomInvitePath(
       canonicalRoomUrl,
-      immediateRoomPolicy("nopin", "hybrid-mlkem768"),
+      immediateRoomPolicy("nopin", "hybrid-mlkem1024"),
     );
-    expect(path).toBe(`/r#v3.${compact}`);
+    expect(path).toBe(`/r#v5.${compact}`);
 
-    const resolved = resolveRoomInvite("/r", `#v3.${compact}`, "");
+    const resolved = resolveRoomInvite("/r", `#v5.${compact}`, "");
     expect(resolved.kind).toBe("valid");
     if (resolved.kind !== "valid") throw new Error("invite did not resolve");
     expect(resolved.policy.authMode).toBe("nopin");
-    expect(resolved.policy.pqMode).toBe("hybrid-mlkem768");
+    expect(resolved.policy.pqMode).toBe("hybrid-mlkem1024");
     // A bare fragment link pins nothing down: defaults must not be reported
     // as explicit choices, or saved PIN/non-768 rooms hit the conflict path.
     expect(resolved.specifiedPolicy).toEqual({
@@ -290,7 +293,7 @@ describe("room invitation routing", () => {
       const policy = scheduledRoomPolicy("pin", "hybrid-mlkem1024", preset);
       // The preset must satisfy the library's canonical validation.
       expect(
-        p2party.decodeRoomPolicyV1(p2party.encodeRoomPolicyV1(policy)),
+        p2party.decodeRoomPolicyV2(p2party.encodeRoomPolicyV2(policy)),
       ).toEqual(policy);
 
       const path = roomInvitePath(canonicalRoomUrl, policy);
@@ -298,7 +301,7 @@ describe("room invitation routing", () => {
       // is the most identifying thing an invitation carries after the
       // capability, and it too now rides behind the "#".
       expect(path).toMatch(
-        /^\/r#v3\.[A-Za-z0-9_-]{43}&policy=[A-Za-z0-9_-]{43}$/u,
+        /^\/r#v5\.[A-Za-z0-9_-]{43}&policy=[A-Za-z0-9_-]{43}$/u,
       );
       expect(path).not.toContain("?");
       expect(splitInvitePath(path).search).toBe("");
@@ -320,7 +323,7 @@ describe("room invitation routing", () => {
   test("rejects contradictory or malformed full-policy invitations", () => {
     const policy = scheduledRoomPolicy(
       "nopin",
-      "hybrid-mlkem768",
+      "hybrid-mlkem1024",
       SCHEDULED_COVER_PRESETS[0],
     );
     // What the fragment carries after the capability, which is the only
@@ -351,11 +354,11 @@ describe("room invitation routing", () => {
     // would otherwise be an undetectable per-recipient watermark.
     const scheduled = scheduledRoomPolicy(
       "nopin",
-      "hybrid-mlkem768",
+      "hybrid-mlkem1024",
       SCHEDULED_COVER_PRESETS[0],
     );
     const canonical = roomInvitePath(canonicalRoomUrl, scheduled).slice(
-      `/r#v3.${compact}&policy=`.length,
+      `/r#v5.${compact}&policy=`.length,
     );
     expect(() => parseRoomPolicyInvite(`policy=${canonical}`)).not.toThrow();
     const alphabet =
@@ -370,17 +373,9 @@ describe("room invitation routing", () => {
   });
 
   test("round-trips every room shape through the fragment alone", () => {
-    const cases: { name: string; policy: RoomPolicyV1 }[] = [
+    const cases: { name: string; policy: RoomPolicyV2 }[] = [
       { name: "immediate", policy: immediateRoomPolicy("nopin") },
       { name: "pin", policy: immediateRoomPolicy("pin") },
-      {
-        name: "non-default suite",
-        policy: immediateRoomPolicy("nopin", "hybrid-mlkem1024"),
-      },
-      {
-        name: "pin + non-default suite",
-        policy: immediateRoomPolicy("pin", "hybrid-mlkem512"),
-      },
       {
         name: "scheduled",
         policy: scheduledRoomPolicy(
@@ -408,7 +403,7 @@ describe("room invitation routing", () => {
         authMode: policy.coverMode === "scheduled" || policy.authMode === "pin",
         pqMode:
           policy.coverMode === "scheduled" ||
-          policy.pqMode !== "hybrid-mlkem768",
+          policy.pqMode !== "hybrid-mlkem1024",
         coverMode: policy.coverMode === "scheduled",
       });
     }
@@ -423,7 +418,7 @@ describe("room invitation routing", () => {
   });
 
   test("keys transient policy and PIN state by canonical capability", () => {
-    const policy = immediateRoomPolicy("pin", "hybrid-mlkem512");
+    const policy = immediateRoomPolicy("pin", "hybrid-mlkem1024");
     const pin = new TextEncoder().encode("correct horse");
     rememberRoomAccess(compact, policy, pin);
 
@@ -441,7 +436,7 @@ describe("room invitation routing", () => {
     // the retry is silently the same value. The policy is not the user's
     // mistake and must survive: it is what tells the join dialog to ask for a
     // PIN at all, and it is fixed when the room is created.
-    const policy = immediateRoomPolicy("pin", "hybrid-mlkem512");
+    const policy = immediateRoomPolicy("pin", "hybrid-mlkem1024");
     const pin = new TextEncoder().encode("wrong horse");
     rememberRoomAccess(compact, policy, pin);
 
@@ -475,6 +470,6 @@ describe("room invitation routing", () => {
         ...immediateRoomPolicy("nopin"),
         wireVersion: 2 as 4,
       }),
-    ).toThrow("protocol v4");
+    ).toThrow("unsupported wire version");
   });
 });

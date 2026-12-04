@@ -44,6 +44,7 @@ const {
   rememberLocalRoom,
   replaceInvitationOnceSaved,
   resolveRoomAddress,
+  savedRoomListEntry,
 } = await import("../src/protocol/localRoomAddress");
 const { forgetRoomUiState, prepareRoomUiTag, tryRoomUiTag } =
   await import("../src/protocol/roomUiKeys");
@@ -72,7 +73,7 @@ const everything = (storage: MemoryStorage) =>
 const saved = (roomUrl: string): UniqueRoom => ({
   roomUrl,
   roomId: "00000000-0000-4000-8000-000000000000",
-  roomPolicy: p2party.encodeRoomPolicyV1(policy).slice().buffer as ArrayBuffer,
+  roomPolicy: p2party.encodeRoomPolicyV2(policy).slice().buffer as ArrayBuffer,
   messageCount: 0,
   lastMessageMerkleRoot: "",
   createdAt: 0,
@@ -137,6 +138,31 @@ describe("a room's local address", () => {
       roomUrl: room.roomUrl,
       address: "local",
     });
+  });
+
+  test("a saved room without the current message policy cannot reconnect", async () => {
+    const here = memoryStorage();
+    const room = await newRoom();
+    const id = rememberLocalRoom(
+      room.roomUrl,
+      policy,
+      EVERYTHING_SPECIFIED,
+      () => here,
+    );
+    const old = p2party.encodeRoomPolicyV2(policy).slice();
+    old[4] = 1;
+    old[24] = 0;
+    for (const roomPolicy of [undefined, old.buffer as ArrayBuffer]) {
+      const row = { ...saved(room.roomUrl), roomPolicy };
+      expect((await savedRoomListEntry(row)).inviteHref).toBeUndefined();
+      expect(
+        await lookUpLocalRoom(
+          id,
+          () => here,
+          async () => [row],
+        ),
+      ).toEqual({ kind: "invalid", problem: "outdated" });
+    }
   });
 
   test("after a reload, opens the room the SDK saved under it", async () => {

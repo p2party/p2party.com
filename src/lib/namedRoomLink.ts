@@ -1,9 +1,9 @@
 import { INVITE_ORIGIN } from "./inviteOrigin";
 import type { SpokenInvite } from "../protocol/namedRoom";
 
-const namePrefix = "#name-v2=";
+const namePrefix = "#name-v3=";
 export const isRetiredNamedRoomLink = (hash: string) =>
-  hash.startsWith("#name=");
+  hash.startsWith("#name=") || hash.startsWith("#name-v2=");
 
 export const namedRoomPath = (canonicalName: string) =>
   "/rooms/" + namePrefix + encodeURIComponent(canonicalName);

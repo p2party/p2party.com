@@ -28,6 +28,21 @@ export function roomCryptoEnabled(
   );
 }
 
+export function namedRoomCryptoEnabled(
+  room: Parameters<typeof roomCryptoEnabled>[0] & {
+    version: number;
+    messageSuite?: string;
+  },
+) {
+  return (
+    room.version === 2 &&
+    room.messageSuite !== undefined &&
+    published.namedMessageSuites.includes(room.messageSuite) &&
+    room.pqMode === "hybrid-mlkem1024" &&
+    roomCryptoEnabled(room)
+  );
+}
+
 /**
  * What a visitor reads when a room address cannot be opened.
  *

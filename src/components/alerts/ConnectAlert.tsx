@@ -17,10 +17,10 @@ import {
   hasTransientRoomPin,
   rememberRoomAccess,
 } from "../../protocol/roomAccess";
-import { coverModeSummary, roomPqModeParameterSet } from "../../protocol/v4";
+import { coverModeSummary } from "../../protocol/v4";
 
 import type { Dispatch, SetStateAction } from "react";
-import type { RoomPolicyV1 } from "p2party";
+import type { RoomPolicyV2 } from "p2party";
 
 export interface ConnectAlertProps {
   roomUrl: string;
@@ -30,12 +30,12 @@ export interface ConnectAlertProps {
 }
 
 /** The room's protocol settings, for whoever wants them, folded away. */
-export const JoinDetails = ({ roomPolicy }: { roomPolicy: RoomPolicyV1 }) => (
+export const JoinDetails = ({ roomPolicy }: { roomPolicy: RoomPolicyV2 }) => (
   <details className='mt-3 text-xs text-zinc-500 dark:text-zinc-400'>
     <summary className='cursor-pointer'>Details</summary>
     <p className='mt-1'>
-      Room policy: hybrid ML-KEM-{roomPqModeParameterSet(roomPolicy.pqMode)} +
-      interactive 3DH, {coverModeSummary(roomPolicy)}
+      Room policy: hybrid ML-KEM-1024 + interactive 3DH,{" "}
+      {coverModeSummary(roomPolicy)}
       {roomPolicy.authMode === "pin" ? ", CPace PIN authentication" : ""}.
     </p>
     {roomPolicy.authMode === "pin" && (
@@ -59,7 +59,7 @@ export const JoinRoomWords = ({
   serverUrl: string;
   acknowledged: boolean;
   pinLoaded?: boolean;
-  roomPolicy: RoomPolicyV1;
+  roomPolicy: RoomPolicyV2;
 }) => (
   <>
     {!acknowledged && (

@@ -188,7 +188,7 @@ function invitation() {
   const bytes = randomBytes(32);
   return {
     capability: bytes.toString("hex"),
-    url: `${app}/r#v3.${bytes.toString("base64url")}`,
+    url: `${app}/r#v5.${bytes.toString("base64url")}`,
   };
 }
 

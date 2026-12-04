@@ -58,11 +58,12 @@ const run = async () => {
   const capability = randomBytes(32);
   const roomUrl = capability.toString("hex");
   const scheduledPolicy = {
-    version: 1,
+    version: 2,
+    messageSuite: "mlkem1024-hqc5-v510-v1",
     revision: 0,
     wireVersion: 4,
     authMode: "nopin",
-    pqMode: "hybrid-mlkem768",
+    pqMode: "hybrid-mlkem1024",
     rendezvousMode: "legacy-signaling",
     coverMode: "scheduled",
     coverCadenceMs: PRESET.cadence,
@@ -92,11 +93,11 @@ const run = async () => {
       // Use the library's canonical codec — the same one the app decodes
       // with — so the harness can never build a policy param the app rejects.
       return window.p2party.encodeRoomCapabilityBase64Url(
-        window.p2party.encodeRoomPolicyV1(p),
+        window.p2party.encodeRoomPolicyV2(p),
       );
     }, scheduledPolicy);
     await probe.close();
-    const roomPath = `${APP}/r#v3.${capability.toString("base64url")}&policy=${policyParam}`;
+    const roomPath = `${APP}/r#v5.${capability.toString("base64url")}&policy=${policyParam}`;
 
     const contexts = [];
     for (const tag of ["A", "B"]) {

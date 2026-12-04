@@ -34,7 +34,7 @@ const { peopleHere, roomTitle } = await import("../src/lib/roomPeople");
 const { immediateRoomPolicy } = await import("../src/protocol/v4");
 
 const LINK =
-  "https://p2party.com/r#v3.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  "https://p2party.com/r#v5.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 /** Visible words of rendered markup, tags dropped and entities decoded. */
 const words = (html: string): string =>
@@ -147,7 +147,7 @@ describe("the share dialog explains the link in plain words", () => {
         /capability|request line|ML-KEM|cover|immediate delivery/iu,
       );
       expect(details).toMatch(/<summary[^>]*>Details<\/summary>/u);
-      expect(words(details)).toContain("ML-KEM-768");
+      expect(words(details)).toContain("ML-KEM-1024");
     }
   });
 });

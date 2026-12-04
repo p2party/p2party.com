@@ -280,7 +280,7 @@ try {
   assert.equal(invitationUrl.href, nameUrl.href);
   assert.equal(
     nameUrl.hash,
-    "#name-v2=" + encodeURIComponent(name.replace(" ", "-")),
+    "#name-v3=" + encodeURIComponent(name.replace(" ", "-")),
   );
   const openInvite = performance.now();
   await b.goto(app + invitationUrl.pathname + invitationUrl.hash);
@@ -335,7 +335,7 @@ try {
   const otherName = name === "other room" ? "another room" : "other room";
   await pasteInvitation(
     copied
-      .replace(invitationUrl.hash, "#name-v2=" + otherName.replace(" ", "-"))
+      .replace(invitationUrl.hash, "#name-v3=" + otherName.replace(" ", "-"))
       .replace("Room: " + name, "Room: " + otherName),
   );
   await b.getByRole("alert").filter({ hasText: "different room" }).waitFor();

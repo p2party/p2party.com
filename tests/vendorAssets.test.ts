@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import discovery from "../vendor/blind-rendezvous/provenance.json";
 
 /**
  * public/vendor/ is copied into every build and uploaded. A directory there
@@ -17,10 +18,15 @@ const files = (directory: string): string[] =>
   );
 
 test("every vendored directory is loaded by the site's source", () => {
-  const source = files(join(root, "src"))
+  let source = files(join(root, "src"))
     .filter((file) => /\.(?:ts|tsx|css|json|md)$/u.test(file))
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
+  if (
+    source.includes('from "../../vendor/blind-rendezvous/provenance.json"') &&
+    source.includes("discovery.wasmPath")
+  )
+    source += "\n" + discovery.wasmPath;
   const vendored = readdirSync(join(root, "public", "vendor"), {
     withFileTypes: true,
   })

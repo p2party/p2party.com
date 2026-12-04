@@ -18,7 +18,7 @@ const WASM = readFileSync(
 // room locator in signaling frames.
 const roomCapability = randomBytes(32);
 const roomUrl = roomCapability.toString("hex");
-const roomPath = `${APP}/r#v3.${roomCapability.toString("base64url")}`;
+const roomPath = `${APP}/r#v5.${roomCapability.toString("base64url")}`;
 
 const log = (...a) =>
   console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...a);

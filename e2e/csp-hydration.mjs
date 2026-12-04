@@ -136,7 +136,7 @@ try {
       report.errors.push({ path: pathname, message: error.message }),
     );
     const fragment =
-      pathname === "/r/" ? "#v3." + randomBytes(32).toString("base64url") : "";
+      pathname === "/r/" ? "#v5." + randomBytes(32).toString("base64url") : "";
     const response = await page.goto(new URL(pathname + fragment, app).href, {
       waitUntil: "networkidle",
     });

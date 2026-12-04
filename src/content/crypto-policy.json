@@ -5,6 +5,7 @@
     "pinAuthentication": ["CPace"],
     "hybridSuites": ["hybrid-mlkem512", "hybrid-mlkem768", "hybrid-mlkem1024"]
   },
+  "namedMessageSuites": ["mlkem1024-hqc5-v510-v1"],
   "wallet": {
     "retiredReceives": [],
     "retiredSignatures": []

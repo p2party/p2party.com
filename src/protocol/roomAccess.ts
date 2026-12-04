@@ -12,8 +12,7 @@ import { INVITE_ORIGIN } from "../lib/inviteOrigin";
 import {
   immediateRoomPolicy,
   type RoomAuthMode,
-  type RoomPqMode,
-  type RoomPolicyV1,
+  type RoomPolicyV2,
 } from "./v4";
 
 const spokenInvites = new Map<string, SpokenInvite>();
@@ -29,17 +28,18 @@ export const getSpokenInvite = (room: string) =>
   spokenInvites.get(canonicalRoomKey(room));
 
 const transientPins = new Map<string, Uint8Array>();
-const transientPolicies = new Map<string, RoomPolicyV1>();
+const transientPolicies = new Map<string, RoomPolicyV2>();
 
-const copyPolicy = (policy: RoomPolicyV1): RoomPolicyV1 => ({ ...policy });
+const copyPolicy = (policy: RoomPolicyV2): RoomPolicyV2 => ({ ...policy });
 const canonicalRoomKey = (roomUrl: string): string =>
   p2party.normalizeRoomCapability(roomUrl);
 
 export const rememberRoomAccess = (
   roomUrl: string,
-  policy: RoomPolicyV1,
+  policy: RoomPolicyV2,
   pin?: Uint8Array,
 ): void => {
+  p2party.validateRoomPolicyV2(policy);
   const roomKey = canonicalRoomKey(roomUrl);
   forgetRoomPin(roomKey);
   transientPolicies.set(roomKey, copyPolicy(policy));
@@ -96,7 +96,7 @@ export function watchJoinedRoom(roomUrl: string) {
 
 export const getTransientRoomPolicy = (
   roomUrl: string,
-): RoomPolicyV1 | undefined => {
+): RoomPolicyV2 | undefined => {
   const policy = transientPolicies.get(canonicalRoomKey(roomUrl));
   return policy ? copyPolicy(policy) : undefined;
 };
@@ -174,7 +174,7 @@ export class RoomInviteError extends Error {
 }
 
 export interface ParsedRoomPolicyInvite {
-  policy: RoomPolicyV1;
+  policy: RoomPolicyV2;
   specified: {
     wireVersion: boolean;
     authMode: boolean;
@@ -182,18 +182,6 @@ export interface ParsedRoomPolicyInvite {
     coverMode: boolean;
   };
 }
-
-const PQ_QUERY_TO_MODE: Record<string, RoomPqMode> = {
-  "512": "hybrid-mlkem512",
-  "768": "hybrid-mlkem768",
-  "1024": "hybrid-mlkem1024",
-};
-
-const pqModeToQuery = (pqMode: RoomPqMode): string => {
-  if (pqMode === "hybrid-mlkem512") return "512";
-  if (pqMode === "hybrid-mlkem768") return "768";
-  return "1024";
-};
 
 /**
  * The four parameters with which an invitation may state the room's shape.
@@ -208,7 +196,7 @@ const POLICY_PARAMETERS = new Set(["v", "auth", "pq", "policy"]);
 // shape — in every link this app produces or accepts, the part of the fragment
 // that follows the capability.
 //
-// The policy parameter is the canonical base64url of the 32-byte RoomPolicyV1
+// The policy parameter is the canonical base64url of the 32-byte RoomPolicyV2
 // wire form. The library's capability codec is exactly that — a strict
 // 32-byte base64url codec that rejects non-canonical spellings (it checks the
 // final sextet's unused bits and re-encodes to compare), so the policy
@@ -256,9 +244,9 @@ export const parseRoomPolicyInvite = (
         "malformed",
         "Room invitation cannot combine a full policy with auth/pq parameters",
       );
-    let policy: RoomPolicyV1;
+    let policy: RoomPolicyV2;
     try {
-      policy = p2party.decodeRoomPolicyV1(
+      policy = p2party.decodeRoomPolicyV2(
         p2party.decodeRoomCapabilityBase64Url(encodedPolicy),
       );
     } catch (cause) {
@@ -288,18 +276,19 @@ export const parseRoomPolicyInvite = (
   const authMode: RoomAuthMode = auth === "pin" ? "pin" : "nopin";
 
   const pq = single("pq");
-  if (
-    pq !== undefined &&
-    !Object.prototype.hasOwnProperty.call(PQ_QUERY_TO_MODE, pq)
-  )
+  if (pq === "512" || pq === "768")
+    throw new RoomInviteError(
+      "outdated",
+      "Ask the sender for a fresh invitation.",
+    );
+  if (pq !== undefined && pq !== "1024")
     throw new RoomInviteError(
       "unsupported",
       "Room invitation has an unsupported ML-KEM suite",
     );
-  const pqMode = pq === undefined ? "hybrid-mlkem768" : PQ_QUERY_TO_MODE[pq];
 
   return {
-    policy: immediateRoomPolicy(authMode, pqMode),
+    policy: immediateRoomPolicy(authMode),
     specified: {
       wireVersion: version !== undefined,
       authMode: auth !== undefined,
@@ -313,7 +302,7 @@ export const parseRoomPolicyInvite = (
  * The character that ends the capability and begins the room's shape inside
  * the fragment.
  *
- * `p2party.encodeRoomInviteFragment` emits exactly `"v3."` followed by 43
+ * `p2party.encodeRoomInviteFragment` emits exactly `"v5."` followed by 43
  * characters of the base64url alphabet (`A-Z`, `a-z`, `0-9`, `-`, `_`), and
  * `decodeRoomCapabilityBase64Url` enforces that shape with
  * `/^[A-Za-z0-9_-]{43}$/` before it will decode anything. `&` is not in that
@@ -325,29 +314,28 @@ export const parseRoomPolicyInvite = (
  */
 const FRAGMENT_POLICY_SEPARATOR = "&";
 
-const roomPolicyInviteParams = (policy: RoomPolicyV1): URLSearchParams => {
+const roomPolicyInviteParams = (policy: RoomPolicyV2): URLSearchParams => {
   const params = new URLSearchParams();
-  if (policy.coverMode === "scheduled") {
-    // A scheduled room MUST share its complete policy: a joiner that guesses
+  if (
+    !p2party.roomPoliciesEqualV2(policy, immediateRoomPolicy(policy.authMode))
+  ) {
+    // A custom room must share its complete policy: a joiner that guesses
     // the schedule fails the authenticated handshake (policy hash mismatch).
     params.set(
       "policy",
-      p2party.encodeRoomCapabilityBase64Url(p2party.encodeRoomPolicyV1(policy)),
+      p2party.encodeRoomCapabilityBase64Url(p2party.encodeRoomPolicyV2(policy)),
     );
   } else {
     if (policy.authMode === "pin") params.set("auth", "pin");
-    if (policy.pqMode !== "hybrid-mlkem768")
-      params.set("pq", pqModeToQuery(policy.pqMode));
   }
   return params;
 };
 
 export const roomInvitePath = (
   roomUrl: string,
-  policy: RoomPolicyV1,
+  policy: RoomPolicyV2,
 ): string => {
-  if (policy.wireVersion !== 4)
-    throw new Error("Room invitation requires protocol v4");
+  p2party.validateRoomPolicyV2(policy);
   const capability = p2party.decodeRoomCapability(roomUrl);
   try {
     const fragment = p2party.encodeRoomInviteFragment(capability);
@@ -373,7 +361,7 @@ export const roomInvitePath = (
  */
 export const absoluteRoomInviteUrl = (
   roomUrl: string,
-  policy: RoomPolicyV1,
+  policy: RoomPolicyV2,
 ): string => {
   const named = getSpokenInvite(roomUrl)?.name ?? sharedRoomName(roomUrl);
   return named
@@ -397,7 +385,7 @@ export type RoomInviteResolution =
   | {
       kind: "valid";
       roomUrl: string;
-      policy: RoomPolicyV1;
+      policy: RoomPolicyV2;
       specifiedPolicy: ParsedRoomPolicyInvite["specified"];
       /**
        * invitation: the capability is in the address, which is replaced by a
@@ -483,13 +471,13 @@ export const resolveRoomInvite = (
         "Room invitation fragment is missing",
       );
     const fragment = splitInviteFragment(hash);
-    if (/^#?v1\./u.test(fragment.capability))
+    if (/^#?v[1-4]\./u.test(fragment.capability))
       throw new RoomInviteError(
         "outdated",
         "Ask the sender for a fresh invitation.",
       );
     // Only the capability half reaches the library's fragment codec: it
-    // demands the exact "v3." + 43 base64url characters and would reject the
+    // demands the exact "v5." + 43 base64url characters and would reject the
     // policy riding behind the separator.
     capability = p2party.decodeRoomInviteFragment(fragment.capability);
 
@@ -504,7 +492,7 @@ export const resolveRoomInvite = (
       roomUrl,
       policy: parsedPolicy.policy,
       // Report what the invitation actually pinned down: a bare /r#fragment
-      // link to a saved PIN/non-768 room must not trip the policy-conflict
+      // link to a saved PIN/non-default room must not trip the policy-conflict
       // path merely because defaults were treated as explicit choices.
       specifiedPolicy: parsedPolicy.specified,
       address: "invitation",

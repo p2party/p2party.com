@@ -12,7 +12,10 @@ import {
   rememberLocalRoom,
 } from "./localRoomAddress";
 import { immediateRoomPolicy } from "./v4";
-import { roomCryptoEnabled, inviteProblemMessage } from "../lib/inviteProblems";
+import {
+  namedRoomCryptoEnabled,
+  inviteProblemMessage,
+} from "../lib/inviteProblems";
 
 export type NamedInviteRequest =
   | { create: true; name: string }
@@ -96,7 +99,7 @@ export function openNamedRoom(
   expectedRoom?: string,
 ) {
   const policy = immediateRoomPolicy("pin");
-  if (!roomCryptoEnabled(policy))
+  if (!namedRoomCryptoEnabled(policy))
     return Promise.reject(
       new Error(inviteProblemMessage({ kind: "retired-crypto" })),
     );

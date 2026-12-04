@@ -10,8 +10,8 @@ export const resolveUniversalLinkTarget = (
     // only form roomInvitePath produces, and the only one that keeps the shape
     // out of the request. This is a coarse gate on a link arriving from the
     // OS; the policy itself is validated by resolveRoomInvite.
-    // Forward retired v1 links to the same local explanation as the website.
-    if (!/^#v[13]\.[A-Za-z0-9_-]{43}(?:&[A-Za-z0-9_=&-]+)?$/u.test(url.hash))
+    // Forward retired links to the same local explanation as the website.
+    if (!/^#v[1-5]\.[A-Za-z0-9_-]{43}(?:&[A-Za-z0-9_=&-]+)?$/u.test(url.hash))
       return;
     // The query still travels, though it can no longer say anything about a
     // room. Dropping it here would let an older build's link resolve inside

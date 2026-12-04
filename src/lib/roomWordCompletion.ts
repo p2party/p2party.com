@@ -1,4 +1,4 @@
-import words from "../protocol/roomWordlist.json";
+import { suggestRoomWords } from "p2party/room-words";
 
 // This is the named-room SDK's ordered English list. A room name may also
 // contain words outside the list. Completion never validates or submits it.
@@ -22,8 +22,8 @@ export function roomWordCompletion(
     .filter(Boolean).length;
   if (previous >= maxWords) return;
   const token = value.slice(start, end).toLowerCase();
-  const matches = words
-    .filter((word) => word.startsWith(prefix) && word !== token)
+  const matches = suggestRoomWords(prefix, 5)
+    .filter((word) => word !== token)
     .slice(0, 4);
   if (!matches.length) return;
   return {

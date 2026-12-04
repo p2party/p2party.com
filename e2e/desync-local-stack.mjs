@@ -273,7 +273,7 @@ function invite(pin = false) {
   const capability = randomBytes(32);
   return {
     roomUrl: capability.toString("hex"),
-    url: `${app}/r#v3.${capability.toString("base64url")}${pin ? "&auth=pin" : ""}`,
+    url: `${app}/r#v5.${capability.toString("base64url")}${pin ? "&auth=pin" : ""}`,
   };
 }
 
