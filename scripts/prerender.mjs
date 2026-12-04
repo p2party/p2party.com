@@ -281,7 +281,7 @@ const identities = Object.fromEntries(
 const headBytes = JSON.stringify(identities);
 const headName =
   "page-heads-" +
-  createHash("sha256").update(headBytes).digest("hex").slice(0, 20) +
+  createHash("sha512").update(headBytes).digest("hex").slice(0, 20) +
   ".json";
 await writeFile(join(DIST, "assets", headName), headBytes);
 

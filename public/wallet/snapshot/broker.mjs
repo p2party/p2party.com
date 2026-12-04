@@ -9,7 +9,7 @@ import {
 export const endpoint = "https://signaling.p2party.com/rpc";
 const { chainId: chain, genesisHash: genesis } = testnet1Protocol;
 const baseHash =
-  "22044ffc5c6d133249b0e2e7c2ae626cbc9f586e8b5d61fb96c9df861b8c1397";
+  "3aeb1475828e14b942527ecd70f04f0dec2a6e088acadc1c30610ece82a37fe5a3d9ebfe7be4d77e6f4f8811601b0fcfd7bbac337812ace1b41a095d6835f5a1";
 const hex = (bytes) => hexBytes(bytes).slice(2);
 const quantity = (n) => "0x" + n.toString(16);
 async function readBytes(response, max) {
@@ -90,7 +90,7 @@ async function pinnedCheckpoint(fetcher, signal) {
   );
   const data = await readBytes(response, 180000);
   if (
-    hex(new Uint8Array(await crypto.subtle.digest("SHA-256", data))) !==
+    hex(new Uint8Array(await crypto.subtle.digest("SHA-512", data))) !==
     baseHash
   )
     throw Error("Starting checkpoint checksum mismatch.");

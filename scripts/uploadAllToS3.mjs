@@ -118,7 +118,7 @@ const objectKey = (absolutePath) => {
 };
 
 const contentTypeForKey = (key) => {
-  if (key === "wallet/SHA256SUMS") return "text/plain";
+  if (key === "wallet/SHA512SUMS") return "text/plain";
   if (key.endsWith(".wasm")) return "application/wasm";
   if (
     key === ".well-known/apple-app-site-association" ||

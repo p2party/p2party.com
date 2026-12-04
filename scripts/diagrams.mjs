@@ -32,16 +32,16 @@ export const mermaidBlocks = (markdown) =>
     ([, source]) => source,
   );
 
-/** The same hash src/lib/diagramSource.ts computes in the browser. */
+/** Match the source block to its rendered asset during prerendering. */
 export const diagramHash = (source) =>
-  createHash("sha256").update(source.trimEnd(), "utf8").digest("hex");
+  createHash("sha512").update(source.trimEnd(), "utf8").digest("hex");
 
 export const diagramTitle = (source) =>
   /^[ \t]*accTitle[ \t]*:[ \t]*(.+?)[ \t]*$/mu.exec(source)?.[1];
 
 /** The hash an SVG written by renderDiagrams.mjs was made from. */
 export const storedHash = (svg) =>
-  /^<svg\b[^>]*\sdata-source-sha256="([0-9a-f]{64})"/u.exec(svg)?.[1];
+  /^<svg\b[^>]*\sdata-source-sha512="([0-9a-f]{128})"/u.exec(svg)?.[1];
 
 /** Every diagram in the blog, with the file its SVG lives in. */
 export const diagrams = () =>

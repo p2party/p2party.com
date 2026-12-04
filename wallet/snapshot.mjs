@@ -85,10 +85,10 @@ export function canonicalSnapshot(snapshot) {
 export async function snapshotFingerprint(snapshot) {
   const bytes = utf8ToBytes(canonicalSnapshot(snapshot));
   if (globalThis.Bun?.CryptoHasher)
-    return new globalThis.Bun.CryptoHasher("sha256")
+    return new globalThis.Bun.CryptoHasher("sha512")
       .update(bytes)
       .digest("hex");
   return bytesToHex(
-    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    new Uint8Array(await crypto.subtle.digest("SHA-512", bytes)),
   );
 }

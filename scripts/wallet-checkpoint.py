@@ -7,7 +7,7 @@ import subprocess
 import urllib.request
 from pathlib import Path
 
-GENESIS_FILE_HASH = "38d42d50a5a6d5ceb43fd6f63235e542716b1df5ccff59161c5fd7810aed17c6"
+GENESIS_FILE_HASH = "a9443fab2e12ee5ab356836a96f554f87b958c6543314e1835150fa5fae8c9a1b8946228a1e6103c5dd32eb68deb59c2887d7b9c287eb5b8c52f85707b8f5f44"
 CANONICAL_GENESIS = "0x6bd2366c1034c93827cb1a79118f3cd18d403a35865e4baed5f2d3b3f6adab21"
 RPC = "https://signaling.p2party.com/rpc"
 
@@ -33,7 +33,7 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     genesis = (root / "public/downloads/testnet-1/genesis.json").read_bytes()
-    if hashlib.sha256(genesis).hexdigest() != GENESIS_FILE_HASH:
+    if hashlib.sha512(genesis).hexdigest() != GENESIS_FILE_HASH:
         raise ValueError("Genesis checksum mismatch")
     manifest = json.loads(genesis)
     chain_id = manifest["chainId"]

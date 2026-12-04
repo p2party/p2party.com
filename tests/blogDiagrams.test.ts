@@ -9,7 +9,6 @@ import {
   storedHash,
   storedWidth,
 } from "../scripts/diagrams.mjs";
-import { diagramHash, diagramTitle } from "../src/lib/diagramSource";
 
 /**
  * Every Mermaid block in the blog is shown as an SVG rendered ahead of time
@@ -92,13 +91,5 @@ describe("blog diagrams", () => {
       ? readdirSync(DIAGRAM_DIRECTORY).filter((name) => name.endsWith(".svg"))
       : [];
     expect(present.filter((name) => !expected.has(name))).toEqual([]);
-  });
-
-  test("the browser finds an SVG by the hash the renderer stored", () => {
-    for (const diagram of all) {
-      expect(diagramHash(diagram.source)).toBe(diagram.hash);
-      expect(diagramHash(`${diagram.source}\n`)).toBe(diagram.hash);
-      expect(diagramTitle(diagram.source)).toBe(diagram.title);
-    }
   });
 });

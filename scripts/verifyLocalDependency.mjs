@@ -19,8 +19,8 @@ if (
   pilot.chainId !== CHAIN ||
   pilot.ledgerGenesis !== CANONICAL_GENESIS ||
   pilot.genesisFileSha256 !== GENESIS ||
-  pilot.genesisFileSha256 !==
-    "0x" + createHash("sha256").update(genesisFile).digest("hex")
+  pilot.genesisFileSha512 !==
+    "0x" + createHash("sha512").update(genesisFile).digest("hex")
 )
   throw Error("The hosted checkout, wallet or published Hazel genesis differ.");
 const packageJson = JSON.parse(
@@ -161,11 +161,11 @@ if (
   !/^https:\/\/github\.com\/p2party\/p2party-js\/tree\/[0-9a-f]{40}\/examples\/browser-rendezvous$/.test(
     discovery.source,
   ) ||
-  createHash("sha256")
+  createHash("sha512")
     .update(readFileSync(path.join(trial, "trial.mjs")))
-    .digest("hex") !== discovery.sha256 ||
-  createHash("sha256")
+    .digest("hex") !== discovery.sha512 ||
+  createHash("sha512")
     .update(readFileSync(path.join(trial, "profiles.json")))
-    .digest("hex") !== discovery.profilesSha256
+    .digest("hex") !== discovery.profilesSha512
 )
   throw new Error("Blind discovery module differs from its pinned SDK build.");

@@ -11,6 +11,6 @@ export const tightArtwork = artwork.replace(
 );
 export const logoFilename =
   "cat-" +
-  createHash("sha256").update(artwork).digest("hex").slice(0, 20) +
+  createHash("sha512").update(artwork).digest("hex").slice(0, 20) +
   ".svg";
 export const logoUrl = "/wallet/assets/" + logoFilename;

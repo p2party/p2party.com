@@ -48,7 +48,7 @@ const runUpload = (prune: boolean): UploadResult => {
         "wallet/restore-wallet.html": Buffer.from("<!doctype html><title>Offline</title>"),
         "downloads/private-group.html": Buffer.from("<!doctype html><title>Private group</title>"),
         "downloads/volunteer-invitation.html": Buffer.from("<!doctype html><title>Invitation reader</title>"),
-        "wallet/SHA256SUMS": Buffer.from("test checksum"),
+        "wallet/SHA512SUMS": Buffer.from("test checksum"),
         "wallet/snapshot/worker.mjs": Buffer.from("void 0"),
         "wallet/help/index.html": Buffer.from("help"),
         "security/index.html": Buffer.from('<a href="mailto:security@example.test">Report a problem</a>'),
@@ -58,7 +58,7 @@ const runUpload = (prune: boolean): UploadResult => {
         "assets/client.js": Buffer.from("globalThis.fixture = true;"),
         ".vite/manifest.json": Buffer.from(JSON.stringify({ "index.html": { file: "assets/client.js", isEntry: true } })),
         "downloads/testnet-1/wallet.tgz": gzipSync("wallet fixture"),
-        "downloads/testnet-1/wallet.tgz.sha256": Buffer.from("checksum fixture"),
+        "downloads/testnet-1/wallet.tgz.sha512": Buffer.from("checksum fixture"),
         [wasmKey]: wasm,
         ".well-known/apple-app-site-association": Buffer.from(JSON.stringify({
           applinks: { details: [{ appID: "Y4UAPYWG26.com.p2party.app", paths: ["/r"] }] },
@@ -174,7 +174,7 @@ describe("self-hosted WASM upload", () => {
       result.puts.find((asset) => asset.key.endsWith(".tgz"))?.contentType,
     ).toBe("application/gzip");
     expect(
-      result.puts.find((asset) => asset.key.endsWith(".sha256"))?.contentType,
+      result.puts.find((asset) => asset.key.endsWith(".sha512"))?.contentType,
     ).toBe("text/plain");
     const keys = result.puts.map((asset) => asset.key);
     const signer = "wallet/assets/signer-0123456789abcdefabcd.js";
@@ -195,7 +195,7 @@ describe("self-hosted WASM upload", () => {
         ?.cacheControl,
     ).toContain("no-store");
     expect(
-      result.puts.find((asset) => asset.key === "wallet/SHA256SUMS")
+      result.puts.find((asset) => asset.key === "wallet/SHA512SUMS")
         ?.contentType,
     ).toBe("text/plain");
     expect(

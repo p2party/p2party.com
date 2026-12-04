@@ -345,7 +345,7 @@ describe("a field note ships as HTML, with only its own diagrams", () => {
   const diagramMarker = (post: { file: string }) => {
     const name = post.file.replace(/\.md$/u, "-1.svg");
     try {
-      return /data-source-sha256="([0-9a-f]{64})"/u.exec(
+      return /data-source-sha512="([0-9a-f]{128})"/u.exec(
         readFileSync(new URL(name, diagramDirectory), "utf8"),
       )?.[1];
     } catch {

@@ -8,7 +8,7 @@ There are two ways to install SDK {{sdk.version}} today.
 npm install {{sdk.tarball}}
 ```
 
-The release page also lists the archive’s SHA-256 checksum, so you can check a downloaded copy before installing it. [Release {{sdk.version}}]({{sdk.release}})
+The release page also lists the archive’s SHA-512 checksum, so you can check a downloaded copy before installing it. [Release {{sdk.version}}]({{sdk.release}})
 
 **From the CDN**, with no build step:
 
@@ -70,7 +70,7 @@ The ledger client supports native balances and signed transfers over ethers or v
 
 The client also exports `verifyLogInclusion` from `@p2party/ledger-client/receipt`. This 6,969-byte WebAssembly verifier checks a native move ID against a log root your application has already authenticated. Wallets following the four-validator protocol can verify up to sixteen individual proofs under one certificate. Public Hazel wallets still verify the single operator’s complete signed history. [Compiled verifier and developer example](https://github.com/p2party/p2party-server/blob/8a4acc3c4afedadc06673c8cb1f83d65e8715182/clients/evm/README.md)
 
-The wallet exports version-2 requests and can still pay an unused version-1 request. Call `signPaymentV2` for the original unspent input. This works for a newly restored wallet and for the operator granting a genesis unit. Retrying the same signed bytes returns the original receipt. [Package checksum](/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz.sha256) · [Node, ethers and viem examples](https://github.com/p2party/p2party-server/blob/564a9b8382627c3e198df937ea4b071e3a2add96/clients/evm/README.md#upgrade-or-spend-a-unit)
+The wallet exports version-2 requests and can still pay an unused version-1 request. Call `signPaymentV2` for the original unspent input. This works for a newly restored wallet and for the operator granting a genesis unit. Retrying the same signed bytes returns the original receipt. [Package checksum](/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz.sha512) · [Node, ethers and viem examples](https://github.com/p2party/p2party-server/blob/564a9b8382627c3e198df937ea4b071e3a2add96/clients/evm/README.md#upgrade-or-spend-a-unit)
 
 For a separately funded network, pin the chain ID, genesis fingerprint and advertised payout profile. Use `payoutCapacity` for the sending signature suite. Use `signPayout` for one atomic payment or `signPayoutSeries` for a longer list. Keep each signed wire and private change opening in the wallet before broadcasting. After a lost reply, look up the receipt by ID. [Client examples](https://github.com/p2party/p2party-server/blob/v0.7.0/clients/evm/README.md) · [Sizing, measurements and recovery](/protocol/#how-many-payments-can-the-network-settle)
 

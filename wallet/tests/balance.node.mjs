@@ -173,7 +173,7 @@ test("original public three-receipt checkpoint checks its own zero-length extens
   const observed = await verifyPublicHistory(checkpoint, packet(checkpoint));
   assert.equal(
     await snapshotFingerprint(observed),
-    "372f97170a0968aeddfc2f16e30bab88235bdf7c8cd3d356c91c6327eb1d36b0",
+    "1737dbcf474fe72c8f49ea51d9c8145eb8447c2246f709e205edfc04a473ead6a85c5bbf00b923e035a8d0e5d0a97929fe17c535d72192115fffce8043eb4425",
   );
   const counterfeit = structuredClone(checkpoint.snapshot);
   counterfeit.units[0].commitment = "0x" + randomBytes(64).toString("hex");

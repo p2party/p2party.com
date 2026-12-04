@@ -111,7 +111,7 @@ test("the site and hosted wallet use one content-addressed favicon; the offline 
       )
       .map((element) => attribute(element, "href"));
   const artwork = site.read("logo-cat.svg");
-  const digest = createHash("sha256")
+  const digest = createHash("sha512")
     .update(artwork)
     .digest("hex")
     .slice(0, 20);
@@ -340,7 +340,7 @@ describe("diagrams are prerendered as SVG", () => {
             (element) => attribute(element, "class") === "blog-diagram-hint",
           );
           return {
-            hash: svg && attribute(svg, "data-source-sha256"),
+            hash: svg && attribute(svg, "data-source-sha512"),
             role: svg && attribute(svg, "role"),
             // The stylesheet shows the scroll hint only while the figure is
             // narrower than this width.

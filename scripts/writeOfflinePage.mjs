@@ -13,7 +13,7 @@ export async function writeOfflinePage({
   if (/<\/script/i.test(script) || /<\/style/i.test(css))
     throw Error("Unexpected closing HTML element in offline client");
   const hash = (value) =>
-    "'sha256-" + createHash("sha256").update(value).digest("base64") + "'";
+    "'sha512-" + createHash("sha512").update(value).digest("base64") + "'";
   const policy = [
     "default-src 'none'",
     "connect-src 'none'",

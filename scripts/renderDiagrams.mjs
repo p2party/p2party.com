@@ -213,7 +213,7 @@ const finish = (svg, { hash }) => {
     // One image with one name: its <title>, which Mermaid points
     // aria-labelledby at. The diagram's text stays in the DOM for search.
     // The natural width lets the page's CSS bound how far it may shrink.
-    return `<svg ${kept} role="img" style="--diagram-width: ${Math.ceil(Number(width))}px" data-source-sha256="${escapeAttribute(hash)}">`;
+    return `<svg ${kept} role="img" style="--diagram-width: ${Math.ceil(Number(width))}px" data-source-sha512="${escapeAttribute(hash)}">`;
   });
 };
 

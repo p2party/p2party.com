@@ -5,7 +5,14 @@ import { build } from "esbuild";
 import { signatureSuites, testnet1Upgrade } from "@p2party/ledger-client";
 import { ALGORITHMS } from "../wallet/format.mjs";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const root = new URL("../", import.meta.url);
@@ -13,8 +20,8 @@ const source = new URL("wallet/browser/", root);
 const output = new URL("public/wallet/", root);
 const read = (url) => readFile(url, "utf8");
 const digest = (text, format = "hex") =>
-  createHash("sha256").update(text).digest(format);
-const integrity = (text) => "sha256-" + digest(text, "base64");
+  createHash("sha512").update(text).digest(format);
+const integrity = (text) => "sha512-" + digest(text, "base64");
 // Network-capable workers are unbundled same-origin modules. Project their
 // public constants from the same pinned client used by the offline signer.
 const publicSuites = signatureSuites
@@ -159,6 +166,7 @@ function page(offline) {
   );
 }
 const offline = page(true);
+await rm(new URL("SHA256SUMS", output), { force: true });
 await Promise.all([
   writeFile(new URL("index.html", output), page(false)),
   writeFile(new URL(logoFilename, assets), artwork),
@@ -167,7 +175,7 @@ await Promise.all([
   writeFile(new URL(styleName, assets), style),
   writeFile(new URL("restore-wallet.html", output), offline),
   writeFile(
-    new URL("SHA256SUMS", output),
+    new URL("SHA512SUMS", output),
     digest(offline) + "  restore-wallet.html\n",
   ),
 ]);
