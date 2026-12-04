@@ -1,3 +1,4 @@
+import { rollingAncestor } from "./rollingGroupContext";
 import { isRollingDigest } from "./rollingGroupProtocol";
 import { hex } from "./volunteerChannels";
 import { ROLLING_TEXT_BYTES } from "./rollingGroupProtocol";
@@ -71,6 +72,11 @@ function messageText(body: unknown): string {
     throw Error("Invalid group message text.");
   return body;
 }
+function recipient(view: RollingView, id: unknown) {
+  const seat =
+    typeof id === "string" && view.paused?.find((m) => m.identity === id);
+  return seat ? seat.identity : member(view, id);
+}
 function distinct(author: string, recipient: string) {
   if (author === recipient)
     throw Error("A sender cannot acknowledge its own group broadcast.");
@@ -84,7 +90,7 @@ async function textId(
 ) {
   // The genesis-anchored head commits to the complete roster. This domain
   // selects everyone except the origin without serializing every key per text.
-  if (view.members.length < 2)
+  if (view.members.length + (view.paused?.length ?? 0) < 2)
     throw Error("This broadcast needs another certified member.");
   const fields = [...contextFields(view), from, n, text];
   if (!digest)
@@ -144,7 +150,7 @@ export async function verifyRollingText(
     n = sequence(raw.n),
     text = messageText(raw.text);
   if (recipientIdentity !== undefined)
-    distinct(from, member(view, recipientIdentity));
+    distinct(from, recipient(view, recipientIdentity));
   const { id, signature } = raw;
   const digest = await digestOf(bytes);
   if (
@@ -178,13 +184,20 @@ export async function signRollingReceipt(
   view: RollingView,
   signer: RollingSigner,
   text: RollingText,
+  current = view,
 ): Promise<RollingReceipt> {
   requireChecked(view, text);
   const c = contextOf(view),
-    from = member(view, signer.identity),
+    from = recipient(view, signer.identity),
     to = text.from;
   distinct(to, from);
-  observeRollingView(signer, view);
+  if (current !== view) {
+    if (!rollingAncestor(current, view.epoch, view.head))
+      throw Error("The message belongs to another room history.");
+  }
+  member(current, from);
+  member(current, to);
+  observeRollingView(signer, current);
   const signature = await signer.sign(
     rollingBytes(
       "recipient-receipt",
@@ -208,7 +221,7 @@ export async function inspectRollingReceipt(
     "signature",
   ]);
   const c = matchContext(view, raw),
-    from = member(view, raw.from),
+    from = recipient(view, raw.from),
     to = member(view, raw.to),
     n = sequence(raw.n);
   distinct(to, from);

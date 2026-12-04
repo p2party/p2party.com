@@ -112,28 +112,41 @@ function context(
       "The membership change does not extend the current room epoch.",
     );
 }
-function genesisFields(roomId: string, member: RollingMember) {
-  return [roomId, memberFields(member)];
+function genesisFields(
+  roomId: string,
+  member: RollingMember,
+  retainSeats?: true,
+) {
+  return [
+    roomId,
+    memberFields(member),
+    ...(retainSeats ? ["retain-seats"] : []),
+  ];
 }
 export async function createRollingGenesis(
   roomId: string,
   founder: RollingMember,
   signer: RollingSigner,
+  retainSeats = true,
 ): Promise<RollingChain> {
   const member = rollingMember(founder);
   if (!validRollingRoomId(roomId) || member.identity !== signer.identity)
     throw Error("Invalid founding room identity.");
-  const fields = genesisFields(roomId, member);
+  const policy = retainSeats ? { retainSeats: true as const } : {};
+  const fields = genesisFields(roomId, member, policy.retainSeats);
   bind(signer, await rollingHash("genesis", fields));
   const signature = await signer.sign(rollingBytes("founder", fields));
-  return { genesis: { roomId, founder: member, signature }, certificates: [] };
+  return {
+    genesis: { roomId, founder: member, signature, ...policy },
+    certificates: [],
+  };
 }
 export async function verifyRollingGenesis(
   value: unknown,
   expectedAnchor?: string,
 ) {
   const g = genesisRecord(value);
-  const fields = genesisFields(g.roomId, g.founder);
+  const fields = genesisFields(g.roomId, g.founder, g.retainSeats);
   const anchor = await rollingHash("genesis", fields);
   if (expectedAnchor !== undefined && anchor !== expectedAnchor)
     throw Error("This chain has a different founding contact.");
@@ -150,6 +163,7 @@ export async function verifyRollingGenesis(
       head: anchor,
       anchor,
       members: [g.founder],
+      ...(g.retainSeats && { retainSeats: true as const }),
     },
     {
       retired: new Set(),
@@ -161,6 +175,14 @@ export async function verifyRollingGenesis(
 function eligible(view: RollingView, member: RollingMember) {
   const h = history(view);
   if (
+    view.paused?.some(
+      (seat) =>
+        (seat.identity === member.identity ||
+          seat.fingerprint === member.fingerprint) &&
+        (seat.identity !== member.identity ||
+          seat.fingerprint !== member.fingerprint ||
+          seat.name !== member.name),
+    ) ||
     h.active.has(member.identity) ||
     h.pins.has(member.fingerprint) ||
     h.retired.has(member.identity) ||
@@ -240,6 +262,7 @@ function departurePosition(view: RollingView) {
 export function rollingHandoff(
   view: RollingView,
   successor?: string,
+  retain = false,
 ): Extract<RollingProposal, { type: "handoff" }> {
   const at = departurePosition(view);
   if (successor === undefined) {
@@ -256,16 +279,17 @@ export function rollingHandoff(
     !history(view).active.has(successor)
   )
     throw Error("Handoff requires a different current member as successor.");
-  return { ...at, type: "handoff", successor };
+  return { ...at, type: "handoff", successor, ...(retain && { retain: true }) };
 }
 export function rollingDeparture(
   view: RollingView,
   departed: string,
+  retain = false,
 ): Extract<RollingProposal, { type: "remove" }> {
   const at = departurePosition(view);
   if (departed === view.host || !history(view).active.has(departed))
     throw Error("Removal requires a current non-coordinator member.");
-  return { ...at, type: "remove", departed };
+  return { ...at, type: "remove", departed, ...(retain && { retain: true }) };
 }
 export function rollingInvitation(
   view: RollingView,
@@ -421,6 +445,7 @@ export async function verifyRollingLeave(
     { signature } = raw;
   if (
     (proposal.type !== "handoff" && proposal.type !== "remove") ||
+    proposal.retain ||
     departing(view, proposal) !== from ||
     !isSignature(signature)
   )
@@ -447,6 +472,7 @@ export async function verifyRollingLeave(
 export async function signRollingStandby(
   view: RollingView,
   signer: RollingSigner,
+  retain = false,
 ): Promise<RollingDelegation> {
   const c = rollingContext(view);
   if (view.members.length !== 2 || signer.identity !== view.host)
@@ -454,7 +480,7 @@ export async function signRollingStandby(
       "Only the coordinator of a two-person roster can delegate its succession.",
     );
   observeRollingView(signer, view);
-  const p = rollingHandoff(view),
+  const p = rollingHandoff(view, undefined, retain),
     from = view.host,
     to = p.successor;
   const signature = await signer.sign(
@@ -465,23 +491,37 @@ export async function signRollingStandby(
       await rollingProposalId(p),
     ]),
   );
-  return Object.freeze({ ...c, from, to, signature });
+  return Object.freeze({
+    ...c,
+    from,
+    to,
+    signature,
+    ...(retain && { retain: true as const }),
+  });
 }
 export async function verifyRollingStandby(
   view: RollingView,
   value: unknown,
 ): Promise<RollingDelegation> {
-  const raw = exact(value, [...rollingEpochKeys, "from", "to", "signature"]),
+  const retain = !!(value && typeof value === "object" && "retain" in value);
+  const raw = exact(value, [
+      ...rollingEpochKeys,
+      "from",
+      "to",
+      "signature",
+      ...(retain ? ["retain"] : []),
+    ]),
     c = checkRollingContext(view, raw);
   const { from, to, signature } = raw;
   if (
     view.members.length !== 2 ||
+    (retain && raw.retain !== true) ||
     from !== view.host ||
     !isGroupIdentity(to) ||
     !isSignature(signature)
   )
     throw Error("Invalid two-person coordinator delegation.");
-  const p = rollingHandoff(view, to);
+  const p = rollingHandoff(view, to, retain);
   await verifyRollingSignature(
     view.host,
     rollingBytes("pair-standby-handoff", [
@@ -492,7 +532,13 @@ export async function verifyRollingStandby(
     ]),
     signature,
   );
-  return Object.freeze({ ...c, from: view.host, to, signature });
+  return Object.freeze({
+    ...c,
+    from: view.host,
+    to,
+    signature,
+    ...(retain && { retain: true as const }),
+  });
 }
 const voters = new WeakMap<RollingSigner, RollingVoter>();
 export function createRollingVoter(signer: RollingSigner): RollingVoter {
@@ -507,7 +553,7 @@ export function createRollingVoter(signer: RollingSigner): RollingVoter {
       if (p.type === "handoff" || p.type === "remove") {
         const leaveId = departing(view, p);
         if (leaveId === signer.identity) {
-          if (options?.selfDeparture !== true)
+          if (p.retain || options?.selfDeparture !== true)
             throw Error(
               "Only an explicit voluntary departure can reserve the departing member's vote.",
             );
@@ -585,7 +631,8 @@ export function createRollingVoter(signer: RollingSigner): RollingVoter {
 
 function advance(view: RollingView, p: RollingProposal, head: string) {
   const h = history(view);
-  let retired = h.retired,
+  let paused = view.paused,
+    retired = h.retired,
     retiredPins = h.retiredPins,
     host = view.host,
     members: RollingMember[];
@@ -600,12 +647,17 @@ function advance(view: RollingView, p: RollingProposal, head: string) {
   const invitationParent =
     p.type === "invitation" ? p.parent : view.invitationParent;
   if (p.type === "invitation") members = [...view.members];
-  else if (p.type === "add") members = [...view.members, p.grant.member];
-  else {
+  else if (p.type === "add") {
+    members = [...view.members, p.grant.member];
+    paused = paused?.filter((m) => m.identity !== p.grant.member.identity);
+  } else {
     const leaving = departing(view, p),
       member = h.active.get(leaving)!;
-    retired = new Set(retired).add(leaving);
-    retiredPins = new Set(retiredPins).add(member.fingerprint);
+    if (p.retain) paused = [...(paused ?? []), member];
+    else {
+      retired = new Set(retired).add(leaving);
+      retiredPins = new Set(retiredPins).add(member.fingerprint);
+    }
     members = view.members.filter((m) => m.identity !== leaving);
     if (p.type === "handoff") host = p.successor;
   }
@@ -617,6 +669,11 @@ function advance(view: RollingView, p: RollingProposal, head: string) {
       anchor: view.anchor,
       host,
       members,
+      ...(paused?.length && { paused }),
+      ...((view.retainSeats ||
+        ((p.type === "handoff" || p.type === "remove") && p.retain)) && {
+        retainSeats: true as const,
+      }),
       ...(invitation && {
         invitation,
         invitationParent,
@@ -656,6 +713,7 @@ export async function beginRollingCertificate(
     grant &&
     (p.type !== "handoff" ||
       p.successor !== grant.to ||
+      p.retain !== grant.retain ||
       view.host !== grant.from)
   )
     throw Error(
@@ -690,6 +748,10 @@ export async function beginRollingCertificate(
       // delegation cannot replace the standby's exclusive vote on either side.
       const departure = p.type === "handoff" || p.type === "remove";
       const departingVoted = departure && votes.has(departing(view, p));
+      if (departure && view.retainSeats && !p.retain && !departingVoted)
+        throw Error(
+          "Permanent departure requires the member’s reserved Leave vote.",
+        );
       const outgoing = votes.size + (grant && !votes.has(view.host) ? 1 : 0);
       const incoming =
         votes.size + (p.type === "add" ? 1 : 0) - (departingVoted ? 1 : 0);

@@ -15,10 +15,55 @@ import {
   rollingDeparture,
   rollingHandoff,
   signRollingLeave,
+  signRollingStandby,
   verifyRollingLeave,
 } from "../src/lib/rollingGroupMembership";
 
 describe("signed texts and recipient receipts for a certified roster", () => {
+  test("a paused seat can receipt an earlier message only after proving its return; a later admission cannot read it", async () => {
+    const {
+      view,
+      chain,
+      devices: [a, b],
+    } = await group(2, true);
+    const handoff = rollingHandoff(view, b.card.identity, true);
+    const certificate = await certifyRollingChange(
+      view,
+      handoff,
+      [await b.voter.vote(view, handoff, { hostDisconnected: true })],
+      await signRollingStandby(view, a.signer, true),
+    );
+    chain.certificates.push(certificate);
+    const paused = await applyRollingCertificate(view, certificate);
+    const signed = await signRollingText(
+      paused,
+      b.signer,
+      "1",
+      "For the original two",
+    );
+    const message = await verifyRollingText(paused, signed, a.card.identity);
+    await expect(
+      signRollingReceipt(paused, a.signer, message),
+    ).rejects.toThrow();
+    const c = await member("new admission");
+    const expanded = await register(chain, paused, [b], c);
+    await expect(
+      verifyRollingText(paused, signed, c.card.identity),
+    ).rejects.toThrow();
+    const current = await register(chain, expanded, [b, c], a);
+    const receipt = await signRollingReceipt(
+      paused,
+      a.signer,
+      message,
+      current,
+    );
+    expect(
+      await verifyRollingReceipt(paused, receipt, signed, a.card.identity),
+    ).toEqual(receipt);
+    await expect(
+      signRollingReceipt(paused, c.signer, message, current),
+    ).rejects.toThrow();
+  });
   test("a file receipt binds the exact binary write and waits for one successful application", async () => {
     const {
       view,

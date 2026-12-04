@@ -6,7 +6,12 @@ import type {
   RollingVote,
 } from "./rollingGroupRecords";
 
-type Head = { epoch: number; head: string; previous?: Head };
+type Head = {
+  epoch: number;
+  head: string;
+  previous?: Head;
+  view: WeakRef<RollingView>;
+};
 type History = {
   retired: ReadonlySet<string>;
   retiredPins: ReadonlySet<string>;
@@ -67,6 +72,17 @@ export function history(view: RollingView) {
   if (!h) throw Error("Verify the membership chain before using this view.");
   return h;
 }
+/** Only a locally verified chain can supply this position. The weak reference
+ * avoids keeping a complete copy of every historical roster in memory. */
+export function rollingAncestor(
+  current: RollingView,
+  epoch: number,
+  head: string,
+) {
+  let link: Head | undefined = history(current).lineage;
+  while (link && link.epoch > epoch) link = link.previous;
+  if (link?.epoch === epoch && link.head === head) return link;
+}
 export function assertRollingView(view: RollingView): void {
   history(view);
 }
@@ -114,6 +130,7 @@ export function verified(
   previous?: Head,
 ) {
   Object.freeze(view.members);
+  if (view.paused) Object.freeze(view.paused);
   Object.freeze(view);
   const active = new Map<string, RollingMember>();
   const pins = new Set<string>();
@@ -125,7 +142,12 @@ export function verified(
     ...h,
     active,
     pins,
-    lineage: { epoch: view.epoch, head: view.head, previous },
+    lineage: {
+      epoch: view.epoch,
+      head: view.head,
+      previous,
+      view: new WeakRef(view),
+    },
   });
   return view;
 }

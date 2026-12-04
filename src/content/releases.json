@@ -10,14 +10,14 @@
   },
   "signaling": {
     "protocol": 7,
-    "server": "0.11.0"
+    "server": "0.11.1"
   },
   "compatibility": [
     {
       "sdk": ["0.21.1", "0.21.1"],
       "messageProtocol": 4,
       "signalingProtocol": 7,
-      "server": ["0.11.0", "0.11.0"]
+      "server": ["0.11.0", "0.11.1"]
     },
     {
       "sdk": ["0.18.0", "0.18.6"],

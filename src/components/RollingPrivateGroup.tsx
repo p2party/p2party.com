@@ -1039,8 +1039,9 @@ export default function RollingPrivateGroup({
             setGuestReply("");
           } else if (next.phase === "ready") setGuestReply("");
         },
-        onMessage: ({ from, text }) => {
-          if (version.current === token) append(from, text);
+        onMessage: ({ from, text, id }) => {
+          if (version.current === token)
+            return append(from, text, undefined, id);
         },
         onFile: (from, progress, transferId) => {
           if (version.current !== token) return;
@@ -1313,8 +1314,10 @@ export default function RollingPrivateGroup({
   const send = async (text: string) => {
     const group = session.current;
     if (!group || !own || !canSend) throw Error();
-    await group.send(text);
-    if (session.current === group) append(own.identity, text);
+    await group.send(text, (id) => {
+      if (session.current === group)
+        void append(own.identity, text, undefined, id);
+    });
   };
   const sendFile = async (
     file: File,
@@ -2024,8 +2027,19 @@ export default function RollingPrivateGroup({
             : undefined
         }
         send={send}
+        delivery={
+          new Map(
+            snapshot?.pendingTexts.map(({ id, waiting }) => [
+              id,
+              waiting.map((member) => readableLabel(member, snapshot)),
+            ]),
+          )
+        }
         sendFile={sendFile}
         receiving={Object.values(receiving)}
+        fileWaiting={snapshot?.fileWaiting.map((member) =>
+          readableLabel(member, snapshot),
+        )}
         maxBytes={ROLLING_TEXT_BYTES}
         canSend={canSend}
         allowDraftWhileWaiting

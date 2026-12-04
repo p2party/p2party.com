@@ -88,6 +88,28 @@ function GroupAttachment({
 
 export const GROUP_HISTORY_LIMIT = 100;
 
+function WaitingFor({ names }: { names?: readonly string[] }) {
+  if (!names?.length) return null;
+  if (names.length === 1)
+    return (
+      <small className='vol-note block break-words'>
+        Waiting for <bdi>{names[0]}</bdi>
+      </small>
+    );
+  return (
+    <details className='vol-note text-sm'>
+      <summary>Waiting for {names.length} members</summary>
+      <ul className='max-h-24 overflow-y-auto'>
+        {names.map((name) => (
+          <li key={name}>
+            <bdi>{name}</bdi>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 type HistoryControls = {
   start: number;
   end: number;
@@ -101,15 +123,19 @@ export default function PrivateGroupMessages({
   messages,
   send,
   canSend = true,
+  delivery,
   allowDraftWhileWaiting = false,
   maxBytes = VOLUNTEER_MAX_TEXT_BYTES,
   history,
   sendFile,
   receiving,
+  fileWaiting,
 }: {
   messages: readonly GroupChatMessage[];
   send: (text: string) => Promise<void>;
   canSend?: boolean;
+  delivery?: ReadonlyMap<string, readonly string[]>;
+  fileWaiting?: readonly string[];
   allowDraftWhileWaiting?: boolean;
   maxBytes?: number;
   history?: HistoryControls;
@@ -276,6 +302,9 @@ export default function PrivateGroupMessages({
             ) : (
               message.text
             )}
+            {message.mine && message.transferId && (
+              <WaitingFor names={delivery?.get(message.transferId)} />
+            )}
           </li>
         ))}
       </ul>
@@ -296,6 +325,7 @@ export default function PrivateGroupMessages({
           </button>
         </p>
       )}
+      <WaitingFor names={fileWaiting} />
       <RoomComposer
         hasRecipients={canSend}
         allowDraftWhileWaiting={allowDraftWhileWaiting}

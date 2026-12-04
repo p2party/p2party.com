@@ -891,3 +891,84 @@ test("a reusable link survives admissions and requires a certified revocation", 
     (await applyRollingCertificate(current, certificate)).invitation,
   ).toBeUndefined();
 });
+
+test("a certified disconnect keeps the seat, pauses its vote, and only its owner can return", async () => {
+  const {
+    view,
+    chain,
+    devices: [founder, successor],
+  } = await group(2);
+  const grant = await signRollingStandby(view, founder.signer, true);
+  const oldGrant = await signRollingStandby(view, founder.signer);
+  const transfer = rollingHandoff(view, successor.card.identity, true);
+  const ballot = await vote(successor, view, transfer);
+  await expect(
+    certifyRollingChange(view, transfer, [ballot], oldGrant),
+  ).rejects.toThrow();
+  await expect(
+    verifyRollingStandby(view, { ...oldGrant, retain: true }),
+  ).rejects.toThrow();
+  await expect(
+    certifyRollingChange(
+      view,
+      rollingHandoff(view, successor.card.identity),
+      [ballot],
+      grant,
+    ),
+  ).rejects.toThrow();
+  const certificate = await certifyRollingChange(
+    view,
+    transfer,
+    [ballot],
+    grant,
+  );
+  chain.certificates.push(certificate);
+  const current = await applyRollingCertificate(view, certificate);
+  expect(current.paused).toEqual([founder.card]);
+  const newcomer = await member("Later guest");
+  const expanded = await register(chain, current, [successor], newcomer);
+  expect(expanded.paused).toEqual([founder.card]);
+  await expect(
+    authorizeRollingJoin(
+      expanded,
+      { ...newcomer.card, identity: founder.card.identity },
+      successor.signer,
+    ),
+  ).rejects.toThrow();
+  const restored = await register(
+    chain,
+    expanded,
+    [successor, newcomer],
+    founder,
+  );
+  expect(restored.paused).toBeUndefined();
+  expect(restored.members).toContainEqual(founder.card);
+  expect(await verifyRollingChain(chain, view.anchor)).toEqual(restored);
+});
+
+test("a retained-seat room requires the departing identity's own vote for permanent retirement", async () => {
+  const {
+    chain,
+    view,
+    devices: [a, b, c],
+  } = await group(3, true);
+  const { retainSeats, ...stripped } = chain.genesis;
+  expect(retainSeats).toBe(true);
+  await expect(verifyRollingGenesis(stripped)).rejects.toThrow();
+  const proposal = rollingHandoff(view, b.card.identity);
+  const votes = await Promise.all([
+    vote(b, view, proposal),
+    vote(c, view, proposal),
+  ]);
+  await expect(certifyRollingChange(view, proposal, votes)).rejects.toThrow(
+    "reserved Leave vote",
+  );
+  const notice = await signRollingLeave(view, a.signer, b.card.identity);
+  const cert = await certifyRollingChange(view, proposal, [
+    ...votes,
+    notice.vote,
+  ]);
+  const after = await applyRollingCertificate(view, cert);
+  expect(after.paused).toBeUndefined();
+  await expect(authorizeRollingJoin(after, a.card, b.signer)).rejects.toThrow();
+});

@@ -56,7 +56,7 @@ export async function register(
   chain.certificates.push(cert);
   return applyRollingCertificate(view, cert);
 }
-export async function group(count: number) {
+export async function group(count: number, retainSeats = false) {
   const devices = await Promise.all(
     Array.from({ length: count }, (_, i) => member("Member " + (i + 1))),
   );
@@ -65,6 +65,7 @@ export async function group(count: number) {
     randomHex(16),
     host.card,
     host.signer,
+    retainSeats,
   );
   let view = await verifyRollingChain(chain);
   for (let i = 1; i < count; i++)

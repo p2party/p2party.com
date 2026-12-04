@@ -14,6 +14,7 @@ export type RollingMember = Readonly<{
 export type RollingGenesis = {
   roomId: string;
   founder: RollingMember;
+  retainSeats?: true;
   signature: string;
 };
 type Position = { roomId: string; parent: string; epoch: number };
@@ -29,8 +30,8 @@ export type RollingProposal = Position &
   (
     | { type: "add"; grant: RollingGrant; proof: string }
     | { type: "invitation"; ticket: string | null; reusable?: true }
-    | { type: "handoff"; successor: string }
-    | { type: "remove"; departed: string }
+    | { type: "handoff"; successor: string; retain?: true }
+    | { type: "remove"; departed: string; retain?: true }
   );
 export type RollingVote = {
   voter: string;
@@ -39,6 +40,7 @@ export type RollingVote = {
   signature: string;
 };
 export type RollingDelegation = Readonly<{
+  retain?: true;
   roomId: string;
   anchor: string;
   epoch: number;
@@ -63,6 +65,8 @@ export type RollingView = Readonly<{
   anchor: string;
   host: string;
   members: readonly RollingMember[];
+  paused?: readonly RollingMember[];
+  retainSeats?: true;
   invitation?: string;
   invitationParent?: string;
   reusableInvitation?: true;
@@ -110,14 +114,24 @@ export function memberFields(m: RollingMember) {
   return [m.identity, m.fingerprint, m.name ?? ""];
 }
 export function genesisRecord(value: unknown): RollingGenesis {
-  const { roomId, founder, signature } = exact(value, [
+  const { roomId, founder, signature, retainSeats } = exact(value, [
     "roomId",
     "founder",
     "signature",
+    "retainSeats",
   ]);
-  if (!validGroupId(roomId) || !isSignature(signature))
+  if (
+    !validGroupId(roomId) ||
+    !isSignature(signature) ||
+    (retainSeats !== undefined && retainSeats !== true)
+  )
     throw Error("Invalid room genesis.");
-  return { roomId, founder: rollingMember(founder), signature };
+  return {
+    roomId,
+    founder: rollingMember(founder),
+    signature,
+    ...(retainSeats && { retainSeats }),
+  };
 }
 export const validRollingTime = (v: unknown): v is number =>
   typeof v === "number" &&
@@ -218,22 +232,49 @@ export function proposalRecord(value: unknown): RollingProposal {
       ...(reusable && { reusable: true as const }),
     };
   }
+  const retained = "retain" in value;
+  if (retained && value.retain !== true) throw Error("Invalid retained seat.");
+  const additional = retained ? ["retain"] : [];
+  const retain = retained ? { retain: true as const } : {};
   if (value.type === "remove") {
-    const raw = exact(value, [...positionKeys, "type", "departed"]);
+    const raw = exact(value, [
+      ...positionKeys,
+      "type",
+      "departed",
+      ...additional,
+    ]);
     if (!isGroupIdentity(raw.departed))
       throw Error("Invalid departed room member.");
-    return { ...position(raw), type: "remove", departed: raw.departed };
+    return {
+      ...position(raw),
+      type: "remove",
+      departed: raw.departed,
+      ...retain,
+    };
   }
-  const raw = exact(value, [...positionKeys, "type", "successor"]);
+  const raw = exact(value, [
+    ...positionKeys,
+    "type",
+    "successor",
+    ...additional,
+  ]);
   if (raw.type !== "handoff" || !isGroupIdentity(raw.successor))
     throw Error("Invalid host succession.");
-  return { ...position(raw), type: "handoff", successor: raw.successor };
+  return {
+    ...position(raw),
+    type: "handoff",
+    successor: raw.successor,
+    ...retain,
+  };
 }
 export function rollingProposalId(value: RollingProposal) {
   const p = proposalRecord(value);
   return rollingHash("transition", [
     ...positionFields(p),
     p.type,
+    ...((p.type === "handoff" || p.type === "remove") && p.retain
+      ? ["retain-seat"]
+      : []),
     ...(p.type === "invitation" && p.reusable ? ["reusable"] : []),
     ...(p.type === "add"
       ? [proofFields(p.grant), p.proof]
