@@ -495,8 +495,8 @@ export default function RollingPrivateGroup({
     const renew = (e: Event) => {
       if (e.isTrusted) vault.current?.renew();
     };
-    const leave = (e: PageTransitionEvent) => {
-      stop(!e.persisted && saveTab());
+    const leave = () => {
+      stop(saveTab());
       setStopped(true);
       setActive(false);
       setGuestReply("");

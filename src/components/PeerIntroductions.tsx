@@ -56,21 +56,36 @@ export default function PeerIntroductions() {
         ...(event as CustomEvent<PrivateGroupRequest>).detail,
       });
     };
-    const readLocation = () => {
+    let active = true;
+    let reading = 0;
+    const readLocation = async (traversed = false) => {
+      const attempt = ++reading;
       const { pathname, search, hash } = window.location;
       try {
-        if (hash) sessionStorage.removeItem(GROUP_HANDOFF_KEY);
-        else if (sessionStorage.getItem(GROUP_HANDOFF_KEY))
-          void import("../lib/groupReload").then(({ takeGroupHandoff }) => {
-            const handoff = takeGroupHandoff();
-            if (handoff)
-              setGroup({
-                host: true,
-                namedRoom: handoff.namedRoom,
-                configure: false,
-                handoff,
-              });
-          });
+        if (
+          (!hash || isPrivateGroupInviteFragment(hash)) &&
+          sessionStorage.getItem(GROUP_HANDOFF_KEY)
+        ) {
+          const { takeGroupHandoff } = await import("../lib/groupReload");
+          if (!active || reading !== attempt || window.location.hash !== hash)
+            return;
+          const handoff = takeGroupHandoff(hash, traversed);
+          if (handoff) {
+            if (hash)
+              window.history.replaceState(
+                window.history.state,
+                "",
+                pathname + search,
+              );
+            setGroup({
+              host: true,
+              namedRoom: handoff.namedRoom,
+              configure: false,
+              handoff,
+            });
+            return;
+          }
+        }
       } catch {
         /* Tab storage can be disabled. */
       }
@@ -90,14 +105,21 @@ export default function PeerIntroductions() {
       } else return;
       window.history.replaceState(window.history.state, "", pathname + search);
     };
-    readLocation();
+    const read = () => void readLocation();
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void readLocation(true);
+    };
+    read();
     window.addEventListener(VOLUNTEER_SETTINGS_EVENT, show);
     window.addEventListener(PRIVATE_GROUP_HOST_EVENT, host);
-    window.addEventListener("hashchange", readLocation);
+    window.addEventListener("hashchange", read);
+    window.addEventListener("pageshow", onShow);
     return () => {
       window.removeEventListener(VOLUNTEER_SETTINGS_EVENT, show);
       window.removeEventListener(PRIVATE_GROUP_HOST_EVENT, host);
-      window.removeEventListener("hashchange", readLocation);
+      active = false;
+      window.removeEventListener("hashchange", read);
+      window.removeEventListener("pageshow", onShow);
     };
   }, [key]);
   return (
@@ -119,6 +141,7 @@ export default function PeerIntroductions() {
       {group &&
         (group.host ? (
           <GroupHost
+            key={group.handoff?.claim}
             namedRoom={group.namedRoom}
             configure={group.configure}
             initialLookup={group.initialLookup}

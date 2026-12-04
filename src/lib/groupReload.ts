@@ -9,7 +9,11 @@ import {
 import type { GroupChatMessage } from "./privateGroupChatHistory";
 import type { GroupCheckpoint } from "./dynamicGroupTransport";
 import { hex, unhex } from "./volunteerChannels";
-import { GROUP_HANDOFF_KEY as handoffKey } from "./privateGroupInviteRoute";
+import {
+  BLIND_GROUP_INVITE_PREFIX,
+  GROUP_HANDOFF_KEY as handoffKey,
+} from "./privateGroupInviteRoute";
+import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
 
 const fields = [
   "ed25519PublicKey",
@@ -34,6 +38,7 @@ type SavedMessage = Omit<GroupChatMessage, "attachment"> & {
 };
 const filePartBytes = 256 * 1024;
 export type GroupHandoff = {
+  historyKey?: string;
   consentGeneration?: string;
   lookupSession?: import("./roomLookup").RoomLookupSession;
   id: string;
@@ -103,23 +108,60 @@ const done = (tx: IDBTransaction) =>
     tx.onabort = () =>
       reject(requestError ?? tx.error ?? Error("Browser storage unavailable."));
   });
-export function takeGroupHandoff(): GroupHandoff | undefined {
-  try {
-    const raw = sessionStorage.getItem(handoffKey);
-    sessionStorage.removeItem(handoffKey);
-    if (!raw || !isDocumentReload() || location.hash.startsWith("#p2party-"))
-      return;
-    const h = JSON.parse(raw) as GroupHandoff;
-    if (
-      h.path === location.pathname + location.search &&
+function liveHandoffs(): GroupHandoff[] {
+  const raw = sessionStorage.getItem(handoffKey);
+  if (!raw) return [];
+  const saved = JSON.parse(raw);
+  // A pre-upgrade document stored one reload claim in the same slot.
+  return (Array.isArray(saved) ? saved : [saved]).filter(
+    (h) =>
+      h &&
       freshRoomReload(h.expires) &&
       /^[0-9a-f]{64}$/.test(h.key) &&
       typeof h.claim === "string" &&
-      h.state
-    )
-      return h;
+      h.state,
+  );
+}
+function keepHandoffs(entries: GroupHandoff[]) {
+  if (entries.length)
+    sessionStorage.setItem(
+      handoffKey,
+      JSON.stringify(entries.length === 1 ? entries[0] : entries),
+    );
+  else sessionStorage.removeItem(handoffKey);
+}
+export function takeGroupHandoff(
+  fragment = location.hash,
+  traversed = false,
+): GroupHandoff | undefined {
+  try {
+    const saved = liveHandoffs();
+    const navigation = window.navigation;
+    const here = navigation?.currentEntry?.key;
+    const path = location.pathname + location.search;
+    const match = saved.findLast((h) => {
+      if (fragment) {
+        // A new child tab can inherit a copy of sessionStorage. It cannot
+        // inherit the opener's same-origin navigation history entry key.
+        return (
+          fragment.startsWith("#" + BLIND_GROUP_INVITE_PREFIX) &&
+          h.state.introduction?.link === PUBLIC_ORIGIN + "/" + fragment &&
+          !!h.historyKey &&
+          navigation?.entries().some((entry) => entry.key === h.historyKey)
+        );
+      }
+      return (
+        h.path === path &&
+        (isDocumentReload() ||
+          traversed ||
+          navigation?.activation?.navigationType === "traverse") &&
+        (h.historyKey ? here === h.historyKey : isDocumentReload())
+      );
+    });
+    keepHandoffs(saved.filter((h) => h !== match));
+    return match;
   } catch {
-    /* An incomplete handoff cannot authorize a member. */
+    /* An unavailable or malformed checkpoint cannot authorize a member. */
   }
 }
 export class GroupReload {
@@ -262,17 +304,16 @@ export class GroupReload {
   ) {
     if (!freshRoomReload(this.row.expires)) return false;
     try {
-      sessionStorage.setItem(
-        handoffKey,
-        JSON.stringify({
-          ...state,
-          id: this.row.id,
-          claim: this.row.claim,
-          key: hex(this.secret),
-          path: location.pathname + location.search,
-          expires: this.row.expires,
-        }),
-      );
+      const entry: GroupHandoff = {
+        ...state,
+        id: this.row.id,
+        claim: this.row.claim,
+        key: hex(this.secret),
+        path: location.pathname + location.search,
+        historyKey: window.navigation?.currentEntry?.key,
+        expires: this.row.expires,
+      };
+      keepHandoffs([...liveHandoffs().filter((h) => h.id !== entry.id), entry]);
       return true;
     } catch {
       return false;
