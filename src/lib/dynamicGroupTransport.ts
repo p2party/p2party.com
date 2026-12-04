@@ -1,6 +1,7 @@
 import { isRollingDigest } from "./rollingGroupProtocol";
 import { connectionAttempt } from "./connectionTimeline";
 import type { RoomFileProgress } from "p2party/session";
+import { GroupTextQueue } from "./groupTextQueue";
 import {
   freshGroupIdentity,
   groupIdentityId,
@@ -357,9 +358,9 @@ export async function createDynamicGroup(
   let trimTimer: ReturnType<typeof setTimeout> | undefined;
   let leaving: Promise<void> | undefined,
     leaveToken = "";
+  const outgoingTexts = new GroupTextQueue();
   let closed = false,
     joinFailed = false,
-    sending = false,
     firstChat = saved?.firstChatPending ?? (!saved || saved.sequence === "0"),
     sendingFile = false,
     sequence = BigInt(saved?.sequence ?? "0"),
@@ -3066,21 +3067,18 @@ export async function createDynamicGroup(
     async send(text) {
       const room = recipients();
       if (
-        sending ||
         !text ||
         text.length > ROLLING_TEXT_BYTES ||
         encoder.encode(text).length > ROLLING_TEXT_BYTES
       )
-        throw Error(
-          "Choose a shorter nonempty text and wait for the previous message.",
-        );
-      sending = true;
-      try {
-        await broadcast(room, text, epoch.signal);
+        throw Error("Choose a shorter nonempty text.");
+      // Capture the audience at Send. A membership change cancels waiting
+      // messages before they can be released under a different room head.
+      const signal = epoch.signal;
+      return outgoingTexts.send(async () => {
+        await broadcast(room, text, signal);
         firstChat = false;
-      } finally {
-        sending = false;
-      }
+      });
     },
     async sendFile(file, signal, confirmed) {
       const room = recipients();

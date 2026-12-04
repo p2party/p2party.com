@@ -37,6 +37,12 @@ const RoomComposer = ({
 }: RoomComposerProps) => {
   const hint = useId();
   const [newMessage, setNewMessage] = useState("");
+  const draft = useRef("");
+  const [unconfirmed, setUnconfirmed] = useState<string[]>([]);
+  const changeDraft = useCallback((value: string) => {
+    draft.current = value;
+    setNewMessage(value);
+  }, []);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputBarRef = useRef<HTMLDivElement>(null);
@@ -47,7 +53,6 @@ const RoomComposer = ({
     contentHeight: 0,
   });
 
-  const sending = useRef(false);
   const canSend = hasRecipients;
   const waiting = !hasRecipients && !allowDraftWhileWaiting;
 
@@ -94,19 +99,24 @@ const RoomComposer = ({
   }, [resizeDraft]);
 
   const handleSend = useCallback(async () => {
-    if (!canSend || !newMessage.length || sending.current) return;
-    sending.current = true;
+    const text = draft.current;
+    if (!canSend || !text.length) return;
+    // Take this draft once, including when Enter and a click arrive together.
+    // The transport snapshots its audience and orders outstanding deliveries.
+    changeDraft("");
+    textareaRef.current?.focus({ preventScroll: true });
+    let accepted = false;
     try {
-      if (!(await onSend(newMessage))) return;
-      setNewMessage((current) => (current === newMessage ? "" : current));
-      requestAnimationFrame(() => {
-        if (inputBarRef.current?.contains(document.activeElement))
-          textareaRef.current?.focus({ preventScroll: true });
-      });
+      accepted = await onSend(text);
+    } catch {
+      // Hand the original words back to the author for an explicit retry.
     } finally {
-      sending.current = false;
+      if (!accepted) {
+        if (!draft.current) changeDraft(text);
+        else setUnconfirmed((previous) => [...previous, text]);
+      }
     }
-  }, [canSend, newMessage, onSend]);
+  }, [canSend, changeDraft, onSend]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -133,7 +143,7 @@ const RoomComposer = ({
           maxLength={maxLength}
           value={newMessage}
           disabled={waiting}
-          onChange={(event) => setNewMessage(event.target.value)}
+          onChange={(event) => changeDraft(event.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
           placeholder={waiting ? COMPOSER_WAITING : "Write a message…"}
@@ -164,6 +174,32 @@ const RoomComposer = ({
           </button>
         </div>
       </div>
+      {unconfirmed.length > 0 && (
+        <details>
+          <summary>
+            Messages with unconfirmed delivery ({unconfirmed.length})
+          </summary>
+          {unconfirmed.map((text, index) => (
+            <div key={index}>
+              <p className='break-words whitespace-pre-wrap'>{text}</p>
+              <button
+                type='button'
+                disabled={!!newMessage}
+                onClick={() => {
+                  if (draft.current) return;
+                  changeDraft(text);
+                  setUnconfirmed((items) =>
+                    items.filter((_, i) => i !== index),
+                  );
+                  textareaRef.current?.focus();
+                }}
+              >
+                Edit in composer
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
       <p id={hint} className='sr-only'>
         {waiting
           ? COMPOSER_WAITING

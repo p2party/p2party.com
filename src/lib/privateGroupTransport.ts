@@ -1,3 +1,4 @@
+import { GroupTextQueue } from "./groupTextQueue";
 import {
   freshGroupIdentity,
   groupIdentityId,
@@ -194,9 +195,9 @@ export async function createPrivateGroup(
       retry?: () => void;
     }
   >();
+  const outgoingTexts = new GroupTextQueue();
   let guestTimer: ReturnType<typeof setTimeout> | undefined,
-    admitted = false,
-    sending = false;
+    admitted = false;
   const life = introductionLifecycle(
     {
       ...options,
@@ -725,21 +726,17 @@ export async function createPrivateGroup(
       const bytes = encoder.encode(text);
       if (bytes.length > VOLUNTEER_MAX_TEXT_BYTES)
         throw new Error("This message exceeds the UTF-8 byte limit.");
-      if (sending) throw new Error("Wait for the previous message to send.");
-      const sequence = nextSequence++,
-        body = groupPayload(sequence, bytes);
-      sending = true;
-      try {
+      const audience = hostOffline ? [guestPeer!] : pairs();
+      return outgoingTexts.send(async () => {
+        life.check();
+        const sequence = nextSequence++,
+          body = groupPayload(sequence, bytes);
         const deliveries = await Promise.allSettled(
-          (hostOffline ? [guestPeer!] : pairs()).map((edge) =>
-            confirmed(edge, sequence, body),
-          ),
+          audience.map((edge) => confirmed(edge, sequence, body)),
         );
         if (deliveries.some((d) => d.status === "rejected"))
           throw new Error("Delivery was not confirmed by every member.");
-      } finally {
-        sending = false;
-      }
+      });
     },
     close() {
       life.stop("closed");
