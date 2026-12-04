@@ -1,5 +1,5 @@
 /**
- * Per-recipient envelopes for peer-hosted groups, from p2party 0.22.0.
+ * Per-recipient envelopes for peer-hosted groups, from p2party 0.23.0.
  *
  * The group transport receives the implementation through
  * `DynamicGroupOptions.envelopes`; production code loads it from the SDK with

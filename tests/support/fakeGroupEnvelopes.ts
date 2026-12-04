@@ -1,5 +1,5 @@
 /**
- * A test-only stand-in for the p2party 0.22.0 group envelopes.
+ * A test-only stand-in for the p2party 0.23.0 group envelopes.
  *
  * It keeps the interface and the semantics the site relies on: signed
  * per-addressee prekey batches checked through the caller's verify callback,
