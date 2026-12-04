@@ -88,6 +88,7 @@ async function newPeer(
       window.probes = { nonces: new Set(), loss: new Set(), alive: new Set() };
       // Signed disconnect observations carried with pause proposals.
       window.observations = { sent: [], seen: [] };
+      window.stockRequests = [];
       // Sealed records seen on this browser's links, and the plaintexts that
       // must never appear inside them.
       window.marks = [];
@@ -155,6 +156,9 @@ async function newPeer(
         window.sentKinds[frame.kind] = (window.sentKinds[frame.kind] ?? 0) + 1;
         if (frame.kind === "propose" && frame.observation)
           window.observations.sent.push(frame.observation.departed);
+        // How many prekeys this tab still held when it asked for more.
+        if (frame.kind === "group-advert-request")
+          window.stockRequests.push(frame.held);
         note("out", this.peer?.identity, frame);
         return send.call(this, frame);
       };
@@ -697,7 +701,7 @@ async function sealedEnvelopes() {
       1,
     );
     const requestsBefore = await a.p.evaluate(
-      () => window.sentKinds["group-advert-request"] ?? 0,
+      () => window.stockRequests.length,
     );
     const started = performance.now();
     // As the composer does: each send returns once the text is queued.
@@ -721,11 +725,14 @@ async function sealedEnvelopes() {
         ).sort(),
         [...quick].sort(),
       );
-    const requests =
-      (await a.p.evaluate(
-        () => window.sentKinds["group-advert-request"] ?? 0,
-      )) - requestsBefore;
-    assert.equal(requests, 0, "A starved for prekeys during quick sends");
+    const requests = (await a.p.evaluate(() => window.stockRequests)).slice(
+      requestsBefore,
+    );
+    // A asks early, at its low-water mark; it never runs out.
+    assert.ok(
+      requests.every((held) => held > 0),
+      "A starved for prekeys during quick sends",
+    );
     const stats = await Promise.all(
       peers.map((peer) => peer.p.evaluate(() => window.envelopeStats)),
     );
@@ -741,7 +748,8 @@ async function sealedEnvelopes() {
       blindRelays: blindRelays.length,
       plaintextRecords: 0,
       twentyQuickSendsMs: twentyMs,
-      stockRequestsDuringQuickSends: requests,
+      starvedRequestsDuringQuickSends: requests.filter((held) => !held).length,
+      earlyRequestsDuringQuickSends: requests.length,
       opened: stats.map((s) => s.opened),
       unknownKeys: stats.map((s) => s.unknown),
     };
