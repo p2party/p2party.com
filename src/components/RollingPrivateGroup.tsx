@@ -3,7 +3,6 @@ import {
   openConnectionInvitation,
 } from "../lib/connectionTimeline";
 import { ConnectionReport } from "./VolunteerControls";
-import IntroductionOperatorSettings from "./IntroductionOperatorSettings";
 import { operatorConsent, savedOperators } from "../lib/introductionOperators";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
 import { RoomAgreement } from "./alerts/ServerNotice";
@@ -22,8 +21,7 @@ import {
   type ConnectionProblem,
 } from "../lib/inviteProblems";
 import type { VolunteerGroup } from "./PrivateGroupDialog";
-import { openVolunteerSettings } from "../lib/openVolunteerSettings";
-import { PrivateGroupSharing } from "./PrivateGroupSharing";
+import { PrivateGroupSharing, RoomFactsLine } from "./PrivateGroupSharing";
 import {
   memo,
   lazy,
@@ -46,6 +44,8 @@ import {
   roomConfiguration,
   requiresDirectConsent,
   inviterOnlyPreference,
+  addressLookupPreference,
+  recoveryPreference,
   type BlindService,
 } from "../lib/roomConnection";
 import { displayFileName } from "../lib/roomAttachment";
@@ -88,9 +88,6 @@ import {
   roomLookupHints,
   selectRoomLookup,
   lookupConsent,
-  lookupFields,
-  readLookupHint,
-  type RoomLookupPolicy,
   type RoomLookupSession,
 } from "../lib/roomLookup";
 import { verifyRoomLookup } from "../lib/roomLookupAuthority";
@@ -149,75 +146,26 @@ const GroupRoster = memo(function GroupRoster({
 }) {
   return (
     <ul
-      aria-label='Group members'
+      aria-label='Room members'
       data-membership-epoch={state.epoch}
+      // Handoff readiness, for tests and tools; the room shows it only when
+      // hosting actually changes.
+      data-standby-ready={state.standbyReady ? "" : undefined}
+      data-successor={
+        state.standbyReady && state.standby
+          ? readableLabel(state.standby, state)
+          : undefined
+      }
       className='grid gap-1'
     >
       {state.members.map((member) => (
         <li key={member.identity}>
           {readableLabel(member.identity, state)}
           {member.identity === ownId ? " · You" : ""}
+          {member.identity === state.coordinator ? " · Host" : ""}
         </li>
       ))}
     </ul>
-  );
-});
-
-const GroupConnections = memo(function GroupConnections({
-  state,
-  ownId,
-  web,
-}: {
-  state: ChatState;
-  ownId: string;
-  web: boolean;
-}) {
-  const { members } = state;
-  return (
-    <details className='vol-options'>
-      <summary>Connection details</summary>
-      <p className='vol-note'>
-        Members check who sent each message and confirm when it arrives. When
-        two members need help reaching each other, another person in the group
-        can pass it on.
-      </p>
-      <ul aria-label='Member connections'>
-        {members
-          .filter((m) => m.identity !== ownId)
-          .map((m) => (
-            <li key={m.identity}>
-              {readableLabel(m.identity, state)} ·{" "}
-              {state.directIds.has(m.identity)
-                ? "Direct"
-                : state.relayedIds.has(m.identity)
-                  ? "Via coordinator"
-                  : "Waiting for connection"}
-            </li>
-          ))}
-      </ul>
-      {state.standbyReady && (
-        <p className='vol-note'>
-          This browser is prepared for the person managing invitations to leave.
-        </p>
-      )}
-      {state.standbyReady && state.standby && (
-        <p className='vol-note'>
-          <span aria-label='Prepared successor'>
-            {readableLabel(state.standby, state)}
-          </span>{" "}
-          is first in line to manage invitations.
-        </p>
-      )}
-      {web && (
-        <button
-          type='button'
-          className='vol-secondary'
-          onClick={openVolunteerSettings}
-        >
-          Volunteer introductions
-        </button>
-      )}
-    </details>
   );
 });
 
@@ -278,7 +226,12 @@ export default function RollingPrivateGroup({
     const discovery =
       handoff?.discovery ??
       (offline || offer || volunteer ? "exchange" : "blind");
-    const savedRecovery = handoff?.recovery ?? entry?.recovery;
+    const savedRecovery =
+      handoff?.recovery ??
+      entry?.recovery ??
+      (!offline && !offer && !volunteer && discovery === "blind"
+        ? recoveryPreference()
+        : undefined);
     return roomConfiguration(discovery, {
       ...(savedRecovery === undefined
         ? {}
@@ -287,7 +240,10 @@ export default function RollingPrivateGroup({
         (entry?.authority?.lookup ?? entry?.lookup ?? offer?.lookup)?.policy
           .mode === "never"
           ? false
-          : (handoff?.lookup ?? (!offline && (!volunteer || !!offer?.lookup))),
+          : (handoff?.lookup ??
+            (!offline &&
+              addressLookupPreference() &&
+              (!volunteer || !!offer?.lookup))),
       inviterOnly: handoff?.inviterOnly ?? inviterOnlyPreference(),
       service:
         handoff?.custom ??
@@ -324,15 +280,12 @@ export default function RollingPrivateGroup({
       ),
     };
   }, [entry, config, offline]);
-  const { servers, operators, introductionConsent, bindings } = route;
+  const { operators, introductionConsent, bindings } = route;
   const savedInvitation = useInvitationConsent(
     bindings,
     entry?.authority?.anchor,
   );
   const needsInvitationTap = !!entry && savedInvitation.status !== "accepted";
-  const [hostLookup, setHostLookup] =
-    useState<RoomLookupPolicy>(automaticLookup);
-  const [inspected, setInspected] = useState<ServerDescriptor>();
   const signedLookup =
     entry?.authority?.lookup ?? entry?.lookup ?? offer?.lookup;
   const verifyLookup = useMemo(() => {
@@ -354,10 +307,10 @@ export default function RollingPrivateGroup({
   }, [entry, offer, signedLookup]);
   const lookup = useRoomLookup(
     config,
-    signedLookup?.policy ?? hostLookup,
+    signedLookup?.policy ?? automaticLookup,
     savedInvitation.status === "accepted",
     handoff?.lookupSession ?? initialLookup,
-    inspected,
+    undefined,
     verifyLookup,
     savedInvitation.checking,
   );
@@ -765,7 +718,7 @@ export default function RollingPrivateGroup({
     } catch {
       if (version.current === token)
         setNotice(
-          "An invitation could not be created. Check that you are the coordinator and the group can reach its members.",
+          "Couldn’t make a link. Check that the room can reach its members, then try again.",
         );
     } finally {
       if (version.current === token) {
@@ -782,7 +735,7 @@ export default function RollingPrivateGroup({
       handoff.consentGeneration !== currentInvitationGeneration()
     ) {
       setStartFailure(
-        "Room permissions were cleared. Open the invitation to join again.",
+        "Room permissions were cleared. Open the link to join again.",
       );
       return;
     }
@@ -794,7 +747,7 @@ export default function RollingPrivateGroup({
       return;
     const attempt = beginConnectionTimeline("members");
     if (!offline && requiresDirectConsent() && !allowDirectOnce) {
-      setNotice("Allow a direct connection for this group to continue.");
+      setNotice("Allow direct connections for this room to continue.");
       return;
     }
     if (
@@ -862,9 +815,7 @@ export default function RollingPrivateGroup({
           operatorConsent(pair) !== operatorConsent(operators) ||
           !introductionConsent.every(hasServerConsent)
         )
-          throw Error(
-            "The introduction operators changed. Review the invitation again.",
-          );
+          throw Error("This invitation changed. Ask for a new link.");
         if (!verifiedPair) {
           const check = new AbortController();
           operatorCheck.current = check;
@@ -974,7 +925,7 @@ export default function RollingPrivateGroup({
                 "Your saved permissions changed. Open the invitation again to join.",
               );
             setNotice(
-              "The selected lookup service could not be confirmed. Trying without STUN. Some networks may fail to connect.",
+              "Couldn’t check the address lookup. Trying without it; some networks may not connect.",
             );
             return [];
           }
@@ -1001,7 +952,7 @@ export default function RollingPrivateGroup({
               signal.throwIfAborted();
               if (permitted())
                 setNotice(
-                  "The operator’s address lookup could not be verified. Trying without it.",
+                  "Couldn’t check the address lookup. Trying without it; some networks may not connect.",
                 );
               return [];
             }
@@ -1288,18 +1239,14 @@ export default function RollingPrivateGroup({
       setInvitation(null);
       setStep("");
       if (revokingLink && version.current === token)
-        setNotice(
-          "Group link revoked. Everyone already here can keep chatting.",
-        );
+        setNotice("Link revoked. Everyone here can keep chatting.");
       if (version.current === token) {
         setPending(null);
         setExpired(false);
       }
     } catch {
       if (version.current === token)
-        setNotice(
-          "The current membership change is being certified. Wait for it to finish.",
-        );
+        setNotice("The room is confirming a change. Try again in a moment.");
     } finally {
       if (version.current === token) {
         working.current = false;
@@ -1334,7 +1281,7 @@ export default function RollingPrivateGroup({
     confirmed: (bytes: number) => void,
   ) => {
     const group = session.current;
-    if (!group || !canSend) throw Error("The group is reconnecting.");
+    if (!group || !canSend) throw Error("The room is reconnecting.");
     await group.sendFile(file, signal, confirmed);
     if (session.current === group)
       append(group.contact.identity, "", { file, mimeType: file.type });
@@ -1342,12 +1289,15 @@ export default function RollingPrivateGroup({
   if (stopped)
     return (
       <section className='vol-card'>
-        <h3>This tab left the group</h3>
-        <p role='status'>{notice || "You left the group."}</p>
+        <h3>This tab left the room</h3>
+        <p role='status'>{notice || "You left the room."}</p>
       </section>
     );
   const namedAction =
-    (problem === "slow" || problem === "full") && namedRoomAction;
+    (problem === "slow" ||
+      problem === "full" ||
+      (!!startFailure && !isGuest && !offline && !volunteer)) &&
+    namedRoomAction;
   if (startFailure)
     return (
       <section className='vol-card'>
@@ -1355,8 +1305,8 @@ export default function RollingPrivateGroup({
           {expired
             ? "Invitation expired"
             : isGuest
-              ? "Couldn’t join the group"
-              : "Couldn’t open the group"}
+              ? "Couldn’t join the room"
+              : "Couldn’t open the room"}
         </h3>
         <p role='alert'>{startFailure}</p>
         <ConnectionReport />
@@ -1374,9 +1324,7 @@ export default function RollingPrivateGroup({
           (reusableGroupEntry(entry) ||
             (problem && !expiredGroupEntry(entry))) && (
             <>
-              {reusableGroupEntry(entry) && (
-                <p>You can reuse this invitation.</p>
-              )}
+              {reusableGroupEntry(entry) && <p>You can use this link again.</p>}
               <button
                 type='button'
                 className='ex-button'
@@ -1389,32 +1337,19 @@ export default function RollingPrivateGroup({
       </section>
     );
   const sharing = (
-    <>
-      {acknowledged && needsInvitationTap && (
-        <p>
-          {savedInvitation.status === "other invitation"
-            ? "This invitation is new to this browser."
-            : savedInvitation.status === "no history"
-              ? "This browser hasn’t saved this invitation."
-              : "You have not joined this room before."}{" "}
-          Joining shows your network address to its members.
-        </p>
-      )}
-      <PrivateGroupSharing
-        config={config}
-        selectedLookup={selectedLookup}
-        afterIntroduction={afterIntroduction}
-        restrictDirect={restrictDirect}
-        volunteer={!!volunteer}
-        offline={offline}
-        paid={
-          config.service?.kind === "reserved" ||
-          entry?.service?.kind === "reserved"
-        }
-        namedRoom={namedRoom}
-        id={choiceId}
-      />
-    </>
+    <PrivateGroupSharing
+      config={config}
+      selectedLookup={selectedLookup}
+      afterIntroduction={afterIntroduction}
+      restrictDirect={restrictDirect}
+      volunteer={!!volunteer}
+      offline={offline}
+      paid={
+        config.service?.kind === "reserved" ||
+        entry?.service?.kind === "reserved"
+      }
+      id={choiceId}
+    />
   );
   if (!own && !starting && savedInvitation.checking)
     return <p role='status'>Checking this invitation…</p>;
@@ -1456,7 +1391,7 @@ export default function RollingPrivateGroup({
     return (
       <section className='vol-card group-setup'>
         <div className='group-setup-scroll'>
-          {(offer || confirmHostChange) && (
+          {offer && (
             <div className='group-setup-intro'>
               {offer && (
                 <p>
@@ -1470,13 +1405,6 @@ export default function RollingPrivateGroup({
                       {clockTime(offer.expiresAt)}.
                     </>
                   )}
-                </p>
-              )}
-              {confirmHostChange && (
-                <p className='vol-note'>
-                  This link connects you to the current host, who can see your
-                  IP address. Other peers you connect to directly can see it
-                  too.
                 </p>
               )}
             </div>
@@ -1499,37 +1427,20 @@ export default function RollingPrivateGroup({
                       onChange={(e) => setName(e.target.value)}
                       maxLength={64}
                       autoComplete='off'
-                      placeholder='Name shown to the group'
+                      placeholder='Name shown to the room'
                     />
                   </label>
-                  {!offline && !isGuest && discovery === "blind" && (
-                    <div className='group-introduction'>
-                      <IntroductionOperatorSettings
-                        onChange={chooseService}
-                        onLookup={setInspected}
-                      />
-                      <p>
-                        {config.service?.kind === "custom" ? (
-                          <>
-                            Your introduction servers are{" "}
-                            <bdi>
-                              {new URL(config.service.origins[0]).hostname}
-                            </bdi>{" "}
-                            and{" "}
-                            <bdi>
-                              {new URL(config.service.origins[1]).hostname}
-                            </bdi>
-                            .
-                          </>
-                        ) : config.service?.kind === "operators" ? (
-                          "Each selected operator supplies one store for this invitation."
-                        ) : config.service?.kind === "reserved" ? (
-                          "Your first invitation uses the introduction you reserved."
-                        ) : (
-                          "Free introduction. No wallet or payment required."
+                  {!offline &&
+                    !isGuest &&
+                    discovery === "blind" &&
+                    config.service?.kind !== "operators" &&
+                    config.service?.kind !== "custom" && (
+                      <div className='group-introduction'>
+                        {config.service?.kind === "reserved" && (
+                          <p>
+                            Your first link uses the introduction you reserved.
+                          </p>
                         )}
-                      </p>
-                      {config.service?.kind !== "operators" && (
                         <Suspense fallback={null}>
                           <IntroductionOptions
                             key={config.service?.kind ?? "sponsored"}
@@ -1538,122 +1449,57 @@ export default function RollingPrivateGroup({
                             onStatus={setNotice}
                           />
                         </Suspense>
-                      )}
-                    </div>
-                  )}
-                  <fieldset className='group-connection-options'>
-                    <legend>Connection settings</legend>
-                    {!offline && (
-                      <label className='group-option'>
-                        <input
-                          type='checkbox'
-                          checked={recovery}
-                          onChange={(e) =>
-                            setConfig({
-                              ...config,
-                              recovery: e.target.checked ? "blind" : "peers",
-                            })
-                          }
-                        />
-                        <span>
-                          <strong>Reconnect automatically</strong>
-                          <small>
-                            If every peer disconnects from you, try the{" "}
-                            {operators
-                              ? "selected operators"
-                              : "introduction servers"}{" "}
-                            to find the group again.
-                          </small>
-                        </span>
-                      </label>
+                      </div>
                     )}
-                    {offer && (
-                      <label className='group-option'>
-                        <input
-                          type='checkbox'
-                          checked={inviterOnly}
-                          onChange={(e) =>
-                            setConfig({
-                              ...config,
-                              inviterOnly: e.target.checked,
-                            })
-                          }
-                        />
-                        <span>
-                          <strong>
-                            Share my network address only with the person who
-                            invited me
-                          </strong>
-                          <small>
-                            If your inviter leaves, you may need a fresh
-                            invitation.
-                          </small>
-                        </span>
-                      </label>
-                    )}
-                    {!isGuest &&
-                      !offline &&
-                      networkHelp &&
-                      (lookup?.eligible.length ?? 0) > 0 && (
-                        <label>
-                          Lookup for this room
-                          <select
-                            value={
-                              hostLookup.mode === "pin"
-                                ? JSON.stringify(lookupFields(hostLookup.hint))
-                                : "auto"
-                            }
+                  {offline && (
+                    <fieldset className='group-connection-options'>
+                      <legend>Settings</legend>
+                      {offer && (
+                        <label className='group-option'>
+                          <input
+                            type='checkbox'
+                            checked={inviterOnly}
                             onChange={(e) =>
-                              setHostLookup(
-                                e.target.value === "auto"
-                                  ? automaticLookup
-                                  : {
-                                      mode: "pin",
-                                      hint: readLookupHint(
-                                        JSON.parse(e.target.value),
-                                      ),
-                                    },
-                              )
+                              setConfig({
+                                ...config,
+                                inviterOnly: e.target.checked,
+                              })
                             }
-                          >
-                            <option value='auto'>
-                              Each visitor chooses an eligible operator
-                            </option>
-                            {(lookup?.eligible ?? []).map((h) => (
-                              <option
-                                key={JSON.stringify(lookupFields(h))}
-                                value={JSON.stringify(lookupFields(h))}
-                              >
-                                {h.name} · {h.url}
-                              </option>
-                            ))}
-                          </select>
+                          />
+                          <span>
+                            <strong>Connect only to my inviter</strong>
+                            <small>
+                              Fewer people see your IP. If your inviter leaves,
+                              you may need a new invitation.
+                            </small>
+                          </span>
                         </label>
                       )}
-                    <label className='group-option'>
-                      <input
-                        type='checkbox'
-                        checked={networkHelp}
-                        disabled={signedLookup?.policy.mode === "never"}
-                        onChange={(e) =>
-                          setConfig({ ...config, lookup: e.target.checked })
-                        }
-                      />
-                      <span>
-                        <strong>Allow an internet address lookup</strong>
-                        <small>
-                          Peers can use it across networks. It can also receive
-                          a request on the same Wi-Fi.
-                        </small>
-                      </span>
-                    </label>
-                  </fieldset>
+                      {
+                        <label className='group-option'>
+                          <input
+                            type='checkbox'
+                            checked={networkHelp}
+                            disabled={signedLookup?.policy.mode === "never"}
+                            onChange={(e) =>
+                              setConfig({ ...config, lookup: e.target.checked })
+                            }
+                          />
+                          <span>
+                            <strong>Use an address lookup</strong>
+                            <small>
+                              Helps browsers connect across networks. The lookup
+                              server sees your IP.
+                            </small>
+                          </span>
+                        </label>
+                      }
+                    </fieldset>
+                  )}
                   {needsDirectConsent && (
                     <>
                       <p className='vol-note'>
-                        This device previously required a server relay.
-                        Connecting directly shares your network address with the
-                        peers you connect to.
+                        This browser was set to use a relay only.
                       </p>
                       <label className='vol-check'>
                         <input
@@ -1661,7 +1507,8 @@ export default function RollingPrivateGroup({
                           checked={allowDirectOnce}
                           onChange={(e) => setAllowDirectOnce(e.target.checked)}
                         />
-                        Allow direct connections for this group only
+                        Allow direct connections for this room (members see your
+                        IP)
                       </label>
                     </>
                   )}
@@ -1677,19 +1524,7 @@ export default function RollingPrivateGroup({
         </div>
         {!(offer && expired) && (
           <footer className='group-setup-footer'>
-            {isGuest && (
-              <RoomAgreement
-                action={invited && servers.length ? "Join" : "Join group"}
-                offline={offline}
-              />
-            )}
-            <button
-              type='button'
-              className='vol-secondary group-sharing-jump'
-              onClick={() => document.getElementById(choiceId)?.focus()}
-            >
-              Who sees my data?
-            </button>{" "}
+            {isGuest && <RoomAgreement action='Join' offline={offline} />}
             <button
               className='ex-button'
               type='button'
@@ -1697,11 +1532,7 @@ export default function RollingPrivateGroup({
               aria-describedby={choiceId + "-data"}
               onClick={() => void begin(true)}
             >
-              {invited && servers.length
-                ? "Join"
-                : isGuest
-                  ? "Join group"
-                  : "Start group"}
+              {isGuest ? "Join" : "Create room"}
             </button>
           </footer>
         )}
@@ -1715,7 +1546,7 @@ export default function RollingPrivateGroup({
         <p role='status'>
           {expired
             ? "Ask the person who invited you for a fresh invitation and open it to join."
-            : "The connection closed before the group confirmed your membership. Ask the person who invited you for a fresh invitation."}
+            : "The connection closed before the room confirmed you. Ask the person who invited you for a new invitation."}
         </p>
       </section>
     );
@@ -1730,8 +1561,8 @@ export default function RollingPrivateGroup({
           {guestReply
             ? "Send your reply"
             : isGuest
-              ? "Joining the group"
-              : "Starting your group"}
+              ? "Joining the room"
+              : "Creating your room"}
         </h3>
         {guestReply ? (
           <>
@@ -1742,7 +1573,7 @@ export default function RollingPrivateGroup({
                   ? label(offer.coordinator)
                   : "the person who invited you"}
               </strong>
-              . Keep this tab open. Your chat will appear when they admit you.
+              . Keep this tab open. The chat appears when they admit you.
             </p>
             <CopyPrivateCode value={guestReply} label='Copy reply' />
           </>
@@ -1750,8 +1581,10 @@ export default function RollingPrivateGroup({
           <p role='status'>
             {step ||
               (starting
-                ? "Preparing your group connection…"
-                : "Waiting for the group to confirm you’ve joined…")}
+                ? isGuest
+                  ? "Connecting…"
+                  : "Making your link…"
+                : "Waiting for the room to confirm you…")}
           </p>
         )}
         {notice && (
@@ -1760,10 +1593,15 @@ export default function RollingPrivateGroup({
           </p>
         )}
         {namedAction}
-        {sharing}
-        <ConnectionReport />
       </section>
     );
+  // Status shows only when something changed: an election or a handoff.
+  const hostChange =
+    snapshot!.phase === "electing" || !coordinator
+      ? "Choosing the next host automatically…"
+      : handoffHost === coordinator
+        ? "Hosting transferred automatically to "
+        : "";
   return (
     <section className='vol-card group-session group-session-live'>
       <div className='group-room-controls'>
@@ -1771,9 +1609,7 @@ export default function RollingPrivateGroup({
           <details className='group-room-disclosure' name={choiceId + "-panel"}>
             <summary>
               <h3>
-                {members.length}{" "}
-                <span className='group-room-context'>group </span>
-                {members.length === 1 ? "member" : "members"}
+                {members.length} {members.length === 1 ? "member" : "members"}
               </h3>
             </summary>
             <div className='group-room-popover'>
@@ -1783,49 +1619,28 @@ export default function RollingPrivateGroup({
                   Keep this tab open until someone joins.
                 </p>
               )}
-            </div>
-          </details>
-          <details className='group-room-disclosure' name={choiceId + "-panel"}>
-            <summary>
-              <span className='group-room-context'>Room </span>details
-            </summary>
-            <div className='group-room-popover'>
-              {sharing}
-              <GroupConnections
-                state={snapshot!}
-                ownId={own.identity}
-                web={!offline}
-              />
-              <ConnectionReport />
-              {invitation?.authority && members.length > 1 && (
-                <p className='vol-note'>
-                  {snapshot?.standbyReady
-                    ? "A backup is ready to accept this link if the host leaves."
-                    : "This host can accept guests while the group connects a backup."}
-                </p>
-              )}
-              {invitation && step && <p role='status'>{step}</p>}
               <p className='vol-note'>
                 {canRestore
-                  ? "Refreshing restores this tab’s history for up to 15 minutes. Leaving clears it."
-                  : "Leaving or refreshing clears this tab’s group history."}
+                  ? "Refreshing within 15 minutes keeps this tab’s chat."
+                  : "Leaving or refreshing clears this tab’s chat."}
               </p>
+              <ConnectionReport copyOnly />
             </div>
           </details>
         </div>
         <div className='group-room-activity'>
-          <p className='vol-note' role='status' aria-label='Group coordinator'>
-            {snapshot!.phase === "electing" || !coordinator ? (
-              "Choosing the next host automatically…"
-            ) : (
-              <>
-                {handoffHost === coordinator
-                  ? "Hosting transferred automatically to "
-                  : "Invitations managed by "}
+          {hostChange && (
+            <p
+              className='group-room-banner'
+              role='status'
+              aria-label='Group coordinator'
+            >
+              {hostChange}
+              {handoffHost === coordinator && coordinator && (
                 <strong>{readableLabel(coordinator, snapshot)}</strong>
-              </>
-            )}
-          </p>
+              )}
+            </p>
+          )}
           {resumedBytes !== null && (
             <p role='status'>
               Resuming your attachment · {resumedBytes.toLocaleString()} bytes
@@ -1845,9 +1660,9 @@ export default function RollingPrivateGroup({
               <p role='status'>
                 {!snapshot!.standbyReady
                   ? snapshot!.reusableInvitation
-                    ? "You’ve lost your connection to the group. Keep this tab open to reconnect, or open the same group link when a host is online."
-                    : "You’ve lost your only connection to the group. If no one reconnects, ask another member for a fresh invitation."
-                  : "Waiting to reconnect with the group. Your browser will try again automatically."}
+                    ? "You’ve lost your connection to the room. Keep this tab open to reconnect, or open the same link when a member is online."
+                    : "You’ve lost your only connection to the room. If no one reconnects, ask another member for a new invitation."
+                  : "Waiting to reconnect with the room. Your browser will try again automatically."}
               </p>
               <button
                 type='button'
@@ -1876,7 +1691,7 @@ export default function RollingPrivateGroup({
                 </button>
               </div>
             )}
-          {!pending && busy && <p role='status'>Preparing invitation…</p>}
+          {!pending && busy && <p role='status'>Making your link…</p>}
           {canIssueInvitation &&
             !pending &&
             !invitation &&
@@ -1890,15 +1705,13 @@ export default function RollingPrivateGroup({
                 disabled={busy}
                 onClick={() => void invite()}
               >
-                {discovery === "blind" && !config.service
-                  ? "Create new group link"
-                  : "Invite someone"}
+                {discovery === "blind" ? "Create a new link" : "Invite someone"}
               </button>
             )}
           {invitation && (
             <section
               className='vol-step group-invitation'
-              aria-label='Group link'
+              aria-label='Room link'
             >
               {reusableLink ? (
                 <p>Anyone with this link can join until you revoke it.</p>
@@ -1908,14 +1721,11 @@ export default function RollingPrivateGroup({
                   join. It expires at {clockTime(invitation.expires)}.
                 </p>
               )}
-
               <CopyPrivateCode
                 key={invitation.key}
-                qrLabel={
-                  reusableLink ? "QR code for the group invitation" : undefined
-                }
+                qrLabel={reusableLink ? "QR code for the room link" : undefined}
                 value={groupEntryLink(invitation)}
-                label='Copy invitation'
+                label='Copy link'
               >
                 <button
                   type='button'
@@ -1923,10 +1733,18 @@ export default function RollingPrivateGroup({
                   disabled={busy}
                   onClick={() => void cancel()}
                 >
-                  {reusableLink ? "Revoke group link" : "Cancel invitation"}
+                  {reusableLink ? "Revoke link" : "Cancel invitation"}
                 </button>
               </CopyPrivateCode>
+              <RoomFactsLine config={config} />
             </section>
+          )}
+          {invitation && step && (
+            // Below the link, so a guest arriving never moves what the host
+            // is copying or showing.
+            <p className='group-room-banner' role='status'>
+              {step}
+            </p>
           )}
           {namedAction}
           {pending && (
@@ -1936,7 +1754,7 @@ export default function RollingPrivateGroup({
                 <p role='status'>
                   {expired
                     ? "This invitation expired before your guest was admitted."
-                    : "The group changed or the connection closed before your guest was admitted."}
+                    : "The room changed or the connection closed before your guest was admitted."}
                 </p>
               ) : (
                 <>

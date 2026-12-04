@@ -158,7 +158,7 @@ export default function PeerIntroductions() {
             onNamedRoom={() => setNamedSetup(true)}
           />
         ))}
-      {namedSetup && <RoomSetupAlert isOpen setIsOpen={setNamedSetup} />}
+      {namedSetup && <RoomSetupAlert isOpen setIsOpen={setNamedSetup} words />}
     </Suspense>
   );
 }

@@ -17,7 +17,8 @@ if (!("localStorage" in globalThis))
   });
 
 const { renderToString } = await import("react-dom/server");
-const { ServerNotice } = await import("../src/components/alerts/ServerNotice");
+const { RoomAgreement, ServerNotice } =
+  await import("../src/components/alerts/ServerNotice");
 const { JoinRoomWords } = await import("../src/components/alerts/ConnectAlert");
 const { useConnectDialog } = await import("../src/hooks/useConnectDialog");
 const {
@@ -85,21 +86,26 @@ describe("the server notice is remembered per server address", () => {
 });
 
 describe("what the visitor is told, where they decide", () => {
-  test("the notice says it in plain words and links the privacy policy", () => {
+  test("the notice says it in two plain lines; the agreement links the policies", () => {
     const html = renderToString(<ServerNotice serverUrl={SERVER} />);
     const text = words(html);
-    expect(text).toContain("signaling.p2party.com sees your IP address");
-    expect(text).toContain(
-      "which devices join this room. Peers you connect to can also see your IP.",
+    expect(text).toBe(
+      "p2party’s server sees your IP and who joins; members see each other’s IP. If a direct link fails, it relays encrypted messages and sees their size and timing.",
     );
-    expect(text).toContain("agree to the Terms of Service and Privacy Policy.");
-    expect(text).toContain("If a direct connection fails");
-    expect(text).toContain("timing and size");
+    expect(html.match(/<p>/gu)?.length).toBe(2);
     expect(html).not.toContain("<details");
-    expect(html).toMatch(
+    expect(withoutHost(text)).not.toMatch(PROTOCOL_TERMS);
+    // Another server is named by its host, so the visitor knows whose it is.
+    expect(words(renderToString(<ServerNotice serverUrl={OTHER} />))).toContain(
+      "signaling.example.org sees your IP and who joins",
+    );
+    const agreement = renderToString(<RoomAgreement action='Create room' />);
+    expect(words(agreement)).toBe(
+      "By clicking Create room, you agree to the Terms of Service and Privacy Policy.",
+    );
+    expect(agreement).toMatch(
       /<a[^>]*href="\/privacy-policy\/?"[^>]*>Privacy Policy<\/a>/u,
     );
-    expect(withoutHost(text)).not.toMatch(PROTOCOL_TERMS);
   });
 
   test("the join dialog says it until this browser has seen it for the server", () => {
@@ -111,13 +117,11 @@ describe("what the visitor is told, where they decide", () => {
         roomPolicy={policy}
       />,
     );
-    expect(words(first)).toContain(
-      "sees your IP address and which devices join this room",
-    );
+    expect(words(first)).toContain("sees your IP and who joins");
     const again = renderToString(
       <JoinRoomWords serverUrl={SERVER} acknowledged roomPolicy={policy} />,
     );
-    expect(words(again)).not.toContain("IP address");
+    expect(words(again)).not.toContain("IP");
     for (const html of [first, again]) {
       expect(words(html)).toContain(
         "By clicking Join room, you agree to the Terms of Service and Privacy Policy.",
@@ -141,17 +145,14 @@ describe("what the visitor is told, where they decide", () => {
           ).split("<details")[0],
         );
       expect(render("scheduled")).toContain(
-        "fixed schedule over a direct connection",
+        "This room sends on a fixed schedule, so messages wait until members connect directly.",
       );
-      expect(render("scheduled")).toContain(
-        "receipts wait until they reconnect directly",
-      );
-      expect(render("scheduled")).not.toContain("briefly carry");
+      expect(render("scheduled")).not.toContain("relays");
       expect(render("immediate")).not.toContain("fixed schedule");
     }
   });
 
-  test("protocol terms are only behind Details", () => {
+  test("the join dialog has no protocol terms and nothing folded away", () => {
     for (const policy of [
       immediateRoomPolicy("nopin"),
       immediateRoomPolicy("pin"),
@@ -164,12 +165,8 @@ describe("what the visitor is told, where they decide", () => {
             roomPolicy={policy}
           />,
         );
-        const [outside, details = ""] = html.split("<details");
-        expect(withoutHost(words(outside))).not.toMatch(PROTOCOL_TERMS);
-        expect(details).toMatch(/<summary[^>]*>Details<\/summary>/u);
-        expect(words(details)).toContain(
-          "hybrid ML-KEM-1024 + interactive 3DH",
-        );
+        expect(html).not.toContain("<details");
+        expect(withoutHost(words(html))).not.toMatch(PROTOCOL_TERMS);
       }
   });
 });

@@ -93,13 +93,16 @@ export function CopyPrivateCode({
   );
 }
 
-export function ConnectionReport() {
+/** The connection timeline, for a bug report. copyOnly: just its button. */
+export function ConnectionReport({ copyOnly = false }: { copyOnly?: boolean }) {
   const report = useSyncExternalStore(
     subscribeTimeline,
     timelineReport,
     () => "",
   );
   if (!report) return null;
+  if (copyOnly)
+    return <CopyPrivateCode value={report} label='Copy connection report' />;
   return (
     <div className='my-2'>
       <details>
@@ -196,11 +199,10 @@ export function NetworkChoice({
       <p className='vol-note' id={detail}>
         {selected ? (
           <>
-            <bdi>{selected.name}</bdi> at <bdi>{selected.origin}</bdi> provides{" "}
-            <bdi>{selected.url}</bdi> and can see your IP and request time.
+            <bdi>{selected.name}</bdi>’s address lookup sees your IP.
           </>
         ) : (
-          "The browsers try without STUN. Some networks may fail to connect."
+          "Address lookup is off; some networks may not connect."
         )}
       </p>
     </div>

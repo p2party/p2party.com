@@ -1,5 +1,6 @@
 import { openNamedRoom } from "../protocol/namedRoom";
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -13,29 +14,115 @@ import {
   useServerNotice,
 } from "../hooks/useServerNotice";
 import sdk from "../protocol/sdk";
-import { Alert, AlertBody, AlertDescription, AlertTitle } from "./alert";
+import { Alert, AlertBody, AlertTitle } from "./alert";
 import { Button } from "./button";
 import { Field, Label } from "./fieldset";
 import RoomWordInput from "./room/RoomWordInput";
-import {
-  PrivateGroupActions,
-  RoomConnectionChoice,
-} from "./RoomConnectionChoice";
-import { ServerNotice } from "./alerts/ServerNotice";
-import { savedOperators } from "../lib/introductionOperators";
+import { RoomAgreement } from "./alerts/ServerNotice";
+import { CreateFacts, NamedFacts, RoomConnectionChoice } from "./RoomFacts";
+import { loadGroup } from "../lib/openPrivateGroup";
+import type { RoomCreation } from "./PrivateGroupDialog";
 
 interface RoomSetupAlertProps {
   isOpen: boolean;
   setIsOpen: Dispatch<SetStateAction<boolean>>;
+  /** The trade-off offered when introductions fail: a words-and-PIN room. */
+  words?: boolean;
 }
 export default function RoomSetupAlert({
   isOpen,
   setIsOpen,
+  words = false,
 }: RoomSetupAlertProps) {
-  return isOpen ? <OpenRoomSetup setIsOpen={setIsOpen} /> : null;
+  if (!isOpen) return null;
+  return words ? (
+    <WordsRoomSetup setIsOpen={setIsOpen} />
+  ) : (
+    <OpenRoomSetup setIsOpen={setIsOpen} />
+  );
 }
 
+function SetupHeader({
+  title,
+  close,
+  disabled = false,
+}: {
+  title: string;
+  close: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className='flex items-center justify-between gap-4'>
+      <AlertTitle className='text-left text-xl/6 font-bold sm:text-xl/6'>
+        {title}
+      </AlertTitle>
+      <Button plain type='button' onClick={close} disabled={disabled}>
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
+/** One button: a room its members keep, with its link shown at once. */
 function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
+  const [creation, setCreation] = useState<RoomCreation>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    // The room dialog this opens is the chunk that knows the servers.
+    void loadGroup()
+      .then(({ prepareRoomCreation }) => prepareRoomCreation())
+      .then(
+        (value) => {
+          if (active) setCreation(value);
+        },
+        () => {
+          if (active) setError("Couldn’t load. Check your connection.");
+        },
+      );
+    return () => {
+      active = false;
+    };
+  }, []);
+  const close = () => setIsOpen(false);
+  const create = () => {
+    if (!creation) return;
+    close();
+    creation.open();
+  };
+  return (
+    <Alert open onClose={close} size='md'>
+      <SetupHeader title='Create a room' close={close} />
+      <AlertBody className='space-y-4'>
+        <CreateFacts
+          introducers={creation?.introducers}
+          lookupName={creation?.lookupName}
+        />
+        <RoomConnectionChoice consentOnly />
+        {error && (
+          <p
+            role='alert'
+            className='text-sm font-semibold text-red-700 dark:text-red-300'
+          >
+            {error}
+          </p>
+        )}
+        <RoomAgreement action='Create room' />
+        <Button
+          type='button'
+          color='orange'
+          disabled={!creation}
+          onClick={create}
+        >
+          Create room
+        </Button>
+      </AlertBody>
+    </Alert>
+  );
+}
+
+/** Words and a PIN: the server sees who joins, in exchange for a room you can say aloud. */
+function WordsRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   const navigate = useNavigate();
   const id = useId();
   const [server] = useConfiguredSignalingServer();
@@ -45,7 +132,6 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   );
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
-  const [operators] = useState(() => savedOperators()?.operators);
   const pending = useRef(false);
   const close = () => {
     if (!pending.current) setIsOpen(false);
@@ -70,31 +156,15 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
       setCreating(false);
     }
   };
-  const privateChoice = (
-    <fieldset disabled={creating}>
-      <PrivateGroupActions onOpen={close} operators={operators} />
-    </fieldset>
-  );
-  const namedDescription = (
-    <AlertDescription className='text-left'>
-      Share a name and four PIN words to chat and send files.
-    </AlertDescription>
-  );
   return (
     <Alert open onClose={close} size='md'>
-      <div className='flex items-center justify-between gap-4'>
-        <AlertTitle className='text-left text-xl/6 font-bold sm:text-xl/6'>
-          Create a room
-        </AlertTitle>
-        <Button plain type='button' onClick={close} disabled={creating}>
-          Cancel
-        </Button>
-      </div>
-      {!operators && namedDescription}
-      <AlertBody className='space-y-5'>
-        {operators && privateChoice}
-        <form className='space-y-3' onSubmit={create}>
-          {operators && namedDescription}
+      <SetupHeader
+        title='Use words and a PIN'
+        close={close}
+        disabled={creating}
+      />
+      <AlertBody>
+        <form className='space-y-4' onSubmit={create}>
           <Field>
             <Label htmlFor={id + "-name"}>Two-word room name</Label>
             <RoomWordInput
@@ -109,8 +179,8 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
               placeholder='e.g. Friday Poker'
             />
           </Field>
+          <NamedFacts serverUrl={server} />
           <RoomConnectionChoice consentOnly />
-          <ServerNotice serverUrl={server} acknowledged={acknowledged} />
           {error && (
             <p
               role='alert'
@@ -119,15 +189,11 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
               {error}
             </p>
           )}
+          <RoomAgreement action='Create room' />
           <Button type='submit' color='orange' disabled={creating}>
-            {creating
-              ? "Creating…"
-              : acknowledged
-                ? "Create room"
-                : "Agree and create room"}
+            {creating ? "Creating…" : "Create room"}
           </Button>
         </form>
-        {!operators && privateChoice}
       </AlertBody>
     </Alert>
   );

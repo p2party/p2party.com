@@ -30,11 +30,11 @@ const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
 const roomSteps = [
   {
     title: "Create a room",
-    body: "Use the suggested name for a room you can share aloud, or host the group in your browser and invite people by link.",
+    body: "One tap makes your room and its link. Members keep the room on their own devices.",
   },
   {
     title: "Invite someone",
-    body: "Send the whole invitation privately. For a named room, your friend opens the link and pastes the full invitation. For a peer-hosted group, they choose Join the first time they use its servers.",
+    body: "Send the link privately or show its QR code. Your friend opens it and taps Join.",
   },
   {
     title: "Talk and send files",

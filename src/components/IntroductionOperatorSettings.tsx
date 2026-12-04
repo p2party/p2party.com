@@ -1,20 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   savedOperators,
   saveOperators,
   type OperatorService,
 } from "../lib/introductionOperators";
 import { resolveOperators } from "../lib/verifyIntroductionOperators";
-import { checkLookupOrigin } from "../lib/roomLookup";
-import type { ServerDescriptor } from "p2party/session";
 
-export default function IntroductionOperatorSettings({
-  onChange,
-  onLookup,
-}: {
-  onChange?: (service: OperatorService | undefined) => void;
-  onLookup?: (entry: ServerDescriptor) => void;
-}) {
+/** Settings → Advanced: who introduces visitors to the rooms you create. */
+export default function IntroductionOperatorSettings() {
+  const id = useId();
   const [selected, setSelected] = useState(savedOperators);
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,10 +37,7 @@ export default function IntroductionOperatorSettings({
       const service: OperatorService = { kind: "operators", operators };
       saveOperators(service);
       setSelected(service);
-      onChange?.(service);
-      setFeedback(
-        "Both signed entries match. New private rooms on this device will use these operators.",
-      );
+      setFeedback("Both entries match. New rooms will use these operators.");
     } catch (error) {
       if (!controller.signal.aborted)
         setFeedback(
@@ -60,19 +51,16 @@ export default function IntroductionOperatorSettings({
     }
   };
   return (
-    <details className='blind-custom'>
-      <summary>Introduction operators</summary>
+    <section className='operator-settings' aria-labelledby={id}>
+      <h3 id={id}>Introduction operators</h3>
       <p>
-        Choose who introduces visitors to your private rooms. Checking these
-        names sends your IP address to both HTTPS origins. Each must confirm its
-        name in a signed directory entry.
+        Who introduces visitors to rooms you create; checking sends your IP to
+        both.
       </p>
       <form className='blind-store-form' onSubmit={check}>
         {[0, 1].map((i) => (
           <fieldset key={i} disabled={busy}>
-            <legend>
-              {i === 0 ? "Inviter’s operator" : "Second operator"}
-            </legend>
+            <legend>{i === 0 ? "First operator" : "Second operator"}</legend>
             <label>
               Operator name
               <input
@@ -107,72 +95,13 @@ export default function IntroductionOperatorSettings({
           onClick={() => {
             saveOperators();
             setSelected(undefined);
-            onChange?.(undefined);
-            setFeedback(
-              "New private rooms will use the default introduction service.",
-            );
+            setFeedback("New rooms will use p2party’s introduction servers.");
           }}
         >
-          Use the default introduction service
+          Use p2party’s introduction servers
         </button>
       )}
-      {onLookup && (
-        <form
-          className='blind-store-form'
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (pending.current) return;
-            const origin = String(
-              new FormData(event.currentTarget).get("lookupOrigin") ?? "",
-            )
-              .trim()
-              .replace(/\/$/u, "");
-            const controller = new AbortController();
-            pending.current = controller;
-            setBusy(true);
-            setFeedback("");
-            try {
-              const entry = await checkLookupOrigin(origin, controller.signal);
-              controller.signal.throwIfAborted();
-              onLookup(entry);
-              setFeedback(
-                "Checked " +
-                  entry.operator.name +
-                  ". Eligible rooms can now use its signed lookup service.",
-              );
-            } catch (error) {
-              if (!controller.signal.aborted)
-                setFeedback(
-                  error instanceof Error
-                    ? error.message
-                    : "The lookup operator could not be checked.",
-                );
-            } finally {
-              pending.current = null;
-              if (!controller.signal.aborted) setBusy(false);
-            }
-          }}
-        >
-          <label>
-            Lookup operator’s HTTPS origin
-            <input
-              required
-              name='lookupOrigin'
-              type='url'
-              maxLength={512}
-              placeholder='https://…'
-            />
-          </label>
-          <p>
-            Checking sends your address to this origin and saves its signed
-            entry for private rooms.
-          </p>
-          <button className='ex-button' type='submit' disabled={busy}>
-            Check lookup operator
-          </button>
-        </form>
-      )}
       {feedback && <p role='status'>{feedback}</p>}
-    </details>
+    </section>
   );
 }

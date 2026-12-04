@@ -24,7 +24,16 @@ import { resolveRoomLookup } from "../hooks/useRoomLookup";
 import { lookupConsent } from "../lib/roomLookup";
 import { introductionLookupConsent } from "../lib/introductionLookup";
 import { roomConfiguration } from "../lib/roomConnection";
-import type { OperatorPair } from "../lib/introductionOperators";
+import {
+  operatorConsent,
+  savedOperators,
+  type OperatorPair,
+} from "../lib/introductionOperators";
+import {
+  openPrivateGroupHost,
+  previewPrivateGroup,
+} from "../lib/openPrivateGroup";
+import { acceptServerTerms } from "../lib/serverNotice";
 
 // Share the existing lazy room entry so a cached preference never adds a cold route request.
 // eslint-disable-next-line react-refresh/only-export-components
@@ -44,6 +53,34 @@ export async function previewRoomLookup(pair?: OperatorPair) {
   };
 }
 
+export { default as IntroductionOperatorSettings } from "./IntroductionOperatorSettings";
+
+/** What Create shows and does, loaded with the room dialog it opens. */
+// eslint-disable-next-line react-refresh/only-export-components
+export async function prepareRoomCreation() {
+  const operators = savedOperators()?.operators;
+  const preview = await previewPrivateGroup(operators);
+  return {
+    introducers: operators?.map((operator) => operator.name),
+    lookupName: preview.session.selected?.name,
+    /** The agreement beside Create covers every server this room uses. */
+    open() {
+      for (const endpoint of new Set([
+        ...(operators
+          ? [
+              ...operators.flatMap((p) => [p.origin, p.store]),
+              operatorConsent(operators),
+            ]
+          : []),
+        ...preview.consent,
+      ]))
+        acceptServerTerms(endpoint);
+      openPrivateGroupHost(false, false, preview.session);
+    },
+  };
+}
+export type RoomCreation = Awaited<ReturnType<typeof prepareRoomCreation>>;
+
 export interface VolunteerGroup {
   channel: VolunteerExchange;
   offer?: DynamicGroupInvite;
@@ -52,19 +89,24 @@ export interface VolunteerGroup {
 function GroupPanel({
   onDismiss,
   onNamedRoom,
+  guest = false,
   children,
 }: {
   onDismiss: () => void;
   onNamedRoom?: () => void;
+  /** A visitor sees whose room they are joining until they are in it. */
+  guest?: boolean;
   children: (
     setActive: (active: boolean) => void,
     leaveAction: PrivateGroupLeaveRef,
-    namedRoomAction?: ReactNode,
+    namedRoomAction: ReactNode,
+    setInviter: (name: string) => void,
   ) => ReactNode;
 }) {
   const panel = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [active, setActive] = useState(false);
+  const [inviter, setInviter] = useState("");
   const [leaving, setLeaving] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const pendingLeave = useRef(false);
@@ -115,7 +157,11 @@ function GroupPanel({
     >
       <header className='vol-dialog-header'>
         <h2 id='private-group-title' ref={heading} tabIndex={-1}>
-          Peer-hosted group
+          {!guest || active
+            ? "Your room"
+            : inviter
+              ? `Join ${inviter}’s room`
+              : "Join this room"}
         </h2>
         <button
           type='button'
@@ -129,17 +175,17 @@ function GroupPanel({
               ? "Close"
               : unconfirmed
                 ? "Leave now"
-                : "Leave group"}
+                : "Leave room"}
         </button>
       </header>
       {leaving && (
         <p role='status' className='vol-note'>
-          Letting the group know you’re leaving…
+          Letting the room know you’re leaving…
         </p>
       )}
       {unconfirmed && active && (
         <p role='status' className='vol-note'>
-          The group hasn’t confirmed your departure. Keeping this window open
+          The room hasn’t confirmed that you left. Keeping this window open
           gives the others time to reconnect. You can also leave now.
         </p>
       )}
@@ -150,12 +196,13 @@ function GroupPanel({
           onNamedRoom && (
             <button
               type='button'
-              className='ex-button'
+              className='vol-secondary'
               onClick={() => void dismiss("named")}
             >
-              Create a named room
+              Use words and a PIN instead (our server will see who joins)
             </button>
           ),
+          setInviter,
         )}
       </div>
     </dialog>
@@ -219,8 +266,8 @@ export function PrivateGroupGuestDialog({
   offline?: boolean;
 }) {
   return (
-    <GroupPanel onDismiss={onDismiss} onNamedRoom={onNamedRoom}>
-      {(setActive, leaveAction, namedRoomAction) => (
+    <GroupPanel onDismiss={onDismiss} onNamedRoom={onNamedRoom} guest>
+      {(setActive, leaveAction, namedRoomAction, setInviter) => (
         <GuestEntry
           key={fragment}
           fragment={fragment}
@@ -228,6 +275,7 @@ export function PrivateGroupGuestDialog({
           setActive={setActive}
           leaveAction={leaveAction}
           namedRoomAction={namedRoomAction}
+          setInviter={setInviter}
         />
       )}
     </GroupPanel>
@@ -240,12 +288,14 @@ function GuestEntry({
   setActive,
   leaveAction,
   namedRoomAction,
+  setInviter,
 }: {
   fragment?: string;
   offline: boolean;
   setActive: (active: boolean) => void;
   leaveAction: PrivateGroupLeaveRef;
   namedRoomAction?: ReactNode;
+  setInviter: (name: string) => void;
 }) {
   type Invitation =
     | { v1: GroupInvite }
@@ -254,7 +304,7 @@ function GuestEntry({
     | "retired";
   const read = (value: string): Invitation => {
     const input = privateGroupInviteFragment(value);
-    if (!input) throw Error("Paste the complete group invitation.");
+    if (!input) throw Error("Paste the complete invitation.");
     if (input.startsWith("#" + BLIND_GROUP_INVITE_PREFIX)) {
       if (offline) throw Error("Hosted invitations open on p2party.com.");
       return { blind: readGroupEntry(input) };
@@ -272,6 +322,13 @@ function GuestEntry({
       return null;
     }
   });
+  const inviter =
+    offer && offer !== "retired" && "rolling" in offer
+      ? offer.rolling.coordinator.name
+      : "";
+  useEffect(() => {
+    if (inviter) setInviter(inviter);
+  }, [inviter, setInviter]);
   if (offer === "retired") return <RetiredInvitation />;
   if (offer && "blind" in offer)
     return (
@@ -294,12 +351,8 @@ function GuestEntry({
     if (!offline)
       return (
         <section className='vol-card'>
-          <h3>Open this invitation in the offline client</h3>
-          <p>
-            Copy the invitation, open the saved client and choose{" "}
-            <strong>Read a private invitation</strong>. You can also ask the
-            inviter for a room link that opens here.
-          </p>
+          <h3>This invitation opens in the offline app</h3>
+          <p>Ask for a room link instead, or open it in the offline app.</p>
           <div className='flex flex-wrap items-center gap-3'>
             <CopyPrivateCode
               value={rollingInviteLink(offer.rolling)}
@@ -310,7 +363,7 @@ function GuestEntry({
               href='/downloads/private-group.html'
               download='private-group.html'
             >
-              Download offline client
+              Download the offline app
             </a>
           </div>
         </section>
@@ -334,20 +387,17 @@ function GuestEntry({
     );
   return (
     <section className='vol-card'>
-      <h3>Open a group invitation</h3>
-      <p>
-        Paste the invitation your host shared with you privately. Reading it
-        stays on this device.
-      </p>
+      <h3>Open an invitation</h3>
+      <p>Paste the invitation you were sent. It is read on this device.</p>
       {fragment && (
         <p className='vol-error' role='alert'>
-          This invitation could not be read. Ask the host for the complete link.
+          This invitation could not be read. Ask for the complete link.
         </p>
       )}
       <PastePrivateCode
-        label='Group invitation'
+        label='Invitation'
         action='Read invitation'
-        problem='Paste a complete group invitation from your host.'
+        problem='Paste the complete invitation you were sent.'
         accept={(value) => setOffer(read(value))}
       />
     </section>
@@ -358,10 +408,7 @@ function RetiredInvitation() {
   return (
     <section className='vol-card'>
       <h3>This invitation uses an older room format</h3>
-      <p>
-        Ask the person who sent it to start a new peer-hosted group and invite
-        you.
-      </p>
+      <p>Ask the person who sent it to start a new room and invite you.</p>
     </section>
   );
 }

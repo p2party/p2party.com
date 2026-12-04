@@ -4,6 +4,7 @@ import { shallowEqual, useSelector } from "react-redux";
 import { useLocalStorage } from "usehooks-ts";
 import {
   requiresDirectConsent,
+  addressLookupPreference,
   DEFAULT_STUN_URLS,
   roomIceConfig,
   roomConfiguration,
@@ -194,9 +195,7 @@ export const useRoom = ({
           "Accept the Terms of Service and Privacy Policy for this room server before connecting.",
         );
       if (requiresDirectConsent())
-        throw Error(
-          "Open Connection and allow direct connections before joining.",
-        );
+        throw Error("Allow direct connections in Settings before joining.");
       if (roomInviteProblem)
         throw new Error(inviteProblemMessage(roomInviteProblem));
       const canonicalRoomUrl = p2party.normalizeRoomCapability(roomUrl);
@@ -205,7 +204,9 @@ export const useRoom = ({
         (event) => recordNamedEvent(report, event),
         report.signal,
       );
-      const rtcConfig = roomIceConfig(stunServerUrls);
+      const rtcConfig = roomIceConfig(
+        addressLookupPreference() ? stunServerUrls : [],
+      );
       const policy =
         getTransientRoomPolicy(canonicalRoomUrl) ??
         roomView.policy ??

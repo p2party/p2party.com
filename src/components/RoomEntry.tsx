@@ -16,7 +16,7 @@ import {
 } from "../hooks/useServerNotice";
 import { RoomAgreement, ServerNotice } from "./alerts/ServerNotice";
 import RoomWordInput from "./room/RoomWordInput";
-import { RoomConnectionChoice } from "./RoomConnectionChoice";
+import { RoomConnectionChoice } from "./RoomFacts";
 
 export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
   const id = useId(),
@@ -36,43 +36,46 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
     };
   }, []);
   const name = typedName ?? invitedName;
-  const paste = (event: ClipboardEvent<HTMLInputElement>) => {
-    const text = event.clipboardData.getData("text/plain");
+  /** A link or a copied invitation opens or fills in the room it names. */
+  const route = (text: string): boolean => {
     const fragment = peerInviteFragment(text);
     if (fragment) {
-      event.preventDefault();
       setError("");
       if (isBlindInvite(fragment)) void navigate(BLIND_CHAT_PATH + fragment);
       else window.location.hash = fragment;
-      return;
+      return true;
     }
     const invite = readCopiedRoomInvitation(text);
     if (!invite) {
       if (text.trimStart().startsWith("Join me at ")) {
-        event.preventDefault();
         setPin("");
         setError(
           "This invitation could not be read. Ask your friend to copy and send it again.",
         );
+        return true;
       }
-      return;
+      return false;
     }
-    event.preventDefault();
     if (invitedName && invite.name !== invitedName) {
       setPin("");
       setError(
         "This invitation is for a different room. Open the link in that invitation to join it.",
       );
-      return;
+      return true;
     }
     setName(invite.name);
     setPin(invite.words);
     setError("");
     if (!invite.words) pinInput.current?.focus();
+    return true;
+  };
+  const paste = (event: ClipboardEvent<HTMLInputElement>) => {
+    if (route(event.clipboardData.getData("text/plain")))
+      event.preventDefault();
   };
   const enter = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || route(name)) return;
     setBusy(true);
     setError("");
     try {
@@ -91,21 +94,17 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
   };
   return (
     <section className='room-entry' aria-label='Enter a room'>
-      <p>
-        {invitedName
-          ? "Enter the PIN or paste your invitation."
-          : "Paste an invitation or enter the words."}
-      </p>
       <form className='named-room-form' onSubmit={enter}>
         <div className='room-entry-line named-room-entry'>
           <div className='named-room-field'>
-            <label htmlFor={id + "-name"}>Two-word room name</label>
+            <label htmlFor={id + "-name"}>Link or room name</label>
             <RoomWordInput
               id={id + "-name"}
               kind='name'
               value={name}
               onValueChange={setName}
               onPaste={paste}
+              placeholder='Paste a link or type two words'
               required
             />
           </div>
@@ -118,12 +117,11 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
               value={pin}
               onValueChange={setPin}
               onPaste={paste}
-              required
             />
           </div>
         </div>
         <RoomConnectionChoice consentOnly />
-        <ServerNotice serverUrl={server} joining />
+        <ServerNotice serverUrl={server} />
         {error && <p role='alert'>{error}</p>}
         <RoomAgreement />
         <button className='ex-button' type='submit' disabled={busy}>

@@ -1146,9 +1146,8 @@
   letter-spacing: -0.025em;
 }
 .room-entry p,
-.room-connection fieldset,
-.room-options > p,
-.room-invite-words p {
+fieldset.room-connection,
+.room-options > p {
   font-size: 0.91rem;
   line-height: 1.5;
 }
@@ -1185,7 +1184,6 @@
   color: var(--color-red-700);
   font-weight: 650;
 }
-.room-invite-words button,
 .room-advanced,
 .home-room-guide a {
   text-decoration: underline;
@@ -1194,26 +1192,37 @@
   font-weight: 700;
 }
 .room-options,
-.room-connection,
-.room-invite-words {
+.room-connection {
   margin: 0.65rem 0;
   text-align: start;
 }
-.room-connection summary,
 .room-options summary,
 .home-room-guide summary {
   cursor: pointer;
   padding: 0.55rem 0;
   font-weight: 700;
 }
-.room-connection summary strong {
-  font-weight: 500;
-  margin-inline-start: 0.4rem;
-}
-.room-connection fieldset,
+fieldset.room-connection,
 .room-options[open] {
   padding: 0.75rem;
   border: 1px solid currentColor;
+}
+fieldset.room-connection {
+  margin: 0 0 1rem;
+}
+.settings-advanced > summary {
+  cursor: pointer;
+  margin-top: 1rem;
+  padding: 0.6rem 0;
+  font-weight: 700;
+}
+.operator-settings h3 {
+  font-weight: 600;
+}
+.operator-settings > p {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  opacity: 0.8;
 }
 .room-connection legend {
   padding-inline: 0.25rem;
@@ -1232,16 +1241,6 @@
 }
 .room-connection b {
   display: block;
-}
-.room-invite-words button {
-  cursor: pointer;
-  padding: 0.5rem 0;
-}
-.invite-phrase {
-  font-family: var(--font-mono);
-  padding: 0.7rem;
-  border: 1px solid currentColor;
-  user-select: all;
 }
 .home-room-guide {
   width: 100%;
@@ -1399,9 +1398,6 @@
   font-size: 0.9rem;
 }
 @media (max-width: 32rem) {
-  .room-heading .room-connection:not([open]) .room-default-connection {
-    display: none;
-  }
   .invite-credentials {
     grid-template-columns: 1fr;
     gap: 0.55rem;
@@ -1454,18 +1450,6 @@
 .room-heading:has(form.room-name) .room-leave {
   grid-row: auto;
 }
-.room-heading .room-connection {
-  margin: 0;
-  grid-column: 2;
-}
-.room-heading .room-connection summary {
-  min-height: 2.75rem;
-  align-content: center;
-}
-.room-heading .room-connection[open] {
-  grid-row: 2;
-  grid-column: 1 / -1;
-}
 .room-heading .room-leave {
   grid-area: 1 / 3;
   min-height: 2.75rem;
@@ -1497,9 +1481,6 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-  .room-heading .room-connection {
-    font-size: 0.875rem;
   }
 }
 .room-name {
@@ -1843,12 +1824,6 @@
   grid-area: disclosure;
   background: var(--site-paper);
 }
-.group-setup .group-sharing dl > div {
-  display: block;
-}
-.group-setup .group-sharing dl {
-  gap: 0.7rem;
-}
 .group-setup-footer {
   flex: none;
   display: flex;
@@ -1856,9 +1831,6 @@
   padding: 0.7rem var(--dialog-gutter) 0.85rem;
   border-top: 1px solid var(--site-rule);
   background: var(--site-paper);
-}
-.group-sharing-jump {
-  display: none;
 }
 .room-join-terms a {
   white-space: nowrap;
@@ -1884,11 +1856,6 @@
     gap: 0.6rem;
     align-items: center;
   }
-  .group-sharing-jump {
-    display: inline;
-    font-size: 0.875rem;
-    white-space: nowrap;
-  }
   .group-setup-content {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "disclosure" "fields";
@@ -1913,35 +1880,49 @@
 .group-sharing h3 {
   margin-bottom: 0.35rem;
 }
-.group-sharing dl {
+.group-sharing ul {
   display: grid;
   gap: 0.35rem;
-}
-.group-sharing dl > div {
-  display: grid;
-  grid-template-columns: minmax(6.6rem, 24%) 1fr;
-  gap: 0.5rem;
-}
-.group-sharing dt {
-  font-weight: 650;
-}
-.group-sharing dd {
   margin: 0;
-  color: var(--site-muted);
-  font-weight: 400;
+  padding: 0;
+  list-style: none;
+}
+.group-sharing li {
   overflow-wrap: anywhere;
 }
-@media (max-width: 32rem) {
-  .group-sharing dl > div {
-    display: block;
-  }
-  .group-sharing dt,
-  .group-sharing dd {
-    display: inline;
-  }
-  .group-sharing dt {
-    margin-inline-end: 0.4rem;
-  }
+/* Who sees what, beside the button it governs: two short lines at most. */
+.room-facts {
+  display: grid;
+  gap: 0.25rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 3px solid var(--site-accent, #e85d24);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: start;
+}
+.room-facts p,
+.room-facts-line {
+  margin: 0;
+}
+.room-facts-line {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--site-muted);
+}
+.room-entry .room-facts {
+  margin: 0.9rem 0 0.7rem;
+}
+.room-direct-consent {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: start;
+}
+.group-room-banner {
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  border-inline-start: 3px solid var(--site-accent, #e85d24);
+  font-size: 0.875rem;
 }
 .group-name small,
 .group-option small {

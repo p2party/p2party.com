@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PrivateGroupSharing } from "../src/components/PrivateGroupSharing";
+import {
+  PrivateGroupSharing,
+  RoomFactsLine,
+} from "../src/components/PrivateGroupSharing";
+import { introductionLookup } from "../src/lib/introductionLookup";
 import {
   roomConfiguration,
   type PrivateOptions,
@@ -12,7 +16,6 @@ function sharing(config: PrivateOptions, options = {}) {
       config={config}
       restrictDirect={false}
       offline={false}
-      namedRoom={false}
       paid={false}
       id='recipients'
       {...options}
@@ -20,32 +23,69 @@ function sharing(config: PrivateOptions, options = {}) {
   );
 }
 
-test("a hosted invite explains who can match the pair and where group content goes", () => {
-  const view = sharing(roomConfiguration("blind"));
-  expect(view).toContain("match the two visits");
-  expect(view).toContain("sign and share");
-  expect(view).toContain("STUN");
-  expect(view).not.toContain("Hazel");
-  expect(sharing(roomConfiguration("blind"), { paid: true })).toContain(
-    "Validators publish",
+/** The visible lines under "Who sees what". */
+const lines = (html: string) =>
+  [...html.matchAll(/<li>([\s\S]*?)<\/li>/gu)].map(([, inner]) =>
+    inner
+      .replace(/<[^>]*>/gu, "")
+      .replace(/&#x27;|&#39;/gu, "'")
+      .replace(/\s+/gu, " ")
+      .trim(),
   );
+const wordCount = (text: string) =>
+  text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+
+test("a hosted invite says, in three lines at most, who can match the guest to the room", () => {
+  const view = sharing(roomConfiguration("blind"), {
+    afterIntroduction: introductionLookup(),
+  });
+  const said = lines(view);
+  expect(said.length).toBeLessThanOrEqual(3);
+  expect(wordCount(said.join(" "))).toBeLessThanOrEqual(25);
+  expect(said[0]).toBe("Members see your IP and messages.");
+  expect(said[1]).toContain("p2party’s server sees your IP and whose room");
+  expect(said[1]).toContain("a VPN may not hide it");
+  for (const line of said)
+    expect(line).not.toMatch(
+      /STUN|stun:|operator|coordinator|peer-hosted|Hazel/iu,
+    );
+  expect(
+    lines(sharing(roomConfiguration("blind"), { paid: true })).join(" "),
+  ).toContain("Hazel payment is public");
+});
+
+test("inviter-only and lookup-off name who still sees the address", () => {
+  const view = lines(
+    sharing(roomConfiguration("blind", { lookup: false }), {
+      restrictDirect: true,
+    }),
+  );
+  expect(view[0]).toBe("Your inviter sees your IP; members see your messages.");
+  expect(view).toContain(
+    "Address lookup is off; some networks may not connect.",
+  );
+  expect(view.join(" ")).not.toContain("VPN");
 });
 
 test("hand-carried offers and recovery name only the enabled services", () => {
   const offline = roomConfiguration("exchange", { lookup: false });
-  const view = sharing(offline, { offline: true, restrictDirect: true });
-  expect(view).toContain("person you invite");
-  expect(view).toContain("sends no introductions or address lookups");
-  expect(view).not.toContain("Loading p2party.com");
-  expect(view).not.toContain("introduction servers");
-  const recover = sharing({ ...offline, recovery: "blind" });
-  expect(recover).toContain("reconnection servers");
-  expect(recover).toContain("sends no STUN requests");
-  expect(recover).not.toContain("sends no introductions");
+  const view = lines(sharing(offline, { offline: true, restrictDirect: true }));
+  expect(view).toContain(
+    "Anyone who reads the invitation or reply sees your IP.",
+  );
+  expect(view).toContain(
+    "Address lookup is off; some networks may not connect.",
+  );
+  expect(view.join(" ")).not.toContain("whose room");
+  const recover = lines(sharing({ ...offline, recovery: "blind" }));
+  expect(recover).toContain(
+    "p2party’s server sees your IP if you reconnect through it.",
+  );
+  expect(recover.join(" ")).not.toContain("reads the invitation");
 });
 
-test("custom stores, hosted recovery and an existing named room appear independently", () => {
-  const config = roomConfiguration("blind", {
+test("chosen stores and operators are named by the invitation, not by us", () => {
+  const custom = roomConfiguration("blind", {
     recovery: "peers",
     service: {
       kind: "custom",
@@ -53,15 +93,35 @@ test("custom stores, hosted recovery and an existing named room appear independe
       windowMs: 500,
     },
   });
-  const view = sharing(config);
-  expect(view).toContain("alpha.example:9443");
-  expect(view).toContain("beta.example");
-  expect(view).not.toContain("booking service");
-  expect(view).not.toContain("Named-room signaling");
-  const recovery = sharing(
-    { ...config, recovery: "blind" },
-    { namedRoom: true },
+  const view = lines(sharing(custom)).join(" ");
+  expect(view).toContain("alpha.example:9443 and beta.example see your IP");
+  expect(view).not.toContain("p2party’s server");
+  const pair = roomConfiguration("blind", {
+    service: {
+      kind: "operators",
+      operators: [
+        {
+          name: "Alpha",
+          origin: "https://alpha.example",
+          store: "https://alpha.example",
+          key: "a",
+        },
+        {
+          name: "Beta",
+          origin: "https://beta.example",
+          store: "https://beta.example",
+          key: "b",
+        },
+      ],
+    } as PrivateOptions["service"],
+  });
+  expect(lines(sharing(pair)).join(" ")).toContain(
+    "Alpha and Beta see your IP and whose room you join",
   );
-  expect(recovery).toContain("reconnection servers");
-  expect(recovery).toContain("Named-room signaling");
+  expect(renderToStaticMarkup(<RoomFactsLine config={pair} />)).toContain(
+    "see your IP when someone joins; members see each other’s IP.",
+  );
+  expect(
+    renderToStaticMarkup(<RoomFactsLine config={roomConfiguration("blind")} />),
+  ).toContain("p2party’s server sees your IP when someone joins");
 });

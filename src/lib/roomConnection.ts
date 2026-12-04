@@ -84,6 +84,56 @@ const key = "p2party.room-connection.v1";
 let tabPreference: boolean | undefined;
 const topologyKey = "p2party.private-group.connections.v1";
 let tabInviterOnly: boolean | undefined;
+const lookupKey = "p2party.private-group.lookup.v1";
+let tabLookup: boolean | undefined;
+/** Settings' one address-lookup switch. On unless this browser turned it off. */
+export function addressLookupPreference() {
+  try {
+    return (
+      tabLookup ??
+      !(
+        typeof localStorage !== "undefined" &&
+        localStorage.getItem(lookupKey) === "off"
+      )
+    );
+  } catch {
+    return tabLookup ?? true;
+  }
+}
+const recoveryKey = "p2party.private-group.recovery.v1";
+let tabRecovery: boolean | undefined;
+/** Settings' default for new rooms: reconnect through the introduction servers. */
+export function recoveryPreference() {
+  try {
+    return (
+      tabRecovery ??
+      !(
+        typeof localStorage !== "undefined" &&
+        localStorage.getItem(recoveryKey) === "off"
+      )
+    );
+  } catch {
+    return tabRecovery ?? true;
+  }
+}
+export function selectRecovery(on: boolean) {
+  tabRecovery = on;
+  try {
+    localStorage.setItem(recoveryKey, on ? "on" : "off");
+  } catch {
+    /* The tab keeps its preference. */
+  }
+  window.dispatchEvent(new Event(key));
+}
+export function selectAddressLookup(on: boolean) {
+  tabLookup = on;
+  try {
+    localStorage.setItem(lookupKey, on ? "on" : "off");
+  } catch {
+    /* The tab keeps its preference. */
+  }
+  window.dispatchEvent(new Event(key));
+}
 export function inviterOnlyPreference() {
   try {
     return (
@@ -123,9 +173,17 @@ export function allowDirectConnections() {
 
 export function onRoomConnection(listener: () => void) {
   const storage = (event: StorageEvent) => {
-    if (event.key === key || event.key === topologyKey || event.key === null) {
+    if (
+      event.key === key ||
+      event.key === topologyKey ||
+      event.key === lookupKey ||
+      event.key === recoveryKey ||
+      event.key === null
+    ) {
       tabPreference = undefined;
       tabInviterOnly = undefined;
+      tabLookup = undefined;
+      tabRecovery = undefined;
       listener();
     }
   };

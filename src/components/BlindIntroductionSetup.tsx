@@ -146,60 +146,58 @@ export default function BlindIntroductionSetup({
         />
       }
     >
-      <details className='blind-custom' name='blind-setup-option'>
-        <summary>Use your own servers</summary>
-        <p>
-          If you already run two compatible rendezvous stores, enter their HTTPS
-          addresses. Checking them sends each server your IP address and asks
-          for its signed settings. Your guest joins with one link.{" "}
-          <a
-            href='https://github.com/p2party/p2party-js/blob/aaa74c2138b2a477d894335577c251947f485051/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'
-            target='_blank'
-            rel='noopener noreferrer'
-          >
-            Store setup guide
-          </a>
-        </p>
-        <form onSubmit={create} className='blind-store-form'>
-          <label>
-            First store
-            <input
-              type='url'
-              autoComplete='off'
-              spellCheck={false}
+      {!group && (
+        <details className='blind-custom' name='blind-setup-option'>
+          <summary>Use your own servers</summary>
+          <p>
+            If you already run two compatible rendezvous stores, enter their
+            HTTPS addresses. Checking them sends each server your IP address and
+            asks for its signed settings. Your guest joins with one link.{" "}
+            <a
+              href='https://github.com/p2party/p2party-js/blob/aaa74c2138b2a477d894335577c251947f485051/examples/browser-rendezvous/README.md#chat-with-another-person-using-your-stores'
+              target='_blank'
+              rel='noopener noreferrer'
+            >
+              Store setup guide
+            </a>
+          </p>
+          <form onSubmit={create} className='blind-store-form'>
+            <label>
+              First store
+              <input
+                type='url'
+                autoComplete='off'
+                spellCheck={false}
+                disabled={!hydrated || checking}
+                name='a'
+                placeholder='https://…'
+                required
+                maxLength={400}
+              />
+            </label>
+            <label>
+              Second store
+              <input
+                type='url'
+                autoComplete='off'
+                spellCheck={false}
+                disabled={!hydrated || checking}
+                name='b'
+                placeholder='https://…'
+                required
+                maxLength={400}
+              />
+            </label>
+            <button
+              type='submit'
+              className='ex-button'
               disabled={!hydrated || checking}
-              name='a'
-              placeholder='https://…'
-              required
-              maxLength={400}
-            />
-          </label>
-          <label>
-            Second store
-            <input
-              type='url'
-              autoComplete='off'
-              spellCheck={false}
-              disabled={!hydrated || checking}
-              name='b'
-              placeholder='https://…'
-              required
-              maxLength={400}
-            />
-          </label>
-          <button
-            type='submit'
-            className='ex-button'
-            disabled={!hydrated || checking}
-          >
-            {checking
-              ? "Checking stores…"
-              : group
-                ? "Use these servers"
-                : "Verify servers and create link"}
-          </button>
-        </form>
-      </details>
+            >
+              {checking ? "Checking stores…" : "Verify servers and create link"}
+            </button>
+          </form>
+        </details>
+      )}
       <noscript>
         Enable JavaScript to create or open a blind-chat invitation.
       </noscript>

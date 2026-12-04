@@ -2,7 +2,7 @@ import { ConnectionReport } from "../VolunteerControls";
 import { openNamedRoom } from "../../protocol/namedRoom";
 import { sharedRoomName } from "../../protocol/roomUiKeys";
 import { ROOM_RELOAD_MINUTES } from "../../protocol/roomReload";
-import { RoomConnectionChoice } from "../RoomConnectionChoice";
+import { RoomConnectionChoice } from "../RoomFacts";
 import { useState } from "react";
 
 import { Alert, AlertActions, AlertTitle, AlertBody } from "../alert";
@@ -17,7 +17,6 @@ import {
   hasTransientRoomPin,
   rememberRoomAccess,
 } from "../../protocol/roomAccess";
-import { coverModeSummary } from "../../protocol/v4";
 
 import type { Dispatch, SetStateAction } from "react";
 import type { RoomPolicyV2 } from "p2party";
@@ -28,25 +27,6 @@ export interface ConnectAlertProps {
   setIsOpen: Dispatch<SetStateAction<boolean>>;
   setPressedCancel: Dispatch<SetStateAction<boolean>>;
 }
-
-/** The room's protocol settings, for whoever wants them, folded away. */
-export const JoinDetails = ({ roomPolicy }: { roomPolicy: RoomPolicyV2 }) => (
-  <details className='mt-3 text-xs text-zinc-500 dark:text-zinc-400'>
-    <summary className='cursor-pointer'>Details</summary>
-    <p className='mt-1'>
-      Room policy: hybrid ML-KEM-1024 + interactive 3DH,{" "}
-      {coverModeSummary(roomPolicy)}
-      {roomPolicy.authMode === "pin" ? ", CPace PIN authentication" : ""}.
-    </p>
-    {roomPolicy.authMode === "pin" && (
-      <p className='mt-1'>CPace verifies the shared PIN without sending it.</p>
-    )}
-    <p className='mt-1'>
-      Each new message or file uses a fresh ML-KEM-1024 and HQC category-5 key
-      exchange with each recipient.
-    </p>
-  </details>
-);
 
 /**
  * What the dialog says before its buttons, apart from the dialog: a closed
@@ -69,7 +49,6 @@ export const JoinRoomWords = ({
     {!acknowledged && (
       <ServerNotice
         serverUrl={serverUrl}
-        joining
         allowRelay={roomPolicy.coverMode === "immediate"}
       />
     )}
@@ -80,12 +59,10 @@ export const JoinRoomWords = ({
     )}
     {roomPolicy.coverMode === "scheduled" && (
       <p className='mt-2 text-sm text-zinc-700 dark:text-zinc-300'>
-        This room sends on a fixed schedule over a direct connection. If peers
-        can only reach each other through a relay, messages and delivery
-        receipts wait until they reconnect directly.
+        This room sends on a fixed schedule, so messages wait until members
+        connect directly.
       </p>
     )}
-    <JoinDetails roomPolicy={roomPolicy} />
     <RoomAgreement />
   </>
 );
@@ -166,7 +143,7 @@ const ConnectAlert = ({
           : "Join this room"}
       </AlertTitle>
       <AlertBody>
-        <RoomConnectionChoice />
+        <RoomConnectionChoice consentOnly />
         {pinRequired && !pinIsLoaded && (
           <div className='mb-4 rounded-xl border border-orange-300/70 bg-orange-50/70 p-3 dark:border-orange-800/70 dark:bg-orange-950/25'>
             <label
@@ -200,7 +177,7 @@ const ConnectAlert = ({
             <p className='mt-2 text-xs text-zinc-500 dark:text-zinc-400'>
               {sharedName
                 ? `Refresh this tab within ${ROOM_RELOAD_MINUTES} minutes of using the room to rejoin automatically. Leaving locks it immediately.`
-                : "The browser checks the PIN without sending it or adding it to the invitation link."}
+                : "Your browser checks the PIN without sending it."}
             </p>
           </div>
         )}
