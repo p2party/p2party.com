@@ -52,10 +52,16 @@ import {
   type RollingReceipt,
 } from "./rollingGroupDelivery";
 import { DynamicGroupLink, type DynamicFrame } from "./dynamicGroupLink";
+import { ControlQueue, EarlyRecords } from "./groupControlQueue";
 import {
+  GROUP_ENVELOPE_ADVERT_ENTRY_BYTES,
+  GROUP_ENVELOPE_MAX_STOCK,
   sdkGroupEnvelopes,
   type GroupEnvelopeModule,
 } from "./groupEnvelopeApi";
+// An advertisement holds at most seven prekeys and its signatures.
+const MAX_CONTROL_BODY =
+  GROUP_ENVELOPE_MAX_STOCK * GROUP_ENVELOPE_ADVERT_ENTRY_BYTES + 32 * 1024;
 import {
   ENVELOPE_CONTROL_KINDS,
   GroupEnvelopeSession,
@@ -566,8 +572,22 @@ export async function createDynamicGroup(
   let advertTimer: ReturnType<typeof setTimeout> | undefined;
   let fileKeys: Map<string, EnvelopeKey> | undefined;
   let rotateTimer: ReturnType<typeof setTimeout> | undefined;
-  const early: { edge: DynamicGroupLink; frame: DynamicFrame; at: number }[] =
-    [];
+  // Control records from a peer whose admission this tab is certifying,
+  // held per peer until the roster names it.
+  const earlyRecords = new EarlyRecords<
+    string,
+    { edge: DynamicGroupLink; frame: DynamicFrame }
+  >();
+  // Candidates of add proposals this tab verified, with the head they extend.
+  const pendingAdds = new Map<string, string>();
+  function admissionPending(id: string) {
+    return (
+      sponsor?.edge.peer?.identity === id ||
+      (poll?.proposal.type === "add" &&
+        poll.proposal.grant.member.identity === id) ||
+      (!!view && pendingAdds.get(id) === view.head)
+    );
+  }
   /** The member's envelope pools, created once this tab holds the anchor. */
   function envelopes(): Promise<GroupEnvelopeSession> | undefined {
     if (closed || !view) return;
@@ -863,6 +883,8 @@ export async function createDynamicGroup(
   }
   function finishInvite(ok: boolean) {
     if (!sponsor) return;
+    const candidate = sponsor.edge.peer?.identity;
+    if (!ok && candidate && !member(candidate)) earlyRecords.drop(candidate);
     clearTimeout(admissionTimer);
     sponsor.done.resolve(ok);
     sponsor = undefined;
@@ -1057,8 +1079,12 @@ export async function createDynamicGroup(
             // Reading a record can send one back. Keep the link's read loop,
             // and so its flow-control credits, free of those sends: two
             // members answering each other would otherwise wait on each other.
-            queueControl(edge, data);
-            return Promise.resolve();
+            // The queue is bounded; a full one holds this reader instead.
+            if (data.bytes && data.bytes.length > MAX_CONTROL_BODY) {
+              edge.close("An oversized group record was refused.");
+              return Promise.resolve();
+            }
+            return queueControl(edge, data);
           }
           if (
             data.kind === "group-text" ||
@@ -1074,16 +1100,11 @@ export async function createDynamicGroup(
       },
     );
   }
-  // Control records from one member are read in arrival order.
-  const controlQueues = new Map<DynamicGroupLink, Promise<void>>();
-  function queueControl(edge: DynamicGroupLink, frame: DynamicFrame) {
-    const run = (controlQueues.get(edge) ?? Promise.resolve())
-      .then(() => receive(edge, frame))
-      .catch(() => {});
-    controlQueues.set(edge, run);
-    void run.then(() => {
-      if (controlQueues.get(edge) === run) controlQueues.delete(edge);
-    });
+  // Control records from one link are read in arrival order.
+  const controlQueue = new ControlQueue<DynamicGroupLink>();
+  async function queueControl(edge: DynamicGroupLink, frame: DynamicFrame) {
+    if (!(await controlQueue.push(edge, () => receive(edge, frame))))
+      edge.close("The member sent more group records than it waited for.");
   }
   async function route(id: string, frame: DynamicFrame) {
     const edge = edges.get(id);
@@ -1703,22 +1724,16 @@ export async function createDynamicGroup(
       for (const e of edges.values()) e.close();
     }
     retryCounts.clear();
-    // Read them in arrival order: each record's sequence number must rise.
-    const held = early.splice(0);
-    void held
-      .reduce(
-        (previous, { edge, frame, at }) =>
-          previous.then(() =>
-            Date.now() - at < 30_000 &&
-            edge.peer &&
-            member(edge.peer.identity) &&
-            edges.get(edge.peer.identity) === edge
-              ? receive(edge, frame).catch(() => {})
-              : undefined,
-          ),
-        Promise.resolve(),
-      )
-      .catch(() => {});
+    for (const [id, head] of pendingAdds)
+      if (head !== verified.head) pendingAdds.delete(id);
+    // Admitted peers' held records are read in arrival order through their
+    // links' queues; peers no longer being admitted lose theirs.
+    for (const [, { edge, frame }] of earlyRecords.take(
+      retainsSeat,
+      admissionPending,
+    ))
+      if (edge.peer && edges.get(edge.peer.identity) === edge)
+        void queueControl(edge, frame);
     changed();
     for (const edge of edges.values()) void prepareRecovery(edge);
     void announceOptions();
@@ -2158,8 +2173,8 @@ export async function createDynamicGroup(
     }
     if (view && !member(from) && ENVELOPE_CONTROL_KINDS.has(f.kind)) {
       // A newcomer's first prekeys can arrive before this tab installs its
-      // admission. Keep a few and read them once the roster names it.
-      if (early.length < 32) early.push({ edge, frame: f, at: Date.now() });
+      // admission. Keep a few while that admission is pending.
+      earlyRecords.hold(from, { edge, frame: f }, admissionPending(from));
       return;
     }
     if (!view || !member(from)) return;
@@ -2337,6 +2352,7 @@ export async function createDynamicGroup(
       const p = await verifyRollingProposal(view, f.proposal);
       if (p.type === "handoff" ? from !== p.successor : from !== view.host)
         return;
+      if (p.type === "add") pendingAdds.set(p.grant.member.identity, p.parent);
       if (
         p.type === "invitation" &&
         p.ticket &&
@@ -2423,7 +2439,7 @@ export async function createDynamicGroup(
       return;
     }
     if (ENVELOPE_CONTROL_KINDS.has(f.kind)) {
-      await onEnvelopeControl(from, f);
+      await onEnvelopeControl(edge, from, f);
       return;
     }
     if (f.kind === "group-receipt") {
@@ -2541,7 +2557,11 @@ export async function createDynamicGroup(
   }
   /** Prekey advertisements, stock requests and re-seal requests. The
    * coordinator relays a member's own record to its addressee unchanged. */
-  async function onEnvelopeControl(source: string, f: DynamicFrame) {
+  async function onEnvelopeControl(
+    edge: DynamicGroupLink,
+    source: string,
+    f: DynamicFrame,
+  ) {
     const current = view;
     if (
       !current ||
@@ -2562,6 +2582,12 @@ export async function createDynamicGroup(
       return;
     }
     if (source !== f.from && source !== current.host) return;
+    if (!retainsSeat(f.from)) {
+      // Relayed by the coordinator before this tab installed the admission.
+      if (isGroupIdentity(f.from))
+        earlyRecords.hold(f.from, { edge, frame: f }, admissionPending(f.from));
+      return;
+    }
     heard(source, f.from);
     const session = await envelopes();
     if (!session || view !== current) return;
