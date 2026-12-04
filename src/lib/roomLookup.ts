@@ -243,9 +243,7 @@ export async function confirmRoomLookup(
   if ((await cachedLookupDirectory()).some(matches)) return;
   const entry = await checkLookupOrigin(selected.origin, signal);
   if (!matches(entry))
-    throw Error(
-      "The selected lookup operator or its STUN address changed. Review the invitation again.",
-    );
+    throw Error("This invitation changed. Ask for a new link.");
 }
 
 function matchesIntroductionEndpoint(

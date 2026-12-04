@@ -135,8 +135,7 @@ export function useRoomLookup(
             choice: {
               policy: { mode: "never" },
               eligible: [],
-              error:
-                "The invitation’s lookup policy could not be verified. Ask the inviter for a fresh link.",
+              error: "This invitation changed. Ask for a new link.",
             },
           });
       },

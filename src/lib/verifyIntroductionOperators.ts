@@ -63,9 +63,7 @@ export async function verifyOperators(pair: OperatorPair, signal: AbortSignal) {
     entries = checked;
   });
   if (pair.some((p, i) => fresh[i].key !== p.key || fresh[i].store !== p.store))
-    throw Error(
-      "An operator’s key or store has changed. Ask the inviter to review both operators and share a new invitation.",
-    );
+    throw Error("This invitation changed. Ask for a new link.");
   await Promise.all(
     pair.map(async ({ store }) => {
       const response = await fetch(store + "/service/terms", {
@@ -77,7 +75,7 @@ export async function verifyOperators(pair: OperatorPair, signal: AbortSignal) {
       });
       if (!response.ok || (await response.json()).splitStoreVersion !== 1)
         throw Error(
-          "Both operators must offer sponsored introductions for a single store.",
+          "This link’s introduction servers can’t introduce you. Ask for a new link.",
         );
     }),
   );

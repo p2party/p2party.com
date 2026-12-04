@@ -1823,9 +1823,7 @@ export async function createDynamicGroup(
         if (syncing.get(edge) !== s) return;
         clearSync(edge);
         if (s.grant) {
-          edge.close(
-            "The coordinator stopped supplying the pinned room history.",
-          );
+          edge.close("The room’s host stopped sending its history.");
           return;
         }
         for (const [id, e] of edges)
@@ -1855,7 +1853,7 @@ export async function createDynamicGroup(
           edge.peer,
         )
       )
-        throw Error("Wrong coordinator for the private invitation.");
+        throw Error("This invitation belongs to another host.");
       observeRollingView(signer, verified);
       const proof = await proveRollingJoin(verified, s.grant, signer);
       if (proof.type !== "add" || !same(proof.grant.member, contact))
@@ -3779,7 +3777,7 @@ export async function createDynamicGroup(
           if (roomRecovery === controller) roomRecovery = undefined;
           if (!closed && !leaveToken && !snapshot().connected.length)
             error(
-              "The current coordinator could not restore this membership. Ask a current member for a fresh invitation.",
+              "The room couldn’t restore your place. Ask a member for a new invitation.",
             );
         });
     },
@@ -3815,9 +3813,7 @@ export async function createDynamicGroup(
             leaveToken
           : !canAdd && !acceptsReturn)
       )
-        throw new Error(
-          "Only the available certified coordinator can invite another member.",
-        );
+        throw new Error("Only the room’s current host can invite someone.");
       const id = newDynamicGroupId(),
         expiresAt = deadline(),
         edge = make(true, view.anchor),
@@ -3904,9 +3900,7 @@ export async function createDynamicGroup(
         issuer.identity === self ||
         fingerprint(invite.description, "offer") !== issuer.fingerprint
       )
-        throw new Error(
-          "The private invitation does not match the coordinator's contact.",
-        );
+        throw new Error("This invitation does not match the room’s host.");
       const expiresAt = deadline(invite.expiresAt),
         edge = make(false, invite.anchor);
       if (returning) {

@@ -337,7 +337,8 @@ export async function protectGroupEntry(
   if (!isRollingDigest(anchor) || !isRollingDigest(parent))
     throw Error("Invalid invitation authority.");
   const coordinator = readSigningIdentityId(entry.coordinator);
-  if (!coordinator) throw Error("Invalid group coordinator.");
+  if (!coordinator)
+    throw Error("This invitation is damaged. Ask for a new link.");
   requireSigningAlgorithm(coordinator.credential?.suite ?? "Ed25519");
   let verifier: string, seed: string;
   if (coordinator.credential) {
@@ -596,7 +597,7 @@ export async function enterGroup(options: Meet) {
       options.signal,
     );
   const openings = await groupOpenings(options.entry, options.membersOnly);
-  options.onStep?.("Finding the group’s current host…");
+  options.onStep?.("Finding the room’s current host…");
   const { opening, claim } = await openings.claim(options.signal, (reset) =>
     options.onStep?.(
       reset === undefined
@@ -605,7 +606,7 @@ export async function enterGroup(options: Meet) {
       reset === undefined ? undefined : "full",
     ),
   );
-  options.onStep?.("Waiting for an online group host…");
+  options.onStep?.("Waiting for a member to come online…");
   try {
     await meetGroup({ ...options, opening });
   } finally {
@@ -701,9 +702,7 @@ export async function meetGroup({
       signal: active,
       onProgress: onStep,
     });
-    onStep?.(
-      "Secure connection ready. Your browsers are confirming group membership…",
-    );
+    onStep?.("Secure connection ready. The room is confirming you…");
     const ticket = entry.authority
       ? await introductionCommitment(introductionContact(entry))
       : undefined;

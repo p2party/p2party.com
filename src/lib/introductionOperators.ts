@@ -23,7 +23,7 @@ export function operatorFields({
 }
 export function readOperators(fields: unknown): OperatorPair {
   if (!Array.isArray(fields) || fields.length !== 2)
-    throw Error("The invitation must name both introduction operators.");
+    throw Error("This invitation is incomplete. Ask for a new link.");
   const read = (item: unknown): IntroductionOperator => {
     if (!Array.isArray(item) || (item.length !== 4 && item.length !== 5))
       throw Error("Invalid introduction operator.");

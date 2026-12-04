@@ -151,7 +151,7 @@ export const inviteProblemMessage = (problem: InviteProblem): string => {
 export const connectionProblemWords = {
   missing:
     "We couldn't find the other person. Check that they have the invitation open, then try again.",
-  slow: "This connection is too slow for a private introduction. Create a room with a name and PIN instead; it needs far less data.",
+  slow: "This connection is too slow for a private introduction. Try another network.",
   direct:
     "Your two networks won't let these browsers connect directly. Try again with one of you on another network.",
   "relay-busy":
