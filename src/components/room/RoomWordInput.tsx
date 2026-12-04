@@ -64,9 +64,9 @@ export default function RoomWordInput({
         ref={input}
         value={value}
         type={kind === "pin" ? "password" : "text"}
-        role='combobox'
-        aria-autocomplete='list'
-        aria-expanded={!!offer}
+        role={kind === "name" ? "combobox" : undefined}
+        aria-autocomplete={kind === "name" ? "list" : undefined}
+        aria-expanded={kind === "name" ? !!offer : undefined}
         aria-controls={offer ? list : undefined}
         aria-activedescendant={
           offer && active >= 0 ? list + "-" + active : undefined

@@ -300,6 +300,8 @@ try {
     .getByLabel("Two-word room name")
     .fill(name.toUpperCase().replace(" ", "—"));
   const pinField = b.getByLabel("Four-word PIN", { exact: true });
+  await expect(pinField).toHaveAttribute("type", "password");
+  expect(await pinField.getAttribute("role")).toBeNull();
   const consent = b.getByRole("button", {
     name: "Agree and enter room",
     exact: true,
