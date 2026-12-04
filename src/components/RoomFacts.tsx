@@ -25,22 +25,41 @@ export function ServerName({ url }: { url?: string }) {
   return <strong className='break-all'>{serverHost(url)}</strong>;
 }
 
-/** The introducers named in an invitation, or ours when it names none. */
-export function IntroducerName({ names }: { names?: readonly string[] }) {
+/** Who introduces visitors, as an invitation names them. */
+export type Introducer = { name: string; origin?: string; store?: string };
+
+/**
+ * The introducers named in an invitation, or ours when it names none.
+ * Chosen operators show their origins too, before anyone contacts them.
+ */
+export function IntroducerName({ names }: { names?: readonly Introducer[] }) {
   if (!names?.length) return <>{DEFAULT_SERVER}</>;
   return (
     <>
-      {names.map((name, i) => (
+      {names.map(({ name, origin, store }, i) => (
         <span key={i}>
           {i > 0 && " and "}
           <bdi>{name}</bdi>
+          {origin && (
+            <>
+              {" ("}
+              <bdi>{origin}</bdi>
+              {store && store !== origin && (
+                <>
+                  {", "}
+                  <bdi>{store}</bdi>
+                </>
+              )}
+              {")"}
+            </>
+          )}
         </span>
       ))}
     </>
   );
 }
 
-const sees = (names?: readonly string[]) =>
+export const sees = (names?: readonly unknown[]) =>
   names && names.length > 1 ? " see" : " sees";
 
 export const ENCRYPTED_AND_PEERS =
@@ -53,7 +72,7 @@ export function CreateFacts({
   introducers,
   lookupName,
 }: {
-  introducers?: readonly string[];
+  introducers?: readonly Introducer[];
   lookupName?: string;
 }) {
   return (

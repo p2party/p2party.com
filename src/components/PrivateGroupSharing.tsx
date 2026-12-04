@@ -1,7 +1,7 @@
 import type { PrivateOptions } from "../lib/roomConnection";
 import type { LookupHint } from "../lib/roomLookup";
 import type { IntroductionLookup } from "../lib/introductionLookup";
-import { IntroducerName, LOOKUP_OFF } from "./RoomFacts";
+import { IntroducerName, LOOKUP_OFF, sees, type Introducer } from "./RoomFacts";
 
 type Props = {
   config: PrivateOptions;
@@ -15,18 +15,20 @@ type Props = {
 };
 
 /** Who introduces visitors: the invitation's servers, or ours by default. */
-function introducers(config: PrivateOptions) {
+function introducers(config: PrivateOptions): Introducer[] | undefined {
   const { discovery, recovery, service } = config;
   if (
     (discovery === "blind" || recovery === "blind") &&
     service?.kind === "operators"
   )
-    return service.operators.map((operator) => operator.name);
+    return service.operators.map(({ name, origin, store }) => ({
+      name,
+      origin,
+      store,
+    }));
   if (discovery === "blind" && service?.kind === "custom")
-    return service.origins.map((origin) => new URL(origin).host);
+    return service.origins.map((origin) => ({ name: new URL(origin).host }));
 }
-const sees = (names?: readonly string[]) =>
-  names && names.length > 1 ? " see " : " sees ";
 
 /** The host's one line beside the link. */
 export function RoomFactsLine({ config }: { config: PrivateOptions }) {
@@ -34,7 +36,7 @@ export function RoomFactsLine({ config }: { config: PrivateOptions }) {
   return (
     <p className='room-facts-line'>
       <IntroducerName names={names} />
-      {sees(names)}your IP when someone joins; members see each other’s IP.
+      {sees(names)} your IP when someone joins; members see each other’s IP.
     </p>
   );
 }
@@ -73,13 +75,13 @@ export function PrivateGroupSharing({
         ) : introduced ? (
           <li>
             <IntroducerName names={names} />
-            {sees(names)}your IP and whose room you join
+            {sees(names)} your IP and whose room you join
             {afterIntroduction ? "; a VPN may not hide it." : "."}
           </li>
         ) : reconnects ? (
           <li>
             <IntroducerName names={names} />
-            {sees(names)}your IP if you reconnect through it.
+            {sees(names)} your IP if you reconnect through it.
           </li>
         ) : (
           <li>Anyone who reads the invitation or reply sees your IP.</li>

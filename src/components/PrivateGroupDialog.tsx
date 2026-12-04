@@ -61,7 +61,11 @@ export async function prepareRoomCreation() {
   const operators = savedOperators()?.operators;
   const preview = await previewPrivateGroup(operators);
   return {
-    introducers: operators?.map((operator) => operator.name),
+    introducers: operators?.map(({ name, origin, store }) => ({
+      name,
+      origin,
+      store,
+    })),
     lookupName: preview.session.selected?.name,
     /** The agreement beside Create covers every server this room uses. */
     open() {

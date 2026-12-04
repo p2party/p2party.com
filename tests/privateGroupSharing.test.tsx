@@ -115,8 +115,9 @@ test("chosen stores and operators are named by the invitation, not by us", () =>
       ],
     } as PrivateOptions["service"],
   });
+  // Chosen operators show their names and origins before anyone contacts them.
   expect(lines(sharing(pair)).join(" ")).toContain(
-    "Alpha and Beta see your IP and whose room you join",
+    "Alpha (https://alpha.example) and Beta (https://beta.example) see your IP and whose room you join",
   );
   expect(renderToStaticMarkup(<RoomFactsLine config={pair} />)).toContain(
     "see your IP when someone joins; members see each other’s IP.",
