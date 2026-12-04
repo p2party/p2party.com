@@ -26,7 +26,7 @@ Signaling server **{{signaling.server}}** uses **signaling v{{signaling.protocol
 
 ## How browsers agree on keys
 
-Each pair of browsers combines an X25519 three-DH exchange with the room’s selected ML-KEM suite. ML-KEM supplies the post-quantum part of the key exchange. Each peer proves possession of its signing key during the handshake. A Double Ratchet derives fresh message keys, and periodic ML-KEM exchanges refresh the session. [A. Langley, M. Hamburg and S. Turner, _Elliptic Curves for Security_, RFC 7748 (2016)](https://www.rfc-editor.org/rfc/rfc7748) · [NIST, _Module-Lattice-Based Key-Encapsulation Mechanism Standard_, FIPS 203 (2024)](https://doi.org/10.6028/NIST.FIPS.203) · [Review of the November discrete-log and LWE papers](/blog/ai-math-and-p2party-keys/)
+Each pair of browsers combines an X25519 three-DH exchange with the room’s selected ML-KEM suite. ML-KEM supplies the post-quantum part of the key exchange. Each peer proves possession of its signing key during the handshake. A Double Ratchet derives fresh message keys. In a named room, a new ML-KEM exchange becomes due after 64 application messages or 24 hours. Peer-hosted groups currently perform the ML-KEM exchange when a pair connects. [A. Langley, M. Hamburg and S. Turner, _Elliptic Curves for Security_, RFC 7748 (2016)](https://www.rfc-editor.org/rfc/rfc7748) · [NIST, _Module-Lattice-Based Key-Encapsulation Mechanism Standard_, FIPS 203 (2024)](https://doi.org/10.6028/NIST.FIPS.203) · [Review of the November discrete-log and LWE papers](/blog/ai-math-and-p2party-keys/)
 
 The browser keeps live session keys in memory and negotiates new ones after a reload. [Run the handshake in your browser](/session-lab/)
 
