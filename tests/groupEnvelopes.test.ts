@@ -5,6 +5,7 @@ import {
   type DynamicFrame,
 } from "../src/lib/dynamicGroupWire";
 import {
+  envelopeControlBytes,
   forwardedFrame,
   GroupEnvelopeSession,
   readSealed,
@@ -49,7 +50,10 @@ async function network(direct = false) {
   const send = (source: string, to: string, frame: DynamicFrame) => {
     const wire = encodeGroupFrame(frame);
     nodes.get(source)!.sent.push({ to, frame, wire });
-    if (frame.kind === "group-advert" && drop.adverts.has(`${source}>${to}`))
+    if (
+      frame.kind === "group-advert" &&
+      drop.adverts.has(`${frame.from}>${frame.to}`)
+    )
       return;
     queue.push({ source, to, wire });
   };
@@ -214,6 +218,7 @@ async function network(direct = false) {
     b,
     c,
     ids: { A, B, C },
+    anchor: view.anchor,
     nodes,
     drop,
     pump,
@@ -478,5 +483,156 @@ describe("the test envelope implementation", () => {
       "unknown",
     );
     expect(b.stats.opened).toBe(1);
+  });
+});
+
+describe("signed envelope control records", () => {
+  const later = (ms: number) =>
+    (Date.now() + ms).toString(16).padStart(12, "0") + "00".repeat(8);
+  const frames = (node: Node, kind: string, to?: string) =>
+    node.sent
+      .filter((s) => s.frame.kind === kind && (!to || s.frame.to === to))
+      .map((s) => decodeGroupFrame(Uint8Array.from(s.wire)));
+
+  test("a relay that rewrites a forwarded advertisement changes no pair state", async () => {
+    const net = await network();
+    await net.stockAll();
+    const { a, b, c, ids } = net;
+    const genuine = frames(c, "group-advert", ids.A)[0];
+    const stock = await a.session.available(ids.C);
+    const accepted = a.stats.accepted;
+    const rewritten = [
+      { ...genuine, instance: later(1000) },
+      { ...genuine, reset: true, peer: a.session.instance },
+      { ...genuine, peer: "" },
+      { ...genuine, seq: (genuine.seq as number) + 100 },
+      { ...genuine, bytes: frames(c, "group-advert", ids.B)[0].bytes },
+    ];
+    for (const frame of rewritten)
+      expect(await a.session.receive(frame)).toBe(false);
+    // Redirected to the relay itself.
+    expect(await b.session.receive({ ...genuine, to: ids.B })).toBe(false);
+    expect(a.forgotten).toEqual([]);
+    expect(b.forgotten).toEqual([]);
+    expect(a.stats.accepted).toBe(accepted);
+    expect(await a.session.available(ids.C)).toBe(stock);
+    // The member's own next record still counts: nothing moved its instance.
+    await c.session.refresh(ids.A);
+    for (let i = 0; i < 2; i++) await net.sendText(a, [ids.C], "drain " + i);
+    await net.pump();
+    expect(await a.session.available(ids.C)).toBe(2);
+    expect(a.forgotten).toEqual([]);
+  });
+
+  test("a relay that rewrites a stock request is refused, and a replayed request changes nothing", async () => {
+    const net = await network();
+    await net.stockAll();
+    const { a, c, ids } = net;
+    const now = Date.now();
+    setSystemTime(now);
+    // Two envelopes to C empty A's pool; C's refills are held back.
+    net.drop.adverts.add(`${ids.C}>${ids.A}`);
+    for (let i = 0; i < 2; i++) await net.sendText(a, [ids.C], "use " + i);
+    await net.pump();
+    net.drop.adverts.clear();
+    expect((await net.sendText(a, [ids.C], "wait")).starved).toEqual([ids.C]);
+    setSystemTime(now + 3000);
+    await net.sendText(a, [ids.C], "wait");
+    // The request is signed and queued for the relay; read it from there.
+    for (let i = 0; i < 50 && !frames(a, "group-advert-request").length; i++)
+      await new Promise((r) => setTimeout(r, 5));
+    const [request] = frames(a, "group-advert-request");
+    expect(request.held).toBe(0);
+    const advertsBefore = c.sent.filter(
+      (s) => s.frame.kind === "group-advert",
+    ).length;
+    for (const frame of [
+      { ...request, instance: later(1000) },
+      { ...request, held: 7 },
+      { ...request, to: ids.B },
+      { ...request, peer: "" },
+    ])
+      expect(await c.session.receive(frame)).toBe(false);
+    expect(c.sent.filter((s) => s.frame.kind === "group-advert").length).toBe(
+      advertsBefore,
+    );
+    expect(c.forgotten).toEqual([]);
+    // The genuine request is answered once; its replay is ignored.
+    expect(await c.session.receive(request)).toBe(true);
+    const answered = c.sent.filter(
+      (s) => s.frame.kind === "group-advert",
+    ).length;
+    expect(await c.session.receive(request)).toBe(false);
+    expect(c.sent.filter((s) => s.frame.kind === "group-advert").length).toBe(
+      answered,
+    );
+  });
+
+  test("a replayed older signed record changes nothing, including a reset", async () => {
+    const net = await network(true);
+    await net.stockAll();
+    const { a, b, ids } = net;
+    const first = frames(b, "group-advert", ids.A)[0];
+    expect(await a.session.receive(first)).toBe(false);
+    // Force a reset of the A–B pair, then replay the reset advertisement.
+    let now = Date.now();
+    setSystemTime(now);
+    net.drop.adverts.add(`${ids.B}>${ids.A}`);
+    for (let i = 0; i < 7; i++) await net.sendText(a, [ids.B], "drain " + i);
+    await net.pump();
+    await net.sendText(a, [ids.B], "blocked");
+    setSystemTime((now += 3000));
+    await net.sendText(a, [ids.B], "blocked");
+    await net.pump();
+    net.drop.adverts.clear();
+    setSystemTime((now += 4100));
+    await net.sendText(a, [ids.B], "blocked");
+    await net.pump();
+    setSystemTime(now + 4100);
+    await net.sendText(a, [ids.B], "blocked");
+    await net.pump();
+    const reset = frames(b, "group-advert", ids.A).find((f) => f.reset);
+    expect(reset).toBeDefined();
+    expect(a.forgotten).toEqual([ids.B]);
+    const stock = await a.session.available(ids.B);
+    expect(await a.session.receive(reset!)).toBe(false);
+    expect(a.forgotten).toEqual([ids.B]);
+    expect(await a.session.available(ids.B)).toBe(stock);
+  });
+
+  test("a far-future instance and a record signed by another member are rejected", async () => {
+    const net = await network();
+    await net.stockAll();
+    const { a, b, c, ids, anchor } = net;
+    const signed = async (signer: Device, instance: string) => {
+      const control = {
+        kind: "group-advert-request" as const,
+        from: ids.C,
+        to: ids.A,
+        instance,
+        peer: a.session.instance,
+        seq: 1,
+        held: 0,
+      };
+      return {
+        ...control,
+        signature: await signer.signer.sign(
+          await envelopeControlBytes(anchor, a.session.policy, control),
+        ),
+      };
+    };
+    expect(
+      await a.session.receive(await signed(c.device, later(10 * 60_000))),
+    ).toBe(false);
+    expect(await a.session.receive(await signed(b.device, later(1000)))).toBe(
+      false,
+    );
+    expect(a.forgotten).toEqual([]);
+    // Within the clock bound, C's own signed record from a new instance is
+    // read as a reload: A drops the pools of C's previous instance.
+    expect(await a.session.receive(await signed(c.device, later(60_000)))).toBe(
+      true,
+    );
+    expect(a.forgotten).toEqual([ids.C]);
   });
 });

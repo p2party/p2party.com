@@ -72,6 +72,9 @@ const RESEAL_PER_AUTHOR = 4;
 const RELEASE_MS = 120_000;
 const OPENED = 1024;
 const instancePattern = /^[0-9a-f]{28}$/u;
+// A member's instance starts with its page's clock. One far in the future
+// would let a single record block that member's later instances.
+const INSTANCE_SKEW_MS = 5 * 60_000;
 class Retry extends Error {}
 
 /** SHA-512 digest identifying a member inside one group. */
@@ -97,13 +100,98 @@ function newInstance() {
 }
 const resealBytes = (
   anchor: string,
+  policy: string,
   from: string,
   to: string,
   envelope: string,
-) => rollingBytes("envelope-reseal", [anchor, from, to, envelope]);
+) => rollingBytes("envelope-reseal", [anchor, policy, from, to, envelope]);
+/** A prekey advertisement or a stock request, as its author signs it. */
+export type EnvelopeControl = {
+  kind: "group-advert" | "group-advert-request";
+  from: string;
+  to: string;
+  /** The author's page instance. */
+  instance: string;
+  /** The addressee's instance as the author knew it, or "". */
+  peer: string;
+  /** Rises with every record from this instance to this addressee. */
+  seq: number;
+  reset?: true;
+  /** Stock requests: how many of the addressee's prekeys the author holds. */
+  held?: number;
+};
+/** Every field that changes pair state is signed with the author's certified
+ * group identity, bound to the group and its policy, with the SHA-512 of an
+ * advertisement's batch. A relay that rewrites any of them is rejected. */
+export async function envelopeControlBytes(
+  anchor: string,
+  policy: string,
+  c: EnvelopeControl,
+  body?: Uint8Array,
+) {
+  return rollingBytes("envelope-control", [
+    anchor,
+    policy,
+    c.kind,
+    c.from,
+    c.to,
+    c.instance,
+    c.peer,
+    c.seq,
+    c.reset ? "reset" : "",
+    c.kind === "group-advert-request" ? (c.held ?? 0) : "",
+    body
+      ? hex(
+          new Uint8Array(
+            await crypto.subtle.digest("SHA-512", Uint8Array.from(body)),
+          ),
+        )
+      : "",
+  ]);
+}
+/** The checked control fields of a record, or undefined. */
+function controlFields(f: DynamicFrame): EnvelopeControl | undefined {
+  const { kind, from, to, instance, peer, seq, reset, held } = f;
+  if (
+    (kind !== "group-advert" && kind !== "group-advert-request") ||
+    !isGroupIdentity(from) ||
+    !isGroupIdentity(to) ||
+    typeof instance !== "string" ||
+    !instancePattern.test(instance) ||
+    typeof peer !== "string" ||
+    (peer !== "" && !instancePattern.test(peer)) ||
+    typeof seq !== "number" ||
+    !Number.isSafeInteger(seq) ||
+    seq < 1 ||
+    (reset !== undefined && (reset !== true || kind !== "group-advert")) ||
+    (kind === "group-advert-request"
+      ? typeof held !== "number" ||
+        !Number.isSafeInteger(held) ||
+        held < 0 ||
+        held > 64
+      : held !== undefined) ||
+    (kind === "group-advert") !== f.bytes instanceof Uint8Array ||
+    !isSignature(f.signature)
+  )
+    return;
+  return {
+    kind,
+    from,
+    to,
+    instance,
+    peer,
+    seq,
+    ...(reset && { reset }),
+    ...(kind === "group-advert-request" && { held: held as number }),
+  };
+}
 
 type Peer = {
   instance?: string;
+  // The last authenticated record from that instance. Replays are older.
+  seq: number;
+  // This tab's own record counter toward the member, for this instance.
+  sent: number;
   outstanding: number;
   target?: EnvelopeTarget;
   starvedSince?: number;
@@ -143,13 +231,21 @@ export class GroupEnvelopeSession {
       self: self.bytes,
       sign: async (message) => unhex(await host.signer.sign(message)),
     });
-    return new GroupEnvelopeSession(module, host, envelopes, self);
+    return new GroupEnvelopeSession(
+      module,
+      host,
+      envelopes,
+      self,
+      hex(policyDigest),
+    );
   }
   private constructor(
     private readonly module: GroupEnvelopeModule,
     private readonly host: EnvelopeHost,
     private readonly envelopes: GroupEnvelopes,
     readonly self: MemberDigest,
+    /** Lowercase hex of the certified policy digest. */
+    readonly policy: string,
   ) {
     this.digests.set(host.self, Promise.resolve(self));
     this.identities.set(self.hex, host.self);
@@ -173,6 +269,8 @@ export class GroupEnvelopeSession {
       this.peers.set(
         id,
         (p = {
+          seq: 0,
+          sent: 0,
           outstanding: 0,
           lastRequest: 0,
           lastReset: 0,
@@ -235,14 +333,38 @@ export class GroupEnvelopeSession {
     // A null batch means the SDK counts at least `target` unused prekeys there.
     p.outstanding = advert ? target : Math.max(p.outstanding, target);
     if (!advert) return;
-    await this.host.send(peer, {
-      kind: "group-advert",
+    await this.sendControl(
+      p,
+      {
+        kind: "group-advert",
+        to: peer,
+        peer: addressed,
+        ...(reset && { reset: true as const }),
+      },
+      advert as Uint8Array<ArrayBuffer>,
+    );
+  }
+  /** Sign and send one control record. Callers hold the member's outbound
+   * lane, so records leave in the order of their sequence numbers. */
+  private async sendControl(
+    p: Peer,
+    record: Omit<EnvelopeControl, "from" | "instance" | "seq">,
+    body?: Uint8Array<ArrayBuffer>,
+  ) {
+    const control: EnvelopeControl = {
+      ...record,
       from: this.host.self,
-      to: peer,
       instance: this.instance,
-      peer: addressed,
-      ...(reset && { reset: true }),
-      bytes: advert as Uint8Array<ArrayBuffer>,
+      seq: ++p.sent,
+    };
+    const signature = await this.host.signer.sign(
+      await envelopeControlBytes(this.host.anchor, this.policy, control, body),
+    );
+    this.live();
+    await this.host.send(control.to, {
+      ...control,
+      signature,
+      ...(body && { bytes: body }),
     });
   }
   private reset(peer: string, p: Peer, d: MemberDigest) {
@@ -259,66 +381,78 @@ export class GroupEnvelopeSession {
   }
 
   /** Read an advertisement or a stock request addressed to this member. The
-   * transport has already checked the hop: the author itself or the coordinator. */
-  async receive(f: DynamicFrame): Promise<void> {
-    const from = f.from;
+   * transport has already checked the hop: the author itself or the
+   * coordinator. Nothing about the pair changes before the author's
+   * signature over every control field checks out. Resolves to whether the
+   * record was accepted. */
+  async receive(f: DynamicFrame): Promise<boolean> {
+    const c = controlFields(f);
     if (
       this.closed ||
-      (f.kind !== "group-advert" && f.kind !== "group-advert-request") ||
-      typeof from !== "string" ||
-      from === this.host.self ||
-      f.to !== this.host.self ||
-      !this.host.member(from) ||
-      typeof f.instance !== "string" ||
-      !instancePattern.test(f.instance) ||
-      typeof f.peer !== "string" ||
-      (f.peer !== "" && !instancePattern.test(f.peer))
+      !c ||
+      c.from === this.host.self ||
+      c.to !== this.host.self ||
+      !this.host.member(c.from) ||
+      parseInt(c.instance.slice(0, 12), 16) > Date.now() + INSTANCE_SKEW_MS
     )
-      return;
-    const instance = f.instance,
-      addressed = f.peer;
-    const known = this.peer(from).instance;
+      return false;
+    const body = f.bytes instanceof Uint8Array ? f.bytes : undefined;
+    try {
+      await verifyRollingSignature(
+        c.from,
+        await envelopeControlBytes(this.host.anchor, this.policy, c, body),
+        f.signature as string,
+      );
+    } catch {
+      return false;
+    }
+    return this.apply(c, body);
+  }
+  private async apply(c: EnvelopeControl, body?: Uint8Array) {
+    const from = c.from;
+    const known = this.peers.get(from)?.instance;
     // A stock request, a member's new instance and a pair reset change this
     // tab's own pool for the member too, so they hold both lanes.
     const lane: Lane =
-      f.kind === "group-advert-request" ||
-      (!!known && instance > known) ||
-      (f.reset === true && addressed === this.instance)
+      c.kind === "group-advert-request" ||
+      (!!known && c.instance > known) ||
+      (!!c.reset && c.peer === this.instance)
         ? "both"
         : "in";
     let refill = false;
-    await this.serial(from, lane, async () => {
+    const accepted = await this.serial(from, lane, async () => {
       const p = this.peer(from);
-      // A record from an instance the member already replaced is stale.
-      if (p.instance && instance < p.instance) return;
+      // A record from an instance the member already replaced is stale, and
+      // a record that does not advance this instance's sequence is a replay.
+      if (
+        (p.instance && c.instance < p.instance) ||
+        (p.instance === c.instance && c.seq <= p.seq)
+      )
+        return false;
       // A later instance reloaded and lost this browser's prekeys.
-      let reset = !!p.instance && instance > p.instance;
-      if (f.kind === "group-advert" && f.reset === true)
-        reset ||= addressed === this.instance;
+      let reset = !!p.instance && c.instance > p.instance;
+      if (c.reset) reset ||= c.peer === this.instance;
       // Another record changed the instance meanwhile: read this one again
       // holding both lanes.
       if (reset && lane !== "both") throw new Retry();
       const d = await this.digest(from);
       this.live();
-      p.instance = instance;
+      p.instance = c.instance;
+      p.seq = c.seq;
       if (reset) {
         this.reset(from, p, d);
         refill = true;
       }
-      if (f.kind === "group-advert-request") {
+      if (c.kind === "group-advert-request") {
         await this.answer(from, p, d);
-        return;
+        return true;
       }
       // A batch made for this browser's previous instance has no secrets here.
-      if (
-        (addressed !== "" && addressed !== this.instance) ||
-        !(f.bytes instanceof Uint8Array)
-      )
-        return;
+      if ((c.peer !== "" && c.peer !== this.instance) || !body) return true;
       try {
         await this.envelopes.acceptAdvert(
           d.bytes,
-          f.bytes,
+          body,
           async (message, signature) => {
             try {
               await verifyRollingSignature(
@@ -333,15 +467,17 @@ export class GroupEnvelopeSession {
           },
         );
       } catch {
-        return;
+        return true;
       }
       p.starvedSince = undefined;
       this.host.stocked(from);
-    }).catch((error) => {
+      return true;
+    }).catch((error): Promise<boolean> => {
       if (!(error instanceof Retry)) throw error;
-      return this.receive(f);
+      return this.apply(c, body);
     });
     if (refill) await this.refresh(from);
+    return accepted;
   }
   private async answer(from: string, p: Peer, d: MemberDigest) {
     const target = this.host.target(from);
@@ -351,14 +487,11 @@ export class GroupEnvelopeSession {
     if (advert) {
       p.target = target;
       p.outstanding = target;
-      await this.host.send(from, {
-        kind: "group-advert",
-        from: this.host.self,
-        to: from,
-        instance: this.instance,
-        peer: p.instance ?? "",
-        bytes: advert as Uint8Array<ArrayBuffer>,
-      });
+      await this.sendControl(
+        p,
+        { kind: "group-advert", to: from, peer: p.instance ?? "" },
+        advert as Uint8Array<ArrayBuffer>,
+      );
       return;
     }
     // This browser counts enough stock there, yet the member has none: an
@@ -370,20 +503,21 @@ export class GroupEnvelopeSession {
     this.reset(from, p, d);
     await this.advertise(from, p, target, true);
   }
-  private async request(peer: string) {
+  private request(peer: string, held: number) {
     const p = this.peer(peer),
       now = Date.now();
     p.starvedSince ??= now;
     if (now - p.starvedSince < STARVED_MS || now - p.lastRequest < REQUEST_MS)
-      return;
+      return Promise.resolve();
     p.lastRequest = now;
-    await this.host.send(peer, {
-      kind: "group-advert-request",
-      from: this.host.self,
-      to: peer,
-      instance: this.instance,
-      peer: p.instance ?? "",
-    });
+    return this.serial(peer, "out", () =>
+      this.sendControl(p, {
+        kind: "group-advert-request",
+        to: peer,
+        peer: p.instance ?? "",
+        held,
+      }),
+    );
   }
 
   /** Wrap one fresh content key for every recipient that has a prekey in
@@ -407,7 +541,7 @@ export class GroupEnvelopeSession {
           ready.push([id, digests[i]]);
         else starved.push(id);
       }
-      for (const id of starved) void this.request(id).catch(() => {});
+      for (const id of starved) void this.request(id, 0).catch(() => {});
       if (!ready.length) return { starved };
       for (const [id] of ready) this.peer(id).starvedSince = undefined;
       const messageId = crypto.getRandomValues(new Uint8Array(64));
@@ -497,7 +631,13 @@ export class GroupEnvelopeSession {
     if (this.resealAsked.has(name) || recent >= RESEAL_PER_AUTHOR) return;
     this.resealAsked.set(name, now);
     const signature = await this.host.signer.sign(
-      resealBytes(this.host.anchor, this.host.self, author, envelope),
+      resealBytes(
+        this.host.anchor,
+        this.policy,
+        this.host.self,
+        author,
+        envelope,
+      ),
     );
     this.live();
     await this.host.send(author, {
@@ -523,7 +663,13 @@ export class GroupEnvelopeSession {
       return;
     await verifyRollingSignature(
       from,
-      resealBytes(this.host.anchor, from, this.host.self, envelope),
+      resealBytes(
+        this.host.anchor,
+        this.policy,
+        from,
+        this.host.self,
+        envelope,
+      ),
       signature,
     );
     return { from, envelope };
