@@ -235,9 +235,7 @@ try {
       healthAnswers = true;
     }
     if (pathname === "/r/") {
-      await page
-        .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
-        .waitFor();
+      await page.getByRole("button", { name: "Join room" }).waitFor();
       // No click: creating production signaling state is outside this fixture.
     }
     if (pathname === "/") {

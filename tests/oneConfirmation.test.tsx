@@ -118,6 +118,13 @@ describe("what the visitor is told, where they decide", () => {
       <JoinRoomWords serverUrl={SERVER} acknowledged roomPolicy={policy} />,
     );
     expect(words(again)).not.toContain("IP address");
+    for (const html of [first, again]) {
+      expect(words(html)).toContain(
+        "By clicking Join room, you agree to the Terms of Service and Privacy Policy.",
+      );
+      expect(html.match(/href="\/terms-of-service\/"/gu)?.length).toBe(1);
+      expect(html.match(/href="\/privacy-policy\/"/gu)?.length).toBe(1);
+    }
   });
 
   test("scheduled rooms explain the wait before the first and returning joins", () => {

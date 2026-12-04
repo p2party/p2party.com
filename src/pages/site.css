@@ -1897,7 +1897,25 @@
 .group-sharing-jump {
   display: none;
 }
+.room-join-terms a {
+  white-space: nowrap;
+}
+.group-setup-footer:has(.room-join-terms) {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+.group-setup-footer > .room-join-terms {
+  flex: 1 1 16rem;
+  margin: 0;
+}
 @media (max-width: 48rem) {
+  .group-setup-footer > .room-join-terms {
+    flex-basis: 100%;
+  }
+  .group-setup-footer > .room-join-terms + .ex-button {
+    margin-inline-start: auto;
+  }
   .group-setup-footer {
     justify-content: space-between;
     gap: 0.6rem;

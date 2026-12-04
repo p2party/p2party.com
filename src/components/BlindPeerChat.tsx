@@ -4,6 +4,7 @@ import {
 } from "../lib/connectionTimeline";
 import { ConnectionReport } from "./VolunteerControls";
 import profiles from "../../vendor/blind-rendezvous/profiles.json";
+import { RoomAgreement } from "./alerts/ServerNotice";
 import BlindIntroductionSetup, {
   ConnectionTerms,
 } from "./BlindIntroductionSetup";
@@ -372,6 +373,9 @@ export default function BlindPeerChat() {
                 </button>
               </form>
             </>
+          )}
+          {guest && phase === "idle" && (
+            <RoomAgreement action='Connect to peer' />
           )}
           <div className='blind-controls'>
             {phase === "idle" && (

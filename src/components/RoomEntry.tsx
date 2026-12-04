@@ -14,7 +14,7 @@ import {
   useConfiguredSignalingServer,
   useServerNotice,
 } from "../hooks/useServerNotice";
-import { ServerNotice } from "./alerts/ServerNotice";
+import { RoomAgreement, ServerNotice } from "./alerts/ServerNotice";
 import RoomWordInput from "./room/RoomWordInput";
 import { RoomConnectionChoice } from "./RoomConnectionChoice";
 
@@ -123,14 +123,11 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
           </div>
         </div>
         <RoomConnectionChoice consentOnly />
-        <ServerNotice serverUrl={server} acknowledged={acknowledged} />
+        <ServerNotice serverUrl={server} joining />
         {error && <p role='alert'>{error}</p>}
+        <RoomAgreement />
         <button className='ex-button' type='submit' disabled={busy}>
-          {busy
-            ? "Opening…"
-            : acknowledged
-              ? "Enter room"
-              : "Agree and enter room"}
+          {busy ? "Opening…" : "Join room"}
         </button>
       </form>
     </section>

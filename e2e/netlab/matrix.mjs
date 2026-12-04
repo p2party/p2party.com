@@ -224,7 +224,7 @@ async function joinRoom(kind, host, guest, progress) {
   await guest.getByLabel("Four-word PIN", { exact: true }).fill(pin);
   const start = performance.now();
   progress("guest consents and enters the named room");
-  await btn(guest, "Agree and enter room").click();
+  await btn(guest, "Join room").click();
   await guest.waitForURL(/\/r\/#local\./u);
   return start;
 }

@@ -145,9 +145,7 @@ try {
   await page.goto(origin + "/r#v5." + randomBytes(32).toString("base64url"), {
     waitUntil: "networkidle",
   });
-  await page
-    .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
-    .waitFor();
+  await page.getByRole("button", { name: "Join room" }).waitFor();
   await settle();
   report.steps.push("invitation ready");
 

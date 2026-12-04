@@ -303,7 +303,7 @@ try {
   await expect(pinField).toHaveAttribute("type", "password");
   expect(await pinField.getAttribute("role")).toBeNull();
   const consent = b.getByRole("button", {
-    name: "Agree and enter room",
+    name: "Join room",
     exact: true,
   });
   await pinField.fill(pin.split(" ").slice(0, 3).join(" "));
@@ -373,9 +373,7 @@ try {
     window.roomTimer = setInterval(() => window.roomTicks++, 15);
   });
   const derive = performance.now();
-  await (
-    live ? consent : b.getByRole("button", { name: "Enter room", exact: true })
-  ).click();
+  await consent.click();
   await b.waitForURL(/\/r\/#local\./u, { timeout: 30000 });
   finishStage("submitPinToRoom", derive);
   assert(

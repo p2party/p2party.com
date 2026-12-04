@@ -185,7 +185,7 @@ const roomState = (url) => {
     ]) {
       await page.goto(roomPath, { waitUntil: "domcontentloaded" });
       await page
-        .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
+        .getByRole("button", { name: "Join room" })
         .click({ timeout: 30000 });
       log(`${tag} clicked Connect`);
     }
@@ -780,7 +780,7 @@ const roomState = (url) => {
     await B.page.reload({ waitUntil: "domcontentloaded" });
     try {
       await B.page
-        .getByRole("button", { name: /^(?:Agree and connect|Connect)$/ })
+        .getByRole("button", { name: "Join room" })
         .click({ timeout: 15000 });
     } catch {
       /* consent may be remembered — no dialog to accept */
