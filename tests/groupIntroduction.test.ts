@@ -26,6 +26,7 @@ import {
   activateHosted,
   checkoutKey,
   groupOpeningStatus,
+  hostedStores,
   offersPaidIntroductions,
   reserveHosted,
 } from "../src/lib/hostedBlindChat";
@@ -136,7 +137,11 @@ test("the introduction countdown uses the gateway's duration with a fast phone c
   try {
     expect(
       await activateHosted(checkoutKey(), AbortSignal.timeout(1000)),
-    ).toEqual({ remainingMs: 1800, tickets });
+    ).toEqual({
+      remainingMs: 1800,
+      tickets,
+      contactedStores: [hostedStores[0]],
+    });
   } finally {
     request.mockRestore();
   }

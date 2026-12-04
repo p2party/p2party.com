@@ -79,9 +79,11 @@ import {
   rollingReplyText,
 } from "../lib/rollingGroupInvite";
 import { useRoomLookup } from "../hooks/useRoomLookup";
+import { introductionLookupConsent } from "../lib/introductionLookup";
 import {
   automaticLookup,
   confirmRoomLookup,
+  confirmedIntroductionUrls,
   roomLookupHints,
   selectRoomLookup,
   lookupConsent,
@@ -358,11 +360,16 @@ export default function RollingPrivateGroup({
     savedInvitation.checking,
   );
   const selectedLookup = lookup?.selected;
+  const afterIntroduction =
+    !volunteer && !offer && !offline ? lookup?.afterIntroduction : undefined;
   const needsServerConsent =
     invited || !!operators || (!!volunteer && !!selectedLookup);
   const consent = [
     ...introductionConsent,
     ...(selectedLookup ? lookupConsent(selectedLookup) : []),
+    ...(afterIntroduction
+      ? [introductionLookupConsent(afterIntroduction)]
+      : []),
   ];
   const { acknowledged, acknowledge } = useServerNotices(consent);
   const sessionLookup = useRef<RoomLookupSession | undefined>(undefined);
@@ -839,11 +846,44 @@ export default function RollingPrivateGroup({
         offer?.groupId ??
         entry?.groupId ??
         newDynamicGroupId();
+      let verifiedPair: Promise<ServerDescriptor[]> | undefined;
+      const checkPair = (
+        pair: NonNullable<typeof operators>,
+        signal: AbortSignal,
+      ) => {
+        if (
+          !operators ||
+          operatorConsent(pair) !== operatorConsent(operators) ||
+          !introductionConsent.every(hasServerConsent)
+        )
+          throw Error(
+            "The introduction operators changed. Review the invitation again.",
+          );
+        if (!verifiedPair) {
+          const check = new AbortController();
+          operatorCheck.current = check;
+          verifiedPair = verifyOperators(
+            pair,
+            AbortSignal.any([signal, attempt.signal, check.signal]),
+          )
+            .catch((error) => {
+              verifiedPair = undefined;
+              throw error;
+            })
+            .finally(() => {
+              if (operatorCheck.current === check) operatorCheck.current = null;
+            });
+        }
+        return verifiedPair;
+      };
       const group = await createDynamicGroup({
         groupId,
         founder: !isGuest && !restored,
         recovery,
         recoveryOperators: operators,
+        verifyIntroducers: async (pair, signal) => {
+          await checkPair(pair, signal);
+        },
         restored:
           restored && handoff
             ? { ...restored, state: handoff.state }
@@ -863,7 +903,7 @@ export default function RollingPrivateGroup({
           return store;
         },
         allowDirect: !restrictDirect,
-        useStun: selectedLookup ? "auto" : false,
+        useStun: selectedLookup || afterIntroduction ? "auto" : false,
         lookupPolicy: lookup.policy,
         carriedLookupPolicy: lookup.carriedPolicy,
         confirmLookup: async () => {
@@ -878,19 +918,16 @@ export default function RollingPrivateGroup({
             throw Error(
               "Your saved permissions changed. Open the invitation again to join.",
             );
-          let checkedOperators: ServerDescriptor[] = [];
-          if (operators) {
-            const check = new AbortController();
-            operatorCheck.current = check;
-            try {
-              checkedOperators = await verifyOperators(
-                operators,
-                AbortSignal.any([attempt.signal, check.signal]),
-              );
-            } finally {
-              if (operatorCheck.current === check) operatorCheck.current = null;
-            }
-          }
+          // A volunteer or a member recovery can succeed without an operator.
+          // Verify that pair only when an actual hosted introduction starts.
+          const checkedOperators =
+            operators &&
+            !restored &&
+            !offer &&
+            !volunteer &&
+            discovery === "blind"
+              ? await checkPair(operators, attempt.signal)
+              : [];
           if (
             version.current !== token ||
             currentInvitationGeneration() !== approvalGeneration ||
@@ -899,7 +936,7 @@ export default function RollingPrivateGroup({
             throw Error(
               "Your saved permissions changed. Open the invitation again to join.",
             );
-          sessionLookup.current = { policy: lookup.policy };
+          sessionLookup.current = { policy: lookup.policy, afterIntroduction };
           if (!selectedLookup) return [];
           try {
             // An introducer can advertise a STUN endpoint at a different hostname.
@@ -936,6 +973,33 @@ export default function RollingPrivateGroup({
             return [];
           }
         },
+        ...(afterIntroduction && {
+          confirmIntroducedLookup: async (
+            stores: readonly string[],
+            signal: AbortSignal,
+          ) => {
+            const permitted = () =>
+              version.current === token &&
+              currentInvitationGeneration() === approvalGeneration &&
+              hasServerConsent(introductionLookupConsent(afterIntroduction));
+            if (!permitted()) return [];
+            try {
+              const urls = await confirmedIntroductionUrls(
+                afterIntroduction,
+                stores,
+                signal,
+              );
+              return permitted() ? urls : [];
+            } catch {
+              signal.throwIfAborted();
+              if (permitted())
+                setNotice(
+                  "The operator’s address lookup could not be verified. Trying without it.",
+                );
+              return [];
+            }
+          },
+        }),
         ...(displayName ? { name: displayName } : {}),
         onState: (next) => {
           if (version.current !== token) return;
@@ -1326,6 +1390,7 @@ export default function RollingPrivateGroup({
       <PrivateGroupSharing
         config={config}
         selectedLookup={selectedLookup}
+        afterIntroduction={afterIntroduction}
         restrictDirect={restrictDirect}
         volunteer={!!volunteer}
         offline={offline}

@@ -23,6 +23,9 @@ import {
 } from "../src/lib/roomLookupAuthority";
 import fixture from "./fixtures/room-lookup-directory.json";
 import {
+  confirmedIntroductionUrls,
+  introducedLookupUrls,
+  previewIntroductionLookup,
   roomLookupHints,
   selectRoomLookup,
   verifyLookupDirectory,
@@ -30,6 +33,43 @@ import {
   type SignedRoomLookup,
   type RoomLookupPolicy,
 } from "../src/lib/roomLookup";
+
+test("a cold hosted join discloses a fallback; a member path or a disabled lookup has none", async () => {
+  const cold = roomConfiguration("blind");
+  const policy = { mode: "auto" as const, hints: [] };
+  const preview = previewIntroductionLookup(cold, policy)!;
+  expect(preview.name).toBe("p2party");
+  expect((await resolveRoomLookup(cold, policy)).selected).toBeUndefined();
+  for (const config of [
+    roomConfiguration("exchange"),
+    { ...cold, lookup: false },
+  ])
+    expect(previewIntroductionLookup(config, policy)).toBeUndefined();
+  expect(previewIntroductionLookup(cold, { mode: "never" })).toBeUndefined();
+  // An aborted signal makes any accidental directory request fail this test.
+  for (const stores of [[], ["https://unrelated.test"]])
+    expect(
+      await confirmedIntroductionUrls(preview, stores, AbortSignal.abort()),
+    ).toEqual([]);
+});
+
+test("the lookup role must belong to the disclosed origin, key, store and address", async () => {
+  const [entry] = await verifyLookupDirectory(fixture.documents, fixture.now);
+  const [hint] = roomLookupHints([entry]);
+  const preview = { ...hint, store: entry.roles.introduce!.url };
+  expect(introducedLookupUrls(preview, entry)).toEqual([hint.url]);
+  for (const changed of [
+    { ...preview, key: "another operator key" },
+    { ...preview, origin: "https://different.test" },
+    { ...preview, store: "https://different.test" },
+    { ...preview, name: "different operator" },
+    { ...preview, url: "stun:different.test:3478" },
+    // The signed role names a different hostname. Without a local binding
+    // between those hosts it cannot be used as an already-contacted endpoint.
+    { ...preview, url: undefined },
+  ])
+    expect(introducedLookupUrls(changed, entry)).toEqual([]);
+});
 
 async function edSigner(): Promise<RollingSigner> {
   const keys = (await crypto.subtle.generateKey("Ed25519", true, [

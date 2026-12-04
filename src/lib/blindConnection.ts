@@ -30,6 +30,10 @@ type Options = {
   access?: Awaited<ReturnType<typeof activateHosted>>;
   lookup?: boolean;
   lookupUrls?: string[];
+  afterActivation?: (
+    stores: readonly string[],
+    signal: AbortSignal,
+  ) => Promise<string[]>;
   signal: AbortSignal;
   onAdmission?: (end: number) => void;
   onProgress?: (message: string) => void;
@@ -63,9 +67,14 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
     options.access ?? (seat ? await activateHosted(seat, signal) : undefined);
   signal.throwIfAborted();
   if (access) report.record("store-checkin");
-  const rtc = roomIceConfig(
-    options.lookup === false ? [] : (options.lookupUrls ?? DEFAULT_STUN_URLS),
-  );
+  const urls =
+    options.lookup === false
+      ? []
+      : access && options.afterActivation
+        ? await options.afterActivation(access.contactedStores, signal)
+        : (options.lookupUrls ?? DEFAULT_STUN_URLS);
+  signal.throwIfAborted();
+  const rtc = roomIceConfig(urls);
   const remainingMs = access?.remainingMs ?? pilot.seconds * 1000;
   options.onAdmission?.(Date.now() + remainingMs);
   const deadline = new AbortController();

@@ -1,11 +1,14 @@
 import IntroductionOperatorNotice from "./IntroductionOperatorNotice";
 import type { PrivateOptions } from "../lib/roomConnection";
 import type { LookupHint } from "../lib/roomLookup";
+import type { IntroductionLookup } from "../lib/introductionLookup";
+import { IntroductionLookupNotice } from "./IntroductionLookupNotice";
 import { hostedStores } from "../lib/hostedBlindChat";
 
 type Props = {
   config: PrivateOptions;
   selectedLookup?: LookupHint;
+  afterIntroduction?: IntroductionLookup;
   volunteer?: boolean;
   restrictDirect: boolean;
   namedRoom: boolean;
@@ -17,6 +20,7 @@ type Props = {
 export function PrivateGroupSharing({
   config,
   selectedLookup,
+  afterIntroduction,
   volunteer = false,
   restrictDirect,
   namedRoom,
@@ -118,6 +122,13 @@ export function PrivateGroupSharing({
               <bdi>{selectedLookup.origin}</bdi> confirms its signed entry if
               needed. Its <bdi>{selectedLookup.url}</bdi> service sees your IP
               address, port and request time, even on the same Wi-Fi.
+            </dd>
+          </div>
+        ) : afterIntroduction ? (
+          <div>
+            <dt>Address lookup</dt>
+            <dd>
+              <IntroductionLookupNotice operator={afterIntroduction} />
             </dd>
           </div>
         ) : (

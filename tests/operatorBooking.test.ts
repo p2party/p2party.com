@@ -126,6 +126,9 @@ test("each store gets its own seat and the shorter lease supplies a whole-millis
       new AbortController().signal,
     );
     expect(access.tickets).toEqual(tickets);
+    expect(access.contactedStores).toEqual(
+      pair.map((operator) => operator.store),
+    );
     expect(access.remainingMs).toBe(14_998);
   } finally {
     request.mockRestore();

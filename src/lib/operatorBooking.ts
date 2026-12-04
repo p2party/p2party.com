@@ -121,12 +121,12 @@ export async function operatorAccess(
   const bounded = AbortSignal.any([signal, active.signal]);
   try {
     const activate = async (i: number) => {
-      const { ticket, remainingMs } = await activateOperator(
+      const { ticket, remainingMs, contactedStore } = await activateOperator(
         pair[i].store,
         seats[i],
         bounded,
       );
-      return { ticket, end: performance.now() + remainingMs };
+      return { ticket, contactedStore, end: performance.now() + remainingMs };
     };
     const [a, b] = await Promise.all([activate(0), activate(1)]);
     const remainingMs = Math.floor(Math.min(a.end, b.end) - performance.now());
@@ -136,6 +136,7 @@ export async function operatorAccess(
       );
     return {
       tickets: [a.ticket, b.ticket] as Pair,
+      contactedStores: [a.contactedStore, b.contactedStore],
       remainingMs,
     };
   } finally {

@@ -526,6 +526,8 @@ export async function listenForGuest(options: Meet) {
   if (!entry.authority && !options.membersOnly) return meetGroup(options);
   if (reusableGroupEntry(entry) || options.membersOnly) {
     const { groupOpenings } = await import("./groupOpenings");
+    if (entry.service?.kind === "operators")
+      await group.verifyIntroducers?.(entry.service.operators, signal);
     const openings = await groupOpenings(entry, options.membersOnly);
     while (
       !signal.aborted &&
@@ -588,6 +590,11 @@ export async function enterGroup(options: Meet) {
   if (!reusableGroupEntry(options.entry) && !options.membersOnly)
     return meetGroup(options);
   const { groupOpenings } = await import("./groupOpenings");
+  if (options.entry.service?.kind === "operators")
+    await options.group.verifyIntroducers?.(
+      options.entry.service.operators,
+      options.signal,
+    );
   const openings = await groupOpenings(options.entry, options.membersOnly);
   options.onStep?.("Finding the group’s current host…");
   const { opening, claim } = await openings.claim(options.signal, (reset) =>
@@ -643,6 +650,7 @@ export async function meetGroup({
   let seat: string | undefined;
   const service = entry.service;
   const pair = service?.kind === "operators" ? service.operators : undefined;
+  if (pair) await group.verifyIntroducers?.(pair, active);
   const checkout = opening?.key ?? entry.key;
   const localClaim = pair && reserve && !opening ? checkoutKey() : undefined;
   let scopedSeats = opening?.operatorGuestSeats;
@@ -689,6 +697,7 @@ export async function meetGroup({
           : undefined,
       lookup,
       lookupUrls,
+      afterActivation: group.lookupAfterIntroduction,
       signal: active,
       onProgress: onStep,
     });

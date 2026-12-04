@@ -127,10 +127,19 @@ export type DynamicGroupState = {
   canSend: boolean;
   canInvite: boolean;
 };
+type VerifyIntroducers = (
+  operators: import("./introductionOperators").OperatorPair,
+  signal: AbortSignal,
+) => Promise<void>;
 export type DynamicGroupOptions = {
+  verifyIntroducers?: VerifyIntroducers;
   lookupPolicy?: RoomLookupPolicy;
   carriedLookupPolicy?: RoomLookupPolicy;
   confirmLookup?: () => Promise<string[]>;
+  confirmIntroducedLookup?: (
+    stores: readonly string[],
+    signal: AbortSignal,
+  ) => Promise<string[]>;
   groupId: string;
   founder?: boolean;
   allowDirect?: boolean;
@@ -208,7 +217,12 @@ function readRecoveryContact(
   };
 }
 export type DynamicGroup = {
+  verifyIntroducers?: VerifyIntroducers;
   contact: RollingMember;
+  lookupAfterIntroduction(
+    stores: readonly string[],
+    signal: AbortSignal,
+  ): Promise<string[]>;
   groupId: string;
   invitationOrigin(): { anchor: string; head: string } | undefined;
   signInvitationLookup(entry: GroupEntry): Promise<void>;
@@ -2619,6 +2633,16 @@ export async function createDynamicGroup(
       });
   }
   const api: DynamicGroup = {
+    verifyIntroducers: options.verifyIntroducers,
+    async lookupAfterIntroduction(stores, signal) {
+      if (options.confirmIntroducedLookup) {
+        const urls = await options.confirmIntroducedLookup(stores, signal);
+        signal.throwIfAborted();
+        if (closed) throw Error("The group has closed.");
+        lookupUrls.splice(0, lookupUrls.length, ...urls);
+      }
+      return lookupUrls;
+    },
     prepareHandoff,
     async waitForAdmission(invite, signal) {
       const active = AbortSignal.any([signal, lifetime.signal]);

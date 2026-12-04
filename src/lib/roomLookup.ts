@@ -2,6 +2,10 @@ import { LOOKUP_DIRECTORY_KEY } from "./privateGroupInviteRoute";
 import type { ServerDescriptor } from "p2party/session";
 import { operatorName, operatorOrigin } from "./roomConnection";
 import pilot from "../../vendor/rendezvous-pilot.json";
+import {
+  introductionLookup,
+  type IntroductionLookup,
+} from "./introductionLookup";
 
 import {
   DEFAULT_STUN_URLS,
@@ -70,6 +74,7 @@ export type SignedRoomLookup = { policy: RoomLookupPolicy; signature: string };
 export type RoomLookupSession = {
   policy: RoomLookupPolicy;
   selected?: LookupHint;
+  afterIntroduction?: IntroductionLookup;
 };
 export const lookupConsent = (hint: LookupHint) => [
   hint.origin,
@@ -252,6 +257,75 @@ export async function confirmRoomLookup(
     throw Error(
       "The selected lookup operator or its STUN address changed. Review the invitation again.",
     );
+}
+
+function matchesIntroductionEndpoint(
+  operator: IntroductionLookup,
+  url: string,
+) {
+  if (operator.url) return operator.url === url;
+  const host = stunHost(url);
+  return [operator.origin, operator.store].some(
+    (origin) => new URL(origin).hostname === host,
+  );
+}
+
+export function previewIntroductionLookup(
+  config: PrivateOptions,
+  policy: RoomLookupPolicy,
+) {
+  if (!config.lookup || config.discovery !== "blind" || policy.mode === "never")
+    return;
+  const operator = introductionLookup(config.service);
+  if (!operator || policy.mode === "auto") return operator;
+  const { hint } = policy;
+  if (
+    hint.origin === operator.origin &&
+    hint.name === operator.name &&
+    (!operator.key || operator.key === hint.key) &&
+    matchesIntroductionEndpoint(operator, hint.url)
+  )
+    return { ...operator, key: hint.key, url: hint.url };
+}
+
+/** A checked directory can contain several services. Match the authority and
+ * the particular store used for admission before accepting any lookup address. */
+export function introducedLookupUrls(
+  preview: IntroductionLookup,
+  entry: ServerDescriptor,
+) {
+  if (
+    entry.origin !== preview.origin ||
+    entry.operator.name !== preview.name ||
+    (preview.key && entry.operator.key !== preview.key) ||
+    entry.roles.introduce?.url !== preview.store
+  )
+    return [];
+  return (entry.roles.lookup?.urls ?? [])
+    .filter((url) => matchesIntroductionEndpoint(preview, url))
+    .slice(0, 1);
+}
+
+/** Only called after a successful introduction request, with the actual store
+ * origins this browser used. A signature authenticates the role declaration.
+ * The pre-disclosed endpoint or the operator's own host limits its destination. */
+export async function confirmedIntroductionUrls(
+  preview: IntroductionLookup,
+  contactedStores: readonly string[],
+  signal: AbortSignal,
+): Promise<string[]> {
+  if (!contactedStores.includes(preview.store)) return [];
+  const cached = (await cachedLookupDirectory()).find(
+    (entry) => entry.origin === preview.origin,
+  );
+  const known = cached && introducedLookupUrls(preview, cached);
+  if (known?.length) return known;
+  const { loadDirectory } = await import("p2party/session");
+  const [entry] = await loadDirectory([preview.origin], signal);
+  if (!entry) return [];
+  const urls = introducedLookupUrls(preview, entry);
+  if (urls.length) cacheCheckedOperators([entry]);
+  return urls;
 }
 
 /** Leave space in an invitation for the room authority and contact keys. */

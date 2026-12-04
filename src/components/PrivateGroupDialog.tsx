@@ -20,20 +20,25 @@ import RollingPrivateGroup, {
 } from "./RollingPrivateGroup";
 import { resolveRoomLookup } from "../hooks/useRoomLookup";
 import { lookupConsent } from "../lib/roomLookup";
+import { introductionLookupConsent } from "../lib/introductionLookup";
 import { roomConfiguration } from "../lib/roomConnection";
 import type { OperatorPair } from "../lib/introductionOperators";
 
 // Share the existing lazy room entry so a cached preference never adds a cold route request.
 // eslint-disable-next-line react-refresh/only-export-components
 export async function previewRoomLookup(pair?: OperatorPair) {
-  const { policy, selected } = await resolveRoomLookup(
+  const { policy, selected, afterIntroduction } = await resolveRoomLookup(
     roomConfiguration("blind", {
       service: pair ? { kind: "operators", operators: pair } : undefined,
     }),
   );
   return {
-    session: { policy, selected },
-    consent: selected ? lookupConsent(selected) : [],
+    session: { policy, selected, afterIntroduction },
+    consent: selected
+      ? lookupConsent(selected)
+      : afterIntroduction
+        ? [introductionLookupConsent(afterIntroduction)]
+        : [],
   };
 }
 

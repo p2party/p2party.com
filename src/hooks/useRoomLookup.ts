@@ -6,6 +6,7 @@ import {
   automaticLookup,
   cachedLookupDirectory,
   lookupConsent,
+  previewIntroductionLookup,
   roomIntroducers,
   roomLookupHints,
   selectRoomLookup,
@@ -76,7 +77,19 @@ export async function resolveRoomLookup(
           ],
         }
       : roomPolicy;
-  return { policy: roomPolicy, carriedPolicy, selected, eligible };
+  // Only a hosted introduction can activate this alternative. A saved choice
+  // records what was disclosed; it is never evidence of a current request.
+  const afterIntroduction =
+    selected || previous?.selected
+      ? undefined
+      : previewIntroductionLookup(config, roomPolicy);
+  return {
+    policy: roomPolicy,
+    carriedPolicy,
+    selected,
+    afterIntroduction,
+    eligible,
+  };
 }
 
 type RoomLookupChoice = RoomLookupSession & {

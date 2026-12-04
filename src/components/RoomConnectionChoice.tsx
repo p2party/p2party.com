@@ -13,6 +13,7 @@ import {
 } from "../lib/introductionOperators";
 import { acceptServerTerms } from "../lib/serverNotice";
 import IntroductionOperatorNotice from "./IntroductionOperatorNotice";
+import { IntroductionLookupNotice } from "./IntroductionLookupNotice";
 import {
   onRoomConnection,
   requiresDirectConsent,
@@ -164,13 +165,7 @@ export function PrivateGroupActions({
         acceptServerTerms(endpoint);
     }
     onOpen?.();
-    openPrivateGroupHost(
-      namedRoom,
-      configure,
-      !configure && lookup
-        ? { policy: lookup.policy, selected: lookup.selected }
-        : undefined,
-    );
+    openPrivateGroupHost(namedRoom, configure, !configure ? lookup : undefined);
   };
   return (
     <div className='space-y-2 border-t border-current/20 pt-3'>
@@ -195,6 +190,8 @@ export function PrivateGroupActions({
             <bdi>{lookup.selected.url}</bdi> and can see your IP and request
             time.
           </>
+        ) : lookup?.afterIntroduction ? (
+          <IntroductionLookupNotice operator={lookup.afterIntroduction} />
         ) : (
           "Without an eligible lookup operator, the browsers try without STUN. Some networks may fail to connect."
         )}

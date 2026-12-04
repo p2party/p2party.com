@@ -275,12 +275,15 @@ const PrivacyPage = () => {
           the encrypted objects you submit. Each operator controls its own
           retention and logging. The secret in the invitation fragment stays in
           the browsers. Anyone you share it with can try to join. A private room
-          can use a signed lookup service outside its known introduction
-          operators. The browser shows the chosen operator and STUN address
-          before first contact. The lookup can see an IP and request time even
-          on a shared local network. Without an eligible service the browser
-          tries to connect without STUN. A peer you connect to directly can see
-          your network address. Chat text stays with the participants.
+          prefers a separate signed address lookup. The Join screen names the
+          operator. A browser that has already contacted its introduction
+          operator for this join may also use that operator’s lookup. A browser
+          that joins through members skips the operator it bypassed. The lookup
+          sees an address and request time. With an HTTPS proxy or split-tunnel
+          VPN this can be a different public address from the one seen during
+          the introduction. Rooms can disable lookup. A peer you connect to
+          directly can see your network address. Chat text stays with the
+          participants.
         </Para>
 
         <Para>

@@ -382,23 +382,33 @@ async function activate(
     throw Error("Invalid introduction duration.");
   return {
     remainingMs: Math.max(0, Math.min(remainingMs, pilot.seconds * 1000)),
+    contactedStore: origin,
     tickets: result.tickets as string[],
   };
 }
 export async function activateHosted(key: string, signal: AbortSignal) {
-  const { remainingMs, tickets } = await activate(
+  const { remainingMs, tickets, contactedStore } = await activate(
     key,
     signal,
     hostedStores[0],
     2,
   );
-  return { remainingMs, tickets: [tickets[0], tickets[1]] as [string, string] };
+  return {
+    remainingMs,
+    contactedStores: [contactedStore],
+    tickets: [tickets[0], tickets[1]] as [string, string],
+  };
 }
 export async function activateOperator(
   store: string,
   seat: string,
   signal: AbortSignal,
 ) {
-  const { remainingMs, tickets } = await activate(seat, signal, store, 1);
-  return { remainingMs, ticket: tickets[0] };
+  const { remainingMs, tickets, contactedStore } = await activate(
+    seat,
+    signal,
+    store,
+    1,
+  );
+  return { remainingMs, contactedStore, ticket: tickets[0] };
 }
