@@ -12,7 +12,6 @@ import { scheduleLikelyRoutes } from "../lib/routePrefetch";
 import { writeSavedRoomCount } from "../lib/savedRoomCount";
 
 import { savedRoomListEntry } from "../protocol/localRoomAddress";
-import { ROOM_RELOAD_MINUTES } from "../protocol/roomReload";
 
 const RoomsPage = () => {
   const invitedName = useInvitedRoomName();
@@ -61,76 +60,29 @@ const RoomsPage = () => {
 
   return (
     <div className='relative flex min-h-0 flex-1 flex-col overflow-y-auto scroll-smooth'>
-      <div className='mx-auto w-full max-w-3xl px-5 pb-28 sm:px-8'>
-        <header className='pt-8 pb-6 sm:pt-12'>
+      <div className='mx-auto w-full max-w-3xl px-5 pb-10 sm:px-8'>
+        <header className='flex flex-wrap items-center justify-between gap-3 pt-6 pb-2 sm:pt-10'>
           <h1 className='site-title'>
             {invitedName ? "Join " + invitedName : "Your rooms"}
           </h1>
           {!invitedName && (
-            <p className='mt-3 text-base leading-relaxed text-zinc-600 dark:text-zinc-300'>
-              This browser remembers the rooms you join. Refresh the same tab
-              within {ROOM_RELOAD_MINUTES} minutes of activity to reconnect. On
-              another device, use your room name and PIN.
-            </p>
+            <Button outline onClick={() => setRoomSetupOpen(true)}>
+              Create a room
+            </Button>
           )}
         </header>
-
-        <RoomEntry key={invitedName} invitedName={invitedName} />
-        {!invitedName && rooms === null && (
-          <ul aria-hidden className='space-y-2'>
-            {[0, 1, 2].map((row) => (
-              <li
-                key={row}
-                className='h-[4.5rem] animate-pulse border-2 border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900'
-              />
-            ))}
-          </ul>
-        )}
-
-        {!invitedName && rooms !== null && rooms.length === 0 && (
-          <div className='shadow-brutal-sm border-2 border-zinc-950 bg-white dark:border-zinc-200 dark:bg-zinc-950'>
-            <div className='p-5 sm:p-8'>
-              <h2 className='text-2xl font-extrabold tracking-tight'>
-                No saved rooms yet
-              </h2>
-              <p className='mt-2 max-w-prose text-base leading-relaxed text-zinc-600 dark:text-zinc-300'>
-                Enter the name and PIN words a friend gave you, or create your
-                own room. You can chat and send files without a wallet.
-              </p>
-              <Button
-                onClick={() => setRoomSetupOpen(true)}
-                color='orange'
-                className='shadow-brutal-sm mt-6 cursor-pointer rounded-none border-2 border-zinc-950 px-6 py-2.5 font-semibold whitespace-nowrap transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none dark:border-zinc-200'
-              >
-                Create a room
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {!invitedName && rooms !== null && rooms.length > 0 && (
-          <ul className='space-y-2'>
+        {!invitedName && rooms && rooms.length > 0 && (
+          <ul
+            aria-label='Saved rooms on this device'
+            className='my-4 space-y-2'
+          >
             {rooms.map((room) => (
               <RoomListItem key={room.roomId} {...room} />
             ))}
           </ul>
         )}
+        <RoomEntry key={invitedName} invitedName={invitedName} />
       </div>
-
-      {/* Hidden when the empty state already offers the same action, so the
-          page never shows two Create a room buttons at once. */}
-      {!invitedName && rooms !== null && rooms.length > 0 && (
-        <div className='fixed right-4 bottom-4 left-4 z-20 flex justify-center lg:left-auto lg:justify-end'>
-          <Button
-            onClick={() => setRoomSetupOpen(true)}
-            color='orange'
-            className='shadow-brutal-sm w-full max-w-xs cursor-pointer rounded-none border-2 border-zinc-950 px-6 py-2.5 text-lg font-semibold transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none lg:w-auto dark:border-zinc-200'
-          >
-            Create a room
-          </Button>
-        </div>
-      )}
-
       <RoomSetupAlert isOpen={roomSetupOpen} setIsOpen={setRoomSetupOpen} />
     </div>
   );

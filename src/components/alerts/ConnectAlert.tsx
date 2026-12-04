@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { Alert, AlertActions, AlertTitle, AlertBody } from "../alert";
 import { Button } from "../button";
+import RoomWordInput from "../room/RoomWordInput";
 import { Input } from "../input";
 import { ServerNotice } from "./ServerNotice";
 
@@ -93,6 +94,11 @@ const ConnectAlert = ({
   const sharedName = sharedRoomName(roomUrl);
   const pinIsLoaded = hasTransientRoomPin(roomUrl);
 
+  const updatePin = (next: string) => {
+    setPin(next);
+    setError("");
+  };
+
   const handleConnectNow = async () => {
     if (pinRequired && pin.length === 0 && !pinIsLoaded) {
       setError("Enter the room PIN before connecting.");
@@ -158,21 +164,26 @@ const ConnectAlert = ({
                 ? "Four-word PIN for " + sharedName.replace("-", " ")
                 : "Room PIN"}
             </label>
-            <Input
-              id='join-room-pin'
-              name='join-room-pin'
-              type='password'
-              autoComplete='off'
-              value={pin}
-              onChange={(event) => {
-                setPin(event.target.value);
-                setError("");
-              }}
-              placeholder={
-                sharedName ? "Four words, in order" : "Shared secret"
-              }
-              className='mt-2'
-            />
+            {sharedName ? (
+              <RoomWordInput
+                id='join-room-pin'
+                name='join-room-pin'
+                kind='pin'
+                value={pin}
+                onValueChange={updatePin}
+              />
+            ) : (
+              <Input
+                id='join-room-pin'
+                name='join-room-pin'
+                type='password'
+                autoComplete='off'
+                value={pin}
+                placeholder='Shared secret'
+                onChange={(event) => updatePin(event.target.value)}
+                className='mt-2'
+              />
+            )}
             <p className='mt-2 text-xs text-zinc-500 dark:text-zinc-400'>
               {sharedName
                 ? `Refresh this tab within ${ROOM_RELOAD_MINUTES} minutes of using the room to rejoin automatically. Leaving locks it immediately.`

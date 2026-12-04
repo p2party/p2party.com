@@ -5,6 +5,7 @@ import {
   namedRoomLink,
   namedRoomPath,
 } from "../../lib/namedRoomLink";
+import RoomWordInput from "./RoomWordInput";
 import { InviteQr } from "./InviteQr";
 import { Button } from "../button";
 import { Link } from "../link";
@@ -99,14 +100,11 @@ export function NamedRoomInvitation({
         (entering ? (
           <form className='invite-reveal' onSubmit={reveal}>
             <label htmlFor={inputId}>Your four PIN words</label>
-            <input
+            <RoomWordInput
               id={inputId}
-              type='password'
+              kind='pin'
               value={words}
-              onChange={(event) => setWords(event.target.value)}
-              spellCheck={false}
-              autoComplete='off'
-              maxLength={150}
+              onValueChange={setWords}
               required
             />
             <Button type='submit' color='orange' disabled={checking}>

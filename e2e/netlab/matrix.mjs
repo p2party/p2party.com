@@ -87,7 +87,7 @@ async function visibleStages(page) {
     "Checking in with the server",
     "Connecting to the room server",
     "Enter the four PIN words in order",
-    "Enter the four PIN words your friend shared",
+    "Enter the PIN or paste your invitation.",
     "You and 1 other",
     "Waiting for a free introduction",
     "Waiting for an online group host",
