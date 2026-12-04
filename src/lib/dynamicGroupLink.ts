@@ -65,6 +65,7 @@ export class DynamicGroupLink {
   private readonly stopped = new AbortController();
   private sampleAuthenticatedPair?: () => Promise<void>;
   private session?: P2PartySession;
+  supportsRoomReturn = false;
   private acceptsFiles = false;
   private acceptsTransferableInvites = false;
   private authenticating = false;
@@ -86,6 +87,7 @@ export class DynamicGroupLink {
     private callbacks: {
       frame: (edge: DynamicGroupLink, value: DynamicFrame) => Promise<void>;
       ready: (edge: DynamicGroupLink) => Promise<void>;
+      capabilities: (edge: DynamicGroupLink) => void;
       down: (edge: DynamicGroupLink, why: string) => void;
       rosterSize: () => number;
       disconnectGraceMs: (edge: DynamicGroupLink) => number | undefined;
@@ -251,6 +253,7 @@ export class DynamicGroupLink {
         kind: "room-file-capability",
         version: 1,
         transferableInvitations: 1,
+        roomReturn: 1,
       });
       await this.callbacks.ready(this);
     } finally {
@@ -279,7 +282,9 @@ export class DynamicGroupLink {
       const item = decodeGroupFrame(assembled);
       if (item.kind === "room-file-capability") {
         this.acceptsFiles = item.version === 1;
+        this.supportsRoomReturn = item.roomReturn === 1;
         this.acceptsTransferableInvites = item.transferableInvitations === 1;
+        this.callbacks.capabilities(this);
         continue;
       }
       await this.callbacks.frame(this, item);

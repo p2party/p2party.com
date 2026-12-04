@@ -66,7 +66,9 @@ import type { DynamicGroup, DynamicGroupInvite } from "./dynamicGroupTransport";
 import type { GroupOpening } from "./groupOpenings";
 import {
   operatorFields,
+  operatorConsent,
   readOperators,
+  type OperatorPair,
   type OperatorService,
 } from "./introductionOperators";
 import {
@@ -127,6 +129,18 @@ export type GroupEntry = {
 // Zero is the wire value for a revocable group link without a time expiry.
 export const reusableGroupEntry = (entry: GroupEntry) =>
   entry.expires === 0 && !!entry.authority;
+/** A certified room can rotate its public invite. Local recovery consent
+ * still names the original introduction operators. */
+export function recoveryOpeningAllowed(
+  entry: GroupEntry,
+  approved?: OperatorPair,
+) {
+  if (!reusableGroupEntry(entry)) return false;
+  return approved
+    ? entry.service?.kind === "operators" &&
+        operatorConsent(entry.service.operators) === operatorConsent(approved)
+    : !entry.service;
+}
 export const expiredGroupEntry = (entry: GroupEntry) =>
   !reusableGroupEntry(entry) && entry.expires <= Date.now();
 export const newGroupEntry = (
@@ -496,7 +510,9 @@ type Meet = {
   opening?: GroupOpening;
   onStep?: (message: string, problem?: ConnectionProblem) => void;
   reconnect?: string;
-  onPeerReturning?: () => void;
+  /** Reuse one certified room opening to recover the existing member identity. */
+  roomReturn?: boolean;
+  membersOnly?: boolean;
   onAcceptingAnswer?: () => void;
   onAdmitted?: (anchor: string) => void;
   reserve?: boolean;
@@ -507,13 +523,14 @@ const decoder = new TextDecoder("utf-8", { fatal: true });
  * existing, certificate-pinned invitation and reply over that private channel. */
 export async function listenForGuest(options: Meet) {
   const { entry, group, signal } = options;
-  if (!entry.authority) return meetGroup(options);
-  if (reusableGroupEntry(entry)) {
+  if (!entry.authority && !options.membersOnly) return meetGroup(options);
+  if (reusableGroupEntry(entry) || options.membersOnly) {
     const { groupOpenings } = await import("./groupOpenings");
-    const openings = await groupOpenings(entry);
+    const openings = await groupOpenings(entry, options.membersOnly);
     while (
       !signal.aborted &&
-      group.activeIntroduction()?.entry.key === entry.key
+      (options.membersOnly ||
+        group.activeIntroduction()?.entry.key === entry.key)
     ) {
       let opening: GroupOpening;
       try {
@@ -531,11 +548,6 @@ export async function listenForGuest(options: Meet) {
         options.onStep?.("");
       } catch (error) {
         signal.throwIfAborted();
-        try {
-          group.cancelInvite();
-        } catch {
-          /* A signed ballot must finish. */
-        }
         const cause =
           error instanceof Error && error.name === "TimeoutError"
             ? "The introduction timed out before the guest joined."
@@ -567,20 +579,16 @@ export async function listenForGuest(options: Meet) {
           error.problem === "relay-unreachable")
       )
         throw error;
-      try {
-        group.cancelInvite();
-      } catch {
-        throw error;
-      }
       await waitForService(1000, end);
     }
   }
   end.throwIfAborted();
 }
 export async function enterGroup(options: Meet) {
-  if (!reusableGroupEntry(options.entry)) return meetGroup(options);
+  if (!reusableGroupEntry(options.entry) && !options.membersOnly)
+    return meetGroup(options);
   const { groupOpenings } = await import("./groupOpenings");
-  const openings = await groupOpenings(options.entry);
+  const openings = await groupOpenings(options.entry, options.membersOnly);
   options.onStep?.("Finding the group’s current host…");
   const { opening, claim } = await openings.claim(options.signal, (reset) =>
     options.onStep?.(
@@ -617,7 +625,8 @@ export async function meetGroup({
   signal,
   onStep,
   reconnect,
-  onPeerReturning,
+  roomReturn = false,
+  membersOnly = false,
   onAcceptingAnswer,
   onAdmitted,
   opening,
@@ -625,9 +634,10 @@ export async function meetGroup({
   reserve = !host,
 }: Meet) {
   const report = connectionAttempt();
-  const life = reusableGroupEntry(entry)
-    ? VOLUNTEER_INTRO_MS
-    : Math.min(VOLUNTEER_INTRO_MS, entry.expires - Date.now());
+  const life =
+    reusableGroupEntry(entry) || membersOnly
+      ? VOLUNTEER_INTRO_MS
+      : Math.min(VOLUNTEER_INTRO_MS, entry.expires - Date.now());
   if (life <= 0) throw Error("The invitation expired.");
   const active = AbortSignal.any([signal, AbortSignal.timeout(life)]);
   let seat: string | undefined;
@@ -641,7 +651,6 @@ export async function meetGroup({
       ? await bookOperators(pair, checkout, localClaim, active)
       : await operatorSeats(pair, checkout, active);
     scopedSeats = host ? seats.host : seats.guest;
-    if (reconnect && !reserve) onPeerReturning?.();
   }
   if (opening || service?.kind === "reserved") report.update("reservation", {});
   if (opening?.guestSeat && !host) seat = opening.guestSeat;
@@ -658,7 +667,6 @@ export async function meetGroup({
       : await waitingSeats(checkout, active);
     seat = host ? reservation.host : reservation.guest;
     if (!seat) throw Error("A free introduction could not be reserved.");
-    if (reconnect && !reserve) onPeerReturning?.();
   }
   const invite = makeBlindInvite(
     ...(pair
@@ -670,6 +678,7 @@ export async function meetGroup({
     blindSecretBytes(opening?.secret ?? entry.secret),
   );
   let peer: Awaited<ReturnType<typeof connectBlindPeer>> | undefined;
+  let pendingInvite: string | undefined;
   try {
     peer = await connectBlindPeer({
       invite,
@@ -691,16 +700,33 @@ export async function meetGroup({
       : undefined;
     if (host) {
       // The certified outer invitation already supplied the room's lookup policy.
-      const request = await group.createInvite(reconnect, ticket, false);
+      const request = await group.createInvite(
+        reconnect,
+        ticket,
+        false,
+        membersOnly
+          ? "members-only"
+          : reusableGroupEntry(entry)
+            ? "member-link"
+            : undefined,
+      );
+      pendingInvite = request.id;
       await peer.send(encoder.encode(rollingInviteLink(request)));
       const message = decoder.decode(await peer.receive(45_000));
+      const verified = ticket
+        ? await verifyGuestReply(entry, ticket, message)
+        : message;
+      const returning = verified.startsWith("p2party-room-return/v1\n");
       const answer = readRollingReply(
-        ticket ? await verifyGuestReply(entry, ticket, message) : message,
+        returning
+          ? verified.slice("p2party-room-return/v1\n".length)
+          : verified,
         request,
       );
       onAcceptingAnswer?.();
-      await group.acceptAnswer(answer, answer.member);
-      if (reusableGroupEntry(entry)) await group.prepareHandoff(active);
+      await group.acceptAnswer(answer, answer.member, returning);
+      if (!returning && reusableGroupEntry(entry))
+        await group.prepareHandoff(active);
       await peer.send(encoder.encode("joined"));
     } else {
       const request: DynamicGroupInvite = readRollingInvite(
@@ -719,8 +745,11 @@ export async function meetGroup({
         ticket && entry.authority
           ? { ticket, parent: entry.authority.parent }
           : undefined,
+        roomReturn || !!reconnect,
       );
-      const reply = rollingReplyText(answer, request);
+      const reply =
+        (roomReturn ? "p2party-room-return/v1\n" : "") +
+        rollingReplyText(answer, request);
       await peer.send(
         encoder.encode(
           ticket ? await signGuestReply(entry, ticket, reply) : reply,
@@ -749,13 +778,19 @@ export async function meetGroup({
       }
       if (receipt !== undefined && decoder.decode(receipt) !== "joined")
         throw Error("Unconfirmed group admission.");
-      if (!reconnect) {
+      if (!reconnect && !roomReturn) {
         await group.waitForAdmission(request, active);
         signal.throwIfAborted();
         onAdmitted?.(request.anchor);
       } else signal.throwIfAborted();
     }
   } finally {
+    if (pendingInvite)
+      try {
+        group.cancelInvite(pendingInvite);
+      } catch {
+        /* A signed admission ballot must finish. */
+      }
     invite.secret.fill(0);
     await peer?.stop();
     if (pair && localClaim)

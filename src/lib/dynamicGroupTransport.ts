@@ -163,7 +163,47 @@ export type GroupCheckpoint = {
   received: [string, string][];
   recoveryLinks: [string, GroupEntry][];
   introduction?: GroupIntroductionContact;
+  roomRecovery?: RecoveryContact;
 };
+type RecoveryContact = { coordinator: string; anchor: string } & (
+  { route: "invitation" } | { route: "members"; key: string; secret: string }
+);
+function readRecoveryContact(
+  value: unknown,
+  coordinator: string,
+  anchor: string,
+): RecoveryContact | undefined {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("coordinator" in value) ||
+    value.coordinator !== coordinator ||
+    !("anchor" in value) ||
+    value.anchor !== anchor ||
+    !("route" in value)
+  )
+    return;
+  if (value.route === "invitation")
+    return { coordinator, anchor, route: "invitation" };
+  if (
+    value.route !== "members" ||
+    !("key" in value) ||
+    typeof value.key !== "string" ||
+    !("secret" in value) ||
+    typeof value.secret !== "string" ||
+    !/^[-_A-Za-z0-9]{43}$/u.test(value.key) ||
+    !/^[-_A-Za-z0-9]{43}$/u.test(value.secret) ||
+    value.key === value.secret
+  )
+    return;
+  return {
+    coordinator,
+    anchor,
+    route: "members",
+    key: value.key,
+    secret: value.secret,
+  };
+}
 export type DynamicGroup = {
   contact: RollingMember;
   groupId: string;
@@ -176,6 +216,7 @@ export type DynamicGroup = {
     returningMember?: string,
     ticket?: string,
     handCarried?: boolean,
+    roomReturn?: "member-link" | "members-only",
   ): Promise<DynamicGroupInvite>;
   waitForAdmission(
     invite: DynamicGroupInvite,
@@ -192,12 +233,14 @@ export type DynamicGroup = {
     invite: DynamicGroupInvite,
     trustedCoordinator: RollingMember,
     ticket?: { ticket: string; parent: string },
+    returning?: boolean,
   ): Promise<DynamicGroupAnswer>;
   acceptAnswer(
     reply: DynamicGroupAnswer,
     trustedGuest: RollingMember,
+    returning?: boolean,
   ): Promise<void>;
-  cancelInvite(): void;
+  cancelInvite(id?: string): void;
   retryLinks(): void;
   send(text: string): Promise<void>;
   sendFile(
@@ -219,6 +262,8 @@ const retryDelay = (initial: number, attempts: number) =>
   Math.min(30_000, initial * 2 ** Math.min(attempts, 7));
 type Sponsor = {
   target?: string;
+  acceptsReturn?: boolean;
+  returnOnly?: boolean;
   id: string;
   expiresAt: number;
   edge: DynamicGroupLink;
@@ -327,6 +372,13 @@ export async function createDynamicGroup(
     consents = new Map<string, DirectConsent>();
   const viaCoordinator = new Set<string>();
   const recoveryLinks = new Map<string, GroupEntry>(saved?.recoveryLinks);
+  let recoveryContact = view
+    ? readRecoveryContact(saved?.roomRecovery, view.host, view.anchor)
+    : undefined;
+  let recoveryListener:
+    { key: string; controller: AbortController } | undefined;
+  const sentRecoveryContact = new WeakMap<DynamicGroupLink, RecoveryContact>();
+  const requestedRecoveryContact = new WeakMap<DynamicGroupLink, string>();
   const contacts = new Map<
     string,
     { contact: GroupIntroductionContact; entry: GroupEntry }
@@ -367,7 +419,8 @@ export async function createDynamicGroup(
     }
   }
   const preparedRecovery = new WeakMap<DynamicGroupLink, GroupEntry | true>();
-  const recovering = new Map<string, AbortController>();
+  let roomRecovery: AbortController | undefined;
+  const recoveryEdges = new WeakSet<DynamicGroupLink>();
   const waitUntil = new Map<string, number>();
   const recoveryGrace = 75_000;
   const hostRecoveryGrace = 4000;
@@ -598,19 +651,19 @@ export async function createDynamicGroup(
         !leaveToken &&
         !redundant.has(edge) &&
         verifiedLinks.has(edge) &&
-        recoveryLinks.has(id) &&
+        (recoveryLinks.has(id) || options.recovery) &&
         member(id) &&
         !signedLeaves.has(id)
       ) {
-        // Let a reloading coordinator return promptly. Other members can
-        // continue recovery while the survivors elect a replacement host.
+        // Preserve the certified election and removal grace. A surviving edge
+        // handles repair in-band; only an isolated non-coordinator can book.
         waitUntil.set(
           id,
           id === view?.host
             ? (edge.link.disconnectedSince ?? Date.now()) + hostRecoveryGrace
             : Date.now() + recoveryGrace,
         );
-        queueMicrotask(() => recover(id, false));
+        queueMicrotask(() => api.reconnect());
       }
       if (
         verifiedLinks.has(edge) &&
@@ -677,9 +730,19 @@ export async function createDynamicGroup(
           edge.peer?.identity && edge.peer.identity === view?.host
             ? ROLLING_PROBE_GRACE_MS
             : undefined,
+        capabilities: (edge) => {
+          void prepareRecovery(edge);
+        },
         ready: async (edge) => {
           const remote = edge.peer!;
           verifiedLinks.add(edge);
+          if (
+            roomRecovery &&
+            member(remote.identity) &&
+            !recoveryEdges.has(edge)
+          ) {
+            roomRecovery.abort();
+          }
           electionTries = 0;
           removalTries = 0;
           unavailableElection = false;
@@ -784,6 +847,58 @@ export async function createDynamicGroup(
   async function prepareRecovery(edge: DynamicGroupLink, requested = false) {
     const id = edge.peer?.identity;
     if (
+      options.recovery &&
+      view &&
+      localMember() &&
+      id &&
+      member(id) &&
+      edge.ready &&
+      edge.supportsRoomReturn
+    ) {
+      if (view.host === self) {
+        const issuingView = view;
+        const route = view.reusableInvitation ? "invitation" : "members";
+        if (
+          recoveryContact?.coordinator !== self ||
+          recoveryContact.route !== route
+        ) {
+          const { checkoutKey } = await import("./hostedBlindChat");
+          if (view !== issuingView || !member(id) || closed) return;
+          if (
+            recoveryContact?.coordinator !== self ||
+            recoveryContact.route !== route
+          )
+            recoveryContact =
+              route === "invitation"
+                ? { route, coordinator: self, anchor: view.anchor }
+                : {
+                    route,
+                    coordinator: self,
+                    anchor: view.anchor,
+                    key: checkoutKey(),
+                    secret: checkoutKey(),
+                  };
+        }
+        if (requested || sentRecoveryContact.get(edge) !== recoveryContact) {
+          sentRecoveryContact.set(edge, recoveryContact);
+          await edge
+            .send({ kind: "member-return-v1", ...recoveryContact })
+            .catch(() => sentRecoveryContact.delete(edge));
+        }
+        syncRecoveryListener();
+      } else if (
+        view.host === id &&
+        (!recoveryContact || recoveryContact.coordinator !== id) &&
+        requestedRecoveryContact.get(edge) !== view.head
+      ) {
+        requestedRecoveryContact.set(edge, view.head);
+        await edge
+          .send({ kind: "member-return-request-v1" })
+          .catch(() => requestedRecoveryContact.delete(edge));
+      }
+      return;
+    }
+    if (
       !options.recovery ||
       !id ||
       !member(id) ||
@@ -824,7 +939,7 @@ export async function createDynamicGroup(
       preparedRecovery.delete(edge);
     }
   }
-  async function recover(id: string, returning: boolean) {
+  async function recoverCoordinator(id: string, signal: AbortSignal) {
     const seed = recoveryLinks.get(id);
     if (
       !seed ||
@@ -834,11 +949,9 @@ export async function createDynamicGroup(
       online(id) ||
       !member(id) ||
       !localMember() ||
-      recovering.has(id)
+      snapshot().connected.length
     )
       return;
-    const controller = new AbortController();
-    recovering.set(id, controller);
     // The local room's consent also governs older checkpoints and peer-supplied contacts.
     const entry: GroupEntry = {
       ...seed,
@@ -855,26 +968,65 @@ export async function createDynamicGroup(
           host: self === entry.coordinator,
           lookup: Boolean(options.useStun),
           lookupUrls,
-          signal: controller.signal,
-          reserve: returning,
+          signal,
+          reserve: true,
           reconnect: id,
-          onPeerReturning: () => {
-            // A holder of this pair's return capability started a fresh booking.
-            // Give that handshake time without delaying an ordinary departure.
-            if (id === view?.host && !online(id))
-              waitUntil.set(id, Date.now() + ROLLING_PROBE_TTL_MS);
-          },
         }),
       )
       .then(() => online(id))
       .catch(() => false)
       .finally(() => {
-        if (recovering.get(id) === controller) recovering.delete(id);
         if (!online(id)) {
           scheduleElection();
           scheduleRemoval();
         }
       });
+  }
+  function privateRecoveryEntry(
+    contact: Extract<RecoveryContact, { route: "members" }>,
+  ): GroupEntry {
+    return {
+      ...contact,
+      groupId,
+      expires: 0,
+      recovery: true,
+      ...(options.recoveryOperators && {
+        service: { kind: "operators", operators: options.recoveryOperators },
+      }),
+    };
+  }
+  function syncRecoveryListener() {
+    const slot =
+      options.recovery &&
+      view?.host === self &&
+      localMember() &&
+      view.members.length > 1 &&
+      !view.reusableInvitation &&
+      recoveryContact?.coordinator === self &&
+      recoveryContact.route === "members" &&
+      !closed &&
+      !leaveToken
+        ? recoveryContact
+        : undefined;
+    if (recoveryListener?.key === slot?.key) return;
+    recoveryListener?.controller.abort();
+    recoveryListener = undefined;
+    if (!slot) return;
+    const controller = new AbortController();
+    recoveryListener = { key: slot.key, controller };
+    void import("./groupIntroduction")
+      .then(({ listenForGuest }) =>
+        listenForGuest({
+          entry: privateRecoveryEntry(slot),
+          group: api,
+          host: true,
+          membersOnly: true,
+          lookup: Boolean(options.useStun),
+          lookupUrls,
+          signal: AbortSignal.any([lifetime.signal, controller.signal]),
+        }),
+      )
+      .catch(() => {});
   }
   function permitted(a: string, b: string) {
     return (
@@ -1206,6 +1358,14 @@ export async function createDynamicGroup(
     // once instead of copying every old certificate on each new admission.
     for (const certificate of appended) chain!.certificates.push(certificate);
     view = verified;
+    if (!localMember() || verified.host !== previous.host)
+      roomRecovery?.abort();
+    if (
+      verified.host !== previous.host ||
+      previous.members.some((m) => !member(m.identity))
+    )
+      recoveryContact = undefined;
+    syncRecoveryListener();
     if (
       admission ||
       (!previous.members.some((m) => m.identity === self) && localMember())
@@ -1262,7 +1422,6 @@ export async function createDynamicGroup(
     for (const before of previous.members)
       if (!member(before.identity)) {
         recoveryLinks.delete(before.identity);
-        recovering.get(before.identity)?.abort();
         waitUntil.delete(before.identity);
         lost.delete(before.identity);
         if (!outgoingRetirement.has(before.identity))
@@ -1710,6 +1869,25 @@ export async function createDynamicGroup(
       return;
     }
     if (!view || !member(from)) return;
+    if (
+      f.kind === "member-return-request-v1" &&
+      view.host === self &&
+      options.recovery
+    ) {
+      await prepareRecovery(edge, true);
+      return;
+    }
+    if (f.kind === "member-return-v1") {
+      if (options.recovery && localMember() && from === view.host) {
+        const checked = readRecoveryContact(f, from, view.anchor);
+        if (
+          checked &&
+          (checked.route === "invitation") === !!view.reusableInvitation
+        )
+          recoveryContact = checked;
+      }
+      return;
+    }
     if (f.kind === "recovery-request" || f.kind === "recovery-offer") {
       if ((f.kind === "recovery-request") === self < from)
         await prepareRecovery(edge, true);
@@ -2395,7 +2573,7 @@ export async function createDynamicGroup(
     if (closed) return;
     closed = true;
     lifetime.abort(Error("The group closed."));
-    for (const controller of recovering.values()) controller.abort();
+    roomRecovery?.abort();
     lossChecks.reset();
     election.reset();
     clearTimeout(admissionTimer);
@@ -2551,6 +2729,7 @@ export async function createDynamicGroup(
         sequence: String(sequence),
         received: [...received].map(([id, w]) => [id, w.checkpoint()]),
         recoveryLinks: [...recoveryLinks],
+        ...(recoveryContact && { roomRecovery: recoveryContact }),
         ...(view.invitation && {
           introduction: contacts.get(view.invitation)?.contact,
         }),
@@ -2569,40 +2748,105 @@ export async function createDynamicGroup(
       return file;
     },
     reconnect() {
-      if (!options.recovery || !view) return;
-      // Re-establish one verified route first, then use ordinary peer signaling
-      // for mesh repair. A continuing member only checks for a returning peer.
-      const preferred = view.host;
-      const candidates = [...recoveryLinks.keys()]
-        .filter((id) => member(id))
-        .sort((a, b) => Number(b === preferred) - Number(a === preferred));
-      void (async () => {
-        for (const candidate of candidates) {
-          if (closed || leaveToken || snapshot().connected.length) return;
-          if (await recover(candidate, true)) return;
-        }
-        if (
-          !closed &&
-          !snapshot().connected.length &&
-          (view?.members.length ?? 0) > 1
-        )
+      if (
+        !options.recovery ||
+        !view ||
+        closed ||
+        leaveToken ||
+        !localMember() ||
+        view.members.length < 2 ||
+        roomRecovery ||
+        snapshot().connected.length
+      )
+        return;
+      if (view.host === self) {
+        syncRecoveryListener();
+        if (saved)
           error(
-            "No current member could be reached. Keep another member’s tab open to reconnect.",
+            "This tab was the coordinator. If the group elected a successor, ask a current member for a fresh invitation.",
           );
-      })();
+        return;
+      }
+      const contact = view.invitation && contacts.get(view.invitation)?.entry;
+      const controller = new AbortController();
+      roomRecovery = controller;
+      const host = view.host;
+      void (async () => {
+        const { enterGroup, recoveryOpeningAllowed } =
+          await import("./groupIntroduction");
+        if (controller.signal.aborted || snapshot().connected.length) return;
+        if (
+          recoveryContact?.coordinator === host &&
+          recoveryContact.anchor === view?.anchor
+        ) {
+          const shared =
+            contact &&
+            recoveryOpeningAllowed(contact, options.recoveryOperators)
+              ? contact
+              : undefined;
+          const returningEntry =
+            shared ??
+            (recoveryContact.route === "members"
+              ? privateRecoveryEntry(recoveryContact)
+              : undefined);
+          if (!returningEntry) return;
+          await enterGroup({
+            entry: returningEntry,
+            group: api,
+            host: false,
+            lookup: Boolean(options.useStun),
+            lookupUrls,
+            roomReturn: true,
+            membersOnly: !shared,
+            signal: AbortSignal.any([
+              lifetime.signal,
+              controller.signal,
+              AbortSignal.timeout(recoveryGrace),
+            ]),
+          });
+        } else if (recoveryLinks.has(host)) {
+          await recoverCoordinator(host, controller.signal);
+        }
+      })()
+        .catch(() => {})
+        .finally(() => {
+          if (roomRecovery === controller) roomRecovery = undefined;
+          if (!closed && !leaveToken && !snapshot().connected.length)
+            error(
+              "The current coordinator could not restore this membership. Ask a current member for a fresh invitation.",
+            );
+        });
     },
-    async createInvite(target, ticket, handCarried = true) {
+    async createInvite(target, ticket, handCarried = true, roomReturn) {
       live();
+      const acceptsReturn = !!(
+        roomReturn &&
+        options.recovery &&
+        view &&
+        view.host === self &&
+        (roomReturn === "members-only"
+          ? recoveryContact?.coordinator === self &&
+            recoveryContact.route === "members" &&
+            !view.reusableInvitation
+          : view.reusableInvitation &&
+            view.invitation &&
+            ticket === view.invitation) &&
+        localMember() &&
+        !leaveToken &&
+        !sponsor &&
+        !poll
+      );
+      const canAdd = snapshot().canInvite;
       if (
         !view ||
-        (!target && ticket !== view.invitation) ||
+        (!target && !acceptsReturn && ticket !== view.invitation) ||
         (target
           ? !localMember() ||
             !member(target) ||
             online(target) ||
             sponsor ||
             leaveToken
-          : !snapshot().canInvite)
+          : !canAdd && !acceptsReturn)
       )
         throw new Error(
           "Only the available certified coordinator can invite another member.",
@@ -2611,8 +2855,11 @@ export async function createDynamicGroup(
         expiresAt = deadline(),
         edge = make(true, view.anchor),
         head = view.head;
+      if (target) recoveryEdges.add(edge);
       const active: Sponsor = {
         target,
+        acceptsReturn,
+        returnOnly: roomReturn === "members-only" || (!canAdd && !target),
         id,
         expiresAt,
         edge,
@@ -2665,7 +2912,7 @@ export async function createDynamicGroup(
         throw e;
       }
     },
-    async answerInvite(invite, trusted, ticket) {
+    async answerInvite(invite, trusted, ticket, returning = false) {
       live();
       const issuer = rollingMember(trusted);
       if (
@@ -2695,6 +2942,7 @@ export async function createDynamicGroup(
         );
       const expiresAt = deadline(invite.expiresAt),
         edge = make(false, invite.anchor);
+      if (returning) recoveryEdges.add(edge);
       if (!view) {
         guestInvite = { ...invite };
         guestTicket = ticket;
@@ -2727,7 +2975,7 @@ export async function createDynamicGroup(
         throw e;
       }
     },
-    async acceptAnswer(reply, trusted) {
+    async acceptAnswer(reply, trusted, returning = false) {
       live();
       const active = sponsor,
         m = rollingMember(trusted);
@@ -2741,8 +2989,10 @@ export async function createDynamicGroup(
         Date.now() >= active.expiresAt ||
         active.head !== view.head ||
         !same(rollingMember(reply.member), m) ||
-        (active.target
-          ? active.target !== m.identity ||
+        (returning && !active.acceptsReturn) ||
+        (!returning && active.returnOnly) ||
+        (active.target || returning
+          ? (active.target !== undefined && active.target !== m.identity) ||
             !member(m.identity) ||
             !same(member(m.identity)!, m) ||
             online(m.identity)
@@ -2754,6 +3004,7 @@ export async function createDynamicGroup(
           "This reply does not match the outstanding invitation and trusted contact.",
         );
       active.accepting = true;
+      if (returning) active.target = m.identity;
       edges.set(m.identity, active.edge);
       try {
         await active.edge.accept(m, reply.description, "answer");
@@ -2781,8 +3032,8 @@ export async function createDynamicGroup(
         throw e;
       }
     },
-    cancelInvite() {
-      if (!sponsor) return;
+    cancelInvite(id) {
+      if (!sponsor || (id && sponsor.id !== id)) return;
       if (sponsor.voted)
         throw new Error("An admission vote is already signed.");
       const edge = sponsor.edge;
@@ -2852,6 +3103,8 @@ export async function createDynamicGroup(
       if (closed) return Promise.resolve();
       if (leaving) return leaving;
       leaveToken = newDynamicGroupId();
+      roomRecovery?.abort();
+      recoveryListener?.controller.abort();
       changed();
       const membership = view,
         members = [...edges].filter(([id, e]) => e.ready && !!member(id));

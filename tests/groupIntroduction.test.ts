@@ -19,7 +19,9 @@ import {
   verifyGuestReply,
   newGroupEntry,
   readGroupEntry,
+  recoveryOpeningAllowed,
 } from "../src/lib/groupIntroduction";
+import type { OperatorPair } from "../src/lib/introductionOperators";
 import {
   activateHosted,
   checkoutKey,
@@ -33,6 +35,51 @@ import {
   BLIND_GROUP_INVITE_PREFIX,
   privateGroupInviteFragment,
 } from "../src/lib/privateGroupInviteRoute";
+
+test("recovery contacts cannot transfer the returning browser's consent to another operator", async () => {
+  const entry = await protectGroupEntry(
+    newGroupEntry("a".repeat(32), "b".repeat(64), true),
+    "c".repeat(64),
+    "d".repeat(64),
+    undefined,
+    true,
+  );
+  const pair: OperatorPair = [
+    {
+      name: "One",
+      origin: "https://one.test",
+      store: "https://store.one.test",
+      key: "ed25519." + "A".repeat(43),
+    },
+    {
+      name: "Two",
+      origin: "https://two.test",
+      store: "https://store.two.test",
+      key: "ed25519." + "B".repeat(43),
+    },
+  ];
+  expect(recoveryOpeningAllowed(entry)).toBe(true);
+  expect(recoveryOpeningAllowed(entry, pair)).toBe(false);
+  const selected = {
+    ...entry,
+    service: { kind: "operators" as const, operators: pair },
+  };
+  expect(recoveryOpeningAllowed(selected, pair)).toBe(true);
+  expect(recoveryOpeningAllowed(selected)).toBe(false);
+  for (const changed of [
+    { key: "ed25519." + "C".repeat(43) },
+    { origin: "https://other.test" },
+    { store: "https://other.test" },
+    { name: "Other" },
+  ]) {
+    expect(
+      recoveryOpeningAllowed(selected, [{ ...pair[0], ...changed }, pair[1]]),
+    ).toBe(false);
+  }
+  expect(recoveryOpeningAllowed({ ...entry, expires: Date.now() + 1000 })).toBe(
+    false,
+  );
+});
 
 test("a missed window counts once and the slow-link threshold is strictly over 20%", () => {
   expect(discoveryProblem(0, 0)).toBe("missing");

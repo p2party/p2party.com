@@ -42,7 +42,7 @@ async function enterGroup(person, founder, offline) {
   const privacy = page.getByRole("group", { name: "Connection settings" });
   assert.equal(await privacy.isVisible(), true);
   const lookup = privacy.getByRole("checkbox", {
-    name: "Allow an internet address lookup if needed",
+    name: /Allow an internet address lookup/,
     includeHidden: true,
   });
   assert.equal(await lookup.isChecked(), !offline);

@@ -25,6 +25,7 @@ const encoder = new TextEncoder();
 // store capability comes from a second secret that never enters a booking.
 export async function groupOpenings(
   entry: Pick<GroupEntry, "key" | "secret" | "service">,
+  membersOnly = false,
 ) {
   const pair =
     entry.service?.kind === "operators" ? entry.service.operators : undefined;
@@ -32,7 +33,7 @@ export async function groupOpenings(
     crypto.subtle.importKey(
       "raw",
       blindSecretBytes(pass),
-      { name: "HMAC", hash: pair ? "SHA-512" : "SHA-256" },
+      { name: "HMAC", hash: pair || membersOnly ? "SHA-512" : "SHA-256" },
       false,
       ["sign"],
     );
@@ -46,9 +47,11 @@ export async function groupOpenings(
   ): Promise<GroupOpening> => {
     const bytes = encoder.encode(
       JSON.stringify([
-        pair
-          ? "p2party/private-group/opening/v2"
-          : "p2party/private-group/opening/v1",
+        membersOnly
+          ? "p2party/private-group/recovery-opening/v1"
+          : pair
+            ? "p2party/private-group/opening/v2"
+            : "p2party/private-group/opening/v1",
         window,
         position,
       ]),

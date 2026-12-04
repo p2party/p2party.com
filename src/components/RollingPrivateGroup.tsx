@@ -420,6 +420,7 @@ export default function RollingPrivateGroup({
     [log, start, end],
   );
   const session = useRef<Session | null>(null);
+  const [heldVerifiedEdge, setHeldVerifiedEdge] = useState(false);
   useImperativeHandle(
     leaveAction,
     () => async () => {
@@ -617,10 +618,17 @@ export default function RollingPrivateGroup({
     contactReady = snapshot?.invitationReady;
   const isCoordinator = !!own && own.identity === snapshot?.coordinator;
   const admissionQuorum = snapshot?.admissionQuorum;
+  const canAnswerReturn =
+    recovery && snapshot?.reusableInvitation && (!handoff || heldVerifiedEdge);
   useEffect(() => {
     const group = session.current,
       ticket = currentTicket;
-    if (!group || !ticket || !isCoordinator || !admissionQuorum) {
+    if (
+      !group ||
+      !ticket ||
+      !isCoordinator ||
+      !(admissionQuorum || canAnswerReturn)
+    ) {
       if (listeningFor.current) {
         // Installing the one-use admission consumes the ticket before the
         // coordinator finishes its receipt on the introduction connection.
@@ -683,6 +691,7 @@ export default function RollingPrivateGroup({
     contactReady,
     isCoordinator,
     admissionQuorum,
+    canAnswerReturn,
     config.service,
     discovery,
     offline,
@@ -928,6 +937,7 @@ export default function RollingPrivateGroup({
         ...(displayName ? { name: displayName } : {}),
         onState: (next) => {
           if (version.current !== token) return;
+          if (next.connected.length) setHeldVerifiedEdge(true);
           const previous = latest.current;
           if (
             previous?.coordinator &&

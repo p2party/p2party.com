@@ -1,5 +1,11 @@
 # Recorded validation history
 
+## December 4 · Returning through the room coordinator
+
+On one Mac, the prior website made four pair polls from two connected survivors while the third browser reloaded. In the room-scoped recovery candidate, `index-B6kyooKf.js`, four successive same-tab guest reloads restored the full three-member mesh. Each recovered the original native group certificate, transcript and two-way text. Each guest obtained one successful room booking. Both connected survivors made zero unsolicited pair polls. The continuing coordinator answered the matching booking. The operator could still observe attempts at occupied checkout positions. In a separate concurrent return, both guests obtained one booking each and their public membership histories and identities matched the original ones.
+
+The same build restored a Firefox 159 guest with two Chromium 159 survivors, a guest in a two-member room, and a member in a group that explicitly chose manual invitations and operator-assisted recovery. Three Chromium browsers behind separately restricted NATs in one Linux VM restored the ordinary guest and delivered messages to all peers after 7.509 seconds. After the founder left and its two successors saw the certified transfer, a remaining member reloaded and delivered bidirectionally with the new coordinator after 7.253 seconds. Physical mobile networks remain unmeasured on this build.
+
 ## December 4 · Address lookup in a member-kept room
 
 On one Mac, 50 fresh Chromium 159 profiles opened the same two-operator invitation on release candidate `index-CkaETvHT.js`. Three eligible lookup operators were selected 16, 13 and 21 times. Neither introduction operator nor its identified aliases were selected. The guest made zero operator requests and created zero peer connections before Join. After Join each guest requested only its displayed lookup operator’s signed entry. The room’s explicit pin, never and empty-directory cases passed. This browser trial measured selection and consent. The Linux network lab measured the STUN packets separately.
