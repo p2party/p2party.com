@@ -9,11 +9,13 @@ import type { GroupHandoff } from "../lib/groupReload";
 import {
   isRollingInvite,
   isRetiredRollingInvite,
+  rollingInviteExpired,
+  rollingInviteLink,
   readRollingInvite,
 } from "../lib/rollingGroupInvite";
 import type { VolunteerExchange } from "../lib/volunteerTransport";
 import type { DynamicGroupInvite } from "../lib/dynamicGroupTransport";
-import { PastePrivateCode } from "./VolunteerControls";
+import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
 import PrivateGroupSession from "./PrivateGroupSession";
 import RollingPrivateGroup, {
   type PrivateGroupLeaveRef,
@@ -282,6 +284,37 @@ function GuestEntry({
       />
     );
   if (offer && "rolling" in offer) {
+    if (!offline && rollingInviteExpired(offer.rolling))
+      return (
+        <section className='vol-card'>
+          <h3>This invitation has expired</h3>
+          <p>Ask the person who sent it for a new room link.</p>
+        </section>
+      );
+    if (!offline)
+      return (
+        <section className='vol-card'>
+          <h3>Open this invitation in the offline client</h3>
+          <p>
+            Copy the invitation, open the saved client and choose{" "}
+            <strong>Read a private invitation</strong>. You can also ask the
+            inviter for a room link that opens here.
+          </p>
+          <div className='flex flex-wrap items-center gap-3'>
+            <CopyPrivateCode
+              value={rollingInviteLink(offer.rolling)}
+              label='Copy invitation'
+            />
+            <a
+              className='vol-secondary'
+              href='/downloads/private-group.html'
+              download='private-group.html'
+            >
+              Download offline client
+            </a>
+          </div>
+        </section>
+      );
     return (
       <RollingPrivateGroup
         offer={offer.rolling}

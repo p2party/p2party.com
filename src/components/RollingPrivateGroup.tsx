@@ -301,6 +301,7 @@ export default function RollingPrivateGroup({
   });
   const { discovery, lookup: networkHelp, inviterOnly } = config;
   const recovery = config.recovery === "blind";
+  const canIssueInvitation = offline || discovery === "blind";
   const invited = !!(entry || handoff);
   const route = useMemo(() => {
     const blind = config.discovery === "blind" || config.recovery === "blind";
@@ -711,6 +712,7 @@ export default function RollingPrivateGroup({
     hostListener,
   ]);
   const prepareInvite = async (group: Session, token: number) => {
+    if (!canIssueInvitation) return;
     setPending(null);
     setExpired(false);
     setBusy(true);
@@ -1127,7 +1129,10 @@ export default function RollingPrivateGroup({
               resumingFile.current = null;
             }
           });
-        if (handoff?.state.chain.certificates.length === 0)
+        if (
+          canIssueInvitation &&
+          handoff?.state.chain.certificates.length === 0
+        )
           await prepareInvite(group, token);
       } else if (entry) {
         const controller = new AbortController();
@@ -1455,8 +1460,16 @@ export default function RollingPrivateGroup({
             <div className='group-setup-intro'>
               {offer && (
                 <p>
-                  <strong>{label(offer.coordinator)}</strong> invited you. Join,
-                  then send them the reply before {clockTime(offer.expiresAt)}.
+                  <strong>{label(offer.coordinator)}</strong> invited you.
+                  {volunteer ? (
+                    " The volunteer will forward your reply when you join."
+                  ) : (
+                    <>
+                      {" "}
+                      Join, then send them the reply before{" "}
+                      {clockTime(offer.expiresAt)}.
+                    </>
+                  )}
                 </p>
               )}
               {confirmHostChange && (
@@ -1469,46 +1482,6 @@ export default function RollingPrivateGroup({
             </div>
           )}
           <div className='group-setup-content'>
-            {!isGuest && !offline && (
-              <fieldset className='group-invite-method'>
-                <legend>How people join</legend>
-                <div className='room-invite-method'>
-                  {(["blind", "exchange"] as const).map((method) => (
-                    <label key={method}>
-                      <input
-                        type='radio'
-                        name={choiceId + "-method"}
-                        value={method}
-                        checked={discovery === method}
-                        onChange={() =>
-                          setConfig({
-                            ...config,
-                            discovery: method,
-                            recovery:
-                              method === "blind" &&
-                              config.service?.kind !== "custom"
-                                ? "blind"
-                                : "peers",
-                          })
-                        }
-                      />
-                      <span>
-                        <strong>
-                          {method === "blind"
-                            ? "Open an invite link"
-                            : "Exchange an invitation and reply"}
-                        </strong>
-                        <small>
-                          {method === "blind"
-                            ? "Two servers introduce your browsers automatically."
-                            : "Send an invitation, then paste the reply your guest sends back."}
-                        </small>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
             {sharing}
             <div className='group-setup-fields'>
               {offer && expired ? (
@@ -1904,7 +1877,8 @@ export default function RollingPrivateGroup({
               </div>
             )}
           {!pending && busy && <p role='status'>Preparing invitation…</p>}
-          {!pending &&
+          {canIssueInvitation &&
+            !pending &&
             !invitation &&
             !openTicket &&
             !busy &&

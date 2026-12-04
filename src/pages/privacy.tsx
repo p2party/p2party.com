@@ -335,12 +335,12 @@ const PrivacyPage = () => {
           admitted, a guest receives the signed roster history, including past
           members’ group keys and display names. The peer-hosted group creates
           no signaling registration. A host in a named room keeps their named
-          registration. Opening a hosted link starts a blind introduction. The
-          booking gateway can associate the two check-ins. The stores see IP
-          addresses and timing. A private exchange uses the offer and reply
-          supplied by participants. The saved client starts with internet lookup
-          off. A same-tab refresh can restore membership and local messages for
-          15 minutes after activity. Hosted private links enable automatic
+          registration. Joining through a hosted introduction lets the booking
+          gateway associate the two check-ins. The stores see IP addresses and
+          timing. In the saved client, participants can carry the offer and
+          reply themselves. The saved client starts with internet lookup off. A
+          same-tab refresh can restore membership and local messages for 15
+          minutes after activity. Hosted private links enable automatic
           recovery. Two previously connected members can use the stores again to
           restore a lost connection. You can turn it off in peer-hosted group
           settings. Messages and resumable file parts are kept in browser
