@@ -917,17 +917,66 @@ describe("a certificate lost on the way", () => {
     for (let i = 0; i < 2; i++) await net.sendText(c, [ids.A], "to A " + i);
     expect((await net.sendText(c, [ids.A], "to A 2")).starved).toEqual([ids.A]);
     setSystemTime(now + 3000);
+    // Strip the certificate again: A now reads C's record with the key alone.
+    net.drop.certificates.add(`${ids.C}>${ids.A}`);
     await net.sendText(c, [ids.A], "to A 2");
     const asked = () =>
       c.sent.find((s) => s.frame.kind === "group-advert-request");
     for (let i = 0; i < 50 && !asked(); i++)
       await new Promise((r) => setTimeout(r, 5));
     await net.pump();
-    expect(asked()!.frame.certificate).toBeUndefined();
+    expect(
+      decodeGroupFrame(
+        Uint8Array.from(
+          c.sent.find((s) => s.frame.kind === "group-advert-request")!.wire,
+        ),
+      ).certificate,
+    ).toBeUndefined();
     expect(
       a.read.find((r) => r.kind === "group-advert-request" && r.from === ids.C)
         ?.ok,
     ).toBe(true);
     expect(a.delivered.map((d) => d.text)).toEqual(["to A 0", "to A 1"]);
+  });
+});
+
+describe("a member whose first records were lost", () => {
+  test("asks the peer to name its instance, then recovers its pool", async () => {
+    const net = await network();
+    const { a, c, ids } = net;
+    // C's first advertisement to A never arrives, so A never learns C's
+    // instance and holds none of C's prekeys.
+    net.drop.adverts.add(`${ids.C}>${ids.A}`);
+    await net.stockAll();
+    net.drop.adverts.clear();
+    expect(await a.session.available(ids.C)).toBe(0);
+    let now = Date.now();
+    setSystemTime(now);
+    expect((await net.sendText(a, [ids.C], "late")).starved).toEqual([ids.C]);
+    setSystemTime((now += 3000));
+    await net.sendText(a, [ids.C], "late");
+    await net.pump();
+    // A could not address a stock request, so it asked C to name itself.
+    expect(
+      a.sent.some(
+        (s) =>
+          s.frame.kind === "group-envelope-key-request" && s.frame.peer === "",
+      ),
+    ).toBe(true);
+    expect(
+      a.read.find((r) => r.kind === "group-envelope-key" && r.from === ids.C)
+        ?.ok,
+    ).toBe(true);
+    // Now its stock request names C's instance; C resets the pair.
+    setSystemTime(now + 9000);
+    await net.sendText(a, [ids.C], "late");
+    await net.pump();
+    expect(await a.session.available(ids.C)).toBe(2);
+    const sent = await net.sendText(a, [ids.C], "after recovery");
+    await net.pump();
+    expect(c.delivered.at(-1)).toEqual({
+      text: "after recovery",
+      envelope: sent.sealed!.envelope,
+    });
   });
 });

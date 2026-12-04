@@ -266,7 +266,12 @@ function controlFields(f: DynamicFrame): EnvelopeControl | undefined {
 
 type Peer = {
   // This tab's certificate reached the member's current instance.
-  certSent: boolean;
+  certKnown: boolean;
+  // A member accepts a record without its instance only as the first record
+  // from this tab's instance. Until the member's own record names it, hold
+  // further records back instead of sending ones it would refuse.
+  blindSent: boolean;
+  refreshPending: boolean;
   lastKeyRequest: number;
   outstanding: number;
   target?: EnvelopeTarget;
@@ -394,7 +399,9 @@ export class GroupEnvelopeSession {
       this.peers.set(
         id,
         (p = {
-          certSent: false,
+          certKnown: false,
+          blindSent: false,
+          refreshPending: false,
           lastKeyRequest: 0,
           outstanding: 0,
           lastRequest: 0,
@@ -443,6 +450,11 @@ export class GroupEnvelopeSession {
       if (this.closed || !target || !this.host.member(peer)) return;
       const p = this.peer(peer);
       if (p.target === target && p.outstanding > Math.floor(target / 2)) return;
+      if (p.blindSent && !this.marks.has(peer)) {
+        p.refreshPending = true;
+        this.nudge(peer, p);
+        return;
+      }
       await this.advertise(peer, p, target);
     }).catch(() => {});
   }
@@ -495,10 +507,10 @@ export class GroupEnvelopeSession {
     await this.host.send(control.to, {
       ...control,
       signature,
-      ...(!p.certSent && { certificate: this.delegate.certificate }),
+      ...(!p.certKnown && { certificate: this.delegate.certificate }),
       ...(body && { bytes: body }),
     });
-    p.certSent = true;
+    if (control.peer === "") p.blindSent = true;
   }
   private reset(peer: string, p: Peer, d: MemberDigest) {
     this.envelopes.dropPeer(d.bytes);
@@ -506,7 +518,7 @@ export class GroupEnvelopeSession {
     p.target = undefined;
     p.starvedSince = undefined;
     // A reloaded member lost this tab's certificate as well.
-    p.certSent = false;
+    p.certKnown = false;
     for (const [name, release] of this.releases)
       if (release.author === peer) {
         clearTimeout(release.timer);
@@ -609,7 +621,13 @@ export class GroupEnvelopeSession {
       // Only a record addressed to this tab's current instance changes
       // anything. The first record of a member's instance may not know it.
       const first = !m || c.instance > m.instance;
-      if (c.peer !== this.instance && !(c.peer === "" && first)) return false;
+      // A key request may also come before its author learned this instance:
+      // its only effect is a key record addressed to the author.
+      if (
+        c.peer !== this.instance &&
+        !(c.peer === "" && (first || c.kind === "group-envelope-key-request"))
+      )
+        return false;
       // A later instance reloaded and lost this browser's prekeys.
       const reset = (!!m && c.instance > m.instance) || !!c.reset;
       // Another record changed the instance meanwhile: read this one again
@@ -618,6 +636,14 @@ export class GroupEnvelopeSession {
       const d = await this.digest(from);
       this.live();
       this.marks.set(from, { instance: c.instance, seq: c.seq });
+      // A record that names this instance proves its author verified one of
+      // this instance's records, so it holds the certificate.
+      if (c.peer === this.instance) this.peer(from).certKnown = true;
+      const held = this.peers.get(from);
+      if (held?.refreshPending) {
+        held.refreshPending = false;
+        refill = true;
+      }
       if (certified) {
         const known = this.delegates.get(from);
         if (
@@ -641,7 +667,7 @@ export class GroupEnvelopeSession {
           this.host.reseal(from, c.envelope!);
           return true;
         case "group-envelope-key-request":
-          p.certSent = false;
+          p.certKnown = false;
           sendKey = true;
           return true;
         case "group-envelope-key":
@@ -676,9 +702,10 @@ export class GroupEnvelopeSession {
       if (!(error instanceof Retry)) throw error;
       return this.apply(c, body, certified);
     });
-    if (refill) await this.refresh(from);
+    // Answers leave on the outbound lane without holding up this read.
+    if (refill) void this.refresh(from);
     if (sendKey)
-      await this.serial(from, "out", () =>
+      void this.serial(from, "out", () =>
         this.sendControl(this.peer(from), {
           kind: "group-envelope-key",
           to: from,
@@ -686,6 +713,21 @@ export class GroupEnvelopeSession {
         }),
       ).catch(() => {});
     return accepted;
+  }
+  /** Ask a member that never named this instance to name it: a key request
+   * without an addressee instance only makes the member send its key record
+   * back, addressed to this instance. */
+  private nudge(peer: string, p: Peer) {
+    const now = Date.now();
+    if (now - p.lastKeyRequest < KEY_REQUEST_MS) return;
+    p.lastKeyRequest = now;
+    void this.serial(peer, "out", () =>
+      this.sendControl(p, {
+        kind: "group-envelope-key-request",
+        to: peer,
+        peer: "",
+      }),
+    ).catch(() => {});
   }
   /** A record named a key this tab has no certificate for: ask its author. */
   private async askKey(from: string, instance: string) {
@@ -734,6 +776,10 @@ export class GroupEnvelopeSession {
     const p = this.peer(peer),
       now = Date.now();
     p.starvedSince ??= now;
+    if (p.blindSent && !this.marks.has(peer)) {
+      this.nudge(peer, p);
+      return Promise.resolve();
+    }
     if (now - p.starvedSince < STARVED_MS || now - p.lastRequest < REQUEST_MS)
       return Promise.resolve();
     p.lastRequest = now;

@@ -566,6 +566,8 @@ export async function createDynamicGroup(
   let advertTimer: ReturnType<typeof setTimeout> | undefined;
   let fileKeys: Map<string, EnvelopeKey> | undefined;
   let rotateTimer: ReturnType<typeof setTimeout> | undefined;
+  const early: { edge: DynamicGroupLink; frame: DynamicFrame; at: number }[] =
+    [];
   /** The member's envelope pools, created once this tab holds the anchor. */
   function envelopes(): Promise<GroupEnvelopeSession> | undefined {
     if (closed || !view) return;
@@ -577,7 +579,7 @@ export async function createDynamicGroup(
         anchor: view.anchor,
         signer,
         send: (to, frame) => {
-          const path = pathTo(to);
+          const path = sendPath(to);
           if (!path) return Promise.reject(Error("The member is unreachable."));
           return route(path, frame);
         },
@@ -1051,11 +1053,17 @@ export async function createDynamicGroup(
                 .catch(() => {});
             return Promise.resolve();
           }
+          if (ENVELOPE_CONTROL_KINDS.has(data.kind)) {
+            // Reading a record can send one back. Keep the link's read loop,
+            // and so its flow-control credits, free of those sends: two
+            // members answering each other would otherwise wait on each other.
+            queueControl(edge, data);
+            return Promise.resolve();
+          }
           if (
             data.kind === "group-text" ||
             data.kind === "group-file" ||
-            data.kind === "group-receipt" ||
-            ENVELOPE_CONTROL_KINDS.has(data.kind)
+            data.kind === "group-receipt"
           )
             return receive(edge, data);
           const task = serialized.then(() => receive(edge, data));
@@ -1065,6 +1073,17 @@ export async function createDynamicGroup(
         down: prune,
       },
     );
+  }
+  // Control records from one member are read in arrival order.
+  const controlQueues = new Map<DynamicGroupLink, Promise<void>>();
+  function queueControl(edge: DynamicGroupLink, frame: DynamicFrame) {
+    const run = (controlQueues.get(edge) ?? Promise.resolve())
+      .then(() => receive(edge, frame))
+      .catch(() => {});
+    controlQueues.set(edge, run);
+    void run.then(() => {
+      if (controlQueues.get(edge) === run) controlQueues.delete(edge);
+    });
   }
   async function route(id: string, frame: DynamicFrame) {
     const edge = edges.get(id);
@@ -1684,6 +1703,22 @@ export async function createDynamicGroup(
       for (const e of edges.values()) e.close();
     }
     retryCounts.clear();
+    // Read them in arrival order: each record's sequence number must rise.
+    const held = early.splice(0);
+    void held
+      .reduce(
+        (previous, { edge, frame, at }) =>
+          previous.then(() =>
+            Date.now() - at < 30_000 &&
+            edge.peer &&
+            member(edge.peer.identity) &&
+            edges.get(edge.peer.identity) === edge
+              ? receive(edge, frame).catch(() => {})
+              : undefined,
+          ),
+        Promise.resolve(),
+      )
+      .catch(() => {});
     changed();
     for (const edge of edges.values()) void prepareRecovery(edge);
     void announceOptions();
@@ -2121,6 +2156,12 @@ export async function createDynamicGroup(
       await begin(p);
       return;
     }
+    if (view && !member(from) && ENVELOPE_CONTROL_KINDS.has(f.kind)) {
+      // A newcomer's first prekeys can arrive before this tab installs its
+      // admission. Keep a few and read them once the roster names it.
+      if (early.length < 32) early.push({ edge, frame: f, at: Date.now() });
+      return;
+    }
     if (!view || !member(from)) return;
     if (
       f.kind === "member-return-request-v1" &&
@@ -2390,6 +2431,29 @@ export async function createDynamicGroup(
       return;
     }
   }
+  // How each member's own records last reached this tab. A member whose
+  // records arrive only through the coordinator may have lost its side of a
+  // direct edge this tab still counts as live; answer it the same way.
+  const heardVia = new Map<string, "direct" | "coordinator">();
+  function heard(source: string, author: string) {
+    if (!view || author === view.host || author === self) return;
+    if (source === author) heardVia.set(author, "direct");
+    else if (source === view.host) heardVia.set(author, "coordinator");
+  }
+  function viaHostOnly(id: string) {
+    return (
+      !!view &&
+      heardVia.get(id) === "coordinator" &&
+      view.host !== self &&
+      id !== view.host &&
+      online(view.host) &&
+      viaCoordinator.has(id)
+    );
+  }
+  /** Where to send this tab's own record for a member. */
+  function sendPath(id: string) {
+    return viaHostOnly(id) ? view!.host : pathTo(id);
+  }
   function pathTo(id: string) {
     if (online(id)) return id;
     return view && online(view.host) && viaCoordinator.has(id)
@@ -2498,6 +2562,7 @@ export async function createDynamicGroup(
       return;
     }
     if (source !== f.from && source !== current.host) return;
+    heard(source, f.from);
     const session = await envelopes();
     if (!session || view !== current) return;
     await session.receive(f);
@@ -2522,6 +2587,7 @@ export async function createDynamicGroup(
       (file ? index < 1 : index !== 0)
     )
       return;
+    heard(source, author);
     const v =
       f.head === current.head
         ? current
@@ -2654,7 +2720,7 @@ export async function createDynamicGroup(
     // Slow signers (SLH-DSA takes seconds) would otherwise sign every retry.
     const signedReceipt = sentReceipts.get(signed.from + "/" + signed.id);
     if (signedReceipt) {
-      const to = pathTo(signed.from);
+      const to = sendPath(signed.from);
       if (to)
         void route(to, {
           kind: "group-receipt",
@@ -2678,7 +2744,7 @@ export async function createDynamicGroup(
         sentReceipts.set(signed.from + "/" + signed.id, receipt);
         if (sentReceipts.size > 512)
           sentReceipts.delete(sentReceipts.keys().next().value!);
-        const to = pathTo(signed.from);
+        const to = sendPath(signed.from);
         if (!closed && view === current && to)
           return route(to, {
             kind: "group-receipt",
@@ -2762,6 +2828,7 @@ export async function createDynamicGroup(
         id !== v.host &&
         v.host !== self &&
         (!online(id) ||
+          viaHostOnly(id) ||
           (throughHost && online(v.host) && viaCoordinator.has(id)))
       ) {
         if (!audience || audience.has(v.host)) relayed.push(id);
