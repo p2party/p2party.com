@@ -6,12 +6,9 @@ import {
 } from "../../protocol/contactSigning";
 
 const details: Record<SigningAlgorithm, string> = {
-  Ed25519:
-    "Compact and fast. A sufficiently powerful quantum computer could forge this signature.",
-  "ML-DSA-65":
-    "A lattice-based post-quantum signature. Each signature uses about 3 KB.",
-  "SLH-DSA-SHA2-192s":
-    "A hash-based post-quantum signature. Signing takes longer and each signature uses about 16 KB.",
+  Ed25519: "Small and fast; a large quantum computer could forge it.",
+  "ML-DSA-65": "Post-quantum; about 3 KB per signature.",
+  "SLH-DSA-SHA2-192s": "Post-quantum and slower; about 16 KB per signature.",
 };
 
 export function IdentitySharing({
@@ -53,33 +50,13 @@ export function IdentitySharing({
       <p className='text-sm'>
         {details[suite]}{" "}
         {restoring
-          ? "Choose the algorithm you used when you saved these words. A different choice restores a different account."
-          : "Save the algorithm name with your recovery words. You need both to restore the same account."}
+          ? "Pick the one you saved with these words; another restores a different account."
+          : "Save its name with your recovery words; you need both to restore."}
       </p>
-      <dl className='space-y-2 border-l-2 border-orange-600 pl-3 text-sm'>
-        <div>
-          <dt className='font-semibold'>On this device</dt>
-          <dd>
-            Your browser derives your signing key from your words, algorithm and
-            optional password. These stay on your device.
-          </dd>
-        </div>
-        <div>
-          <dt className='font-semibold'>Named-room server and peers</dt>
-          <dd>
-            Your browser signs a fresh challenge. The server and peers check the
-            signature against your public signing key to recognize you.
-          </dd>
-        </div>
-        <div>
-          <dt className='font-semibold'>Peer-hosted group members</dt>
-          <dd>
-            Your browser creates a fresh signing key for each group with this
-            algorithm. Members check its signatures when they admit peers and
-            agree on a new host.
-          </dd>
-        </div>
-      </dl>
+      <p className='border-l-2 border-orange-600 pl-3 text-sm'>
+        Your words stay on this device. Servers and members see only public keys
+        and signatures.
+      </p>
     </div>
   );
 }
