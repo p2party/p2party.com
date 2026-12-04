@@ -7,7 +7,7 @@ import type { OperatorService } from "./introductionOperators";
 
 /** The server a browser uses until Settings names another. */
 export const DEFAULT_SIGNALING_URL = "wss://signaling.p2party.com/ws";
-export const DEFAULT_STUN_URLS = ["stun:stun.p2party.com:3478"];
+export { DEFAULT_STUN_URLS } from "./introductionLookup";
 
 // The create dialog can join before navigation resolves its local /r alias.
 // Keep that one attempt across the handoff. The report receives no room key.

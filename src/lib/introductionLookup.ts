@@ -1,6 +1,7 @@
 import pilot from "../../vendor/rendezvous-pilot.json";
-import { DEFAULT_STUN_URLS } from "./roomConnection";
 import type { BlindService } from "./roomConnection";
+
+export const DEFAULT_STUN_URLS = ["stun:stun.p2party.com:3478"];
 
 /** What can be disclosed locally before the operator has seen this join. */
 export type IntroductionLookup = {

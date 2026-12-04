@@ -1,13 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "./button";
 import { ConnectionReport } from "./VolunteerControls";
-import { loadGroup, openPrivateGroupHost } from "../lib/openPrivateGroup";
-import type { RoomLookupSession } from "../lib/roomLookup";
-import { LOOKUP_DIRECTORY_KEY } from "../lib/privateGroupInviteRoute";
 import {
-  introductionLookup,
-  introductionLookupConsent,
-} from "../lib/introductionLookup";
+  openPrivateGroupHost,
+  previewPrivateGroup,
+  type PrivateRoomPreview,
+} from "../lib/openPrivateGroup";
 import {
   operatorConsent,
   savedOperators,
@@ -127,32 +125,6 @@ export function RoomConnectionChoice({
       {showReport && <ConnectionReport />}
     </details>
   );
-}
-
-type PrivateRoomPreview = {
-  session: RoomLookupSession;
-  consent: string[];
-};
-async function previewPrivateGroup(
-  pair?: OperatorPair,
-): Promise<PrivateRoomPreview> {
-  try {
-    if (localStorage.getItem(LOOKUP_DIRECTORY_KEY)) {
-      const { previewRoomLookup } = await loadGroup();
-      return await previewRoomLookup(pair);
-    }
-  } catch {
-    // A cold or storage-blocked browser can still disclose its chosen introduction operator locally.
-  }
-  const afterIntroduction = introductionLookup(
-    pair ? { kind: "operators", operators: pair } : undefined,
-  );
-  return {
-    session: { policy: { mode: "auto", hints: [] }, afterIntroduction },
-    consent: afterIntroduction
-      ? [introductionLookupConsent(afterIntroduction)]
-      : [],
-  };
 }
 
 export function PrivateGroupActions({
