@@ -1897,6 +1897,9 @@
 .group-sharing-jump {
   display: none;
 }
+.room-join-terms a {
+  white-space: nowrap;
+}
 .group-setup-footer:has(.room-join-terms) {
   flex-wrap: wrap;
   align-items: center;
