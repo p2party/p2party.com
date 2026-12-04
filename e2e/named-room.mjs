@@ -415,7 +415,7 @@ try {
   }
   await Promise.all([connected(a), connected(b)]);
   assert.equal(
-    await b.getByRole("button", { name: "Connect", exact: true }).count(),
+    await b.getByRole("button", { name: "Join room", exact: true }).count(),
     0,
   );
   finishStage("roomToBothAuthenticated", connect);
@@ -615,14 +615,14 @@ try {
   let wrong = pin.split(" ");
   wrong[0] = wrong[0] === "able" ? "about" : "able";
   await restore.fill(wrong.join(" "));
-  await b.getByRole("button", { name: "Connect", exact: true }).click();
+  await b.getByRole("button", { name: "Join room", exact: true }).click();
   await b
     .getByRole("alert")
     .filter({ hasText: "do not match this saved room" })
     .waitFor();
   await restore.fill(pin);
   const rejoin = performance.now();
-  await b.getByRole("button", { name: "Connect", exact: true }).click();
+  await b.getByRole("button", { name: "Join room", exact: true }).click();
   await Promise.all([connected(a), connected(b)]);
   finishStage("restoreToBothAuthenticated", rejoin);
   await message(b, a, "Named room reconnected.", "replyVisible", true);
