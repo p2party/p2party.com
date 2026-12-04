@@ -15,7 +15,7 @@ const Ul = ({ children }: { children: React.ReactNode }) => (
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-12-01'>
+    <LegalDocument title='Privacy Policy' updated='2026-12-04'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -149,32 +149,39 @@ const PrivacyPage = () => {
           network prevents a direct connection to any eligible peer, delivery
           waits until one is reachable.
         </Para>
+        <Para>
+          In an ordinary named room, a failed direct attempt can use the
+          selected operator’s TURN relay for encrypted messages and files up to
+          1 MiB. The relay sees the connection addresses, timing and traffic
+          volume. Both browsers keep trying to connect directly and return the
+          grant when they confirm direct delivery. Larger files and rooms with
+          scheduled traffic wait for a direct path.
+        </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
           3.4 Communication Content
         </h3>
         <Para>
-          Text messages and files are transmitted directly between peers over
-          WebRTC data channels. Before either side can send anything, the two
-          browsers run a handshake that combines an interactive Diffie-Hellman
-          exchange over X25519 with a post-quantum ML-KEM exchange, and mixes
-          both into one key. An Ed25519 identity signs its X25519 public key. An
-          ML-DSA or SLH-DSA identity signs a proof bound to this particular
-          handshake. Each browser checks the proof for the peer identity it
-          received. After the handshake, every message is sealed with
-          ChaCha20-Poly1305 under its own key from a per-peer Double Ratchet,
-          and split into fixed-size 65,490-byte cells that are padded to full
-          whatever the payload was. Your peers store the conversation on their
-          devices. A network observer cannot read its content. Each browser gets
-          the other&rsquo;s identity key through the signaling service, so a
-          dishonest operator of that service could give two people keys of its
-          own and read what they send. Comparing safety numbers in the
-          app&rsquo;s Verify identity dialog shows whether this happened in the
-          session in which you compare. It cannot undo what was read before, and
-          the app does not warn you about an unfamiliar key by default. To
-          restrict later connections to saved keys, enable &ldquo;Connect only
-          with known peers&rdquo; in that room after saving the verified
-          contact.
+          Text messages and files are transmitted between peers over WebRTC data
+          channels. Before either side can send anything, the two browsers run a
+          handshake that combines an interactive Diffie-Hellman exchange over
+          X25519 with a post-quantum ML-KEM exchange, and mixes both into one
+          key. An Ed25519 identity signs its X25519 public key. An ML-DSA or
+          SLH-DSA identity signs a proof bound to this particular handshake.
+          Each browser checks the proof for the peer identity it received. After
+          the handshake, every message is sealed with ChaCha20-Poly1305 under
+          its own key from a per-peer Double Ratchet, and split into fixed-size
+          65,490-byte cells that are padded to full whatever the payload was.
+          Your peers store the conversation on their devices. A network observer
+          cannot read its content. Each browser gets the other&rsquo;s identity
+          key through the signaling service, so a dishonest operator of that
+          service could give two people keys of its own and read what they send.
+          Comparing safety numbers in the app&rsquo;s Verify identity dialog
+          shows whether this happened in the session in which you compare. It
+          cannot undo what was read before, and the app does not warn you about
+          an unfamiliar key by default. To restrict later connections to saved
+          keys, enable &ldquo;Connect only with known peers&rdquo; in that room
+          after saving the verified contact.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -396,6 +403,13 @@ const PrivacyPage = () => {
         <SectionHeading>7. Data Retention</SectionHeading>
         <Ul>
           <li>
+            <strong>Relay grants.</strong> The operator keeps a puzzle digest, a
+            return-key digest and timestamps. A named grant includes an account
+            digest and counts toward its hourly limit for one hour after issue,
+            even if returned early. A grant lasts at most 15 minutes. The
+            operator sweeps expired records once a minute in bounded batches.
+          </li>
+          <li>
             <strong>Signaling traffic (SDP, ICE candidates):</strong> forwarded
             between peers and not written to the database, except as the
             short-lived cross-process routing rows, which are deleted as soon as
@@ -493,8 +507,9 @@ const PrivacyPage = () => {
             ChaCha20-Poly1305, under per-message keys from a per-peer Double
             Ratchet, established by a handshake that mixes X25519 and ML-KEM,
             with peer authentication under the signing algorithm each
-            participant selected. The blind introduction also uses a temporary
-            Ed25519 identity.
+            participant selected. In a named room each message or file also uses
+            a fresh ML-KEM-1024 and HQC category-5 exchange with each recipient.
+            The blind introduction uses a temporary Ed25519 identity.
           </li>
           <li>
             Every message is split into fixed 65,490-byte cells, with the real
@@ -556,9 +571,9 @@ const PrivacyPage = () => {
           </li>
           <li>
             All user-generated content (messages, files) is end-to-end encrypted
-            with ChaCha20-Poly1305 and travels directly between browsers. The
-            servers help participants exchange connection details. Section 3.4
-            explains how a signaling operator could impersonate a peer.
+            with ChaCha20-Poly1305. Peers can exchange encrypted traffic
+            directly or use the limited relay described in section 3.3. Section
+            3.4 explains how a signaling operator could impersonate a peer.
           </li>
           <li>
             Peer identities are pseudonymous. They are cryptographic public

@@ -50,6 +50,8 @@ The SDK, the messages between browsers and the signaling service each have their
 
 {{part:versions}}
 
+SDK 0.20.0 used signaling v6 in the lab. Hosted named rooms moved from v5 to v7. Create a fresh invitation after updating.
+
 ## Room features and their status
 
 {{part:status-rooms}}

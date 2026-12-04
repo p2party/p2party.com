@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 4 · Named rooms use fresh keys for each message
+
+Create a new named room and send its new invitation. The new room requires both ML-KEM-1024 and HQC category 5 for every new message or file, separately for each recipient. Earlier named invitations are retired. If a direct connection fails, an ordinary room can use its operator’s capped relay for messages and files up to 1 MiB. Larger files resume automatically when the direct path returns. Rooms with a fixed sending schedule wait for a direct connection. [How rooms connect](/protocol/#joining-a-room)
+
 ## December 3 · Joining from a different clock or IP network
 
 A member-kept invitation now accepts a guest whose clock is a few seconds behind. A host with IPv6 also looks up an IPv4 address when its guest may need one. Two Chromium browsers on one Linux machine exchanged messages and verified files through separate routers at both five-second clock offsets and with an IPv4-only guest. The home Wi-Fi to mobile-data retest is still open. [Network lab measurements](https://github.com/p2party/p2party.com/blob/master/docs/validation-history.md)

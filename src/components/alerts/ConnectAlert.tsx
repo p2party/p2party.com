@@ -41,6 +41,10 @@ export const JoinDetails = ({ roomPolicy }: { roomPolicy: RoomPolicyV2 }) => (
     {roomPolicy.authMode === "pin" && (
       <p className='mt-1'>CPace verifies the shared PIN without sending it.</p>
     )}
+    <p className='mt-1'>
+      Each new message or file uses a fresh ML-KEM-1024 and HQC category-5 key
+      exchange with each recipient.
+    </p>
   </details>
 );
 

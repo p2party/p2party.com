@@ -1,5 +1,9 @@
 # Web client changelog
 
+## December 4 · Named rooms use fresh keys for each message
+
+Create a new named room and send its new invitation. The new room requires both ML-KEM-1024 and HQC category 5 for every new message or file, separately for each recipient. Earlier named invitations are retired. If a direct connection fails, an ordinary room can use its operator’s capped relay for messages and files up to 1 MiB. Larger files resume automatically when the direct path returns. Rooms with a fixed sending schedule wait for a direct connection.
+
 ## SDK 0.20.0 · New invitations and account fingerprints
 
 Create a new room and share its invitation after updating. Named rooms, member-kept invitations and signed group histories now use SHA-512. Opening an earlier invitation shows a replacement notice before contacting an operator. A room made with the same spoken words and PIN gets a new identity. Messages in a retired room do not carry over.

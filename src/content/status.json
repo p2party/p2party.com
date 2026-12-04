@@ -40,7 +40,7 @@
     "state": "live",
     "topic": "rooms",
     "title": "Sessions that change their keys",
-    "description": "A long conversation is due for a fresh post-quantum key exchange after 64 messages or 24 hours.",
+    "description": "In named rooms, each new message or file gets a fresh ML-KEM-1024 and HQC category-5 exchange with each recipient.",
     "evidence": "https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md#guarantees-assuming-authenticated-peer-keys",
     "evidenceLabel": "Security boundary"
   },
