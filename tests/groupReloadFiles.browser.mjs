@@ -26,6 +26,91 @@ const server = Bun.serve({
         });
   },
 });
+// Opening a same-origin child may copy sessionStorage, but must never supply
+// the parent’s certified seat. Check two room claims coexisting in one tab.
+async function navigationClaims(page, origin) {
+  const links = ["A", "B"].map(
+    (name) => "#p2party-group-blind-v2.fixture-" + name,
+  );
+  for (const fragment of links) {
+    await page.goto(origin + "/room-" + fragment.slice(-1));
+    await page.evaluate(async (fragment) => {
+      const { GroupReload } = await import("/vault.js");
+      const key = (n) => crypto.getRandomValues(new Uint8Array(n));
+      const vault = await GroupReload.create(
+        {
+          ed25519PublicKey: key(32),
+          ed25519SecretKey: key(64),
+          x25519PublicKey: key(32),
+          x25519SecretKey: key(32),
+          x25519CrossSignature: key(64),
+        },
+        await RTCPeerConnection.generateCertificate({
+          name: "ECDSA",
+          namedCurve: "P-256",
+        }),
+      );
+      await vault.put(["room-marker"], fragment);
+      if (
+        !vault.handoff({
+          state: { introduction: { link: "https://p2party.com/" + fragment } },
+          discovery: "blind",
+          recovery: true,
+          lookup: false,
+          inviterOnly: false,
+          namedRoom: false,
+        })
+      )
+        throw Error("handoff unavailable");
+      vault.close(true);
+    }, fragment);
+  }
+  await page.goto(origin + "/unrelated");
+  const childPromise = page.waitForEvent("popup");
+  await page.evaluate((fragment) => {
+    window.open("/" + fragment, "_blank");
+  }, links[0]);
+  const child = await childPromise;
+  await child.waitForLoadState();
+  assert.equal(
+    await child.evaluate(async () => {
+      const { takeGroupHandoff } = await import("/vault.js");
+      if (!sessionStorage.getItem("p2party.groupReload.v2"))
+        throw Error("the child did not receive copied storage");
+      return !!takeGroupHandoff();
+    }),
+    false,
+  );
+  await child.close();
+  await page.goto(origin + "/#p2party-group-blind-v2.unfamiliar");
+  assert.equal(
+    await page.evaluate(
+      async () => !!(await import("/vault.js")).takeGroupHandoff(),
+    ),
+    false,
+  );
+  for (const fragment of links.reverse()) {
+    await page.goto(origin + "/" + fragment);
+    const result = await page.evaluate(async () => {
+      const { takeGroupHandoff, GroupReload } = await import("/vault.js");
+      const claim = takeGroupHandoff();
+      if (!claim || takeGroupHandoff())
+        throw Error("this exact invitation must have one claim");
+      const copies = await Promise.allSettled([
+        GroupReload.restore(claim),
+        GroupReload.restore(structuredClone(claim)),
+      ]);
+      const successes = copies.filter((r) => r.status === "fulfilled");
+      if (successes.length !== 1)
+        throw Error("a copied claim restored two voters");
+      const vault = successes[0].value.vault;
+      const marker = await vault.get(["room-marker"]);
+      vault.close();
+      return marker;
+    });
+    assert.equal(result, fragment);
+  }
+}
 try {
   for (const [engine, browser] of [
     ["webkit", webkit],
@@ -132,6 +217,7 @@ try {
           good: mode === "persistent" ? [true, true, true] : [true, true],
           gone: true,
         });
+        await navigationClaims(page, server.url.origin);
         console.log(
           engine,
           mode,
