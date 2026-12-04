@@ -13,7 +13,7 @@ import { ROUTES } from "../scripts/siteRoutes.mjs";
  * source: every literal link target in src/, whichever page it belongs to.
  *
  * The invitation link is not a literal (roomInvitePath builds it) and stays
- * /r#v1.…: the Android and iOS apps claim exactly the path /r.
+ * /r#v3.…: the Android and iOS apps claim exactly the path /r.
  */
 const root = join(import.meta.dir, "..");
 const ROUTE_SET = new Set<string>(ROUTES);

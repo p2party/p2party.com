@@ -76,7 +76,7 @@ export function privateGroupRoster(
   return Object.freeze(roster);
 }
 
-// Each pin is 64 hex digits. A slash marks a 66-digit suite-qualified ID,
+// Each browser certificate pin is 64 hex digits. A slash marks a suite-qualified ID,
 // so the original fixed-width Ed25519 encoding and each new roster parse uniquely.
 export function privateGroupBinding(roster: PrivateGroupRoster) {
   const members = PRIVATE_GROUP_SEATS.map((seat) => {

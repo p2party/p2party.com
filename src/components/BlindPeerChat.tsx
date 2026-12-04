@@ -23,7 +23,7 @@ import {
   readBlindInvite,
   type BlindChatInvite,
 } from "../lib/blindChatInvite";
-import { RETIRED_INVITE_PREFIX, isBlindInvite } from "../lib/blindChatRoute";
+import { isRetiredBlindInvite, isBlindInvite } from "../lib/blindChatRoute";
 import {
   requiresDirectConsent,
   type BlindService,
@@ -108,7 +108,7 @@ export default function BlindPeerChat() {
         setGuest(true);
       } catch {
         setStatus(
-          hash.startsWith(RETIRED_INVITE_PREFIX)
+          isRetiredBlindInvite(hash)
             ? "This invitation uses a retired store format. Ask your peer to send a new invitation."
             : "The invitation is incomplete. Ask your peer to send it again.",
         );

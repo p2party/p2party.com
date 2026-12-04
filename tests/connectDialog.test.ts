@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -50,8 +50,12 @@ const {
   roomUiTagFromCapability,
   scrubLegacyRoomUiKeysAtStartup,
 } = await import("../src/protocol/roomUiStorage");
-const { connectDialogDismissedKey, connectDialogOpenKey, roomUiTag } =
-  await import("../src/protocol/roomUiKeys");
+const {
+  connectDialogDismissedKey,
+  connectDialogOpenKey,
+  prepareRoomUiTag,
+  roomUiTag,
+} = await import("../src/protocol/roomUiKeys");
 const { settlePurge } = await import("../src/hooks/usePurge");
 
 /**
@@ -69,21 +73,25 @@ const legacy = JSON.parse(
   rows: Record<string, string>;
 };
 const { roomA, roomB } = legacy.capabilities;
+const prepareRooms = () =>
+  Promise.all([prepareRoomUiTag(roomA), prepareRoomUiTag(roomB)]);
+beforeEach(async () => {
+  await prepareRooms();
+});
 
 /** Every spelling the library accepts for one room. */
 const spellings = (roomUrl: string): string[] => {
   const capability = p2party.decodeRoomCapability(roomUrl);
   const compact = p2party.encodeRoomCapabilityBase64Url(capability);
-  return [roomUrl, roomUrl.toUpperCase(), compact, `v1.${compact}`];
+  return [roomUrl, roomUrl.toUpperCase(), compact, `v3.${compact}`];
 };
 
-/** The tag as the decision states it, computed with node's own SHA-256. */
+/** The tag as the decision states it, computed with node's own SHA-512. */
 const referenceTag = (roomUrl: string): string =>
-  createHash("sha256")
+  createHash("sha512")
     .update(new TextEncoder().encode(ROOM_UI_TAG_DOMAIN))
     .update(p2party.decodeRoomCapability(roomUrl))
-    .digest("hex")
-    .slice(0, 32);
+    .digest("hex");
 
 /** Keys that are not this app's per-room flags and must survive everything. */
 const UNRELATED = {
@@ -153,90 +161,32 @@ describe("per-room join dialog keys", () => {
     );
   });
 
-  test("legacy keys are migrated and removed", () => {
-    const sdkFlag = `${roomA}-onlyConnectWithKnownPeers`;
+  test("retired keys are removed on every route without restoring a room", async () => {
+    const sdkFlag = roomA + "-onlyConnectWithKnownPeers";
+    const currentKey = connectDialogDismissedKey(roomB);
     const storage = memoryStorage({
       ...legacy.rows,
       ...UNRELATED,
-      // The library's own per-room flag. Its owner migrates it; dropping it
-      // here would silently turn "only known peers" off for that room.
       [sdkFlag]: "true",
+      [currentKey]: "true",
+      ["pressedCancelButtonInRoom:" + "a".repeat(32)]: "true",
     });
-
-    migrateLegacyRoomUiKeys(storage);
-
-    // Nothing this app owns names either room any more.
+    scrubLegacyRoomUiKeysAtStartup(() => storage);
     expect(keysNaming(storage, roomA)).toEqual([sdkFlag]);
     expect(keysNaming(storage, roomB)).toEqual([]);
-
-    // Each answer survives under the room's tag: a dismissed dialog stays
-    // dismissed across the upgrade.
-    expect(storage.getItem(connectDialogOpenKey(roomA))).toBe("false");
-    expect(storage.getItem(connectDialogDismissedKey(roomA))).toBe("true");
-    expect(storage.getItem(connectDialogOpenKey(roomB))).toBe("true");
-    expect(storage.getItem(connectDialogDismissedKey(roomB))).toBe("false");
-
-    // The room-less bucket and everything else are left alone.
-    expect(storage.getItem("alertIsOpenInRoomundefined")).toBe("true");
-    expect(storage.getItem("pressedCancelButtonInRoomundefined")).toBe("true");
-    for (const [key, value] of Object.entries(UNRELATED))
-      expect(storage.getItem(key)).toBe(value);
-    expect(storage.getItem(sdkFlag)).toBe("true");
-    expect(storage.length).toBe(4 + 2 + Object.keys(UNRELATED).length + 1);
-
-    // A second start finds nothing to do.
-    const after = new Map(storage.rows);
-    migrateLegacyRoomUiKeys(storage);
-    expect(storage.rows).toEqual(after);
-  });
-
-  test("a legacy key in any other spelling is dropped, and a current answer wins", () => {
-    const compactB = spellings(roomB)[2];
-    const storage = memoryStorage({
-      // Written by a tab still running the older build after this one had
-      // already answered for the room under its tag.
-      [`alertIsOpenInRoom${roomA}`]: "true",
-      [connectDialogOpenKey(roomA)]: "false",
-      // Upper-case hex decodes to the same room and is carried over.
-      [`pressedCancelButtonInRoom${roomA.toUpperCase()}`]: "false",
-      // A spelling no build wrote. It still names a room, so it goes, but the
-      // scrub decodes only hex and does not carry it over.
-      [`pressedCancelButtonInRoom${compactB}`]: "true",
-      // Not a capability in any spelling: dropped, not carried over.
-      alertIsOpenInRoomnotaroom: "true",
-      alertIsOpenInRoom: "false",
-    });
-
-    migrateLegacyRoomUiKeys(storage);
-
     expect(Object.fromEntries(storage.rows)).toEqual({
-      [connectDialogOpenKey(roomA)]: "false",
-      [connectDialogDismissedKey(roomA)]: "false",
+      ...UNRELATED,
+      [sdkFlag]: "true",
+      [currentKey]: "true",
+      alertIsOpenInRoomundefined: "true",
+      pressedCancelButtonInRoomundefined: "true",
     });
-  });
-
-  test("legacy keys are migrated on a non-room route", () => {
-    // The scrub decodes the legacy hex itself, and the room pages decode
-    // through the SDK. Both must name the same keys for the same room, or a
-    // migrated answer would sit where the room page never looks.
-    for (const roomUrl of [roomA, roomB]) {
-      const bytes = Uint8Array.from(Buffer.from(roomUrl, "hex"));
-      expect(roomUiTagFromCapability(bytes)).toBe(roomUiTag(roomUrl));
-      expect(roomUiTag(roomUrl)).toBe(referenceTag(roomUrl));
+    for (const room of [roomA, roomB]) {
+      expect(await roomUiTagFromCapability(Buffer.from(room, "hex"))).toBe(
+        referenceTag(room),
+      );
+      expect(roomUiTag(room)).toBe(referenceTag(room));
     }
-
-    // The entry's own call, on the BASE fixture.
-    const storage = memoryStorage({ ...legacy.rows, ...UNRELATED });
-    scrubLegacyRoomUiKeysAtStartup(() => storage);
-
-    expect(keysNaming(storage, roomA)).toEqual([]);
-    expect(keysNaming(storage, roomB)).toEqual([]);
-    expect(storage.getItem(connectDialogOpenKey(roomA))).toBe("false");
-    expect(storage.getItem(connectDialogDismissedKey(roomA))).toBe("true");
-    expect(storage.getItem(connectDialogOpenKey(roomB))).toBe("true");
-    expect(storage.getItem(connectDialogDismissedKey(roomB))).toBe("false");
-    for (const [key, value] of Object.entries(UNRELATED))
-      expect(storage.getItem(key)).toBe(value);
 
     // The entry runs it at the top level of main.tsx: on every route, once per
     // load, before the first render.
@@ -320,6 +270,7 @@ describe("purging the join dialog keys", () => {
     );
     expect(roomRun.calls).toEqual([`purgeRoom ${roomA}`]);
     expect(roomOutcome.tone).toBe("good");
+    await prepareRooms();
     expect(room.getItem(connectDialogOpenKey(roomA))).toBeNull();
     expect(room.getItem(connectDialogDismissedKey(roomA))).toBeNull();
     expect(keysNaming(room, roomA)).toEqual([]);
@@ -344,6 +295,7 @@ describe("purging the join dialog keys", () => {
     expect(Object.fromEntries(everything.rows)).toEqual(UNRELATED);
 
     // The identity purge leaves rooms alone, and says so.
+    await prepareRooms();
     const identity = seeded();
     const before = new Map(identity.rows);
     const identityRun = resolvingSteps();
@@ -505,7 +457,6 @@ describe("the startup scrub's imports", () => {
     const scrub = staticGraph(join(srcRoot, "protocol", "roomUiStorage.ts"));
     expect([...scrub.files].map((file) => relative(srcRoot, file))).toEqual([
       "protocol/roomUiStorage.ts",
-      "lib/sha256.ts",
     ]);
     expect([...scrub.packages]).toEqual([]);
 

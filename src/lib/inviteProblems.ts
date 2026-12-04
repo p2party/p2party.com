@@ -57,14 +57,16 @@ const ASK_AGAIN = "Ask the person who sent it to send it again.";
 
 const DAMAGED = "This invitation link is incomplete or damaged.";
 
-type DamagedKind = Exclude<InviteProblemKind, "unknown-local" | "not-saved">;
+type DamagedKind = Exclude<
+  InviteProblemKind,
+  "unknown-local" | "not-saved" | "outdated"
+>;
 
 const DETAIL: Record<DamagedKind, string> = {
   missing: "The part of the link after # is missing. Some apps cut it off.",
   malformed: "The part of the link after # could not be read.",
   unsupported:
     "The link asks for a room setting this version of p2party does not support.",
-  outdated: "The link was made by an older version of p2party.",
 };
 
 const ASK_FOR_LINK = "Ask for the invitation link.";
@@ -80,6 +82,14 @@ export const inviteProblemWords = (
   problem: InviteProblem,
 ): InviteProblemWords => {
   switch (problem.kind) {
+    case "outdated":
+      return {
+        headline: "This invitation belongs to an older room.",
+        nextStep:
+          "Ask the sender to create a new room and share its invitation.",
+        detail:
+          "This version of p2party opens rooms created with the current protocol.",
+      };
     case "retired-crypto":
       return {
         headline: "This room uses cryptography that this release has retired.",

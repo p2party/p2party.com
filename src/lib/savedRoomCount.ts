@@ -6,7 +6,7 @@
  * as it opens and once its room is saved; a purge drops it. A count written by
  * another tab arrives through the storage event.
  */
-export const SAVED_ROOM_COUNT_KEY = "savedRoomCount";
+export const SAVED_ROOM_COUNT_KEY = "savedRoomCount.v2";
 const sameTabListeners = new Set<() => void>();
 let revision = 0;
 

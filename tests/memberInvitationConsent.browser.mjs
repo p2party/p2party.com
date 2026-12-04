@@ -181,7 +181,7 @@ try {
     ),
   );
   assert.equal(generations[0], generations[1]);
-  const anchors = ["3".repeat(64), "4".repeat(64)];
+  const anchors = ["3".repeat(128), "4".repeat(128)];
   const digests = await Promise.all(
     tabs.map((tab, i) =>
       tab.evaluate(

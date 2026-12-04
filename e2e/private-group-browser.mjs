@@ -203,7 +203,7 @@ export async function downloadHash(page, name) {
     action.click(),
   ]);
   assert.equal(download.suggestedFilename(), name);
-  const hash = createHash("sha256");
+  const hash = createHash("sha512");
   for await (const chunk of await download.createReadStream())
     hash.update(chunk);
   return hash.digest("hex");

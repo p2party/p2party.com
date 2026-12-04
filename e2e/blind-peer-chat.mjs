@@ -225,7 +225,7 @@ try {
   function checkDiscoveryRequests() {
     assert.deepEqual(host.requests.map((r) => r.origin).sort(), [a, b].sort());
     for (const r of host.requests) {
-      assert.equal(r.path, "/.well-known/p2party-store/prototype-v1");
+      assert.equal(r.path, "/.well-known/p2party-store/prototype-v2");
       assert.equal(r.method, "GET");
       assert.equal(r.search, "");
     }
@@ -257,10 +257,10 @@ try {
     const invitation = new URL(link);
     assert.equal(invitation.pathname, "/blind-chat/");
     assert.equal(invitation.search, "");
-    assert(invitation.hash.startsWith("#blind-v2&"));
+    assert(invitation.hash.startsWith("#blind-v4&"));
     checkDiscoveryRequests();
     await guest.page.goto(
-      app + "/session-lab/" + invitation.hash.replace("#blind-v2", "#blind-v1"),
+      app + "/session-lab/" + invitation.hash.replace("#blind-v4", "#blind-v1"),
     );
     await guest.view
       .getByRole("status")

@@ -4,7 +4,11 @@ import {
   type ParsedRoomPolicyInvite,
   type RoomInviteResolution,
 } from "./roomAccess";
-import { tryRoomUiTag } from "./roomUiKeys";
+import {
+  prepareRoomUiTag,
+  subscribeToRoomPurge,
+  tryRoomUiTag,
+} from "./roomUiKeys";
 import {
   LOCAL_ROOM_ID,
   localRoomIdForTag,
@@ -57,6 +61,13 @@ interface KnownRoom {
 
 /** Rooms this page has opened, by local id. Gone with the page. */
 const known = new Map<string, KnownRoom>();
+subscribeToRoomPurge((room) => {
+  if (room === undefined) known.clear();
+  else
+    for (const [id, entry] of known) {
+      if (entry.roomUrl === room) known.delete(id);
+    }
+});
 
 const newLocalId = (): string => {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -105,8 +116,9 @@ export const savedRoomPath = (roomUrl: string, policy: RoomPolicyV1): string =>
 
 /** Resolve once as the rooms list loads. Retired policies remain readable
  * list entries without a link. Generating a local address writes storage. */
-export const savedRoomListEntry = (room: UniqueRoom) => {
+export const savedRoomListEntry = async (room: UniqueRoom) => {
   try {
+    await prepareRoomUiTag(room.roomUrl);
     const policy = room.roomPolicy
       ? p2party.decodeRoomPolicyV1(new Uint8Array(room.roomPolicy))
       : immediateRoomPolicy("nopin");
@@ -243,10 +255,19 @@ export const lookUpLocalRoom = async (
     tag = undefined;
   }
   if (tag === undefined) return { kind: "invalid", problem: "unknown-local" };
-  const room = (await savedRooms()).find(
-    (candidate) => tryRoomUiTag(candidate.roomUrl) === tag,
+  const rooms = await savedRooms();
+  const tags = await Promise.all(
+    rooms.map((r) => prepareRoomUiTag(r.roomUrl).catch(() => undefined)),
   );
+  const room = rooms[tags.indexOf(tag)];
   if (!room) return { kind: "invalid", problem: "not-saved" };
+  // A purge may finish while the saved room tags are being calculated.
+  try {
+    if (tagForLocalRoomId(storage(), localId) !== tag)
+      return { kind: "invalid", problem: "not-saved" };
+  } catch {
+    return { kind: "invalid", problem: "not-saved" };
+  }
   let policy: RoomPolicyV1;
   try {
     policy = room.roomPolicy

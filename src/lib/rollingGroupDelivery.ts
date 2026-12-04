@@ -1,3 +1,4 @@
+import { isRollingDigest } from "./rollingGroupProtocol";
 import { hex } from "./volunteerChannels";
 import { ROLLING_TEXT_BYTES } from "./rollingGroupProtocol";
 export { ROLLING_TEXT_BYTES } from "./rollingGroupProtocol";
@@ -17,7 +18,6 @@ import {
   type RollingEpochContext as Context,
 } from "./rollingGroupMembership";
 import {
-  isKey,
   isSignature,
   rollingBytes,
   rollingHash,
@@ -47,7 +47,7 @@ const checkedTexts = new WeakMap<RollingText, string>();
 const fileDigests = new WeakMap<RollingText, string>();
 export const verifiedFileDigest = (text: RollingText) => fileDigests.get(text);
 const digestOf = async (bytes?: Uint8Array<ArrayBuffer>) =>
-  bytes && hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+  bytes && hex(new Uint8Array(await crypto.subtle.digest("SHA-512", bytes)));
 
 function sequence(n: unknown): string {
   if (
@@ -148,7 +148,7 @@ export async function verifyRollingText(
   const { id, signature } = raw;
   const digest = await digestOf(bytes);
   if (
-    !isKey(id) ||
+    !isRollingDigest(id) ||
     !isSignature(signature) ||
     id !== (await textId(view, from, n, text, digest))
   )
@@ -213,7 +213,7 @@ export async function inspectRollingReceipt(
     n = sequence(raw.n);
   distinct(to, from);
   const { id, signature } = raw;
-  if (!isKey(id) || !isSignature(signature))
+  if (!isRollingDigest(id) || !isSignature(signature))
     throw Error("Invalid group recipient receipt.");
   await verifyRollingSignature(
     from,

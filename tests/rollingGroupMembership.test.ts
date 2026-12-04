@@ -55,13 +55,13 @@ describe("room-scoped membership certificates", () => {
     expect(() =>
       restoreVoteCheckpoint(voter.signer, view, {
         ...saved,
-        parent: randomHex(32),
+        parent: randomHex(64),
       }),
     ).toThrow("saved membership vote");
     expect(() =>
       restoreVoteCheckpoint(voter.signer, view, {
         ...saved,
-        proposal: randomHex(32),
+        proposal: randomHex(64),
       }),
     ).toThrow("Conflicting");
     restoreVoteCheckpoint(voter.signer, view, structuredClone(saved));
@@ -79,11 +79,11 @@ describe("room-scoped membership certificates", () => {
         view.head,
       ),
     ).toEqual(view);
-    await expect(verifyRollingChain(chain, randomHex(32))).rejects.toThrow(
+    await expect(verifyRollingChain(chain, randomHex(64))).rejects.toThrow(
       "founding",
     );
     await expect(
-      verifyRollingChain(chain, view.anchor, randomHex(32)),
+      verifyRollingChain(chain, view.anchor, randomHex(64)),
     ).rejects.toThrow("epoch");
     const other = await member("Other");
     await expect(
@@ -107,11 +107,11 @@ describe("room-scoped membership certificates", () => {
     ).toThrow();
   });
 
-  test("a valid v2 founder signature cannot open a v3 room with the same keys and contacts", async () => {
+  test("a valid v3 founder signature cannot open a v4 room with the same keys and contacts", async () => {
     const { host, chain, view } = await group(1);
     const oldFounder = new TextEncoder().encode(
       JSON.stringify([
-        "p2party/rolling-membership/v2",
+        "p2party/rolling-membership/v3",
         "founder",
         view.roomId,
         [host.card.identity, host.card.fingerprint, host.card.name ?? ""],
@@ -142,7 +142,7 @@ describe("room-scoped membership certificates", () => {
       { ...grant, nonce: randomHex(16) },
       { ...grant, expiresAt: grant.expiresAt - 1 },
       { ...grant, roomId: randomHex(16) },
-      { ...grant, parent: randomHex(32) },
+      { ...grant, parent: randomHex(64) },
     ])
       await expect(
         proveRollingJoin(view, tampered, guest.signer),
@@ -822,7 +822,7 @@ describe("room-scoped membership certificates", () => {
 test("a blind invitation keeps its original checkpoint across host succession and closes on admission or certified cancellation", async () => {
   for (const cancel of [true, false]) {
     const { view, devices, chain } = await group(3);
-    const ticket = randomHex(32),
+    const ticket = randomHex(64),
       proposal = rollingInvitation(view, ticket);
     const votes = await Promise.all(
       devices.map((d) => vote(d, view, proposal)),
@@ -864,7 +864,7 @@ test("a blind invitation keeps its original checkpoint across host succession an
 
 test("a reusable link survives admissions and requires a certified revocation", async () => {
   const { view, chain, devices } = await group(2),
-    ticket = randomHex(32);
+    ticket = randomHex(64);
   const issue = rollingInvitation(view, ticket, true);
   const signed = await Promise.all(devices.map((d) => vote(d, view, issue)));
   await expect(

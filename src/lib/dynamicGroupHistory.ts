@@ -1,3 +1,4 @@
+import { isRollingDigest } from "./rollingGroupProtocol";
 import {
   beginRollingCertificate,
   type RollingChain,
@@ -20,8 +21,7 @@ export function historyPage(
     typeof offset !== "number" ||
     !Number.isSafeInteger(offset) ||
     offset < 0 ||
-    typeof goal !== "string" ||
-    goal.length !== 64
+    !isRollingDigest(goal)
   )
     return;
   const cert = chain.certificates[epoch];
@@ -57,7 +57,7 @@ export class HistorySuffix {
     if (
       !Number.isSafeInteger(targetEpoch) ||
       targetEpoch < base.epoch ||
-      !/^[a-f0-9]{64}$/.test(target)
+      !isRollingDigest(target)
     )
       throw Error("Invalid room history cursor.");
     this.view = base;

@@ -38,17 +38,17 @@ const sdp = (card: DynamicGroupContact) =>
   "\r\n";
 const now = Date.now();
 const invite: DynamicGroupInvite = {
-  version: 3,
+  version: 4,
   groupId: "21".repeat(16),
   id: "01".repeat(16),
-  anchor: "81".repeat(32),
-  head: "9a".repeat(32),
+  anchor: "81".repeat(64),
+  head: "9a".repeat(64),
   expiresAt: now + 60000,
   coordinator,
   description: { type: "offer", sdp: sdp(coordinator) },
 };
 const reply: DynamicGroupAnswer = {
-  version: 3,
+  version: 4,
   groupId: invite.groupId,
   id: invite.id,
   member: guest,
@@ -72,8 +72,8 @@ test("rolling invitations carry the genesis and current head only in the homepag
     url.href.replace("/#", "/?metadata=1#"),
     url.href.replace(".com", ".example"),
     url.href + "&bad",
-    url.href.replace("-v3.", "-v1."),
-    url.href.replace("-v3.", "-v2."),
+    url.href.replace("-v4.", "-v1."),
+    url.href.replace("-v4.", "-v2."),
     "x".repeat(100000),
   ])
     expect(() => readRollingInvite(wrong)).toThrow();
@@ -81,14 +81,14 @@ test("rolling invitations carry the genesis and current head only in the homepag
 });
 
 test("an older invitation stays on the page and cannot initiate a new group connection", () => {
-  const oldLink = rollingInviteLink(invite).replace("-v3.", "-v2.");
+  const oldLink = rollingInviteLink(invite).replace("-v4.", "-v2.");
   expect(isPrivateGroupInviteFragment(new URL(oldLink).hash)).toBe(true);
   expect(isRetiredRollingInvite(oldLink)).toBe(true);
   expect(isRollingInvite(oldLink)).toBe(false);
   expect(() => readRollingInvite(oldLink)).toThrow();
   const answer = rollingReplyText(reply, invite, now);
   expect(() =>
-    readRollingReply(answer.replace("-v3.", "-v2."), invite, now),
+    readRollingReply(answer.replace("-v4.", "-v2."), invite, now),
   ).toThrow();
 });
 
@@ -113,8 +113,8 @@ test("a reply can admit only the intended member on the same live offer and memb
   for (const wrong of [
     { ...invite, groupId: "00".repeat(16) },
     { ...invite, id: "11".repeat(16) },
-    { ...invite, anchor: "99".repeat(32) },
-    { ...invite, head: "71".repeat(32) },
+    { ...invite, anchor: "99".repeat(64) },
+    { ...invite, head: "71".repeat(64) },
   ])
     expect(() => readRollingReply(text, wrong, now)).toThrow();
   expect(() => readRollingReply(text, invite, invite.expiresAt)).toThrow();
@@ -183,7 +183,7 @@ test("a selected-operator join can lose only its final receipt and must verify t
           return encoder.encode(
             rollingInviteLink(
               result === "wrong-anchor"
-                ? { ...invite, anchor: "b2".repeat(32) }
+                ? { ...invite, anchor: "b2".repeat(64) }
                 : invite,
             ),
           );

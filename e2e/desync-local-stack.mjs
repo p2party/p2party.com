@@ -71,8 +71,8 @@ const sdkManifest = JSON.parse(
 );
 const artifact = manifest.dependencies.p2party.slice("file:".length);
 const wasmPath = `/vendor/p2party-${sdkManifest.version}/libcrypto.wasm`;
-const sha256 = (file) =>
-  createHash("sha256").update(readFileSync(file)).digest("hex");
+const sha512 = (file) =>
+  createHash("sha512").update(readFileSync(file)).digest("hex");
 const report = {
   started,
   app,
@@ -80,9 +80,9 @@ const report = {
   sdk: {
     version: sdkManifest.version,
     artifact,
-    artifactSha256: sha256(path.join(siteRoot, artifact)),
+    artifactSha512: sha512(path.join(siteRoot, artifact)),
     wasmPath,
-    wasmSha256: sha256(path.join(siteRoot, "public", wasmPath)),
+    wasmSha512: sha512(path.join(siteRoot, "public", wasmPath)),
   },
   wasmResponses: [],
   scenarios: {},
@@ -273,7 +273,7 @@ function invite(pin = false) {
   const capability = randomBytes(32);
   return {
     roomUrl: capability.toString("hex"),
-    url: `${app}/r#v1.${capability.toString("base64url")}${pin ? "&auth=pin" : ""}`,
+    url: `${app}/r#v3.${capability.toString("base64url")}${pin ? "&auth=pin" : ""}`,
   };
 }
 

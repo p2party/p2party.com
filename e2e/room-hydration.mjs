@@ -24,7 +24,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("websocket", (socket) => signalingAttempts.push(socket.url()));
   for (const route of [
-    "/r#v1." + "q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s",
+    "/r#v3." + "q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s",
     "/rooms",
   ]) {
     await page.goto(app + route, { waitUntil: "networkidle" });

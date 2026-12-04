@@ -25,7 +25,7 @@ const RoomsPage = () => {
   // visit, so a returning user's first impression of their own room list was
   // the words "no saved rooms".
   const [rooms, setRooms] = useState<
-    ReturnType<typeof savedRoomListEntry>[] | null
+    Awaited<ReturnType<typeof savedRoomListEntry>>[] | null
   >(null);
   const [roomSetupOpen, setRoomSetupOpen] = useState(false);
 
@@ -33,16 +33,13 @@ const RoomsPage = () => {
     let cancelled = false;
 
     void getAllPastRooms()
+      .then((saved) => Promise.all(saved.map(savedRoomListEntry)))
       .then((saved) => {
         // What the landing page shows as "Your Rooms (n)".
         if (!cancelled) {
           writeSavedRoomCount(saved.length);
           if (saved.length) scheduleLikelyRoutes("/rooms");
-          setRooms(
-            saved
-              .map(savedRoomListEntry)
-              .sort((a, b) => b.updatedAt - a.updatedAt),
-          );
+          setRooms(saved.sort((a, b) => b.updatedAt - a.updatedAt));
         }
       })
       .catch(() => {

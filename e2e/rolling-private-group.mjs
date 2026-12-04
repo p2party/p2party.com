@@ -31,7 +31,7 @@ const names = [
   "Bay",
   "Cedar",
 ];
-const channel = "p2party-incremental-group-v3";
+const channel = "p2party-incremental-group-v4";
 const prepared =
   "This browser is prepared for the person managing invitations to leave.";
 
@@ -297,7 +297,7 @@ async function attachments(group) {
           },
           async close() {
             const digest = await crypto.subtle.digest(
-              "SHA-256",
+              "SHA-512",
               await new Blob(parts).arrayBuffer(),
             );
             window.__savedGroupFile = {
@@ -319,7 +319,7 @@ async function attachments(group) {
       },
       { name: "group-picture.png", mimeType: "image/png", buffer: picture },
     ]);
-  const expected = createHash("sha256").update(bytes).digest("hex");
+  const expected = createHash("sha512").update(bytes).digest("hex");
   for (const digest of await Promise.all(
     group.map((person) => downloadHash(person.page, filename)),
   ))
@@ -348,7 +348,7 @@ async function attachments(group) {
     await guest.waitForFunction(() => window.__savedGroupFile);
     assert.deepEqual(await guest.evaluate(() => window.__savedGroupFile), {
       suggestedName: "group-picture.png",
-      hash: createHash("sha256").update(picture).digest("hex"),
+      hash: createHash("sha512").update(picture).digest("hex"),
     });
   }
 
@@ -382,7 +382,7 @@ async function attachments(group) {
   for (const hash of await Promise.all(
     recipients.map((person) => downloadHash(person.page, "group-drop.txt")),
   ))
-    assert.equal(hash, createHash("sha256").update(dropped).digest("hex"));
+    assert.equal(hash, createHash("sha512").update(dropped).digest("hex"));
 
   // The recorder and encoder run unchanged. Supply a synthetic microphone
   // inside the browser so this smoke never asks to use a physical device.

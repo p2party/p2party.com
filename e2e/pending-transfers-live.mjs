@@ -47,7 +47,7 @@ const report = {
   signaling,
   sdk: sdk.version,
   artifact: sdkArtifact,
-  artifactSha256: createHash("sha256")
+  artifactSha512: createHash("sha512")
     .update(readFileSync(path.join(siteRoot, sdkArtifact)))
     .digest("hex"),
   scenarios: {},
@@ -188,7 +188,7 @@ function invitation() {
   const bytes = randomBytes(32);
   return {
     capability: bytes.toString("hex"),
-    url: `${app}/r#v1.${bytes.toString("base64url")}`,
+    url: `${app}/r#v3.${bytes.toString("base64url")}`,
   };
 }
 
@@ -279,7 +279,7 @@ try {
   report.payload = {
     filename,
     size: payload.length,
-    sha256: createHash("sha256").update(payload).digest("hex"),
+    sha512: createHash("sha512").update(payload).digest("hex"),
   };
   await sender.locator('input[type="file"]').setInputFiles({
     name: filename,

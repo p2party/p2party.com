@@ -39,8 +39,8 @@ import {
 test("recovery contacts cannot transfer the returning browser's consent to another operator", async () => {
   const entry = await protectGroupEntry(
     newGroupEntry("a".repeat(32), "b".repeat(64), true),
-    "c".repeat(64),
-    "d".repeat(64),
+    "c".repeat(128),
+    "d".repeat(128),
     undefined,
     true,
   );
@@ -360,8 +360,8 @@ test("a sponsored, reserved or custom introduction pins the same group and coord
 
 test("a successor can listen with a certified contact, while only the invitation holder can sign the fresh reply", async () => {
   const room = newGroupEntry("a".repeat(32), "c".repeat(64), true);
-  const anchor = "b".repeat(64),
-    parent = "d".repeat(64),
+  const anchor = "b".repeat(128),
+    parent = "d".repeat(128),
     hostSeat = checkoutKey();
   room.service = { kind: "reserved", guest: checkoutKey() };
   const entry = await protectGroupEntry(room, anchor, parent, hostSeat);
@@ -394,7 +394,7 @@ test("a successor can listen with a certified contact, while only the invitation
       room.groupId,
       anchor,
       ticket,
-      "f".repeat(64),
+      "f".repeat(128),
     ),
   ).rejects.toThrow();
   await expect(
@@ -428,8 +428,8 @@ test("a successor can listen with a certified contact, while only the invitation
 
 test("a new host can share the identical permanent group link", async () => {
   const base = newGroupEntry("a".repeat(32), "c".repeat(64), true),
-    anchor = "b".repeat(64),
-    parent = "d".repeat(64);
+    anchor = "b".repeat(128),
+    parent = "d".repeat(128);
   const link = await protectGroupEntry(base, anchor, parent, undefined, true);
   const backup = introductionContact(link);
   const ticket = await introductionCommitment(backup);
@@ -454,11 +454,11 @@ for (const suite of Object.keys(contactSuites).filter(isContactPqSuite)) {
     async () => {
       const coordinator = signingIdentityId({
         suite,
-        fingerprint: "c".repeat(64),
+        fingerprint: "c".repeat(128),
       });
       const room = newGroupEntry("a".repeat(32), coordinator, true);
-      const anchor = "b".repeat(64),
-        parent = "d".repeat(64);
+      const anchor = "b".repeat(128),
+        parent = "d".repeat(128);
       const entry = await protectGroupEntry(
         room,
         anchor,

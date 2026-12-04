@@ -67,6 +67,16 @@ describe("room invitation routing", () => {
     return resolveRoomInvite(pathname, hash, search);
   };
 
+  test("retired links reach the local retirement notice on the web and in the native shell", () => {
+    expect(resolvePath("/rooms/#name=orchard-studio")).toEqual({
+      kind: "invalid",
+      problem: "outdated",
+    });
+    const link = `/r#v1.${compact}`;
+    expect(resolveUniversalLinkTarget("https://p2party.com" + link)).toBe(link);
+    expect(resolvePath(link)).toEqual({ kind: "invalid", problem: "outdated" });
+  });
+
   test("a PIN room's invitation sends no query string at all", () => {
     const path = roomInvitePath(canonicalRoomUrl, immediateRoomPolicy("pin"));
 
@@ -74,7 +84,7 @@ describe("room invitation routing", () => {
     // room's shape has to live after it, next to the capability: a query
     // string would tell the origin server and every CDN in front of it, once
     // per invitation click, that this room is PIN-protected.
-    expect(path).toBe(`/r#v1.${compact}&auth=pin`);
+    expect(path).toBe(`/r#v3.${compact}&auth=pin`);
     expect(path).not.toContain("?");
     expect(splitInvitePath(path).search).toBe("");
 
@@ -92,7 +102,7 @@ describe("room invitation routing", () => {
       immediateRoomPolicy("nopin", "hybrid-mlkem512"),
     );
 
-    expect(path).toBe(`/r#v1.${compact}&pq=512`);
+    expect(path).toBe(`/r#v3.${compact}&pq=512`);
     expect(path).not.toContain("?");
 
     const resolved = resolvePath(path);
@@ -117,7 +127,7 @@ describe("room invitation routing", () => {
       `?policy=${"A".repeat(43)}`,
       "?v=3&auth=pin&pq=1024",
     ]) {
-      const stale = resolveRoomInvite("/r", `#v1.${compact}`, search);
+      const stale = resolveRoomInvite("/r", `#v3.${compact}`, search);
       expect(`${search} -> ${stale.kind}`).toBe(`${search} -> invalid`);
       if (stale.kind !== "invalid") throw new Error("stale invite resolved");
       expect(stale.problem).toBe("outdated");
@@ -126,7 +136,7 @@ describe("room invitation routing", () => {
 
   test("an empty query resolves", () => {
     for (const search of ["", "?"]) {
-      const bare = resolveRoomInvite("/r", `#v1.${compact}`, search);
+      const bare = resolveRoomInvite("/r", `#v3.${compact}`, search);
       expect(bare.kind).toBe("valid");
       if (bare.kind !== "valid") throw new Error("invite did not resolve");
       expect(bare.roomUrl).toBe(canonicalRoomUrl);
@@ -181,39 +191,39 @@ describe("room invitation routing", () => {
       problem: InviteProblemKind;
     }[] = [
       {
-        hash: `#v1.${compact}&pq=2048`,
+        hash: `#v3.${compact}&pq=2048`,
         search: tracking,
         problem: "unsupported",
       },
       {
-        hash: `#v1.${compact}&auth=maybe`,
+        hash: `#v3.${compact}&auth=maybe`,
         search: tracking,
         problem: "unsupported",
       },
       {
-        hash: `#v1.${compact}&pq=768&pq=1024`,
+        hash: `#v3.${compact}&pq=768&pq=1024`,
         search: tracking,
         problem: "malformed",
       },
       {
-        hash: `#v1.${compact}&policy=${"A".repeat(43)}`,
+        hash: `#v3.${compact}&policy=${"A".repeat(43)}`,
         search: tracking,
         problem: "malformed",
       },
       {
-        hash: `#v1.${compact}&v=2`,
+        hash: `#v3.${compact}&v=2`,
         search: tracking,
         problem: "unsupported",
       },
       // A policy parameter in the query is still an older build's link, even
       // when a tracker has appended its own keys around it.
       {
-        hash: `#v1.${compact}`,
+        hash: `#v3.${compact}`,
         search: `${tracking}&auth=pin`,
         problem: "outdated",
       },
       {
-        hash: `#v1.${compact}`,
+        hash: `#v3.${compact}`,
         search: `?pq=1024${tracking.replace("?", "&")}`,
         problem: "outdated",
       },
@@ -232,7 +242,7 @@ describe("room invitation routing", () => {
   test("the retired protocol v3 is rejected", () => {
     const retired = resolveRoomInvite(
       "/r",
-      `#v1.${compact}&v=3&auth=pin&pq=1024`,
+      `#v3.${compact}&v=3&auth=pin&pq=1024`,
       "",
     );
     expect(retired.kind).toBe("invalid");
@@ -241,13 +251,13 @@ describe("room invitation routing", () => {
   });
 
   test("an unknown or repeated fragment parameter is rejected", () => {
-    const unknown = resolveRoomInvite("/r", `#v1.${compact}&secret=value`, "");
+    const unknown = resolveRoomInvite("/r", `#v3.${compact}&secret=value`, "");
     expect(unknown.kind).toBe("invalid");
     if (unknown.kind !== "invalid") throw new Error("invite resolved");
     expect(unknown.problem).toBe("unsupported");
 
     // The single-occurrence rule travels with it.
-    const twice = resolveRoomInvite("/r", `#v1.${compact}&pq=768&pq=1024`, "");
+    const twice = resolveRoomInvite("/r", `#v3.${compact}&pq=768&pq=1024`, "");
     expect(twice.kind).toBe("invalid");
     if (twice.kind !== "invalid") throw new Error("invite resolved");
     expect(twice.problem).toBe("malformed");
@@ -258,9 +268,9 @@ describe("room invitation routing", () => {
       canonicalRoomUrl,
       immediateRoomPolicy("nopin", "hybrid-mlkem768"),
     );
-    expect(path).toBe(`/r#v1.${compact}`);
+    expect(path).toBe(`/r#v3.${compact}`);
 
-    const resolved = resolveRoomInvite("/r", `#v1.${compact}`, "");
+    const resolved = resolveRoomInvite("/r", `#v3.${compact}`, "");
     expect(resolved.kind).toBe("valid");
     if (resolved.kind !== "valid") throw new Error("invite did not resolve");
     expect(resolved.policy.authMode).toBe("nopin");
@@ -288,7 +298,7 @@ describe("room invitation routing", () => {
       // is the most identifying thing an invitation carries after the
       // capability, and it too now rides behind the "#".
       expect(path).toMatch(
-        /^\/r#v1\.[A-Za-z0-9_-]{43}&policy=[A-Za-z0-9_-]{43}$/u,
+        /^\/r#v3\.[A-Za-z0-9_-]{43}&policy=[A-Za-z0-9_-]{43}$/u,
       );
       expect(path).not.toContain("?");
       expect(splitInvitePath(path).search).toBe("");
@@ -345,7 +355,7 @@ describe("room invitation routing", () => {
       SCHEDULED_COVER_PRESETS[0],
     );
     const canonical = roomInvitePath(canonicalRoomUrl, scheduled).slice(
-      `/r#v1.${compact}&policy=`.length,
+      `/r#v3.${compact}&policy=`.length,
     );
     expect(() => parseRoomPolicyInvite(`policy=${canonical}`)).not.toThrow();
     const alphabet =

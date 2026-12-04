@@ -1,3 +1,4 @@
+import { isRollingDigest } from "./rollingGroupProtocol";
 import { LOOKUP_DIRECTORY_KEY } from "./privateGroupInviteRoute";
 /** Explicit agreement to use a named room server on this device. Earlier
  * versions recorded only that a notice was displayed. */
@@ -60,7 +61,7 @@ export function invitationConsent(digest?: string, claimedAnchor?: string) {
   const key = prefix + digest;
   const anchorMatches = (stored?: string | null) =>
     !!stored &&
-    /^[0-9a-f]{64}$/.test(stored) &&
+    isRollingDigest(stored) &&
     (!claimedAnchor || claimedAnchor === stored);
   if (digest && anchorMatches(tabInvitations.get(key))) return "accepted";
   let hasHistory = false;
@@ -76,7 +77,7 @@ export function invitationConsent(digest?: string, claimedAnchor?: string) {
       const k = storage.key(i);
       if (!k?.startsWith(prefix)) continue;
       const anchor = storage.getItem(k);
-      if (!anchor || !/^[0-9a-f]{64}$/.test(anchor)) continue;
+      if (!anchor || !isRollingDigest(anchor)) continue;
       if (claimedAnchor && anchor === claimedAnchor) return "other invitation";
       hasHistory = true;
     }
@@ -96,7 +97,7 @@ export function rememberJoinedInvitation(
   if (
     generation !== currentInvitationGeneration() ||
     !/^[0-9a-f]{128}$/.test(digest) ||
-    !/^[0-9a-f]{64}$/.test(anchor)
+    !isRollingDigest(anchor)
   )
     return;
   // A grant written concurrently with a purge stays in the revoked generation.

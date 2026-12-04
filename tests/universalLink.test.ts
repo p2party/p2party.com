@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { resolveUniversalLinkTarget } from "../src/protocol/universalLink";
 
-const fragment = `#v1.${"A".repeat(43)}`;
+const fragment = `#v3.${"A".repeat(43)}`;
 
 describe("resolveUniversalLinkTarget", () => {
   test("accepts the canonical HTTPS room route, query and all", () => {

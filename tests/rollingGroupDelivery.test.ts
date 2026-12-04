@@ -148,7 +148,7 @@ describe("signed texts and recipient receipts for a certified roster", () => {
       { ...text, n: "10" },
       { ...text, signature: leave.signature },
       { ...text, roomId: other.view.roomId },
-      { ...text, head: randomHex(32) },
+      { ...text, head: randomHex(64) },
       { ...text, epoch: text.epoch + 1 },
       { ...text, audience: [b.card.identity] },
     ])
@@ -165,7 +165,7 @@ describe("signed texts and recipient receipts for a certified roster", () => {
       inspectRollingReceipt(view, { ...receipt, to: h.card.identity }),
     ).rejects.toThrow("signature");
     await expect(
-      inspectRollingReceipt(view, { ...receipt, id: randomHex(32) }),
+      inspectRollingReceipt(view, { ...receipt, id: randomHex(64) }),
     ).rejects.toThrow("signature");
     const updated = await register(chain, view, [h, a, b], late);
     await expect(

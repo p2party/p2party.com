@@ -101,10 +101,10 @@ function operation(path) {
       path,
     );
   if (service) return service[1];
-  if (path === "/.well-known/p2party-store/prototype-v1")
+  if (path === "/.well-known/p2party-store/prototype-v2")
     return "store-descriptor";
   const sub =
-    /^\/p2party\/prototype-v1\/(allocation-token|allocation|append|window|checkpoint|chunk|witness)(?:\/|$)/.exec(
+    /^\/p2party\/prototype-v2\/(allocation-token|allocation|append|window|checkpoint|chunk|witness)(?:\/|$)/.exec(
       path,
     );
   return sub ? "store-" + sub[1] : undefined;
@@ -152,8 +152,8 @@ const fixture = Bun.serve({
       else if (path.startsWith("/service/"))
         role = path === "/service/relay-grant" ? "relay" : "gateway";
       else if (
-        path === "/.well-known/p2party-store/prototype-v1" ||
-        path.startsWith("/p2party/prototype-v1/")
+        path === "/.well-known/p2party-store/prototype-v2" ||
+        path.startsWith("/p2party/prototype-v2/")
       )
         role = "store";
     }

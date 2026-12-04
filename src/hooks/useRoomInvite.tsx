@@ -1,6 +1,18 @@
+import {
+  prepareRoomUiTag,
+  subscribeToRoomPurge,
+  tryRoomUiTag,
+} from "../protocol/roomUiKeys";
 import { openedNamedRoom } from "../lib/roomConnection";
 import { useHydrated } from "./useHydrated";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useLocation } from "react-router";
 
 import p2party from "../protocol/sdk";
@@ -17,6 +29,7 @@ const RoomInviteContext = createContext<RoomInviteResolution | undefined>(
 );
 
 const PENDING: RoomInviteResolution = { kind: "pending" };
+const PURGED: RoomInviteResolution = { kind: "invalid", problem: "not-saved" };
 
 export const RoomInviteProvider = ({ children }: PropsWithChildren) => {
   const location = useLocation();
@@ -40,18 +53,21 @@ export const RoomInviteProvider = ({ children }: PropsWithChildren) => {
   // rooms the SDK saved in this browser. Keyed by the address, so an answer
   // for one address is never shown for another.
   const [lookedUp, setLookedUp] = useState<{
-    hash: string;
+    input: typeof immediate;
     resolution: RoomInviteResolution;
   } | null>(null);
   useEffect(() => {
-    if (immediate.kind !== "lookup") return;
+    if (immediate.kind !== "lookup" && immediate.kind !== "valid") return;
     let current = true;
-    const hash = location.hash;
-    void lookUpLocalRoom(
-      immediate.localId,
-      () => localStorage,
-      p2party.getAllExistingRooms,
-    )
+    const load =
+      immediate.kind === "valid"
+        ? prepareRoomUiTag(immediate.roomUrl).then(() => immediate)
+        : lookUpLocalRoom(
+            immediate.localId,
+            () => localStorage,
+            p2party.getAllExistingRooms,
+          );
+    void load
       .catch((cause: unknown): RoomInviteResolution => {
         // IndexedDB errors can carry user data. Log only the error class.
         console.warn(
@@ -61,19 +77,25 @@ export const RoomInviteProvider = ({ children }: PropsWithChildren) => {
         return { kind: "invalid", problem: "not-saved" };
       })
       .then((resolution) => {
-        if (current) setLookedUp({ hash, resolution });
+        if (current) setLookedUp({ input: immediate, resolution });
       });
     return () => {
       current = false;
     };
   }, [immediate, location.hash]);
 
-  const resolution =
-    immediate.kind !== "lookup"
+  const resolved =
+    immediate.kind !== "lookup" && immediate.kind !== "valid"
       ? immediate
-      : lookedUp?.hash === location.hash
+      : lookedUp?.input === immediate
         ? lookedUp.resolution
         : PENDING;
+  const prepared = useSyncExternalStore(
+    subscribeToRoomPurge,
+    () => resolved.kind === "valid" && !!tryRoomUiTag(resolved.roomUrl),
+    () => false,
+  );
+  const resolution = resolved.kind === "valid" && !prepared ? PURGED : resolved;
 
   const openedRoom =
     resolution.kind === "valid" ? resolution.roomUrl : undefined;

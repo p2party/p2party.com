@@ -1,8 +1,12 @@
 import { INVITE_ORIGIN } from "./inviteOrigin";
 import type { SpokenInvite } from "../protocol/namedRoom";
 
+const namePrefix = "#name-v2=";
+export const isRetiredNamedRoomLink = (hash: string) =>
+  hash.startsWith("#name=");
+
 export const namedRoomPath = (canonicalName: string) =>
-  "/rooms/#name=" + encodeURIComponent(canonicalName);
+  "/rooms/" + namePrefix + encodeURIComponent(canonicalName);
 
 export const namedRoomLink = (canonicalName: string) =>
   new URL(namedRoomPath(canonicalName), INVITE_ORIGIN).href;
@@ -34,10 +38,10 @@ export function readCopiedRoomInvitation(text: string) {
 
 /** Only the public name is prefilled. Never accept a PIN in an address. */
 export function nameFromRoomLink(hash: string): string {
-  if (!hash.startsWith("#name=") || hash.length > 550 || hash.includes("&"))
+  if (!hash.startsWith(namePrefix) || hash.length > 550 || hash.includes("&"))
     return "";
   try {
-    const name = decodeURIComponent(hash.slice(6));
+    const name = decodeURIComponent(hash.slice(namePrefix.length));
     return /^[\p{L}\p{N}]+-[\p{L}\p{N}]+$/u.test(name) && [...name].length <= 40
       ? name.replace("-", " ")
       : "";

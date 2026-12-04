@@ -114,8 +114,8 @@ test("a standalone carrier and its same-tab restore retain the signed original r
 async function signedEntry(signer: RollingSigner) {
   const entry: GroupEntry = await protectGroupEntry(
     newGroupEntry("a".repeat(32), signer.identity, true),
-    "b".repeat(64),
-    "c".repeat(64),
+    "b".repeat(128),
+    "c".repeat(128),
     undefined,
     true,
   );

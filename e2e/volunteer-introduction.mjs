@@ -1,13 +1,15 @@
 // Three real browser contexts. Invitations and contact codes are passed in memory.
-// APP_URL may be a loopback preview or the public HTTPS site. No public reservation or payment.
+// Run against the local built site. Both guests join an ordinary peer-hosted group.
 import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
 import { downloadHash } from "./private-group-browser.mjs";
 import { chromium } from "playwright";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
+assert.ok(
+  ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname),
+);
 const testLoopback = process.env.VOLUNTEER_TEST_LOOPBACK === "1";
-const explicitStun = process.env.VOLUNTEER_TEST_STUN === "1";
 const browser = await chromium.launch({
   args: testLoopback
     ? [
@@ -23,7 +25,12 @@ async function visitor(width) {
     viewport: { width, height: 844 },
     serviceWorkers: "block",
   });
-  await context.addInitScript((loopback) => {
+  await context.route("**/*", (route) =>
+    new URL(route.request().url()).origin === origin
+      ? route.continue()
+      : route.abort(),
+  );
+  await context.addInitScript(() => {
     window.__copied = "";
     window.__rtc = [];
     window.__links = [];
@@ -40,23 +47,14 @@ async function visitor(width) {
       construct(target, args) {
         const servers = args[0]?.iceServers ?? [];
         window.__rtc.push(servers.length);
-        if (loopback && servers.length) {
-          if (
-            servers.some(({ urls }) =>
-              [urls].flat().some((u) => u !== "stun:stun.p2party.com:3478"),
-            )
-          )
-            throw Error("Unexpected ICE server in volunteer introduction.");
-          // Exercise the selected configuration without sending an IP address
-          // to an external service during a loopback test.
-          args[0] = { ...args[0], iceServers: [] };
-        }
+        if (servers.length)
+          throw Error("Unexpected ICE service in this volunteer introduction.");
         const connection = Reflect.construct(target, args);
         window.__links.push(connection);
         return connection;
       },
     });
-  }, testLoopback);
+  });
   const paths = new Set();
   context.on("request", (r) => {
     const url = new URL(r.url());
@@ -130,13 +128,12 @@ async function openLink(visitor, invitation, paste) {
     true,
   );
 }
-async function chooseNetwork(page) {
-  const lookup = page.getByRole("checkbox", {
-    name: "Help this device connect across different networks",
-  });
-  assert(await lookup.isVisible());
-  assert.equal(await lookup.isChecked(), false);
-  if (explicitStun) await lookup.check();
+async function checkNetworkNotice(page) {
+  assert.equal(
+    await page.getByRole("checkbox", { name: /different networks/ }).count(),
+    0,
+  );
+  await page.getByText(/without an address lookup/i).waitFor();
 }
 try {
   const host = await visitor(1100),
@@ -154,7 +151,7 @@ try {
   assert.equal(await preference.isChecked(), false);
   assert.deepEqual(await host.page.evaluate(() => window.__rtc), []);
   await preference.check();
-  await chooseNetwork(host.page);
+  await checkNetworkNotice(host.page);
   assert.deepEqual(await host.page.evaluate(() => window.__rtc), []);
   await host.page
     .getByRole("button", { name: "Create two private invitations" })
@@ -193,7 +190,7 @@ try {
   for (const [index, person] of people.entries()) {
     const { page } = person,
       { region } = codes[index];
-    await chooseNetwork(page);
+    await checkNetworkNotice(page);
     await page
       .getByRole("button", { name: "Connect to the volunteer" })
       .click();
@@ -222,7 +219,7 @@ try {
     await Promise.all(
       people.map(({ page }) =>
         page
-          .getByRole("heading", { name: "2 group members" })
+          .getByRole("textbox", { name: "Message", exact: true })
           .waitFor({ timeout: 40000 }),
       ),
     );
@@ -268,9 +265,10 @@ try {
     });
   assert.equal(
     await downloadHash(right.page, filename),
-    createHash("sha256").update(file).digest("hex"),
+    createHash("sha512").update(file).digest("hex"),
   );
   // Joining a second room must not remove someone from the first.
+  await left.page.getByText("Room details", { exact: true }).click();
   await left.page.getByText("Connection details", { exact: true }).click();
   await left.page
     .getByRole("button", { name: "Volunteer introductions", exact: true })
@@ -298,30 +296,29 @@ try {
   await settingsDialog
     .getByRole("button", { name: "Close", exact: true })
     .click();
-  assert.equal(
-    await left.page
-      .getByRole("list", { name: "Group members" })
-      .getByRole("listitem")
-      .count(),
-    2,
-  );
+  const stillHere = "Still in the original group";
+  await left.page
+    .getByRole("textbox", { name: "Message", exact: true })
+    .fill(stillHere);
+  await left.page
+    .getByRole("button", { name: "Send message", exact: true })
+    .click();
+  await right.page
+    .getByRole("list", { name: "Group messages" })
+    .getByText(stillHere)
+    .waitFor();
   const peers = await Promise.all(
     [host, left, right].map(({ page }) => page.evaluate(() => window.__rtc)),
   );
   assert.ok(
     peers.every(
-      (configs) =>
-        configs.length >= 2 &&
-        (explicitStun
-          ? configs.some((count) => count > 0)
-          : configs.every((count) => count === 0)),
+      (configs) => configs.length >= 2 && configs.every((count) => count === 0),
     ),
   );
   assert.deepEqual(badRequests, []);
   assert.equal(sockets, 0);
   console.log(
-    "The endpoints verified independently shared contact codes and exchanged messages and a byte-identical file in the regular private group after opt-out. Optional STUN selected: " +
-      explicitStun,
+    "Both guests exchanged messages and a byte-identical file after the volunteer left. All connections used empty ICE server lists.",
   );
   await preference.check();
   await host.page

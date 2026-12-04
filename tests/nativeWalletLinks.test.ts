@@ -23,7 +23,7 @@ test("native webviews open the wallet and its intent on the canonical HTTPS site
     "/wallets/",
     "/rooms/",
     "/protocol/",
-    "/r#v1.room",
+    "/r#v3.room",
     "//example.org/wallet/",
   ]) {
     expect(walletDocumentHref(href, true)).toBe(href);
@@ -40,7 +40,7 @@ test("the links' copy of the rule agrees with walletRestore's", () => {
     "/wallet/restore-wallet.html",
     "/wallets/",
     "/rooms/",
-    "/r#v1.room",
+    "/r#v3.room",
     "//example.org/wallet/",
     "https://p2party.com/wallet/",
   ])

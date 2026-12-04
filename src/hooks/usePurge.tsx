@@ -4,7 +4,10 @@ import p2party from "../protocol/sdk";
 import { removeAppFileCopies } from "../protocol/nativeFiles";
 import { forgetSavedRoomCount } from "../lib/savedRoomCount";
 import { purgeFailed, purgeSucceeded } from "../protocol/purgeOutcome";
-import { forgetRoomUiState } from "../protocol/roomUiKeys";
+import {
+  forgetPreparedRoomTags,
+  forgetRoomUiState,
+} from "../protocol/roomUiKeys";
 import {
   clearTransientRoomAccess,
   forgetRoomAccess,
@@ -84,10 +87,11 @@ export const settlePurge = async (
   try {
     if (target === "everything") {
       forgetServerNotices(uiStorage);
+      forgetPreparedRoomTags();
       forgetAllRoomUiState(uiStorage());
     } else if (target === "identity") forgetJoinedInvitations(uiStorage);
     else if (target === "room" && roomUrl !== undefined)
-      forgetRoomUiState(uiStorage(), roomUrl);
+      await forgetRoomUiState(uiStorage(), roomUrl);
   } catch (cause) {
     failures.push(cause);
   }

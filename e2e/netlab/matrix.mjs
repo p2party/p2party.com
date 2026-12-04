@@ -73,7 +73,7 @@ const bookings = () =>
       { encoding: "utf8" },
     ).trim(),
   );
-const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const digest = (bytes) => createHash("sha512").update(bytes).digest("hex");
 const btn = (page, label) =>
   page.getByRole("button", { name: label, exact: true });
 
@@ -286,7 +286,7 @@ async function sendFile(kind, from, to, name, size) {
     to.getByRole("menuitem", { name: "Download file" }).click(),
   ]);
   assert.equal(download.suggestedFilename(), name);
-  const hash = createHash("sha256");
+  const hash = createHash("sha512");
   for await (const chunk of await download.createReadStream())
     hash.update(chunk);
   assert.equal(hash.digest("hex"), digest(bytes));
@@ -406,7 +406,7 @@ async function run(kind, browsers) {
           status: "pass",
           firstMessageMs,
           evidence:
-            "Text and SHA-256 of 1,000,000 received bytes in each direction",
+            "Text and SHA-512 of 1,000,000 received bytes in each direction",
         };
         if (name === "dual-stack-mic-permission") {
           stage = "the dual-stack browser reports its global IPv6 candidate";

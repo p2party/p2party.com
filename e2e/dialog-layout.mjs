@@ -39,7 +39,7 @@ function Fixture(){
  return <><header className='fixed top-0 left-0 z-50 h-16 w-full bg-white'>Application navigation</header><main className='pt-20'><Button onClick={()=>setKind('alert')}>Open alert</Button><Button onClick={()=>setKind('dialog')}>Open dialog</Button>{['Settings','PIN Join','QR',...Object.keys(extraDialogs)].map(name=><Button key={name} onClick={()=>setSpecific(name)}>Open {name}</Button>)}</main>
  <SettingsAlert isOpen={specific==='Settings'} setIsOpen={()=>setSpecific('')}/>
  <ConnectAlert roomUrl={'a'.repeat(64)} isOpen={specific==='PIN Join'} setIsOpen={()=>setSpecific('')} setPressedCancel={()=>{}}/>
- <QRCodeAlert inviteUrl={location.origin+'/r#v1.'+'A'.repeat(43)} roomPolicy={window.fixtureRoom.roomPolicy} isOpen={specific==='QR'} setIsOpen={()=>setSpecific('')}/>
+ <QRCodeAlert inviteUrl={location.origin+'/r#v3.'+'A'.repeat(43)} roomPolicy={window.fixtureRoom.roomPolicy} isOpen={specific==='QR'} setIsOpen={()=>setSpecific('')}/>
  {Object.entries(extraDialogs).map(([name,Component])=><Component key={name+'-'+String(specific===name)} isOpen={specific===name} setIsOpen={()=>setSpecific('')}/>)}
  <Component open={!!kind} onClose={()=>setKind('')} size='md'><Title>Long settings form</Title><Body>
  <label>First setting<Input aria-label='First setting'/></label>
@@ -153,7 +153,7 @@ const report = {
   sourceHashes: {},
 };
 for (const file of ["alert", "dialog"])
-  report.sourceHashes[file] = createHash("sha256")
+  report.sourceHashes[file] = createHash("sha512")
     .update(await readFile(root + "/src/components/" + file + ".tsx"))
     .digest("hex");
 const dimensions = [

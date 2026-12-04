@@ -1,10 +1,6 @@
+import { isRollingDigest } from "./rollingGroupProtocol";
 import { validGroupId } from "./privateGroupRoster";
-import {
-  isGroupIdentity,
-  isKey,
-  isSignature,
-  rollingHash,
-} from "./rollingGroupKeys";
+import { isGroupIdentity, isSignature, rollingHash } from "./rollingGroupKeys";
 import { VOLUNTEER_INTRO_MS } from "./volunteerLimits";
 
 export { validGroupId as validRollingRoomId };
@@ -98,7 +94,10 @@ export function rollingMember(value: unknown): RollingMember {
     "fingerprint",
     "name",
   ]);
-  if (!isGroupIdentity(identity) || !isKey(fingerprint))
+  if (
+    !isGroupIdentity(identity) ||
+    !(typeof fingerprint === "string" && /^[0-9a-f]{64}$/.test(fingerprint))
+  )
     throw Error("Invalid room identity or certificate pin.");
   const normalized = rollingDisplayName(name);
   return Object.freeze(
@@ -133,7 +132,7 @@ function position({
 }: Record<string, unknown>): Position {
   if (
     !validGroupId(roomId) ||
-    !isKey(parent) ||
+    !isRollingDigest(parent) ||
     typeof epoch !== "number" ||
     !Number.isSafeInteger(epoch) ||
     epoch < 1
@@ -209,7 +208,7 @@ export function proposalRecord(value: unknown): RollingProposal {
     ]);
     if (
       (reusable && (raw.reusable !== true || raw.ticket === null)) ||
-      (raw.ticket !== null && !isKey(raw.ticket))
+      (raw.ticket !== null && !isRollingDigest(raw.ticket))
     )
       throw Error("Invalid private invitation commitment.");
     return {
@@ -256,7 +255,7 @@ export function voteRecord(value: unknown): RollingVote {
   ]);
   if (
     !isGroupIdentity(voter) ||
-    !isKey(proposal) ||
+    !isRollingDigest(proposal) ||
     !validRollingTime(at) ||
     !isSignature(signature)
   )

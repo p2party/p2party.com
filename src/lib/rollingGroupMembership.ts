@@ -1,3 +1,4 @@
+import { isRollingDigest } from "./rollingGroupProtocol";
 import {
   history,
   verified,
@@ -42,7 +43,6 @@ export {
 import { hex } from "./volunteerChannels";
 import {
   isGroupIdentity,
-  isKey,
   isSignature,
   rollingBytes,
   rollingHash,
@@ -274,7 +274,7 @@ export function rollingInvitation(
 ): Extract<RollingProposal, { type: "invitation" }> {
   if (
     (reusable && !ticket) ||
-    (ticket !== null && !isKey(ticket)) ||
+    (ticket !== null && !isRollingDigest(ticket)) ||
     ticket === (view.invitation ?? null)
   )
     throw Error("The new invitation must change the certified commitment.");
@@ -775,8 +775,8 @@ export async function verifyRollingChain(
   signal?: AbortSignal,
 ): Promise<RollingView> {
   if (
-    (anchor !== undefined && !isKey(anchor)) ||
-    (expectedHead !== undefined && !isKey(expectedHead))
+    (anchor !== undefined && !isRollingDigest(anchor)) ||
+    (expectedHead !== undefined && !isRollingDigest(expectedHead))
   )
     throw Error("Invalid room membership history.");
   signal?.throwIfAborted();

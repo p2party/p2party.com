@@ -1,5 +1,11 @@
 # Web client changelog
 
+## SDK 0.20.0 · New invitations and account fingerprints
+
+Create a new room and share its invitation after updating. Named rooms, member-kept invitations and signed group histories now use SHA-512. Opening an earlier invitation shows a replacement notice before contacting an operator. A room made with the same spoken words and PIN gets a new identity. Messages in a retired room do not carry over.
+
+Ed25519 accounts retain their public-key identifiers. ML-DSA and SLH-DSA accounts use new SHA-512 fingerprints. Restoring the same key can prove ownership of its new identifier. The hosted server keeps the old records inactive and grants no access to them through the new identifier.
+
 ## December 3 · Joining from a different clock or IP network
 
 A member-kept invitation now accepts a guest whose clock is a few seconds behind. A host with IPv6 also looks up an IPv4 address when its guest may need one. Two Chromium browsers on one Linux machine exchanged messages and verified files through separate routers at both five-second clock offsets and with an IPv4-only guest. The home Wi-Fi to mobile-data retest is still open. [Network lab measurements](docs/validation-history.md)

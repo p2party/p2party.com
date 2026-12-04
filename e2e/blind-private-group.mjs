@@ -373,7 +373,7 @@ try {
     else await (transferCase === "sender-refresh" ? guest : held).reload();
     if (transferCase !== "receiver-refresh")
       await held.evaluate(() => window.__releaseReceipt());
-    const hash = createHash("sha256").update(bytes).digest("hex");
+    const hash = createHash("sha512").update(bytes).digest("hex");
     for (const digest of await Promise.all(
       intended.map((p) => downloadHash(p, name)),
     ))

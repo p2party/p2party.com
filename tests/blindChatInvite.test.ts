@@ -33,13 +33,13 @@ test("the two-store invitation round trips only in the fragment", () => {
   );
   expect(legacyBlindChatPath("/session-lab/", "#handshake")).toBeUndefined();
   expect(() =>
-    readBlindInvite(link.hash.replace("#blind-v2", "#blind-v3")),
+    readBlindInvite(link.hash.replace("#blind-v4", "#blind-v5")),
   ).toThrow();
   expect(readBlindInvite(link.hash)).toEqual(invite);
-  expect(link.hash.startsWith("#blind-v2&")).toBe(true);
+  expect(link.hash.startsWith("#blind-v4&")).toBe(true);
   expect(blindChatMBPerMinute(invite)).toBe(34);
   expect(() =>
-    readBlindInvite(link.hash.replace("#blind-v2", "#blind-v1")),
+    readBlindInvite(link.hash.replace("#blind-v4", "#blind-v1")),
   ).toThrow();
   for (const address of [
     "https://a.example",

@@ -248,7 +248,7 @@ export class DynamicGroupLink {
       void this.listen().catch(() =>
         this.close("The peer's group message could not be verified."),
       );
-      // Older v3 peers ignore unknown control records and can still exchange text.
+      // Announce optional transfers after authenticating the current room session.
       await this.send({
         kind: "room-file-capability",
         version: 1,

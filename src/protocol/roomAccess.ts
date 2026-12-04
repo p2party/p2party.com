@@ -4,7 +4,7 @@ import {
   saveRoomReload,
   takeRoomReload,
 } from "./roomReload";
-import { namedRoomLink } from "../lib/namedRoomLink";
+import { namedRoomLink, isRetiredNamedRoomLink } from "../lib/namedRoomLink";
 import type { SpokenInvite } from "./namedRoom";
 import p2party from "./sdk";
 import { INVITE_ORIGIN } from "../lib/inviteOrigin";
@@ -313,7 +313,7 @@ export const parseRoomPolicyInvite = (
  * The character that ends the capability and begins the room's shape inside
  * the fragment.
  *
- * `p2party.encodeRoomInviteFragment` emits exactly `"v1."` followed by 43
+ * `p2party.encodeRoomInviteFragment` emits exactly `"v3."` followed by 43
  * characters of the base64url alphabet (`A-Z`, `a-z`, `0-9`, `-`, `_`), and
  * `decodeRoomCapabilityBase64Url` enforces that shape with
  * `/^[A-Za-z0-9_-]{43}$/` before it will decode anything. `&` is not in that
@@ -466,6 +466,11 @@ export const resolveRoomInvite = (
   hash: string,
   search: string,
 ): RoomInviteResolution => {
+  if (
+    (pathname === "/rooms" || pathname === "/rooms/") &&
+    isRetiredNamedRoomLink(hash)
+  )
+    return { kind: "invalid", problem: "outdated" };
   const isFragmentRoute = pathname === "/r" || pathname === "/r/";
   if (!isFragmentRoute) return { kind: "none" };
 
@@ -478,8 +483,13 @@ export const resolveRoomInvite = (
         "Room invitation fragment is missing",
       );
     const fragment = splitInviteFragment(hash);
+    if (/^#?v1\./u.test(fragment.capability))
+      throw new RoomInviteError(
+        "outdated",
+        "Ask the sender for a fresh invitation.",
+      );
     // Only the capability half reaches the library's fragment codec: it
-    // demands the exact "v1." + 43 base64url characters and would reject the
+    // demands the exact "v3." + 43 base64url characters and would reject the
     // policy riding behind the separator.
     capability = p2party.decodeRoomInviteFragment(fragment.capability);
 

@@ -53,7 +53,7 @@ const page = (hash: string, search = "") => {
 describe("an invitation that cannot be opened", () => {
   test("the audit's crafted link puts none of its words on the page", () => {
     const { text } = page(
-      `#v1.${capability}&Your+wallet+code+expired.+Re-enter+it+at+evil.example=1`,
+      `#v3.${capability}&Your+wallet+code+expired.+Re-enter+it+at+evil.example=1`,
     );
     for (const word of ["wallet", "expired", "Re-enter", "evil", "example"])
       expect(text).not.toContain(word);
@@ -63,15 +63,15 @@ describe("an invitation that cannot be opened", () => {
   test("no parameter name or value from the link is ever shown", () => {
     const marker = "zqxjv";
     for (const [hash, search] of [
-      [`#v1.${capability}&${marker}=1`, ""],
-      [`#v1.${capability}&v=${marker}`, ""],
-      [`#v1.${capability}&auth=${marker}`, ""],
-      [`#v1.${capability}&pq=${marker}`, ""],
-      [`#v1.${capability}&policy=${marker}`, ""],
-      [`#v1.${capability}&pq=768&pq=${marker}`, ""],
-      [`#v1.${marker}`, ""],
+      [`#v3.${capability}&${marker}=1`, ""],
+      [`#v3.${capability}&v=${marker}`, ""],
+      [`#v3.${capability}&auth=${marker}`, ""],
+      [`#v3.${capability}&pq=${marker}`, ""],
+      [`#v3.${capability}&policy=${marker}`, ""],
+      [`#v3.${capability}&pq=768&pq=${marker}`, ""],
+      [`#v3.${marker}`, ""],
       [`#${marker}`, ""],
-      [`#v1.${capability}`, `?auth=${marker}`],
+      [`#v3.${capability}`, `?auth=${marker}`],
     ])
       expect(page(hash, search).text).not.toContain(marker);
   });
@@ -92,6 +92,7 @@ describe("an invitation that cannot be opened", () => {
 
   test("every kind is one of a fixed set of sentences", () => {
     const fixed = new Set([
+      "This invitation belongs to an older room.",
       "This invitation link is incomplete or damaged.",
       "This invitation does not match the room saved on this device.",
     ]);

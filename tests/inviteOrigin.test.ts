@@ -65,7 +65,7 @@ describe("invitation links always point at the real site", () => {
         origin,
         link: PUBLIC_ORIGIN,
       });
-      expect(link).toStartWith("https://p2party.com/r#v1.");
+      expect(link).toStartWith("https://p2party.com/r#v3.");
     }
   });
 

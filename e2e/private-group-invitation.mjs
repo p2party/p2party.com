@@ -128,7 +128,7 @@ try {
   await button(host, "Create a room").click();
   await button(host.getByRole("dialog"), "Create peer-hosted group").click();
   const link = await copy(host, "Copy invitation");
-  assert(new URL(link).hash.startsWith("#p2party-group-blind-v1."));
+  assert(new URL(link).hash.startsWith("#p2party-group-blind-v2."));
   const hostDialog = host.getByRole("dialog", { name: "Peer-hosted group" });
   for (const width of [320, 390, 768, 1100]) {
     await host.setViewportSize({ width, height: 844 });
@@ -291,7 +291,7 @@ try {
       });
     assert.equal(
       await downloadHash(host, filename),
-      createHash("sha256").update(bytes).digest("hex"),
+      createHash("sha512").update(bytes).digest("hex"),
     );
     assert.equal(heldGuest, guestDelayMs > 0);
     assert.equal(expected.length, 2);

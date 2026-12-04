@@ -7,7 +7,7 @@ import {
 
 describe("peer message links", () => {
   test("preserves an HTTPS invitation's query and fragment", () => {
-    const value = "https://example.com/r?view=chat#v1.capability&auth=pin";
+    const value = "https://example.com/r?view=chat#v3.capability&auth=pin";
     expect(peerMessageUrl(value)).toBe(value);
     expect(peerMessageUrl("http://localhost:3000/rooms")).toBe(
       "http://localhost:3000/rooms",

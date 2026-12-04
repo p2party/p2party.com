@@ -182,7 +182,7 @@ await new Promise((resolve, reject) => {
 const report = {
   started: new Date().toISOString(),
   label,
-  sourceSha256: {},
+  sourceSha512: {},
   cases: [],
 };
 for (const file of [
@@ -192,7 +192,7 @@ for (const file of [
   "src/components/sidebar-layout.tsx",
   "src/hooks/useVisualViewport.ts",
 ])
-  report.sourceSha256[file] = createHash("sha256")
+  report.sourceSha512[file] = createHash("sha512")
     .update(await readFile(new URL(file, root)))
     .digest("hex");
 const settle = (page) =>

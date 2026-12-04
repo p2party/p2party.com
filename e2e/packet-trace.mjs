@@ -132,8 +132,8 @@ const run = async () => {
     await probePage.goto(APP, { waitUntil: "networkidle" });
     const policyParam = await encodePolicyParam(probePage, scheduledPolicy);
     await probe.close();
-    const roomPath = `${APP}/r#v1.${capability.toString("base64url")}&policy=${policyParam}`;
-    log(`scheduled-cover invite: /r#v1.…&policy=${policyParam.slice(0, 12)}…`);
+    const roomPath = `${APP}/r#v3.${capability.toString("base64url")}&policy=${policyParam}`;
+    log(`scheduled-cover invite: /r#v3.…&policy=${policyParam.slice(0, 12)}…`);
 
     const contexts = [];
     for (const tag of ["A", "B"]) {

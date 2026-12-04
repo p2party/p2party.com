@@ -221,7 +221,7 @@ export class GroupReload {
           !v ||
           !isContactPqSuite(v.suite) ||
           typeof v.fingerprint !== "string" ||
-          !/^[0-9a-f]{64}$/.test(v.fingerprint) ||
+          !/^[0-9a-f]{128}$/.test(v.fingerprint) ||
           typeof v.agreementPublic !== "string" ||
           !/^[0-9a-f]{64}$/.test(v.agreementPublic) ||
           typeof v.agreementSecret !== "string" ||

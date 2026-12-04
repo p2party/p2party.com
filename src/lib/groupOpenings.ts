@@ -33,7 +33,7 @@ export async function groupOpenings(
     crypto.subtle.importKey(
       "raw",
       blindSecretBytes(pass),
-      { name: "HMAC", hash: pair || membersOnly ? "SHA-512" : "SHA-256" },
+      { name: "HMAC", hash: "SHA-512" },
       false,
       ["sign"],
     );
@@ -51,7 +51,7 @@ export async function groupOpenings(
           ? "p2party/private-group/recovery-opening/v1"
           : pair
             ? "p2party/private-group/opening/v2"
-            : "p2party/private-group/opening/v1",
+            : "p2party/private-group/opening/v3",
         window,
         position,
       ]),

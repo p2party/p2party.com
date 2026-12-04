@@ -34,7 +34,7 @@ const { peopleHere, roomTitle } = await import("../src/lib/roomPeople");
 const { immediateRoomPolicy } = await import("../src/protocol/v4");
 
 const LINK =
-  "https://p2party.com/r#v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  "https://p2party.com/r#v3.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 /** Visible words of rendered markup, tags dropped and entities decoded. */
 const words = (html: string): string =>

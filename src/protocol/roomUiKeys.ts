@@ -24,15 +24,53 @@ import type { RoomUiKeyPrefix } from "./roomUiStorage";
  * accepts, so every spelling of one room names the same keys.
  */
 
-/** The tag for a capability in any spelling the library accepts; throws otherwise. */
-export const roomUiTag = (roomUrl: string): string => {
-  const capability = p2party.decodeRoomCapability(roomUrl);
-  try {
-    return roomUiTagFromCapability(capability);
-  } finally {
-    capability.fill(0);
-  }
-};
+// Room entry and saved-room loading prepare the native digest before React
+// renders. Capabilities are kept in page memory only.
+const preparedTags = new Map<
+  string,
+  { ready: Promise<string>; tag?: string }
+>();
+const purgeListeners = new Set<(room?: string) => void>();
+
+export function subscribeToRoomPurge(listener: (room?: string) => void) {
+  purgeListeners.add(listener);
+  return () => {
+    purgeListeners.delete(listener);
+  };
+}
+
+export async function prepareRoomUiTag(roomUrl: string): Promise<string> {
+  const canonical = p2party.normalizeRoomCapability(roomUrl);
+  const known = preparedTags.get(canonical);
+  if (known) return known.ready;
+  const capability = p2party.decodeRoomCapability(canonical);
+  const entry: { ready: Promise<string>; tag?: string } = {
+    ready: roomUiTagFromCapability(capability)
+      .then((tag) => {
+        entry.tag = tag;
+        return tag;
+      })
+      .catch((error) => {
+        if (preparedTags.get(canonical) === entry)
+          preparedTags.delete(canonical);
+        throw error;
+      }),
+  };
+  capability.fill(0);
+  preparedTags.set(canonical, entry);
+  return entry.ready;
+}
+
+export function forgetPreparedRoomTags() {
+  preparedTags.clear();
+  for (const listener of purgeListeners) listener();
+}
+
+export function roomUiTag(roomUrl: string) {
+  const tag = preparedTags.get(p2party.normalizeRoomCapability(roomUrl))?.tag;
+  if (!tag) throw Error("The room’s local address has not been prepared.");
+  return tag;
+}
 
 export const tryRoomUiTag = (roomUrl: string): string | undefined => {
   try {
@@ -50,10 +88,14 @@ const roomUiKey = (
   prefix: RoomUiKeyPrefix,
   roomUrl: string | undefined,
 ): string => {
-  const tag = roomUrl === undefined ? undefined : tryRoomUiTag(roomUrl);
-  return tag === undefined
-    ? roomlessRoomUiKey(prefix)
-    : taggedRoomUiKey(prefix, tag);
+  if (roomUrl === undefined) return roomlessRoomUiKey(prefix);
+  let canonical: string;
+  try {
+    canonical = p2party.normalizeRoomCapability(roomUrl);
+  } catch {
+    return roomlessRoomUiKey(prefix);
+  }
+  return taggedRoomUiKey(prefix, roomUiTag(canonical));
 };
 
 /** Whether the join dialog is open in this room. */
@@ -133,12 +175,22 @@ export const connectDialogDismissedKey = (
  * and its local address go. A value that is not a capability names no room
  * and removes nothing more.
  */
-export const forgetRoomUiState = (storage: Storage, roomUrl: string): void => {
+export const forgetRoomUiState = async (
+  storage: Storage,
+  roomUrl: string,
+): Promise<void> => {
   migrateLegacyRoomUiKeys(storage);
-  const tag = tryRoomUiTag(roomUrl);
-  if (tag === undefined) return;
+  let canonical: string;
+  try {
+    canonical = p2party.normalizeRoomCapability(roomUrl);
+  } catch {
+    return;
+  }
+  const tag = await prepareRoomUiTag(canonical);
   for (const prefix of ROOM_UI_KEY_PREFIXES)
     storage.removeItem(taggedRoomUiKey(prefix, tag));
   forgetRoomAddresses(storage, tag);
   forgetRoomDeliveries(storage, tag);
+  preparedTags.delete(canonical);
+  for (const listener of purgeListeners) listener(canonical);
 };

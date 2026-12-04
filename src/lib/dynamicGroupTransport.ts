@@ -1,3 +1,4 @@
+import { isRollingDigest } from "./rollingGroupProtocol";
 import { connectionAttempt } from "./connectionTimeline";
 import type { RoomFileProgress } from "p2party/session";
 import {
@@ -6,7 +7,7 @@ import {
   wipeGroupIdentity,
   type GroupIdentity,
 } from "./groupSigningIdentity";
-import { isGroupIdentity, isKey } from "./rollingGroupKeys";
+import { isGroupIdentity } from "./rollingGroupKeys";
 import {
   restoreVoteCheckpoint,
   voteCheckpoint,
@@ -1965,7 +1966,7 @@ export async function createDynamicGroup(
         typeof f.epoch === "number" &&
         Number.isSafeInteger(f.epoch) &&
         f.epoch > view.epoch &&
-        isKey(f.head)
+        isRollingDigest(f.head)
       )
         await requestHistory(edge, f.head, f.epoch);
       return;
@@ -2942,8 +2943,8 @@ export async function createDynamicGroup(
         invite.version !== ROLLING_VERSION ||
         invite.groupId !== groupId ||
         !validRollingRoomId(invite.id) ||
-        !isKey(invite.anchor) ||
-        !isKey(invite.head) ||
+        !isRollingDigest(invite.anchor) ||
+        !isRollingDigest(invite.head) ||
         !same(rollingMember(invite.coordinator), issuer) ||
         issuer.identity === self ||
         fingerprint(invite.description, "offer") !== issuer.fingerprint

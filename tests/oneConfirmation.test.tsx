@@ -218,7 +218,7 @@ describe("purging", () => {
       value: tab,
     });
     try {
-      const anchor = "a".repeat(64);
+      const anchor = "a".repeat(128);
       const first = await invitationDigest("first synthetic invitation");
       const replacement = await invitationDigest(
         "replacement synthetic invitation",
@@ -228,7 +228,7 @@ describe("purging", () => {
       const pending = await startInvitationGeneration();
       rememberJoinedInvitation(first, anchor, pending);
       expect(invitationConsent(first, anchor)).toBe("accepted");
-      expect(invitationConsent(first, "b".repeat(64))).toBe("new room");
+      expect(invitationConsent(first, "b".repeat(128))).toBe("new room");
       expect(invitationConsent(replacement, anchor)).toBe("other invitation");
       // Another tab resets the identity and keeps the separate server preferences.
       await settlePurge(
@@ -287,7 +287,7 @@ describe("purging", () => {
       const digest = await invitationDigest(
         "synthetic invitation with no selected servers",
       );
-      const anchor = "c".repeat(64);
+      const anchor = "c".repeat(128);
       const generation = await startInvitationGeneration();
       rememberJoinedInvitation(digest, anchor, generation);
       expect(invitationConsent(digest, anchor)).toBe("accepted");

@@ -1,3 +1,4 @@
+import { isRollingDigest } from "./rollingGroupProtocol";
 import {
   isSignature,
   rollingBytes,
@@ -164,7 +165,7 @@ export class GroupElection {
       if (f.kind === "election-prepare") {
         if (
           typeof f.digest !== "string" ||
-          !/^[a-f0-9]{64}$/.test(f.digest) ||
+          !isRollingDigest(f.digest) ||
           f.candidate !== this.r.signer.identity
         )
           return;

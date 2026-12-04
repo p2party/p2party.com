@@ -293,7 +293,7 @@ async function checkPair() {
   }
   const setupMs = Math.round(performance.now() - before);
   const link = await invitation.inputValue();
-  assert(new URL(link).hash.startsWith("#blind-v3&"));
+  assert(new URL(link).hash.startsWith("#blind-v5&"));
   await guest.page.goto(link);
   await guest.view.getByRole("button", { name: "Connect to peer" }).waitFor();
   assert.equal(new URL(guest.page.url()).hash, "");
@@ -309,7 +309,7 @@ async function checkPair() {
   assert.equal((await (await waiting).json()).waiting, true);
   await new Promise((resolve) => setTimeout(resolve, joinDelay));
   assert.equal(
-    early.requests.some((r) => r.path.startsWith("/p2party/prototype-v1/")),
+    early.requests.some((r) => r.path.startsWith("/p2party/prototype-v2/")),
     false,
     "Waiting alone consumed store traffic",
   );
@@ -386,7 +386,7 @@ async function checkPair() {
     assert.equal(
       new Set(
         v.requests
-          .filter((r) => r.path.startsWith("/p2party/prototype-v1/"))
+          .filter((r) => r.path.startsWith("/p2party/prototype-v2/"))
           .map((r) => r.origin),
       ).size,
       2,
@@ -477,7 +477,7 @@ async function checkPair() {
         ["window", "chunk", "checkpoint"].map((kind) => [
           kind,
           [...host.requests, ...guest.requests].filter((r) =>
-            r.path.startsWith("/p2party/prototype-v1/" + kind + "/"),
+            r.path.startsWith("/p2party/prototype-v2/" + kind + "/"),
           ).length,
         ]),
       ),

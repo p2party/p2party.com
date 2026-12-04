@@ -37,8 +37,8 @@ const pair = readOperators([
 test("the reusable invitation certifies the names, order and stores that guests see", async () => {
   const entry = newGroupEntry("a".repeat(32), "b".repeat(64), true);
   entry.service = { kind: "operators", operators: pair };
-  const anchor = "c".repeat(64),
-    parent = "d".repeat(64);
+  const anchor = "c".repeat(128),
+    parent = "d".repeat(128);
   const link = await protectGroupEntry(entry, anchor, parent, undefined, true);
   const decoded = readGroupEntry(new URL(groupEntryLink(link)).hash);
   expect(decoded.service).toEqual(entry.service);

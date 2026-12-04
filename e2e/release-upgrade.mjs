@@ -14,7 +14,7 @@ const stun = process.env.STUN_URL;
 if (stun) assert(/^stun:(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(stun));
 const capability = randomBytes(32);
 const invite = capability.toString("hex");
-const roomUrl = new URL("/r#v1." + capability.toString("base64url"), app).href;
+const roomUrl = new URL("/r#v3." + capability.toString("base64url"), app).href;
 const size = 64 * 1024 * 1024;
 const browser = await chromium.launch();
 try {

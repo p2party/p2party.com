@@ -15,7 +15,7 @@ for (const url of [app, signaling]) {
 }
 const capability = randomBytes(32);
 const roomUrl = capability.toString("hex");
-const invitation = new URL("/r/#v1." + capability.toString("base64url"), app)
+const invitation = new URL("/r/#v3." + capability.toString("base64url"), app)
   .href;
 const browser = await chromium.launch({
   args: [

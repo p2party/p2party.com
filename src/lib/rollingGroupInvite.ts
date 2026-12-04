@@ -5,14 +5,13 @@ import {
 } from "./privateInviteFields";
 import {
   ROLLING_GROUP_INVITE_PREFIX,
-  LEGACY_ROLLING_GROUP_PREFIX,
+  retiredGroupPrefixes,
   MAX_EXTENDED_GROUP_CODE as maxCode,
   privateGroupInviteFragment,
 } from "./privateGroupInviteRoute";
 import { rollingMember, validRollingRoomId } from "./rollingGroupRecords";
-import { isKey } from "./rollingGroupKeys";
 import { readSignedLookup, signedLookupFields } from "./roomLookupAuthority";
-import { ROLLING_VERSION } from "./rollingGroupProtocol";
+import { isRollingDigest, ROLLING_VERSION } from "./rollingGroupProtocol";
 import { fingerprint } from "./volunteerChannels";
 import type {
   DynamicGroupAnswer,
@@ -69,15 +68,16 @@ export function isRollingInvite(input: string): boolean {
   return rawInvite(input).startsWith(ROLLING_GROUP_INVITE_PREFIX);
 }
 export function isRetiredRollingInvite(input: string): boolean {
-  return rawInvite(input).startsWith(LEGACY_ROLLING_GROUP_PREFIX);
+  const raw = rawInvite(input);
+  return retiredGroupPrefixes.some((prefix) => raw.startsWith(prefix));
 }
 function validateInvite(invite: DynamicGroupInvite): DynamicGroupInvite {
   if (
     invite.version !== ROLLING_VERSION ||
     !validRollingRoomId(invite.groupId) ||
     !validRollingRoomId(invite.id) ||
-    !isKey(invite.anchor) ||
-    !isKey(invite.head) ||
+    !isRollingDigest(invite.anchor) ||
+    !isRollingDigest(invite.head) ||
     !Number.isSafeInteger(invite.expiresAt) ||
     invite.expiresAt <= 0 ||
     invite.expiresAt > 8_640_000_000_000_000

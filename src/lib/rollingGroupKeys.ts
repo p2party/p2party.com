@@ -21,8 +21,6 @@ export type RollingSigner = {
 
 const domain = "p2party/rolling-membership/v" + ROLLING_VERSION;
 const text = new TextEncoder();
-export const isKey = (value: unknown): value is string =>
-  typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 export const isGroupIdentity = (value: unknown): value is string =>
   !!readSigningIdentityId(value);
 export const isSignature = isSigningProofHex;
@@ -35,7 +33,7 @@ export function rollingBytes(purpose: string, fields: unknown[]) {
 export async function rollingHash(purpose: string, fields: unknown[]) {
   return hex(
     new Uint8Array(
-      await crypto.subtle.digest("SHA-256", rollingBytes(purpose, fields)),
+      await crypto.subtle.digest("SHA-512", rollingBytes(purpose, fields)),
     ),
   );
 }

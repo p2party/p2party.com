@@ -1,3 +1,4 @@
+import { isRollingDigest } from "./rollingGroupProtocol";
 import {
   contactSuites,
   generateContactSigningKey,
@@ -44,7 +45,6 @@ import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
 import {
   createRollingSigner,
   isGroupIdentity,
-  isKey,
   rollingBytes,
   rollingHash,
   verifyRollingSignature,
@@ -256,8 +256,8 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
     const [anchor, parent, verifier, seed, hostSeatHash, lookup] = authority;
     const credential = readSigningIdentityId(verifier)?.credential;
     if (
-      !isKey(anchor) ||
-      !isKey(parent) ||
+      !isRollingDigest(anchor) ||
+      !isRollingDigest(parent) ||
       !isGroupIdentity(verifier) ||
       (hostCopy && expires !== 0
         ? seed !== null
@@ -265,7 +265,7 @@ export function readGroupEntry(hash: string, hostCopy = false): GroupEntry {
             seed,
             credential ? contactSuites[credential.suite].seed : 32,
           )) ||
-      (hostSeatHash !== null && !isKey(hostSeatHash))
+      (hostSeatHash !== null && !isRollingDigest(hostSeatHash))
     )
       throw Error("Invalid invitation authority.");
     entry.authority = {
@@ -334,7 +334,7 @@ export async function protectGroupEntry(
   hostSeat?: string,
   reusable = false,
 ) {
-  if (!isKey(anchor) || !isKey(parent))
+  if (!isRollingDigest(anchor) || !isRollingDigest(parent))
     throw Error("Invalid invitation authority.");
   const coordinator = readSigningIdentityId(entry.coordinator);
   if (!coordinator) throw Error("Invalid group coordinator.");

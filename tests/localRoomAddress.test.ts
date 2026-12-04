@@ -45,7 +45,7 @@ const {
   replaceInvitationOnceSaved,
   resolveRoomAddress,
 } = await import("../src/protocol/localRoomAddress");
-const { forgetRoomUiState, tryRoomUiTag } =
+const { forgetRoomUiState, prepareRoomUiTag, tryRoomUiTag } =
   await import("../src/protocol/roomUiKeys");
 const {
   forgetAllRoomUiState,
@@ -56,10 +56,11 @@ const {
 const { inviteProblemWords } = await import("../src/lib/inviteProblems");
 const { immediateRoomPolicy } = await import("../src/protocol/v4");
 
-const newRoom = () => {
+const newRoom = async () => {
   const capability = crypto.getRandomValues(new Uint8Array(32));
   const compact = p2party.encodeRoomCapabilityBase64Url(capability);
   const roomUrl = p2party.normalizeRoomCapability(compact);
+  await prepareRoomUiTag(roomUrl);
   return { roomUrl, compact };
 };
 const policy = immediateRoomPolicy("nopin");
@@ -79,10 +80,10 @@ const saved = (roomUrl: string): UniqueRoom => ({
 });
 
 describe("a room's local address", () => {
-  test("is random, stable for one room, and names nothing elsewhere", () => {
+  test("is random, stable for one room, and names nothing elsewhere", async () => {
     const here = memoryStorage();
-    const a = newRoom();
-    const b = newRoom();
+    const a = await newRoom();
+    const b = await newRoom();
     const idA = rememberLocalRoom(
       a.roomUrl,
       policy,
@@ -108,9 +109,9 @@ describe("a room's local address", () => {
     expect(localRoomPath(idA)).toBe(`/r/#local.${idA}`);
   });
 
-  test("storage holds no spelling of the capability", () => {
+  test("storage holds no spelling of the capability", async () => {
     const here = memoryStorage();
-    const room = newRoom();
+    const room = await newRoom();
     rememberLocalRoom(room.roomUrl, policy, EVERYTHING_SPECIFIED, () => here);
     const stored = everything(here);
     expect(stored).toContain(ROOM_ADDRESSES);
@@ -122,8 +123,8 @@ describe("a room's local address", () => {
       expect(stored).not.toContain(spelling);
   });
 
-  test("opens from this page's memory at once", () => {
-    const room = newRoom();
+  test("opens from this page's memory at once", async () => {
+    const room = await newRoom();
     const id = rememberLocalRoom(
       room.roomUrl,
       policy,
@@ -140,7 +141,7 @@ describe("a room's local address", () => {
 
   test("after a reload, opens the room the SDK saved under it", async () => {
     const here = memoryStorage();
-    const room = newRoom();
+    const room = await newRoom();
     const id = rememberLocalRoom(
       room.roomUrl,
       policy,
@@ -151,7 +152,7 @@ describe("a room's local address", () => {
     const resolved = await lookUpLocalRoom(
       id,
       () => here,
-      async () => [saved(newRoom().roomUrl), saved(room.roomUrl)],
+      async () => [saved((await newRoom()).roomUrl), saved(room.roomUrl)],
     );
     expect(resolved).toMatchObject({
       kind: "valid",
@@ -176,7 +177,7 @@ describe("a room's local address", () => {
     ).toEqual({ kind: "invalid", problem: "unknown-local" });
 
     const here = memoryStorage();
-    const room = newRoom();
+    const room = await newRoom();
     const id = rememberLocalRoom(
       room.roomUrl,
       policy,
@@ -207,10 +208,10 @@ describe("a room's local address", () => {
     });
   });
 
-  test("purging a room, or everything, forgets its address", () => {
+  test("purging a room, or everything, forgets its address", async () => {
     const here = memoryStorage();
-    const kept = newRoom();
-    const purged = newRoom();
+    const kept = await newRoom();
+    const purged = await newRoom();
     const keptId = rememberLocalRoom(
       kept.roomUrl,
       policy,
@@ -230,7 +231,11 @@ describe("a room's local address", () => {
       () => here,
     );
     const otherRoom = keptReceipt();
-    forgetRoomUiState(here, purged.roomUrl);
+    await forgetRoomUiState(here, purged.roomUrl);
+    expect(resolveRoomAddress("/r/", "#local." + purgedId, "")).toEqual({
+      kind: "lookup",
+      localId: purgedId,
+    });
     expect(late()).toBe(false);
     expect(otherRoom()).toBe(true);
     const left = JSON.parse(here.getItem(ROOM_ADDRESSES) ?? "{}");
@@ -273,14 +278,14 @@ describe("a joined invitation leaves the address only once the room is saved", (
   };
 
   test("held, not saved: the server never answered, the invitation stays", async () => {
-    const room = newRoom();
+    const room = await newRoom();
     const { seen } = watch(room.roomUrl, "", async () => []);
     await settle();
     expect(seen).toEqual({ reads: 0, replaced: 0 });
   });
 
   test("an id the SDK would not save under is not a saved room either", async () => {
-    const room = newRoom();
+    const room = await newRoom();
     const { seen } = watch(room.roomUrl, "pending", async () => [
       saved(room.roomUrl),
     ]);
@@ -289,8 +294,8 @@ describe("a joined invitation leaves the address only once the room is saved", (
   });
 
   test("the server's id, not yet written: it waits, then replaces once", async () => {
-    const room = newRoom();
-    const other = newRoom();
+    const room = await newRoom();
+    const other = await newRoom();
     const { seen } = watch(room.roomUrl, SERVER_ID, async (read) =>
       read < 3
         ? [saved(other.roomUrl)]
@@ -304,7 +309,7 @@ describe("a joined invitation leaves the address only once the room is saved", (
   });
 
   test("saved already: replaced at the first read, once", async () => {
-    const room = newRoom();
+    const room = await newRoom();
     const { seen } = watch(room.roomUrl, SERVER_ID, async () => [
       saved(room.compact),
     ]);
@@ -313,7 +318,7 @@ describe("a joined invitation leaves the address only once the room is saved", (
   });
 
   test("a failed read is tried again, not taken as saved", async () => {
-    const room = newRoom();
+    const room = await newRoom();
     const { seen } = watch(room.roomUrl, SERVER_ID, async (read) => {
       if (read === 1) throw new Error("storage busy");
       return [saved(room.roomUrl)];
@@ -323,7 +328,7 @@ describe("a joined invitation leaves the address only once the room is saved", (
   });
 
   test("left before the room is saved: never replaced", async () => {
-    const room = newRoom();
+    const room = await newRoom();
     let written = false;
     const { seen, cancel } = watch(room.roomUrl, SERVER_ID, async () =>
       written ? [saved(room.roomUrl)] : [],

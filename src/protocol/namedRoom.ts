@@ -2,6 +2,7 @@ import p2party from "./sdk";
 import { rememberRoomAccess, rememberSpokenInvite } from "./roomAccess";
 import {
   hasRoomNickname,
+  prepareRoomUiTag,
   saveRoomName,
   saveSharedRoomName,
 } from "./roomUiKeys";
@@ -69,6 +70,7 @@ async function withDerivedRoom<T>(
     );
     if (expectedRoom && room !== p2party.normalizeRoomCapability(expectedRoom))
       throw Error("These PIN words do not match this saved room.");
+    await prepareRoomUiTag(room);
     return accept(room, pin, invitation);
   } finally {
     capability.fill(0);

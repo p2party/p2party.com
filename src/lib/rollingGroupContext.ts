@@ -1,4 +1,5 @@
-import { isGroupIdentity, isKey, type RollingSigner } from "./rollingGroupKeys";
+import { isRollingDigest } from "./rollingGroupProtocol";
+import { isGroupIdentity, type RollingSigner } from "./rollingGroupKeys";
 import type {
   RollingMember,
   RollingView,
@@ -50,7 +51,7 @@ export function restoreVoteCheckpoint(
   if (
     lock.epoch !== view.epoch + 1 ||
     lock.parent !== view.head ||
-    !isKey(lock.proposal) ||
+    !isRollingDigest(lock.proposal) ||
     !Number.isSafeInteger(lock.at)
   )
     throw Error("Invalid saved membership vote.");

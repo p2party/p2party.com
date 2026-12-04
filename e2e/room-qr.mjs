@@ -33,8 +33,8 @@ QRCode.toCanvas = (...args) => {
 };
 function Fixture() {
   const [open, setOpen] = useState(new URLSearchParams(location.search).get("initial") === "open");
-  const [inviteUrl, setInviteUrl] = useState(location.origin + "/r#v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
-  useEffect(() => {window.changeFixtureInvite = (value, prefix = location.origin + "/r#v1.") => setInviteUrl(prefix + value);}, []);
+  const [inviteUrl, setInviteUrl] = useState(location.origin + "/r#v3.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+  useEffect(() => {window.changeFixtureInvite = (value, prefix = location.origin + "/r#v3.") => setInviteUrl(prefix + value);}, []);
   return <><button onClick={() => setOpen(true)}>Open room QR</button><QRCodeAlert inviteUrl={inviteUrl} roomPolicy={roomPolicy} isOpen={open} setIsOpen={setOpen}/></>;
 }
 createRoot(document.getElementById("root")).render(<Fixture/>);
@@ -137,7 +137,7 @@ await new Promise((resolve, reject) => {
 const origin = `http://127.0.0.1:${server.address().port}`;
 const report = {
   started: new Date().toISOString(),
-  componentSha256: createHash("sha256")
+  componentSha512: createHash("sha512")
     .update(
       await readFile(new URL("src/components/alerts/QRCodeAlert.tsx", root)),
     )
@@ -524,7 +524,7 @@ async function exerciseFailures(browser, browserName) {
         latest,
         "latest invitation matches a fresh independent rendering",
       );
-      result.latestPngSha256 = createHash("sha256")
+      result.latestPngSha512 = createHash("sha512")
         .update(latest)
         .digest("hex");
     },
@@ -658,7 +658,7 @@ try {
                   });
                   await writeFile(
                     new URL(`${browserName}-invite.txt`, out),
-                    `${origin}/r#v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n`,
+                    `${origin}/r#v3.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n`,
                   );
                 }
                 const downloadPromise = page.waitForEvent("download");
@@ -687,7 +687,7 @@ try {
                   bytes: png.length,
                   width: png.readUInt32BE(16),
                   height: png.readUInt32BE(20),
-                  sha256: createHash("sha256").update(png).digest("hex"),
+                  sha512: createHash("sha512").update(png).digest("hex"),
                 };
                 const downloadedPixels = await page.evaluate(async (base64) => {
                   const image = new Image();
@@ -750,9 +750,9 @@ try {
         "dense-private-link-scan",
         async (page) => {
           for (const variant of [0, 1, 2]) {
-            let link = "https://p2party.com/#p2party-group-blind-v1.";
+            let link = "https://p2party.com/#p2party-group-blind-v2.";
             for (let block = 0; link.length < 659; block++)
-              link += createHash("sha256")
+              link += createHash("sha512")
                 .update(`room-qr/${variant}/${block}`)
                 .digest("base64url");
             link = link.slice(0, 659);
