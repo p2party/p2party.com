@@ -9,8 +9,15 @@ export function IntroductionLookupNotice({
     <>
       After this browser uses <bdi>{operator.name}</bdi> at{" "}
       <bdi>{operator.origin}</bdi> for introductions, it may use that operator’s
-      address lookup. With a proxy or split-tunnel VPN, the lookup can reveal a
-      different public IP address.
+      address lookup
+      {operator.url && (
+        <>
+          {" "}
+          at <bdi>{operator.url}</bdi>
+        </>
+      )}
+      . With a proxy or split-tunnel VPN, the lookup can reveal a different
+      public IP address.
     </>
   );
 }

@@ -988,6 +988,7 @@ export default function RollingPrivateGroup({
                 afterIntroduction,
                 stores,
                 signal,
+                await verifiedPair,
               );
               return permitted() ? urls : [];
             } catch {

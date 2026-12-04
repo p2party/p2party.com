@@ -4,6 +4,7 @@ import { operatorName, operatorOrigin } from "./roomConnection";
 import pilot from "../../vendor/rendezvous-pilot.json";
 import {
   introductionLookup,
+  stunHost,
   type IntroductionLookup,
 } from "./introductionLookup";
 
@@ -141,18 +142,6 @@ export function readLookupPolicy(fields: unknown): RoomLookupPolicy {
   throw Error("Invalid lookup policy in the invitation.");
 }
 
-function stunHost(value: string) {
-  const parsed =
-    /^(stuns?):([a-z0-9.-]+|\[[0-9a-f:]+\])(?::([1-9][0-9]{0,4}))?$/iu.exec(
-      value,
-    );
-  if (!parsed || Number(parsed[3] ?? 3478) > 65535) return;
-  try {
-    return new URL("https://" + parsed[2]).hostname.toLowerCase();
-  } catch {
-    return;
-  }
-}
 export const lookupFields = (hint: LookupHint) => [
   hint.origin,
   hint.name,
@@ -313,8 +302,15 @@ export async function confirmedIntroductionUrls(
   preview: IntroductionLookup,
   contactedStores: readonly string[],
   signal: AbortSignal,
+  verifiedPair?: readonly ServerDescriptor[],
 ): Promise<string[]> {
   if (!contactedStores.includes(preview.store)) return [];
+  if (verifiedPair) {
+    const primary = verifiedPair.find(
+      (entry) => entry.origin === preview.origin,
+    );
+    return primary ? introducedLookupUrls(preview, primary) : [];
+  }
   const cached = (await cachedLookupDirectory()).find(
     (entry) => entry.origin === preview.origin,
   );

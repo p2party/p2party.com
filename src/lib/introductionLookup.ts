@@ -12,13 +12,25 @@ export type IntroductionLookup = {
   url?: string;
 };
 
+export function stunHost(value: string) {
+  const parsed =
+    /^(stuns?):([a-z0-9.-]+|\[[0-9a-f:]+\])(?::([1-9][0-9]{0,4}))?$/iu.exec(
+      value,
+    );
+  if (!parsed || Number(parsed[3] ?? 3478) > 65535) return;
+  try {
+    return new URL("https://" + parsed[2]).hostname.toLowerCase();
+  } catch {
+    return;
+  }
+}
 export function introductionLookup(
   service?: BlindService,
 ): IntroductionLookup | undefined {
   if (service?.kind === "custom") return;
   if (service?.kind === "operators") {
-    const { origin, name, key, store } = service.operators[0];
-    return { origin, name, key, store };
+    const { origin, name, key, store, lookup } = service.operators[0];
+    return { origin, name, key, store, ...(lookup && { url: lookup }) };
   }
   return {
     origin: pilot.stores[0],

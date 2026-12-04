@@ -1,3 +1,4 @@
+import { stunHost } from "./introductionLookup";
 import { operatorOrigin, operatorName } from "./roomConnection";
 export { operatorOrigin, operatorName } from "./roomConnection";
 /** The two participants can read these public hints before making any request. */
@@ -6,6 +7,7 @@ export type IntroductionOperator = {
   origin: string;
   key: string;
   store: string;
+  lookup?: string;
 };
 export type OperatorPair = [IntroductionOperator, IntroductionOperator];
 export type OperatorService = { kind: "operators"; operators: OperatorPair };
@@ -15,17 +17,22 @@ export function operatorFields({
   origin,
   key,
   store,
+  lookup,
 }: IntroductionOperator) {
-  return [name, origin, key, store];
+  return [name, origin, key, store, ...(lookup ? [lookup] : [])];
 }
 export function readOperators(fields: unknown): OperatorPair {
   if (!Array.isArray(fields) || fields.length !== 2)
     throw Error("The invitation must name both introduction operators.");
   const read = (item: unknown): IntroductionOperator => {
-    if (!Array.isArray(item) || item.length !== 4)
+    if (!Array.isArray(item) || (item.length !== 4 && item.length !== 5))
       throw Error("Invalid introduction operator.");
-    const [name, directory, key, store] = item;
+    const [name, directory, key, store, lookup] = item;
     if (
+      (item.length === 5 &&
+        (typeof lookup !== "string" ||
+          lookup.length > 512 ||
+          !stunHost(lookup))) ||
       !operatorName(name) ||
       !operatorOrigin(directory) ||
       !operatorOrigin(store) ||
@@ -33,7 +40,7 @@ export function readOperators(fields: unknown): OperatorPair {
       !/^ed25519\.[A-Za-z0-9_-]{43}$/.test(key)
     )
       throw Error("Invalid introduction operator.");
-    return { name, origin: directory, key, store };
+    return { name, origin: directory, key, store, ...(lookup && { lookup }) };
   };
   const pair: OperatorPair = [read(fields[0]), read(fields[1])];
   if (

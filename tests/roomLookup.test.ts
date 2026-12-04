@@ -4,6 +4,10 @@ import { nativeContactProvider } from "../src/protocol/contactSigning";
 import { resolveRoomLookup } from "../src/hooks/useRoomLookup";
 import { roomConfiguration } from "../src/lib/roomConnection";
 import {
+  readOperators,
+  operatorFields,
+} from "../src/lib/introductionOperators";
+import {
   createRollingSigner,
   type RollingSigner,
 } from "../src/lib/rollingGroupKeys";
@@ -69,6 +73,53 @@ test("the lookup role must belong to the disclosed origin, key, store and addres
     { ...preview, url: undefined },
   ])
     expect(introducedLookupUrls(changed, entry)).toEqual([]);
+});
+
+test("split introductions use the disclosed signed primary endpoint only after its store was used", async () => {
+  const pair = (
+    await verifyLookupDirectory(fixture.documents, fixture.now)
+  ).slice(0, 2);
+  const fields = pair.map((entry, index) =>
+    operatorFields({
+      name: entry.operator.name,
+      origin: entry.origin,
+      key: entry.operator.key,
+      store: entry.roles.introduce!.url,
+      ...(index === 0 && { lookup: entry.roles.lookup!.urls[0] }),
+    }),
+  );
+  const operators = readOperators(fields);
+  const preview = previewIntroductionLookup(
+    roomConfiguration("blind", { service: { kind: "operators", operators } }),
+    { mode: "auto", hints: [] },
+  )!;
+  expect(preview.url).toBe(pair[0].roles.lookup!.urls[0]);
+  expect(operators.map(operatorFields)).toEqual(fields);
+  const stores = operators.map(({ store }) => store);
+  const signal = AbortSignal.abort();
+  expect(
+    await confirmedIntroductionUrls(preview, stores, signal, pair),
+  ).toEqual([preview.url!]);
+  expect(
+    await confirmedIntroductionUrls(preview, [stores[1]], signal, pair),
+  ).toEqual([]);
+  expect(
+    await confirmedIntroductionUrls(preview, stores, signal, [pair[1]]),
+  ).toEqual([]);
+  expect(
+    await confirmedIntroductionUrls(
+      { ...preview, url: pair[1].roles.lookup!.urls[0] },
+      stores,
+      signal,
+      pair,
+    ),
+  ).toEqual([]);
+  expect(() =>
+    readOperators([
+      [...fields[0].slice(0, 4), "https://different.test"],
+      fields[1],
+    ]),
+  ).toThrow();
 });
 
 async function edSigner(): Promise<RollingSigner> {

@@ -1,6 +1,5 @@
 import type { ServerDescriptor } from "p2party/session";
 import {
-  operatorConsent,
   operatorFields,
   operatorName,
   operatorOrigin,
@@ -10,7 +9,10 @@ import {
 } from "./introductionOperators";
 
 type Proposed = Pick<IntroductionOperator, "origin" | "name">;
-function fromDescriptor(entry: ServerDescriptor): IntroductionOperator {
+function fromDescriptor(
+  entry: ServerDescriptor,
+  primary: boolean,
+): IntroductionOperator {
   const store = entry.roles.introduce?.url;
   if (!store) throw Error("The server has no introduction role.");
   return {
@@ -18,6 +20,8 @@ function fromDescriptor(entry: ServerDescriptor): IntroductionOperator {
     origin: entry.origin,
     key: entry.operator.key,
     store,
+    ...(primary &&
+      entry.roles.lookup?.urls[0] && { lookup: entry.roles.lookup.urls[0] }),
   };
 }
 export async function resolveOperators(
@@ -36,7 +40,7 @@ export async function resolveOperators(
     signal,
   );
   const pair = readOperators(
-    proposed.map((p) => {
+    proposed.map((p, index) => {
       const entry = entries.find(
         (d) => d.origin === p.origin && d.operator.name === p.name,
       );
@@ -44,7 +48,7 @@ export async function resolveOperators(
         throw Error(
           "The signed directory entry did not confirm the operator name and origin.",
         );
-      return operatorFields(fromDescriptor(entry));
+      return operatorFields(fromDescriptor(entry, index === 0));
     }),
   );
   const { cacheCheckedOperators } = await import("./roomLookup");
@@ -58,7 +62,7 @@ export async function verifyOperators(pair: OperatorPair, signal: AbortSignal) {
   const fresh = await resolveOperators(pair, signal, (checked) => {
     entries = checked;
   });
-  if (operatorConsent(fresh) !== operatorConsent(pair))
+  if (pair.some((p, i) => fresh[i].key !== p.key || fresh[i].store !== p.store))
     throw Error(
       "An operator’s key or store has changed. Ask the inviter to review both operators and share a new invitation.",
     );
