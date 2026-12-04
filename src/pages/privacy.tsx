@@ -330,22 +330,25 @@ const PrivacyPage = () => {
           connects to the person managing invitations. Other members can connect
           directly, including to prepare a successor. Direct peers may see one
           another’s network addresses. A guest can restrict address sharing to
-          their inviter before joining. The coordinator can forward messages
-          and, as a group member, can read group messages and attachments. Once
-          admitted, a guest receives the signed roster history, including past
-          members’ group keys and display names. The peer-hosted group creates
-          no signaling registration. A host in a named room keeps their named
-          registration. Joining through a hosted introduction lets the booking
-          gateway associate the two check-ins. The stores see IP addresses and
-          timing. In the saved client, participants can carry the offer and
-          reply themselves. The saved client starts with internet lookup off. A
-          same-tab refresh can restore membership and local messages for 15
-          minutes after activity. Hosted private links enable automatic
-          recovery. Two previously connected members can use the stores again to
-          restore a lost connection. You can turn it off in peer-hosted group
-          settings. Messages and resumable file parts are kept in browser
-          storage. Leaving clears the local copy. Expired records are removed
-          when group storage next opens.
+          their inviter before joining. Each message and attachment is sealed
+          separately for every recipient, and a forwarding coordinator can open
+          only what is addressed to it. Every message is addressed to all
+          members when it is sent, so the coordinator, as a member, can read
+          group messages and attachments. It also sees who sends to whom, sizes
+          and timing. Once admitted, a guest receives the signed roster history,
+          including past members’ group keys and display names. The peer-hosted
+          group creates no signaling registration. A host in a named room keeps
+          their named registration. Joining through a hosted introduction lets
+          the booking gateway associate the two check-ins. The stores see IP
+          addresses and timing. In the saved client, participants can carry the
+          offer and reply themselves. The saved client starts with internet
+          lookup off. A same-tab refresh can restore membership and local
+          messages for 15 minutes after activity. Hosted private links enable
+          automatic recovery. Two previously connected members can use the
+          stores again to restore a lost connection. You can turn it off in
+          peer-hosted group settings. Messages and resumable file parts are kept
+          in browser storage. Leaving clears the local copy. Expired records are
+          removed when group storage next opens.
         </Para>
 
         {/* 4 */}
