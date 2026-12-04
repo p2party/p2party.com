@@ -1,10 +1,10 @@
 {
   "version": "0.22.0",
-  "archive": 1061268,
+  "archive": 1061287,
   "files": [
     {
       "path": "lib/index.min.js",
-      "bytes": 665477,
+      "bytes": 665453,
       "gzip": 203036
     },
     {
