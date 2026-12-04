@@ -173,7 +173,7 @@ try {
             });
           if (
             !vault.handoff({
-              state: {},
+              state: { version: 5 },
               discovery: "exchange",
               recovery: false,
               lookup: false,
