@@ -1,4 +1,9 @@
 import { ROLLING_VERSION } from "./rollingGroupProtocol";
+import {
+  GROUP_ENVELOPE_ADVERT_ENTRY_BYTES,
+  GROUP_ENVELOPE_CAPSULE_BYTES,
+  GROUP_ENVELOPE_MAX_STOCK,
+} from "./groupEnvelopeApi";
 
 export type DynamicFrame = {
   kind: string;
@@ -7,16 +12,23 @@ export type DynamicFrame = {
 };
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
-// JSON control records begin with "{". File writes use a zero tag and a
-// length-prefixed copy of the same signed routing header, followed by SDK bytes.
+/** Sealed texts, sealed file writes and prekey advertisements carry binary
+ * bodies. Every other record is JSON. */
+export const BINARY_GROUP_KINDS: ReadonlySet<string> = new Set([
+  "group-text",
+  "group-file",
+  "group-advert",
+]);
+// JSON control records begin with "{". Binary records use a zero tag and a
+// length-prefixed JSON routing header, followed by the binary body.
 export function encodeGroupFrame(frame: DynamicFrame): Uint8Array<ArrayBuffer> {
   const { bytes, ...header } = frame;
   const json = encoder.encode(JSON.stringify(header));
-  if (frame.kind !== "group-file") {
+  if (!BINARY_GROUP_KINDS.has(frame.kind)) {
     if (bytes !== undefined) throw Error("Unexpected binary group data.");
     return json;
   }
-  if (!bytes) throw Error("Missing file data.");
+  if (!bytes) throw Error("Missing binary group data.");
   const output = new Uint8Array(5 + json.length + bytes.length);
   new DataView(output.buffer).setUint32(1, json.length);
   output.set(json, 5);
@@ -43,7 +55,7 @@ export function decodeGroupFrame(data: Uint8Array<ArrayBuffer>): DynamicFrame {
     Array.isArray(frame) ||
     typeof frame.kind !== "string" ||
     Object.hasOwn(frame, "bytes") ||
-    (frame.kind === "group-file") !== binary
+    BINARY_GROUP_KINDS.has(frame.kind) !== binary
   )
     throw Error("Invalid group message.");
   if (body) frame.bytes = body;
@@ -59,8 +71,11 @@ const BODY = GROUP_PIECE_BYTES - HEADER;
 export const GROUP_WIRE_CREDIT = 6;
 export const GROUP_VOTES_PER_PAGE = 48;
 export const GROUP_WINDOW = 4;
+// A coordinator-bound record holds one envelope capsule per relayed member.
 export const groupFrameBudget = (members: number) =>
-  2 * 1024 * 1024 + 1024 * members;
+  2 * 1024 * 1024 +
+  GROUP_ENVELOPE_MAX_STOCK * GROUP_ENVELOPE_ADVERT_ENTRY_BYTES +
+  (1024 + GROUP_ENVELOPE_CAPSULE_BYTES) * members;
 export function* groupPieces(bytes: Uint8Array) {
   for (let offset = 0; offset < bytes.length; offset += BODY) {
     const data = bytes.subarray(offset, offset + BODY),

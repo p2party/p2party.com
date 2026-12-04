@@ -34,7 +34,7 @@ import {
   type VolunteerDescription,
 } from "./volunteerChannels";
 import { HistorySuffix, historyPage } from "./dynamicGroupHistory";
-import { GROUP_VOTES_PER_PAGE } from "./dynamicGroupWire";
+import { GROUP_VOTES_PER_PAGE, groupFrameBudget } from "./dynamicGroupWire";
 import {
   checkDirect,
   offerDirect,
@@ -52,6 +52,23 @@ import {
   type RollingReceipt,
 } from "./rollingGroupDelivery";
 import { DynamicGroupLink, type DynamicFrame } from "./dynamicGroupLink";
+import {
+  sdkGroupEnvelopes,
+  type GroupEnvelopeModule,
+} from "./groupEnvelopeApi";
+import {
+  ENVELOPE_CONTROL_KINDS,
+  GroupEnvelopeSession,
+  forwardedFrame,
+  sealedFrame,
+  packSignedText,
+  packSignedWrite,
+  readSealed,
+  readSignedText,
+  readSignedWrite,
+  type EnvelopeKey,
+  type SealedEnvelope,
+} from "./groupEnvelopeSession";
 import {
   applyRollingCertificate,
   authorizeRollingJoin,
@@ -173,6 +190,8 @@ export type DynamicGroupOptions = {
     transferId?: string,
   ) => void | Promise<void>;
   onError?: (text: string) => void;
+  /** The per-recipient envelope implementation. Defaults to the SDK's. */
+  envelopes?: GroupEnvelopeModule | (() => Promise<GroupEnvelopeModule>);
 };
 export type GroupCheckpoint = {
   version: typeof ROLLING_VERSION;
@@ -326,11 +345,14 @@ export async function createDynamicGroup(
   if (options.restored && options.restored.state.version !== ROLLING_VERSION)
     throw new Error("This saved group uses a retired room format.");
   const algorithm: EcKeyGenParams = { name: "ECDSA", namedCurve: "P-256" };
-  const [sdk, wasmBinary, certificate] = await Promise.all([
+  const [sdk, wasmBinary, certificate, envelopeModule] = await Promise.all([
     import("p2party/session"),
     loadSessionWasmBinary(),
     options.restored?.certificate ??
       RTCPeerConnection.generateCertificate(algorithm),
+    typeof options.envelopes === "function"
+      ? options.envelopes()
+      : (options.envelopes ?? sdkGroupEnvelopes()),
   ]);
   const [pin, identity] = await Promise.all([
     certificatePin(certificate),
@@ -460,7 +482,11 @@ export async function createDynamicGroup(
     waiting: Set<string>;
     audience: Set<string>;
     confirmations?: Map<string, ReturnType<typeof deferred<boolean>>>;
+    // Envelopes already sealed for some recipients. A retry resends the same
+    // envelope; a re-seal request or a recipient reload drops its entry.
+    sealed?: Map<string, SealedText>;
   };
+  type SealedText = SealedEnvelope;
   async function reserveSequence() {
     const n = String(++sequence);
     // Persist the reservation before a signed text or file write can leave this
@@ -512,6 +538,7 @@ export async function createDynamicGroup(
   const filePeers = new Set<string>();
   const cancelledFiles = new Map<string, string>();
   const signingReceipts = new Map<string, Set<string>>();
+  const sentReceipts = new Map<string, RollingReceipt>();
   let directoryTimer: ReturnType<typeof setTimeout> | undefined;
   let tipTimer: ReturnType<typeof setTimeout> | undefined;
   type ReceiptWait = ReturnType<typeof deferred<boolean>>;
@@ -533,6 +560,71 @@ export async function createDynamicGroup(
   let epoch = new AbortController();
   const lifetime = new AbortController();
   let connectivity = deferred<void>();
+  // Resolved whenever another member's prekeys arrive.
+  let stock = deferred<void>();
+  let envelopeSession: Promise<GroupEnvelopeSession> | undefined;
+  let advertTimer: ReturnType<typeof setTimeout> | undefined;
+  let fileKeys: Map<string, EnvelopeKey> | undefined;
+  /** The member's envelope pools, created once this tab holds the anchor. */
+  function envelopes(): Promise<GroupEnvelopeSession> | undefined {
+    if (closed || !view) return;
+    return (envelopeSession ??= GroupEnvelopeSession.create(envelopeModule, {
+      self,
+      anchor: view.anchor,
+      signer,
+      send: (to, frame) => {
+        const path = pathTo(to);
+        if (!path) return Promise.reject(Error("The member is unreachable."));
+        return route(path, frame);
+      },
+      // Group links carry no TURN credentials, so a live edge is direct.
+      target: (peer) => (online(peer) ? 7 : pathTo(peer) ? 2 : undefined),
+      member: retainsSeat,
+      forget: forgetSealed,
+      stocked: () => {
+        stock.resolve();
+        stock = deferred<void>();
+        if (outbox.size) scheduleTexts();
+      },
+    }).catch((cause) => {
+      envelopeSession = undefined;
+      throw cause;
+    }));
+  }
+  /** Keep every reachable member stocked with this tab's prekeys. */
+  function scheduleAdverts() {
+    if (closed || advertTimer !== undefined || !view || !localMember()) return;
+    advertTimer = setTimeout(() => {
+      advertTimer = undefined;
+      const current = view;
+      if (closed || !current || !localMember()) return;
+      void envelopes()
+        ?.then((session) => {
+          for (const m of current.members)
+            if (m.identity !== self && pathTo(m.identity))
+              void session.refresh(m.identity);
+        })
+        .catch(() => {});
+    }, 30);
+  }
+  function forgetSealed(peer: string) {
+    for (const job of outbox.values()) job.sealed?.delete(peer);
+    fileKeys?.delete(peer);
+  }
+  /** A recipient lost the prekey behind this envelope: seal again for it. */
+  function reseal(from: string, envelope: string) {
+    for (const job of outbox.values())
+      if (job.sealed?.get(from)?.envelope === envelope) {
+        job.sealed.delete(from);
+        scheduleTexts();
+        return;
+      }
+    if (fileKeys?.get(from)?.envelope === envelope) {
+      fileKeys.delete(from);
+      for (const record of pending.values())
+        record.members.get(from)?.resolve(false);
+    }
+  }
   type Incoming = {
     id: string;
     count: number;
@@ -732,6 +824,7 @@ export async function createDynamicGroup(
       connectivity = deferred<void>();
       options.onState?.(state);
       if (outbox.size) scheduleTexts();
+      scheduleAdverts();
     }
   }
   function clearAttempt(id: string) {
@@ -830,7 +923,8 @@ export async function createDynamicGroup(
       },
       offerer,
       {
-        rosterSize: () => view?.members.length ?? 1,
+        rosterSize: () =>
+          (view?.members.length ?? 1) + (view?.paused?.length ?? 0),
         disconnectGraceMs: (edge) =>
           edge.peer?.identity && edge.peer.identity === view?.host
             ? ROLLING_PROBE_GRACE_MS
@@ -933,7 +1027,8 @@ export async function createDynamicGroup(
           if (
             data.kind === "group-text" ||
             data.kind === "group-file" ||
-            data.kind === "group-receipt"
+            data.kind === "group-receipt" ||
+            ENVELOPE_CONTROL_KINDS.has(data.kind)
           )
             return receive(edge, data);
           const task = serialized.then(() => receive(edge, data));
@@ -1530,6 +1625,12 @@ export async function createDynamicGroup(
           "The roster changed before this invitation was accepted.",
         );
     }
+    // A retired seat takes its prekeys and pending envelopes with it.
+    for (const before of [...previous.members, ...(previous.paused ?? [])])
+      if (!retainsSeat(before.identity))
+        void envelopeSession
+          ?.then((session) => session.dropPeer(before.identity))
+          .catch(() => {});
     for (const before of previous.members)
       if (!member(before.identity)) {
         recoveryLinks.delete(before.identity);
@@ -2253,6 +2354,10 @@ export async function createDynamicGroup(
       await onText(from, f);
       return;
     }
+    if (ENVELOPE_CONTROL_KINDS.has(f.kind)) {
+      await onEnvelopeControl(from, f);
+      return;
+    }
     if (f.kind === "group-receipt") {
       await onReceipt(from, f);
       return;
@@ -2343,31 +2448,124 @@ export async function createDynamicGroup(
     if (!storage) reader.digests.add(digest);
     Object.assign(reader, state);
   }
+  /** Prekey advertisements, stock requests and re-seal requests. The
+   * coordinator relays a member's own record to its addressee unchanged. */
+  async function onEnvelopeControl(source: string, f: DynamicFrame) {
+    const current = view;
+    if (
+      !current ||
+      !localMember() ||
+      typeof f.from !== "string" ||
+      typeof f.to !== "string"
+    )
+      return;
+    if (f.to !== self) {
+      if (
+        self === current.host &&
+        source === f.from &&
+        f.to !== source &&
+        member(f.to) &&
+        online(f.to)
+      )
+        await route(f.to, f).catch(() => {});
+      return;
+    }
+    if (source !== f.from && source !== current.host) return;
+    const session = await envelopes();
+    if (!session || view !== current) return;
+    if (f.kind === "group-reseal") {
+      const request = await session.readReseal(f).catch(() => undefined);
+      if (request && view === current) reseal(request.from, request.envelope);
+      return;
+    }
+    await session.receive(f);
+  }
   async function onText(source: string, f: DynamicFrame) {
     const current = view;
     if (!current || !localMember()) return;
-    const payload = f.payload as RollingText;
+    const author = f.author,
+      file = f.kind === "group-file",
+      index = f.index,
+      envelope = f.envelope;
+    if (
+      typeof author !== "string" ||
+      author === self ||
+      !member(author) ||
+      (source !== author && source !== current.host) ||
+      !isRollingDigest(envelope) ||
+      typeof index !== "number" ||
+      !Number.isSafeInteger(index) ||
+      // A text uses its own content key once. A file write's index is the
+      // signed sequence that the sealed record carries.
+      (file ? index < 1 : index !== 0)
+    )
+      return;
     const v =
       f.head === current.head
         ? current
-        : f.kind === "group-text" &&
-          payload &&
-          (await messageView(payload.epoch, f.head));
-    if (
-      !v ||
-      view !== current ||
-      ![...v.members, ...(v.paused ?? [])].some((m) => m.identity === self)
-    )
+        : !file && (await messageView(f.epoch, f.head));
+    const roster = v ? [...v.members, ...(v.paused ?? [])] : [];
+    if (!v || view !== current || !roster.some((m) => m.identity === self))
       return;
-    const bytes = f.bytes;
-    if (bytes && bytes.length > sdk.MAX_ROOM_FILE_WRITE)
-      throw Error("Oversized room file write.");
-    const signed = await verifyRollingText(v, f.payload, self, bytes);
+    const session = await envelopes();
+    if (!session || view !== current) return;
+    const parts = readSealed(f, roster.length);
+    if (parts.body.length > groupFrameBudget(roster.length))
+      throw Error("Oversized group envelope.");
+    if (
+      self === current.host &&
+      source === author &&
+      Array.isArray(f.targets) &&
+      f.targets.length <= roster.length
+    ) {
+      // The coordinator forwards the sealed body and the one capsule each
+      // target can open. It needs no plaintext and opens only its own.
+      const targets = [...new Set(f.targets)].filter(
+        (id): id is string =>
+          typeof id === "string" &&
+          id !== source &&
+          id !== self &&
+          !!member(id) &&
+          roster.some((m) => m.identity === id) &&
+          online(id),
+      );
+      void Promise.allSettled(
+        targets.map(async (to) => {
+          const frame = forwardedFrame(
+            f,
+            parts,
+            (await session.digest(to)).hex,
+          );
+          if (frame && !closed && view === current) return route(to, frame);
+        }),
+      );
+    }
+    const capsule = parts.capsules.get(session.self.hex);
+    if (!capsule) return;
+    // "unknown": this tab reloaded or reset after the author drew its
+    // prekey. A capsule or body that fails to open after a pair reset, or
+    // one damaged on the way, gets the same answer: ask for a fresh envelope.
+    const plain = await session
+      .open(author, envelope, capsule, index, parts.body)
+      .catch(() => "unknown" as const);
+    if (closed || view !== current) return;
+    if (plain === "unknown") {
+      void session.askReseal(author, envelope).catch(() => {});
+      return;
+    }
+    let payload: unknown, bytes: Uint8Array<ArrayBuffer> | undefined;
+    if (file) {
+      ({ signed: payload, bytes } = readSignedWrite(plain));
+      if (bytes.length > sdk.MAX_ROOM_FILE_WRITE)
+        throw Error("Oversized room file write.");
+    } else payload = readSignedText(plain);
+    const signed = await verifyRollingText(v, payload, self, bytes);
     if (
       closed ||
       current !== view ||
       !member(signed.from) ||
-      (source !== signed.from && source !== current.host)
+      signed.from !== author ||
+      (file && BigInt(signed.n) !== BigInt(index))
     )
       return;
     const w = received.get(signed.from) ?? new RollingTextWindow();
@@ -2430,30 +2628,19 @@ export async function createDynamicGroup(
       return;
     }
     if (!applied || closed || view !== current) return;
-    if (
-      self === current.host &&
-      source === signed.from &&
-      Array.isArray(f.targets) &&
-      f.targets.length <= v.members.length + (v.paused?.length ?? 0)
-    ) {
-      const targets = [...new Set(f.targets)].filter(
-        (id) =>
-          typeof id === "string" &&
-          id !== source &&
-          id !== self &&
-          !!member(id) &&
-          [...v.members, ...(v.paused ?? [])].some((m) => m.identity === id) &&
-          online(id),
-      );
-      // The per-edge writer bounds its own queue. Keep reading incoming
-      // traffic, including acknowledgments for simultaneously crossed sends.
-      void Promise.allSettled(
-        targets.map((to) =>
-          route(to, { kind: f.kind, head: v.head, payload: signed, bytes }),
-        ),
-      );
+    // A retry of a delivered record gets the receipt already signed for it.
+    // Slow signers (SLH-DSA takes seconds) would otherwise sign every retry.
+    const signedReceipt = sentReceipts.get(signed.from + "/" + signed.id);
+    if (signedReceipt) {
+      const to = pathTo(signed.from);
+      if (to)
+        void route(to, {
+          kind: "group-receipt",
+          head: v.head,
+          payload: signedReceipt,
+        }).catch(() => {});
+      return;
     }
-    if (closed || view !== current) return;
     // A slow signature must not block reading the next membership certificate
     // on this edge. Limit outstanding work to the existing replay window per sender.
     const queued = signingReceipts.get(signed.from) ?? new Set<string>();
@@ -2466,6 +2653,9 @@ export async function createDynamicGroup(
     queued.add(signed.id);
     void signRollingReceipt(v, signer, signed, current)
       .then((receipt) => {
+        sentReceipts.set(signed.from + "/" + signed.id, receipt);
+        if (sentReceipts.size > 512)
+          sentReceipts.delete(sentReceipts.keys().next().value!);
         const to = pathTo(signed.from);
         if (!closed && view === current && to)
           return route(to, {
@@ -2528,14 +2718,21 @@ export async function createDynamicGroup(
         payload: receipt,
       }).catch(() => {});
   }
-  async function dispatchBroadcast(
+  /** Send one sealed envelope: each direct recipient gets the body and its
+   * own capsule; the coordinator gets the body, the capsules of the members
+   * it forwards to (and its own when it is a recipient), and their names. */
+  async function dispatchSealed(
     v: RollingView,
+    kind: "group-text" | "group-file",
     text: RollingText,
+    sealed: SealedText,
+    index: number,
     targets: string[],
-    bytes?: Uint8Array<ArrayBuffer>,
     throughHost = false,
     audience?: ReadonlySet<string>,
   ) {
+    const session = await envelopes();
+    if (!session) return;
     const direct: string[] = [],
       relayed: string[] = [];
     for (const id of targets) {
@@ -2550,15 +2747,75 @@ export async function createDynamicGroup(
       } else direct.push(id);
     }
     if (relayed.length && !direct.includes(v.host)) direct.push(v.host);
+    const header = {
+      kind,
+      head: text.head,
+      epoch: text.epoch,
+      author: self,
+      envelope: sealed.envelope,
+      index,
+    };
     await Promise.allSettled(
-      direct.map((id) =>
-        route(id, {
-          kind: bytes ? "group-file" : "group-text",
-          bytes,
-          head: text.head,
-          payload: text,
-          ...(id === v.host && relayed.length ? { targets: relayed } : {}),
-        }),
+      direct.map(async (id) => {
+        const forwarding = id === v.host ? relayed : [];
+        const frame = await sealedFrame(
+          (member) => session.digest(member),
+          header,
+          sealed,
+          [...(targets.includes(id) ? [id] : []), ...forwarding],
+          forwarding,
+        );
+        if (frame) return route(id, frame);
+      }),
+    );
+  }
+  /** Seal a queued text for the recipients that have none yet, then send. A
+   * recipient without this tab's share of its prekeys waits in the outbox. */
+  async function sendText(
+    v: RollingView,
+    job: QueuedText,
+    targets: string[],
+    throughHost: boolean,
+  ) {
+    const session = await envelopes();
+    if (!session) return;
+    const sealed = (job.sealed ??= new Map());
+    const missing = targets.filter((id) => !sealed.has(id));
+    if (missing.length) {
+      const { key } = await session.seal(missing, epoch.signal);
+      if (key)
+        try {
+          const envelope: SealedText = {
+            envelope: key.envelope,
+            body: (await key.key.seal(
+              0,
+              packSignedText(job.signed),
+            )) as Uint8Array<ArrayBuffer>,
+            capsules: key.capsules,
+          };
+          for (const id of key.recipients) sealed.set(id, envelope);
+        } finally {
+          key.key.wipe();
+        }
+    }
+    if (outbox.get(job.signed.id) !== job || view !== v || closed) return;
+    const groups = new Map<SealedText, string[]>();
+    for (const id of targets) {
+      const envelope = sealed.get(id);
+      if (envelope) groups.set(envelope, [...(groups.get(envelope) ?? []), id]);
+    }
+    await Promise.allSettled(
+      [...groups].map(([envelope, ids]) =>
+        dispatchSealed(
+          v,
+          "group-text",
+          job.signed,
+          envelope,
+          0,
+          ids,
+          throughHost,
+          job.audience,
+        ),
       ),
     );
   }
@@ -2614,16 +2871,11 @@ export async function createDynamicGroup(
       sendingTexts.add(job.signed.id);
       const through = firstChat;
       firstChat = false;
-      void dispatchBroadcast(
-        current,
-        job.signed,
-        targets,
-        undefined,
-        through,
-        job.audience,
-      ).finally(() => {
-        sendingTexts.delete(job.signed.id);
-      });
+      void sendText(current, job, targets, through)
+        .catch(() => {})
+        .finally(() => {
+          sendingTexts.delete(job.signed.id);
+        });
     }
     if (reserved.size && [...reserved].some((id) => pathTo(id)))
       scheduleTexts(2500);
@@ -2636,25 +2888,63 @@ export async function createDynamicGroup(
     return { view, targets: state.reachable };
   }
   class UnconfirmedDelivery extends Error {}
+  /** Sign one file write and seal it under each target's file key. The
+   * write's sequence is its content index, so a retry that signs again never
+   * reuses a nonce under the same key. */
   async function broadcast(
     room: ReturnType<typeof recipients>,
     text: string,
     signal: AbortSignal,
-    bytes?: Uint8Array<ArrayBuffer>,
-    fileDelivery?: {
+    bytes: Uint8Array<ArrayBuffer>,
+    fileDelivery: {
       audience: ReadonlySet<string>;
+      keys: ReadonlyMap<string, EnvelopeKey>;
       confirmed?: (id: string) => void;
     },
   ) {
     signal.throwIfAborted();
-    const signed = await signRollingText(
-      room.view,
-      signer,
-      await reserveSequence(),
-      text,
-      bytes,
+    const n = await reserveSequence();
+    if (BigInt(n) > BigInt(Number.MAX_SAFE_INTEGER))
+      throw Error("This tab used up its group sequence numbers.");
+    const index = Number(n);
+    const signed = await signRollingText(room.view, signer, n, text, bytes);
+    signal.throwIfAborted();
+    const plain = packSignedWrite(signed, bytes);
+    const byKey = new Map<EnvelopeKey, string[]>();
+    for (const id of room.targets) {
+      const key = fileDelivery.keys.get(id);
+      if (!key) throw Error("A file recipient has no sealed key.");
+      byKey.set(key, [...(byKey.get(key) ?? []), id]);
+    }
+    const sealed = await Promise.all(
+      [...byKey].map(async ([key, ids]) => ({
+        ids,
+        envelope: {
+          envelope: key.envelope,
+          body: (await key.key.seal(index, plain)) as Uint8Array<ArrayBuffer>,
+          capsules: key.capsules,
+        },
+      })),
     );
     signal.throwIfAborted();
+    const dispatch = (targets: string[], throughHost: boolean) =>
+      Promise.allSettled(
+        sealed.map(({ ids, envelope }) => {
+          const chosen = ids.filter((id) => targets.includes(id));
+          return chosen.length
+            ? dispatchSealed(
+                room.view,
+                "group-file",
+                signed,
+                envelope,
+                index,
+                chosen,
+                throughHost,
+                fileDelivery.audience,
+              )
+            : undefined;
+        }),
+      );
     const members = new Map(
       room.targets.map((id) => [id, deferred<boolean>()]),
     );
@@ -2665,34 +2955,18 @@ export async function createDynamicGroup(
     pending.set(signed.id, {
       text: signed,
       members,
-      confirmed: fileDelivery?.confirmed,
+      confirmed: fileDelivery.confirmed,
     });
     signal.addEventListener("abort", stop, { once: true });
     let retry: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(stop, 10_000);
-    // Keep an idle backup ready. The first chat can use the introducer as
-    // soon as it advertises a path, even if a direct link has also opened.
-    const startThroughHost = !bytes && firstChat;
     try {
-      void dispatchBroadcast(
-        room.view,
-        signed,
-        room.targets,
-        bytes,
-        startThroughHost,
-        fileDelivery?.audience,
-      ).then(() => {
+      void dispatch(room.targets, false).then(() => {
         if (!pending.has(signed.id) || !members.size || signal.aborted) return;
+        // Keep an idle backup ready: the retry may use the coordinator.
         retry = setTimeout(() => {
           if (members.size && !signal.aborted)
-            void dispatchBroadcast(
-              room.view,
-              signed,
-              [...members.keys()],
-              bytes,
-              !startThroughHost,
-              fileDelivery?.audience,
-            );
+            void dispatch([...members.keys()], true);
         }, 2500);
       });
       const confirmed = await all;
@@ -2730,6 +3004,12 @@ export async function createDynamicGroup(
     // When durable browser storage is unavailable, the tab owns these Blobs
     // until the last intended recipient acknowledges each write.
     const parts = new Map<number, { data: Blob; sentSize: number }>();
+    // One content key per file for each group of recipients sealed together.
+    // A reload, a re-seal request or a reset pool drops a recipient's entry.
+    const keys = new Map<string, EnvelopeKey>(),
+      owned = new Set<EnvelopeKey>();
+    fileKeys = keys;
+    let cancelling: Promise<unknown> | undefined;
     try {
       if (storage && !saved)
         await storage.saveFile(
@@ -2794,6 +3074,31 @@ export async function createDynamicGroup(
           job.count,
         );
         const targets = ready.filter(([, n]) => n === offset).map(([id]) => id);
+        const missing = targets.filter((id) => !keys.has(id));
+        if (missing.length) {
+          const session = await envelopes();
+          if (!session) throw Error("Your group membership ended.");
+          const { key } = await session.seal(missing, active);
+          if (key) {
+            owned.add(key);
+            for (const id of key.recipients) keys.set(id, key);
+          }
+        }
+        const keyed = targets.filter((id) => keys.has(id));
+        if (!keyed.length) {
+          // These recipients have none of their prekeys here yet.
+          fileWaiting = targets;
+          changed();
+          await until(
+            Promise.race([
+              connectivity.promise,
+              stock.promise,
+              new Promise((wake) => setTimeout(wake, 2500)),
+            ]),
+            active,
+          );
+          continue;
+        }
         const inTab = parts.get(offset);
         const part = storage
           ? await storage.get<{
@@ -2809,12 +3114,13 @@ export async function createDynamicGroup(
         const attempt = AbortSignal.any([active, epoch.signal]);
         try {
           await broadcast(
-            { view: current, targets },
+            { view: current, targets: keyed },
             job.id,
             attempt,
             part.bytes,
             {
               audience,
+              keys,
               confirmed: (id) => {
                 cursors[id] = offset + 1;
               },
@@ -2842,15 +3148,16 @@ export async function createDynamicGroup(
         await storage?.drop("outgoing");
         if (view && localMember()) {
           const targets = job.audience.filter(
-            (id) => member(id) && audience.has(pathTo(id) ?? ""),
+            (id) =>
+              member(id) && audience.has(pathTo(id) ?? "") && keys.has(id),
           );
           if (targets.length)
-            void broadcast(
+            cancelling = broadcast(
               { view, targets },
               job.id,
               epoch.signal,
               new Uint8Array(),
-              { audience },
+              { audience, keys },
             ).catch(() => {});
         }
       }
@@ -2858,6 +3165,12 @@ export async function createDynamicGroup(
     } finally {
       sendingFile = false;
       fileWaiting = [];
+      if (fileKeys === keys) fileKeys = undefined;
+      const wipe = () => {
+        for (const key of owned) key.key.wipe();
+      };
+      if (cancelling) void cancelling.finally(wipe);
+      else wipe();
       changed();
     }
   }
@@ -2883,6 +3196,8 @@ export async function createDynamicGroup(
     sponsor?.edge.close();
     for (const edge of edges.values()) edge.close();
     edges.clear();
+    clearTimeout(advertTimer);
+    void envelopeSession?.then((session) => session.destroy()).catch(() => {});
     wipeGroupIdentity(identity);
     changed();
   }

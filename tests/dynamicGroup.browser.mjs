@@ -83,6 +83,35 @@ async function newPeer(
       window.blocked = new Set();
       window.groupEdges = new Map();
       window.probes = { nonces: new Set(), loss: new Set(), alive: new Set() };
+      // Sealed records seen on this browser's links, and the plaintexts that
+      // must never appear inside them.
+      window.marks = [];
+      window.sealedLog = [];
+      window.sentKinds = {};
+      const utf8 = new TextEncoder();
+      const plaintext = (bytes) =>
+        window.marks.some((mark) => {
+          const needle = utf8.encode(mark);
+          outer: for (let i = 0; i + needle.length <= bytes.length; i++) {
+            for (let j = 0; j < needle.length; j++)
+              if (bytes[i + j] !== needle[j]) continue outer;
+            return true;
+          }
+          return false;
+        });
+      const note = (direction, peer, frame) => {
+        if (frame.kind !== "group-text" && frame.kind !== "group-file") return;
+        window.sealedLog.push({
+          at: Math.round(performance.now()),
+          direction,
+          peer,
+          author: frame.author,
+          envelope: frame.envelope,
+          capsules: (frame.capsules ?? []).map(([name]) => name),
+          targets: frame.targets ?? null,
+          plaintext: !!frame.bytes && plaintext(frame.bytes),
+        });
+      };
       const accept = api.DynamicGroupLink.prototype.accept,
         send = api.DynamicGroupLink.prototype.send;
       api.DynamicGroupLink.prototype.accept = function (
@@ -93,6 +122,14 @@ async function newPeer(
         if (window.blocked.has(contact.identity))
           return Promise.reject(Error("This test network path was cut."));
         window.groupEdges.set(contact.identity, this);
+        if (!this.observed) {
+          this.observed = true;
+          const frame = this.callbacks.frame;
+          this.callbacks.frame = (edge, item) => {
+            note("in", edge.peer?.identity, item);
+            return frame(edge, item);
+          };
+        }
         return accept.call(this, contact, description, type);
       };
       api.DynamicGroupLink.prototype.send = function (frame) {
@@ -102,6 +139,8 @@ async function newPeer(
           window.probes.loss.add(frame.answer.nonce);
         if (frame.kind === "probe-alive")
           window.probes.alive.add(frame.answer.nonce);
+        window.sentKinds[frame.kind] = (window.sentKinds[frame.kind] ?? 0) + 1;
+        note("out", this.peer?.identity, frame);
         return send.call(this, frame);
       };
       const Native = window.RTCPeerConnection;
@@ -170,8 +209,22 @@ async function newPeer(
           throw Error("The recovered named-room identity did not match.");
         window.namedKey = restored.publicKey;
       }
+      // SDK 0.21.1 has no group envelopes; the test implementation keeps
+      // their semantics with WebCrypto X25519 and AES-GCM.
+      window.envelopeStats = api.newFakeStats();
+      window.envelopeControl = { hidden: new Set() };
+      window.digestOf = async (identity) => {
+        const view = await api.verifyRollingChain(
+          window.room.checkpoint().chain,
+        );
+        return (await api.memberDigest(view.anchor, identity)).hex;
+      };
       window.room = await api.createDynamicGroup({
         ...a,
+        envelopes: api.fakeGroupEnvelopeModule(
+          window.envelopeStats,
+          window.envelopeControl,
+        ),
         useStun: a.autoFixture ? "auto" : false,
         onState: (s) => {
           window.current = s;
@@ -277,7 +330,10 @@ async function chat(members, tag) {
   }
   for (const [i, m] of members.entries()) {
     const msgs = await m.p.evaluate(
-      (tag) => window.chat.filter((m) => m.text.startsWith(tag)),
+      (tag) =>
+        window.chat
+          .filter((m) => m.text.startsWith(tag))
+          .map(({ from, text }) => ({ from, text })),
       tag,
     );
     const expected = members.flatMap((other, j) =>
@@ -390,6 +446,168 @@ async function hosted(blockExtraIce = false) {
     afterLeave,
     unreachableCannotConfirm: true,
   };
+}
+/** C reaches the group only through the coordinator H. A's records to C
+ * cross H sealed; H forwards one capsule per target and never plaintext. */
+async function sealedEnvelopes() {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    h = await newPeer(id, "Coordinator", true, true),
+    a = await newPeer(id, "Author", false, true),
+    c = await newPeer(id, "Behind the coordinator", false, false);
+  const peers = [h, a, c];
+  const reachable = (members) =>
+    Promise.all(
+      members.map((m) =>
+        m.p.waitForFunction(
+          (count) =>
+            window.current?.canSend &&
+            window.current.reachable.length === count - 1,
+          members.length,
+          { timeout: 10000 },
+        ),
+      ),
+    );
+  const shown = (who, text, timeout = 15000) =>
+    who.p.waitForFunction(
+      (text) => window.chat.some((m) => m.text === text),
+      text,
+      { timeout },
+    );
+  try {
+    await invite(h, a);
+    await reachable([h, a]);
+    await invite(h, c);
+    await reachable([h, a, c]);
+    assert.equal(await c.p.evaluate(() => window.current.relayed.length), 1);
+    assert.equal(await a.p.evaluate(() => window.current.relayed.length), 1);
+    const everyone = "envelope/for every member",
+      blind = "envelope/sealed for C alone";
+    const quick = Array.from({ length: 20 }, (_, i) => "quick/" + i);
+    for (const peer of peers)
+      await peer.p.evaluate(
+        (marks) => window.marks.push(...marks),
+        [everyone, blind, ...quick],
+      );
+    await call(a, "send", everyone);
+    await Promise.all([shown(h, everyone), shown(c, everyone)]);
+    // A seals its next text for H while C's prekeys are withheld, then seals
+    // a separate envelope for C alone once they return. H forwards that one.
+    const [cDigest, hDigest] = await a.p.evaluate(
+      (ids) => Promise.all(ids.map((id) => window.digestOf(id))),
+      [c.card.identity, h.card.identity],
+    );
+    await a.p.evaluate(
+      (name) => window.envelopeControl.hidden.add(name),
+      cDigest,
+    );
+    await a.p.evaluate((text) => {
+      window.blindSend = window.room.send(text, () => {});
+    }, blind);
+    await shown(h, blind);
+    assert.equal(
+      await c.p.evaluate(
+        (text) => window.chat.some((m) => m.text === text),
+        blind,
+      ),
+      false,
+    );
+    await a.p.evaluate(() => window.envelopeControl.hidden.clear());
+    await shown(c, blind);
+    await a.p.evaluate(() => window.blindSend);
+    const logs = await Promise.all(
+      peers.map((peer) => peer.p.evaluate(() => window.sealedLog)),
+    );
+    assert.ok(logs.flat().length > 0);
+    assert.ok(
+      logs.flat().every((record) => !record.plaintext),
+      "A sealed record carried plaintext",
+    );
+    const [hLog] = logs;
+    // Every record H forwards for another author holds exactly one capsule.
+    const forwarded = hLog.filter(
+      (r) => r.direction === "out" && r.author !== h.card.identity,
+    );
+    assert.ok(forwarded.length > 0);
+    assert.ok(forwarded.every((r) => r.capsules.length === 1 && !r.targets));
+    // H relayed at least one envelope that holds no capsule for H.
+    const blindRelays = hLog.filter(
+      (r) =>
+        r.direction === "in" &&
+        r.author === a.card.identity &&
+        !r.capsules.includes(hDigest),
+    );
+    assert.ok(blindRelays.length > 0, "H received no envelope sealed past it");
+    for (const relay of blindRelays) {
+      assert.deepEqual(relay.targets, [c.card.identity]);
+      assert.deepEqual(relay.capsules, [cDigest]);
+      assert.ok(
+        forwarded.some(
+          (r) =>
+            r.envelope === relay.envelope &&
+            r.peer === c.card.identity &&
+            r.capsules[0] === cDigest,
+        ),
+      );
+    }
+    assert.equal(
+      await h.p.evaluate(
+        (text) => window.chat.filter((m) => m.text === text).length,
+        blind,
+      ),
+      1,
+    );
+    const requestsBefore = await a.p.evaluate(
+      () => window.sentKinds["group-advert-request"] ?? 0,
+    );
+    const started = performance.now();
+    // As the composer does: each send returns once the text is queued.
+    await a.p.evaluate(async (texts) => {
+      for (const text of texts) await window.room.send(text, () => {});
+    }, quick);
+    await a.p.waitForFunction(
+      () => window.current.pendingTexts.length === 0,
+      null,
+      { timeout: 20000 },
+    );
+    const twentyMs = elapsed(started);
+    for (const peer of [h, c])
+      assert.deepEqual(
+        (
+          await peer.p.evaluate(() =>
+            window.chat
+              .map((m) => m.text)
+              .filter((t) => t.startsWith("quick/")),
+          )
+        ).sort(),
+        [...quick].sort(),
+      );
+    const requests =
+      (await a.p.evaluate(
+        () => window.sentKinds["group-advert-request"] ?? 0,
+      )) - requestsBefore;
+    assert.equal(requests, 0, "A starved for prekeys during quick sends");
+    const stats = await Promise.all(
+      peers.map((peer) => peer.p.evaluate(() => window.envelopeStats)),
+    );
+    const sealedRecords = (
+      await Promise.all(
+        peers.map((peer) => peer.p.evaluate(() => window.sealedLog)),
+      )
+    ).flat();
+    assert.ok(sealedRecords.every((record) => !record.plaintext));
+    return {
+      sealedRecordsChecked: sealedRecords.length,
+      relayedThroughCoordinator: forwarded.length,
+      blindRelays: blindRelays.length,
+      plaintextRecords: 0,
+      twentyQuickSendsMs: twentyMs,
+      stockRequestsDuringQuickSends: requests,
+      opened: stats.map((s) => s.opened),
+      unknownKeys: stats.map((s) => s.unknown),
+    };
+  } finally {
+    for (const peer of peers) await peer.context.close();
+  }
 }
 async function missedCommit() {
   const id = crypto.randomUUID().replaceAll("-", "");
@@ -1022,32 +1240,34 @@ async function mixedSigningGroup() {
 }
 let deadline;
 try {
-  const scenarios = process.argv.includes("--identity")
-    ? mixedSigningGroup()
-    : process.argv.includes("--partial-host")
-      ? partialFounderLoss()
-      : process.argv.includes("--sparse-leaf")
-        ? sparseLoss()
-        : process.argv.includes("--live-leaf")
-          ? sparseLoss(true)
-          : process.argv.includes("--auto-help")
-            ? automaticHelp()
-            : process.argv.includes("--partition")
-              ? partition()
-              : process.argv.includes("--history-only")
-                ? longHistory()
-                : process.argv.includes("--dual-loss")
-                  ? dualLoss()
-                  : process.argv.includes("--pair-leave")
-                    ? pairLeave()
-                    : process.argv.includes("--catch-up-only")
-                      ? missedCommit()
-                      : process.argv.includes("--hosted-only")
-                        ? (async () => ({
-                            optOut: await hosted(),
-                            blockedIce: await hosted(true),
-                          }))()
-                        : run();
+  const scenarios = process.argv.includes("--envelopes")
+    ? sealedEnvelopes()
+    : process.argv.includes("--identity")
+      ? mixedSigningGroup()
+      : process.argv.includes("--partial-host")
+        ? partialFounderLoss()
+        : process.argv.includes("--sparse-leaf")
+          ? sparseLoss()
+          : process.argv.includes("--live-leaf")
+            ? sparseLoss(true)
+            : process.argv.includes("--auto-help")
+              ? automaticHelp()
+              : process.argv.includes("--partition")
+                ? partition()
+                : process.argv.includes("--history-only")
+                  ? longHistory()
+                  : process.argv.includes("--dual-loss")
+                    ? dualLoss()
+                    : process.argv.includes("--pair-leave")
+                      ? pairLeave()
+                      : process.argv.includes("--catch-up-only")
+                        ? missedCommit()
+                        : process.argv.includes("--hosted-only")
+                          ? (async () => ({
+                              optOut: await hosted(),
+                              blockedIce: await hosted(true),
+                            }))()
+                          : run();
   const result = await Promise.race([
     scenarios,
     new Promise((_, reject) => {

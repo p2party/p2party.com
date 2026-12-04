@@ -294,7 +294,7 @@ export class DynamicGroupLink {
   async send(frame: DynamicFrame) {
     if (!this.ready || this.pending >= 64)
       throw new Error("This peer is unavailable or busy.");
-    if (frame.bytes && !this.acceptsFiles)
+    if (frame.kind === "group-file" && !this.acceptsFiles)
       throw Error("A member must update their room before receiving files.");
     const bytes = encodeGroupFrame(frame);
     if (bytes.length > groupFrameBudget(this.callbacks.rosterSize()))

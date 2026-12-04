@@ -8,17 +8,22 @@ import {
   needsPublicCandidate,
 } from "../src/lib/dynamicGroupWire";
 describe("incremental room transport framing", () => {
-  it("keeps ordinary JSON controls and raw SDK file bytes distinct", () => {
+  it("keeps ordinary JSON controls and binary envelope bodies distinct", () => {
     const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
-    const text = { kind: "group-text", head: "h" };
-    expect(encodeGroupFrame(text)).toEqual(json(text));
-    expect(decodeGroupFrame(json(text))).toEqual(text);
-    for (const bytes of [Uint8Array.of(0, 255, 1), new Uint8Array(0)]) {
-      const file = { kind: "group-file", head: "h", bytes };
-      expect(decodeGroupFrame(encodeGroupFrame(file))).toEqual(file);
-    }
-    expect(() => decodeGroupFrame(json({ kind: "group-file" }))).toThrow();
-    expect(() => decodeGroupFrame(json({ ...text, bytes: [1] }))).toThrow();
+    const receipt = { kind: "group-receipt", head: "h" };
+    expect(encodeGroupFrame(receipt)).toEqual(json(receipt));
+    expect(decodeGroupFrame(json(receipt))).toEqual(receipt);
+    expect(() =>
+      encodeGroupFrame({ ...receipt, bytes: Uint8Array.of(1) }),
+    ).toThrow();
+    for (const kind of ["group-text", "group-file", "group-advert"])
+      for (const bytes of [Uint8Array.of(0, 255, 1), new Uint8Array(0)]) {
+        const sealed = { kind, head: "h", bytes };
+        expect(decodeGroupFrame(encodeGroupFrame(sealed))).toEqual(sealed);
+        expect(() => encodeGroupFrame({ kind, head: "h" })).toThrow();
+        expect(() => decodeGroupFrame(json({ kind }))).toThrow();
+      }
+    expect(() => decodeGroupFrame(json({ ...receipt, bytes: [1] }))).toThrow();
     expect(() =>
       decodeGroupFrame(Uint8Array.of(0, 255, 255, 255, 255, 1)),
     ).toThrow();
