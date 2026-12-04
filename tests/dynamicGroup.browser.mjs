@@ -64,6 +64,7 @@ async function newPeer(
   autoFixture = false,
   failScout = false,
   signingSuite,
+  durable = false,
 ) {
   const context = await (
     founder && firefoxHost ? firefoxHost : browser
@@ -79,8 +80,8 @@ async function newPeer(
     throw new Error("Unexpected signaling socket");
   });
   await p.goto(origin);
-  const card = await p.evaluate(
-    async (a) => {
+  // Also run again after a reload, with `restore`, as the page does.
+  const init = async (a) => {
       const api = await import("/group.js");
       window.blocked = new Set();
       window.groupEdges = new Map();
@@ -227,8 +228,29 @@ async function newPeer(
         );
         return (await api.memberDigest(view.anchor, identity)).hex;
       };
+      let restored;
+      if (a.restore) {
+        const handoff = api.takeGroupHandoff();
+        if (!handoff) throw Error("No saved handoff after reload");
+        const saved = await api.GroupReload.restore(handoff);
+        window.vault = saved.vault;
+        restored = {
+          identity: saved.identity,
+          certificate: saved.certificate,
+          state: handoff.state,
+        };
+      }
       window.room = await api.createDynamicGroup({
         ...a,
+        ...(restored && { founder: false, restored }),
+        // Durable browser storage, as the page keeps for a reload.
+        ...(a.durable && {
+          storage: async (identity, certificate) =>
+            (window.vault ??= await api.GroupReload.create(
+              identity,
+              certificate,
+            )),
+        }),
         ...(a.fakeEnvelopes && {
           envelopes: api.fakeGroupEnvelopeModule(
             window.envelopeStats,
@@ -244,7 +266,11 @@ async function newPeer(
         onState: (s) => {
           window.current = s;
         },
-        onMessage: (m) => window.chat.push({ ...m, at: Date.now() }),
+        onMessage: async (m) => {
+          // A test can hold this tab's display to act as a slow recipient.
+          await window.holdDisplay;
+          window.chat.push({ ...m, at: Date.now() });
+        },
         onFile: async (from, progress) => {
           if (!progress?.file) return;
           const bytes = await progress.file.arrayBuffer();
@@ -271,7 +297,7 @@ async function newPeer(
         );
       return window.room.contact;
     },
-    {
+    args = {
       groupId,
       name,
       founder,
@@ -281,9 +307,35 @@ async function newPeer(
       failScout,
       signingSuite,
       fakeEnvelopes,
-    },
-  );
-  return { p, card, context };
+      durable,
+    };
+  const card = await p.evaluate(init, args);
+  return { p, card, context, init, args };
+}
+/** Reload a durable member's tab as a person would: the page saves its
+ * handoff on the way out and restores the same seat from it. */
+async function reloadPeer(peer) {
+  await peer.p.evaluate(() => {
+    if (
+      !window.vault.handoff({
+        state: window.room.checkpoint(),
+        discovery: "exchange",
+        recovery: false,
+        lookup: false,
+        inviterOnly: false,
+        namedRoom: false,
+      })
+    )
+      throw Error("The reload handoff was not saved.");
+    window.room.close();
+    window.vault.close(true);
+  });
+  await peer.p.reload();
+  const card = await peer.p.evaluate(peer.init, {
+    ...peer.args,
+    restore: true,
+  });
+  assert.equal(card.identity, peer.card.identity);
 }
 const call = (who, method, ...args) =>
   who.p.evaluate(({ method, args }) => window.room[method](...args), {
@@ -667,11 +719,120 @@ async function sealedEnvelopes() {
 }
 /** Real SDK envelopes. C reaches the group only through the coordinator H.
  * Texts and files go both ways; times are Send to display on another page. */
-async function coordinatorPath() {
+/** Texts in flight to a member that reloads its tab reach it once each, in
+ * the order they were sent: the sender seals them again for the restored
+ * tab, and texts shown before the reload are not shown again. */
+async function recipientReload() {
+  const id = crypto.randomUUID().replaceAll("-", ""),
+    h = await newPeer(id, "Coordinator", true, true),
+    a = await newPeer(id, "Sender", false, true),
+    c = await newPeer(
+      id,
+      "Reloads",
+      false,
+      true,
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    );
+  const peers = [h, a, c];
+  const texts = (who, tag) =>
+    who.p.evaluate(
+      (tag) =>
+        window.chat.filter((m) => m.text.startsWith(tag)).map((m) => m.text),
+      tag,
+    );
+  const sendAll = (list) =>
+    a.p.evaluate(async (list) => {
+      for (const text of list) await window.room.send(text, () => {});
+    }, list);
+  const showsAll = (who, list, timeout = 60000) =>
+    who.p.waitForFunction(
+      (list) => list.every((t) => window.chat.some((m) => m.text === t)),
+      list,
+      { timeout },
+    );
+  try {
+    await invite(h, a);
+    await ready([h, a]);
+    await invite(h, c);
+    for (const peer of peers)
+      await peer.p.waitForFunction(
+        () =>
+          window.current.canSend &&
+          window.current.members.length === 3 &&
+          window.current.connected.length === 2,
+        null,
+        { timeout: 20000 },
+      );
+    await a.p.waitForTimeout(3000);
+    const before = ["before/0", "before/1", "before/2"];
+    await sendAll(before);
+    await showsAll(c, before);
+    // C holds its display, so these arrive and wait unacknowledged.
+    await c.p.evaluate(() => {
+      window.holdDisplay = new Promise(() => {});
+    });
+    const held = Array.from({ length: 6 }, (_, i) => "held/" + i);
+    const author = a.card.identity;
+    const arrivedBefore = await c.p.evaluate(
+      (author) =>
+        window.sealedLog.filter(
+          (r) => r.direction === "in" && r.author === author,
+        ).length,
+      author,
+    );
+    await sendAll(held);
+    await showsAll(h, held);
+    await c.p.waitForFunction(
+      ({ author, count }) =>
+        window.sealedLog.filter(
+          (r) => r.direction === "in" && r.author === author,
+        ).length >= count,
+      { author, count: arrivedBefore + held.length },
+      { timeout: 20000 },
+    );
+    assert.deepEqual(await texts(c, "held/"), []);
+    const reloadAt = Date.now();
+    await reloadPeer(c);
+    // The coordinator lets the restored tab back into its kept seat, as an
+    // introduction does after a reload.
+    await pausedOn([h, a], [c.card.identity]);
+    const back = await call(h, "createInvite");
+    const reply = await call(c, "answerInvite", back, h.card, undefined, true);
+    await call(h, "acceptAnswer", reply, c.card);
+    await showsAll(c, held);
+    const heldAfterReloadMs = Date.now() - reloadAt;
+    const after = ["after/0", "after/1", "after/2"];
+    await sendAll(after);
+    for (const peer of [h, c]) await showsAll(peer, after);
+    // Exactly once and in send order. The texts shown before the reload
+    // are not shown again.
+    assert.deepEqual(await texts(c, "held/"), held);
+    assert.deepEqual(await texts(c, "after/"), after);
+    assert.deepEqual(await texts(c, "before/"), []);
+    assert.deepEqual(await texts(h, ""), [...before, ...held, ...after]);
+    return {
+      inFlightDuringReload: held.length,
+      heldAfterReloadMs,
+      epochAfterReturn: await c.p.evaluate(() => window.current.epoch),
+    };
+  } finally {
+    for (const peer of peers) await peer.context.close();
+  }
+}
+async function coordinatorPath(direct = false) {
   const id = crypto.randomUUID().replaceAll("-", ""),
     h = await newPeer(id, "Coordinator", true, true),
     a = await newPeer(id, "Direct", false, true),
-    c = await newPeer(id, "Behind the coordinator", false, false);
+    c = await newPeer(
+      id,
+      direct ? "Also direct" : "Behind the coordinator",
+      false,
+      direct,
+    );
   const peers = [h, a, c];
   const shown = (who, text, timeout = 30000) =>
     who.p.waitForFunction(
@@ -733,7 +894,15 @@ async function coordinatorPath() {
         null,
         { timeout: 20000 },
       );
-    assert.equal(await c.p.evaluate(() => window.current.relayed.length), 1);
+    if (direct)
+      for (const peer of peers)
+        await peer.p.waitForFunction(
+          () => window.current.connected.length === 2,
+          null,
+          { timeout: 20000 },
+        );
+    else
+      assert.equal(await c.p.evaluate(() => window.current.relayed.length), 1);
     // Let each member hold the others' first prekeys, as after joining.
     await a.p.waitForTimeout(3000);
     const timings = {};
@@ -755,6 +924,34 @@ async function coordinatorPath() {
     const burstArrivals = await Promise.all(
       burst.map((text) => arrival(c, text)),
     );
+    const order = (who, tag) =>
+      who.p.evaluate(
+        (tag) =>
+          window.chat.filter((m) => m.text.startsWith(tag)).map((m) => m.text),
+        tag,
+      );
+    for (const to of [h, c]) assert.deepEqual(await order(to, "burst/"), burst);
+    // A recipient that stops showing texts fills only its own window: the
+    // others still get every text at once, and it gets all of them, in
+    // order, once it catches up.
+    const held = Array.from({ length: 12 }, (_, i) => "held/" + i);
+    await c.p.evaluate(() => {
+      window.holdDisplay = new Promise((r) => (window.releaseDisplay = r));
+    });
+    const heldStart = Date.now();
+    await a.p.evaluate(async (texts) => {
+      for (const text of texts) await window.room.send(text, () => {});
+    }, held);
+    for (const text of held) await shown(h, text, 15000);
+    const othersWhileHeldMs = Date.now() - heldStart;
+    assert.deepEqual(await order(c, "held/"), []);
+    await c.p.evaluate(() => {
+      window.holdDisplay = undefined;
+      window.releaseDisplay();
+    });
+    for (const text of held) await shown(c, text, 30000);
+    const heldCatchUpMs = Date.now() - heldStart;
+    for (const to of [h, c]) assert.deepEqual(await order(to, "held/"), held);
     const files = {};
     for (const [from, to, name, size] of [
       [a, c, "from-direct.bin", 1_500_000],
@@ -774,11 +971,13 @@ async function coordinatorPath() {
         ).length,
       c.card.identity,
     );
-    assert.ok(hostRelayed > 0);
+    if (!direct) assert.ok(hostRelayed > 0);
     return {
       singleTextMs: timings,
       burstOfTenMs: Math.max(...burstArrivals) - burstStart,
       burstFirstMs: Math.min(...burstArrivals) - burstStart,
+      othersWhileHeldMs,
+      heldCatchUpMs,
       files,
       relayedByCoordinator: hostRelayed,
     };
@@ -1441,36 +1640,40 @@ async function mixedSigningGroup() {
 }
 let deadline;
 try {
-  const scenarios = process.argv.includes("--coordinator-path")
-    ? coordinatorPath()
-    : process.argv.includes("--envelopes")
-      ? sealedEnvelopes()
-      : process.argv.includes("--identity")
-        ? mixedSigningGroup()
-        : process.argv.includes("--partial-host")
-          ? partialFounderLoss()
-          : process.argv.includes("--sparse-leaf")
-            ? sparseLoss()
-            : process.argv.includes("--live-leaf")
-              ? sparseLoss(true)
-              : process.argv.includes("--auto-help")
-                ? automaticHelp()
-                : process.argv.includes("--partition")
-                  ? partition()
-                  : process.argv.includes("--history-only")
-                    ? longHistory()
-                    : process.argv.includes("--dual-loss")
-                      ? dualLoss()
-                      : process.argv.includes("--pair-leave")
-                        ? pairLeave()
-                        : process.argv.includes("--catch-up-only")
-                          ? missedCommit()
-                          : process.argv.includes("--hosted-only")
-                            ? (async () => ({
-                                optOut: await hosted(),
-                                blockedIce: await hosted(true),
-                              }))()
-                            : run();
+  const scenarios = process.argv.includes("--reload")
+    ? recipientReload()
+    : process.argv.includes("--direct-path")
+      ? coordinatorPath(true)
+      : process.argv.includes("--coordinator-path")
+        ? coordinatorPath()
+        : process.argv.includes("--envelopes")
+          ? sealedEnvelopes()
+          : process.argv.includes("--identity")
+            ? mixedSigningGroup()
+            : process.argv.includes("--partial-host")
+              ? partialFounderLoss()
+              : process.argv.includes("--sparse-leaf")
+                ? sparseLoss()
+                : process.argv.includes("--live-leaf")
+                  ? sparseLoss(true)
+                  : process.argv.includes("--auto-help")
+                    ? automaticHelp()
+                    : process.argv.includes("--partition")
+                      ? partition()
+                      : process.argv.includes("--history-only")
+                        ? longHistory()
+                        : process.argv.includes("--dual-loss")
+                          ? dualLoss()
+                          : process.argv.includes("--pair-leave")
+                            ? pairLeave()
+                            : process.argv.includes("--catch-up-only")
+                              ? missedCommit()
+                              : process.argv.includes("--hosted-only")
+                                ? (async () => ({
+                                    optOut: await hosted(),
+                                    blockedIce: await hosted(true),
+                                  }))()
+                                : run();
   const result = await Promise.race([
     scenarios,
     new Promise((_, reject) => {

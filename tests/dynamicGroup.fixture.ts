@@ -11,3 +11,4 @@ export {
 } from "./support/fakeGroupEnvelopes";
 export { memberDigest } from "../src/lib/groupEnvelopeSession";
 export { verifyRollingChain } from "../src/lib/rollingGroupMembership";
+export { GroupReload, takeGroupHandoff } from "../src/lib/groupReload";

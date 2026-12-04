@@ -33,6 +33,10 @@ export type RollingText = Context &
     /** 128 random bits. A relay that sees the digest in a receipt cannot test
      * guesses of a short text against it. */
     salt: string;
+    /** The sequence of the sender's previous text while that one was still
+     * in flight, or "0". Receivers show this text only after it, so a window
+     * of texts in flight still appears in the order it was sent. */
+    after: string;
     text: string;
     id: string;
     signature: string;
@@ -89,11 +93,19 @@ function distinct(author: string, recipient: string) {
   if (author === recipient)
     throw Error("A sender cannot acknowledge its own group broadcast.");
 }
+function previous(value: unknown, n: string): string {
+  if (value === "0") return value;
+  const after = sequence(value);
+  if (BigInt(after) >= BigInt(n))
+    throw Error("A group text can only follow an earlier one.");
+  return after;
+}
 async function textId(
   view: RollingView,
   from: string,
   n: string,
   salt: string,
+  after: string,
   text: string,
   digest?: string,
 ) {
@@ -101,7 +113,7 @@ async function textId(
   // selects everyone except the origin without serializing every key per text.
   if (view.members.length + (view.paused?.length ?? 0) < 2)
     throw Error("This broadcast needs another certified member.");
-  const fields = [...contextFields(view), from, n, salt, text];
+  const fields = [...contextFields(view), from, n, salt, after, text];
   if (!digest)
     return rollingHash("broadcast-to-certified-roster-except-author", fields);
   if (!/^[a-f0-9]{32}$/.test(text))
@@ -128,19 +140,24 @@ export async function signRollingText(
   n: string,
   body: string,
   bytes?: Uint8Array<ArrayBuffer>,
+  afterText = "0",
 ): Promise<RollingText> {
   const c = contextOf(view),
     from = member(view, signer.identity),
     seq = sequence(n),
+    after = previous(afterText, seq),
     text = messageText(body);
   const digest = await digestOf(bytes);
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-  const id = await textId(view, from, seq, salt, text, digest);
+  const id = await textId(view, from, seq, salt, after, text, digest);
   observeRollingView(signer, view);
   const signature = await signer.sign(
     rollingBytes("broadcast-signature", [id]),
   );
-  return remember({ ...c, from, n: seq, salt, text, id, signature }, digest);
+  return remember(
+    { ...c, from, n: seq, salt, after, text, id, signature },
+    digest,
+  );
 }
 export async function verifyRollingText(
   view: RollingView,
@@ -153,6 +170,7 @@ export async function verifyRollingText(
     "from",
     "n",
     "salt",
+    "after",
     "text",
     "id",
     "signature",
@@ -161,6 +179,7 @@ export async function verifyRollingText(
     from = member(view, raw.from),
     n = sequence(raw.n),
     salt = textSalt(raw.salt),
+    after = previous(raw.after, n),
     text = messageText(raw.text);
   if (recipientIdentity !== undefined)
     distinct(from, recipient(view, recipientIdentity));
@@ -169,7 +188,7 @@ export async function verifyRollingText(
   if (
     !isRollingDigest(id) ||
     !isSignature(signature) ||
-    id !== (await textId(view, from, n, salt, text, digest))
+    id !== (await textId(view, from, n, salt, after, text, digest))
   )
     throw Error("The message does not match the signed room broadcast.");
   await verifyRollingSignature(
@@ -177,7 +196,7 @@ export async function verifyRollingText(
     rollingBytes("broadcast-signature", [id]),
     signature,
   );
-  return remember({ ...c, from, n, salt, text, id, signature }, digest);
+  return remember({ ...c, from, n, salt, after, text, id, signature }, digest);
 }
 function requireChecked(view: RollingView, text: RollingText) {
   assertRollingView(view);

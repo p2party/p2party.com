@@ -53,12 +53,16 @@ import {
 } from "./rollingGroupDelivery";
 import { DynamicGroupLink, type DynamicFrame } from "./dynamicGroupLink";
 import { ControlQueue, EarlyRecords } from "./groupControlQueue";
+import { TextOrder } from "./groupTextOrder";
 import {
   GROUP_ENVELOPE_ADVERT_ENTRY_BYTES,
   GROUP_ENVELOPE_MAX_STOCK,
   sdkGroupEnvelopes,
   type GroupEnvelopeModule,
 } from "./groupEnvelopeApi";
+// Texts in flight per recipient, and how long one waits before a resend.
+const TEXT_WINDOW = 8;
+const RESEND_MS = 2500;
 // An advertisement holds at most seven prekeys and its signatures.
 const MAX_CONTROL_BODY =
   GROUP_ENVELOPE_MAX_STOCK * GROUP_ENVELOPE_ADVERT_ENTRY_BYTES + 32 * 1024;
@@ -491,6 +495,8 @@ export async function createDynamicGroup(
     // Envelopes already sealed for some recipients. A retry resends the same
     // envelope; a re-seal request or a recipient reload drops its entry.
     sealed?: Map<string, SealedText>;
+    // When this text last left for each recipient; a resend waits this long.
+    sentAt?: Map<string, number>;
   };
   type SealedText = SealedEnvelope;
   async function reserveSequence() {
@@ -503,7 +509,12 @@ export async function createDynamicGroup(
   const outbox = new Map<string, QueuedText>();
   const senderQueue = new GroupTextQueue();
   const sendingTexts = new Set<string>();
+  // A flush skipped a text that was still being sent.
+  let flushAgain = false;
   const receivingTexts = new Map<string, Promise<string>>();
+  const textOrder = new TextOrder();
+  // This tab's latest queued text, which its next one may follow.
+  let lastQueued: string | undefined;
   const volatileTexts = new Map<string, string>();
   let outboxTimer: ReturnType<typeof setTimeout> | undefined;
   const oldViews = new Map<string, Promise<RollingView>>();
@@ -625,7 +636,10 @@ export async function createDynamicGroup(
             if (closed || envelopeSession !== created) return;
             envelopeSession = undefined;
             void session.destroy();
-            for (const job of outbox.values()) job.sealed?.clear();
+            for (const job of outbox.values()) {
+              job.sealed?.clear();
+              job.sentAt?.clear();
+            }
             fileKeys?.clear();
             scheduleAdverts();
             if (outbox.size) scheduleTexts();
@@ -658,7 +672,10 @@ export async function createDynamicGroup(
     }, 30);
   }
   function forgetSealed(peer: string) {
-    for (const job of outbox.values()) job.sealed?.delete(peer);
+    for (const job of outbox.values()) {
+      job.sealed?.delete(peer);
+      job.sentAt?.delete(peer);
+    }
     fileKeys?.delete(peer);
   }
   /** A recipient lost the prekey behind this envelope: seal again for it. */
@@ -666,6 +683,7 @@ export async function createDynamicGroup(
     for (const job of outbox.values())
       if (job.sealed?.get(from)?.envelope === envelope) {
         job.sealed.delete(from);
+        job.sentAt?.delete(from);
         scheduleTexts();
         return;
       }
@@ -2690,63 +2708,99 @@ export async function createDynamicGroup(
     const w = received.get(signed.from) ?? new RollingTextWindow();
     received.set(signed.from, w);
     const signal = bytes ? lifetime.signal : epoch.signal;
+    if (!bytes) {
+      const key = signed.from + "/" + signed.n;
+      let applying = receivingTexts.get(key);
+      if (!applying) {
+        // Texts after this one now wait for it for as long as it takes.
+        textOrder.arrived(signed.from, signed.n);
+        applying = (async () => {
+          const path = ["received-text", signed.from, signed.n];
+          const prior = storage
+            ? await storage.get<string>(path)
+            : volatileTexts.get(key);
+          if (prior) {
+            textOrder.shown(signed.from, signed.n);
+            return prior;
+          }
+          // Show a sender's texts in the order it signed them. A text this
+          // tab showed before a reload no longer needs waiting for.
+          if (!textOrder.passed(signed.from, signed.after)) {
+            const shown = storage
+              ? await storage.get<string>([
+                  "received-text",
+                  signed.from,
+                  signed.after,
+                ])
+              : volatileTexts.get(signed.from + "/" + signed.after);
+            if (shown) textOrder.shown(signed.from, signed.after);
+          }
+          await textOrder.wait(signed.from, signed.after, signal);
+          signal.throwIfAborted();
+          await options.onMessage?.({
+            from: signed.from,
+            text: signed.text,
+            id: signed.id,
+          });
+          if (storage) await storage.put(path, signed.id);
+          else volatileTexts.set(key, signed.id);
+          textOrder.shown(signed.from, signed.n);
+          return signed.id;
+        })()
+          .catch((e: unknown) => {
+            textOrder.abandoned(signed.from, signed.n);
+            throw e;
+          })
+          .finally(() => receivingTexts.delete(key));
+        receivingTexts.set(key, applying);
+      }
+      // Show and acknowledge off the link's read loop: this text may wait
+      // for the one it follows, which can arrive next on this same link.
+      void applying
+        .then((id) => {
+          if (id === signed.id && !closed && view === current)
+            acknowledge(v, current, signed);
+        })
+        .catch(() => {});
+      return;
+    }
     let applied: boolean;
     try {
-      if (!bytes) {
-        const key = signed.from + "/" + signed.n;
-        let applying = receivingTexts.get(key);
-        if (!applying) {
-          applying = (async () => {
-            const path = ["received-text", signed.from, signed.n];
-            const prior = storage
-              ? await storage.get<string>(path)
-              : volatileTexts.get(key);
-            if (prior) return prior;
-            signal.throwIfAborted();
-            await options.onMessage?.({
-              from: signed.from,
-              text: signed.text,
-              id: signed.id,
-            });
-            if (storage) await storage.put(path, signed.id);
-            else volatileTexts.set(key, signed.id);
-            return signed.id;
-          })().finally(() => receivingTexts.delete(key));
-          receivingTexts.set(key, applying);
+      applied = await w.deliver(signed, async () => {
+        signal.throwIfAborted();
+        const previous = fileWrites.get(signed.from) ?? Promise.resolve();
+        const task = previous
+          .catch(() => {})
+          .then(() =>
+            applyFile(
+              signed.from,
+              signed.text,
+              verifiedFileDigest(signed)!,
+              bytes,
+            ),
+          );
+        fileWrites.set(signed.from, task);
+        try {
+          await task;
+        } finally {
+          if (fileWrites.get(signed.from) === task)
+            fileWrites.delete(signed.from);
         }
-        applied = (await applying) === signed.id;
-      } else
-        applied = await w.deliver(signed, async () => {
-          signal.throwIfAborted();
-          const previous = fileWrites.get(signed.from) ?? Promise.resolve();
-          const task = previous
-            .catch(() => {})
-            .then(() =>
-              applyFile(
-                signed.from,
-                signed.text,
-                verifiedFileDigest(signed)!,
-                bytes,
-              ),
-            );
-          fileWrites.set(signed.from, task);
-          try {
-            await task;
-          } finally {
-            if (fileWrites.get(signed.from) === task)
-              fileWrites.delete(signed.from);
-          }
-        });
+      });
     } catch {
-      if (
-        bytes &&
-        view === current &&
-        readers.get(signed.from)?.id === signed.text
-      )
+      if (view === current && readers.get(signed.from)?.id === signed.text)
         forgetFile(signed.from);
       return;
     }
     if (!applied || closed || view !== current) return;
+    acknowledge(v, current, signed);
+  }
+  /** Send this member's signed receipt for a delivered record. */
+  function acknowledge(
+    v: RollingView,
+    current: RollingView,
+    signed: RollingText,
+  ) {
     // A retry of a delivered record gets the receipt already signed for it.
     // Slow signers (SLH-DSA takes seconds) would otherwise sign every retry.
     const signedReceipt = sentReceipts.get(signed.from + "/" + signed.id);
@@ -2812,6 +2866,8 @@ export async function createDynamicGroup(
       if (!job.waiting.size) outbox.delete(job.signed.id);
       await saveText(job);
       changed();
+      // A confirmed text frees a place in this recipient's window.
+      scheduleTexts();
       return;
     }
     if (raw.to === self) {
@@ -2920,9 +2976,12 @@ export async function createDynamicGroup(
     }
     if (outbox.get(job.signed.id) !== job || view !== v || closed) return;
     const groups = new Map<SealedText, string[]>();
+    const sentAt = (job.sentAt ??= new Map());
     for (const id of targets) {
       const envelope = sealed.get(id);
-      if (envelope) groups.set(envelope, [...(groups.get(envelope) ?? []), id]);
+      if (!envelope) continue;
+      groups.set(envelope, [...(groups.get(envelope) ?? []), id]);
+      sentAt.set(id, Date.now());
     }
     await Promise.allSettled(
       [...groups].map(([envelope, ids]) =>
@@ -2964,7 +3023,10 @@ export async function createDynamicGroup(
   async function flushTexts() {
     if (closed || !view || !localMember() || checkingReturnHead) return;
     const current = view;
-    const reserved = new Set<string>();
+    // Each recipient has up to TEXT_WINDOW of the oldest texts it still
+    // waits for in flight. A text in flight is resent only after RESEND_MS.
+    const slots = new Map<string, number>();
+    const now = Date.now();
     for (const job of outbox.values()) {
       if (view !== current || closed) return;
       let removed = false;
@@ -2977,17 +3039,29 @@ export async function createDynamicGroup(
           removed = true;
           continue;
         }
-        if (reserved.has(id)) continue;
-        reserved.add(id);
+        const used = slots.get(id) ?? 0;
+        if (used >= TEXT_WINDOW) continue;
+        slots.set(id, used + 1);
         const path = pathTo(id);
-        if (path && job.audience.has(path)) targets.push(id);
+        if (
+          path &&
+          job.audience.has(path) &&
+          now - (job.sentAt?.get(id) ?? 0) >= RESEND_MS
+        )
+          targets.push(id);
       }
       if (removed) {
         if (!job.waiting.size) outbox.delete(job.signed.id);
         await saveText(job);
         changed();
       }
-      if (!targets.length || sendingTexts.has(job.signed.id)) continue;
+      if (!targets.length) continue;
+      if (sendingTexts.has(job.signed.id)) {
+        // Still sealing or sending to others: come back for these targets
+        // as soon as it is done, not at the next resend.
+        flushAgain = true;
+        continue;
+      }
       sendingTexts.add(job.signed.id);
       const through = firstChat;
       firstChat = false;
@@ -2995,10 +3069,14 @@ export async function createDynamicGroup(
         .catch(() => {})
         .finally(() => {
           sendingTexts.delete(job.signed.id);
+          if (flushAgain) {
+            flushAgain = false;
+            scheduleTexts();
+          }
         });
     }
-    if (reserved.size && [...reserved].some((id) => pathTo(id)))
-      scheduleTexts(2500);
+    if (slots.size && [...slots.keys()].some((id) => pathTo(id)))
+      scheduleTexts(RESEND_MS);
   }
   function recipients() {
     live();
@@ -3351,6 +3429,12 @@ export async function createDynamicGroup(
       );
       if (waiting.size) outbox.set(signed.id, { signed, audience, waiting });
       if (BigInt(signed.n) > sequence) sequence = BigInt(signed.n);
+      if (
+        waiting.size &&
+        BigInt(signed.n) >
+          BigInt((lastQueued && outbox.get(lastQueued)?.signed.n) ?? "0")
+      )
+        lastQueued = signed.id;
     }
   }
   changed();
@@ -3843,19 +3927,29 @@ export async function createDynamicGroup(
       await senderQueue.send(async () => {
         if (room.view !== view || closed)
           throw Error("The group changed before the message was queued.");
-        const signed = await signRollingText(
-          room.view,
-          signer,
-          await reserveSequence(),
-          text,
-        );
-        if (room.view !== view || closed)
-          throw Error("The group changed before the message was queued.");
         const audience = new Set(
           [...room.view.members, ...(room.view.paused ?? [])]
             .map((m) => m.identity)
             .filter((id) => id !== self),
         );
+        // Follow the previous text while it is still in flight to someone
+        // and every recipient of this one is a recipient of it too. Once all
+        // have confirmed it, each has shown it and there is nothing to order.
+        const prior = lastQueued && outbox.get(lastQueued);
+        const after =
+          prior && [...audience].every((id) => prior.audience.has(id))
+            ? prior.signed.n
+            : "0";
+        const signed = await signRollingText(
+          room.view,
+          signer,
+          await reserveSequence(),
+          text,
+          undefined,
+          after,
+        );
+        if (room.view !== view || closed)
+          throw Error("The group changed before the message was queued.");
         const job = {
           signed,
           waiting: new Set(audience),
@@ -3864,6 +3958,7 @@ export async function createDynamicGroup(
         };
         await saveText(job);
         outbox.set(signed.id, job);
+        lastQueued = signed.id;
         queued?.(signed.id);
         changed();
         scheduleTexts();
