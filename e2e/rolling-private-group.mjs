@@ -67,8 +67,8 @@ async function enterGroup(person, founder, offline) {
   await button(page, founder ? "Start group" : "Join group").click();
 }
 
-async function checkMembers(group, coordinator) {
-  const expected = group.map((p) => p.name).sort();
+async function checkMembers(group, coordinator, paused = []) {
+  const expected = [...group, ...paused].map((p) => p.name).sort();
   await Promise.all(
     group.map(({ page }) =>
       page.waitForFunction(
@@ -432,14 +432,14 @@ async function attachments(group) {
   };
 }
 
-async function currentCoordinator(group) {
+async function currentCoordinator(group, paused) {
   const coordinator = await Promise.any(
     group.map(async (p) => {
       await button(p.page, "Invite someone").waitFor({ timeout: 60000 });
       return p;
     }),
   );
-  await checkMembers(group, coordinator);
+  await checkMembers(group, coordinator, paused);
   assert.deepEqual(
     await Promise.all(
       group.map((p) => button(p.page, "Invite someone").isVisible()),
@@ -508,6 +508,7 @@ export async function exerciseRollingGroup({
     };
     const founder = await makeMember();
     const live = [founder];
+    const paused = [];
     await openGroup(founder, { origin, entry, fileUrl, checkpoint });
     await enterGroup(founder, true, offline);
     await checkMembers(live, founder);
@@ -530,7 +531,7 @@ export async function exerciseRollingGroup({
       await textbox(coordinator.page, "Guest reply").fill(reply);
       await button(coordinator.page, "Admit guest").click();
       live.push(guest);
-      await checkMembers(live, coordinator);
+      await checkMembers(live, coordinator, paused);
       return guest;
     }
     while (live.length < participantCount) {
@@ -674,7 +675,8 @@ export async function exerciseRollingGroup({
       await checkpoint({ hostClosed: true });
       return { ...common, isolatedStar: true };
     }
-    const next = await currentCoordinator(live);
+    if (departure !== "planned") paused.push(...lost);
+    const next = await currentCoordinator(live, paused);
     const coordinatorChangeMs = Math.round(performance.now() - start);
     if (departure === "planned") await founder.context.close();
     await checkpoint({ hostClosed: true });
@@ -698,7 +700,8 @@ export async function exerciseRollingGroup({
       const departing = live[departingIndex];
       await departing.context.close();
       live.splice(live.indexOf(departing), 1);
-      await checkMembers(live, next);
+      paused.push(departing);
+      await checkMembers(live, next, paused);
       afterOrdinaryExit = await everyoneSends(live);
       await button(next.page, "Invite someone").waitFor();
     }

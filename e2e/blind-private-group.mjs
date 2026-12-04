@@ -291,11 +291,12 @@ try {
       ),
     ).then(() => Date.now() - before);
     const duringElection = process.env.GROUP_JOIN_DURING_ELECTION === "1";
+    const seatsAfterJoin = startingMembers + Number(handoff !== "graceful");
     const [electionMs] = await Promise.all([
       elected,
       duringElection
-        ? enterLink(startingMembers, earlier)
-        : elected.then(() => enterLink(startingMembers, earlier)),
+        ? enterLink(seatsAfterJoin, earlier)
+        : elected.then(() => enterLink(seatsAfterJoin, earlier)),
     ]);
     const arrivalMs = Date.now() - before;
     await say("A new guest arrived using the original host’s invitation.");
