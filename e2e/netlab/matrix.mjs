@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { appendFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
-import { copy, downloadHash } from "../private-group-browser.mjs";
+import { copy, downloadHash, messageRows } from "../private-group-browser.mjs";
 
 const rows = [
   ["cone", "cone", "cone", "direct"],
@@ -202,7 +202,7 @@ async function joinRoom(kind, host, guest, progress) {
     const start = performance.now();
     progress("guest opens the member-kept invitation");
     await guest.goto(invitation.href, { waitUntil: "domcontentloaded" });
-    await btn(guest.getByRole("dialog"), "Join").click();
+    await btn(guest.getByRole("main"), "Join").click();
     return start;
   }
   progress("host opens a named room from Join with words and a PIN");
@@ -258,33 +258,17 @@ async function sendMessage(kind, from, to, body) {
         .waitFor(),
     ),
   );
-  const input =
-    kind === "members"
-      ? from.getByPlaceholder("Write a message…")
-      : from.getByRole("textbox", { name: "Message", exact: true });
-  await input.fill(body);
+  // Both kinds of room have the one composer and the one transcript.
+  await from.getByRole("textbox", { name: "Message", exact: true }).fill(body);
   await btn(from, "Send message").click();
-  if (kind === "members") {
-    const item = to
-      .getByRole("list", { name: "Group messages" })
-      .getByRole("listitem")
-      .filter({ hasText: body })
-      .first();
-    await item.waitFor();
-    const author = await item.locator("strong").innerText();
-    assert.equal((await item.innerText()).slice(author.length).trim(), body);
-  } else {
-    await to.getByText(body, { exact: true }).first().waitFor();
-  }
+  if (kind === "members")
+    await messageRows(to).getByText(body, { exact: true }).first().waitFor();
+  else await to.getByText(body, { exact: true }).first().waitFor();
 }
 
 async function sendFile(kind, from, to, name, size) {
   const bytes = randomBytes(size);
-  const input =
-    kind === "members"
-      ? 'section[aria-label="Group conversation"] input[type="file"]'
-      : '.chat-composer input[type="file"]';
-  await from.locator(input).setInputFiles({
+  await from.locator('.chat-composer input[type="file"]').setInputFiles({
     name,
     buffer: bytes,
     mimeType: "application/octet-stream",
@@ -395,7 +379,7 @@ async function run(kind, browsers) {
       if (result === "too slow") {
         await btn(
           guest,
-          "Use words and a PIN instead (our server will see who joins)",
+          "Use words and a PIN instead (opens a separate room; our server will see who joins)",
         ).click();
         await guest.getByLabel("Two-word room name").waitFor();
         outcome = {

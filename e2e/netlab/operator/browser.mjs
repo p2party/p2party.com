@@ -90,10 +90,7 @@ async function roster(p, n) {
 async function text(from, to, msg) {
   await from.getByRole("textbox", { name: "Message", exact: true }).fill(msg);
   await button(from, "Send message").click();
-  await to
-    .getByRole("list", { name: "Group messages" })
-    .getByText(msg)
-    .waitFor();
+  await to.getByRole("log").getByText(msg).waitFor();
 }
 let phase = "connect controllers",
   start = 0;
@@ -130,7 +127,7 @@ try {
   await pages[0].goto(app);
   await button(pages[0], "Create a room").click();
   await button(pages[0], "Create room").click();
-  await button(pages[0], "Copy invitation").click();
+  await button(pages[0], "Copy link").click();
   const copied = await pages[0].evaluate(() => window.__copy);
   const invite = new URL(copied);
   assert.equal(invite.origin, app);
@@ -138,7 +135,7 @@ try {
     const p = pages[i],
       member = members[i];
     phase = "open cold guest " + member;
-    await p.goto(app + "/" + invite.hash);
+    await p.goto(app + invite.pathname + invite.hash);
     await button(p, "Join").waitFor();
     if (nativeFirefox && member === "B") {
       phase = "request native synthetic microphone";
