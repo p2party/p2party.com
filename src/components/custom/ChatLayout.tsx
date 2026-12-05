@@ -25,6 +25,7 @@ import {
 } from "../../protocol/localRoomAddress";
 import { advanceAutoConnectAttempt } from "../../lib/autoConnectGate";
 import { prefetchCryptoModule } from "../../protocol/wasm";
+import { loadGroup } from "../../lib/openPrivateGroup";
 import {
   refreshSavedRoomCount,
   writeSavedRoomCount,
@@ -81,17 +82,21 @@ const ChatLayout: FC<PropsWithChildren> = () => {
   const membersRoom = useMembersRoom();
   const menu = useRoomMenu(!!membersRoom);
 
-  // A room page is where rooms are made and joined: fetch the cryptography
-  // module once the page has settled, so the first handshake does not wait
-  // for it.
+  // A room page is where rooms are made and joined. Once it has settled,
+  // fetch the cryptography module, so the first handshake does not wait for
+  // it, and the code of a room kept by its members. Every visit fetches that
+  // code, whichever kind of room it is for, so the files asked of the
+  // website do not tell a room link from a words-and-PIN room.
   useEffect(() => {
+    const prefetch = () => {
+      prefetchCryptoModule();
+      void loadGroup().catch(() => {});
+    };
     if (typeof window.requestIdleCallback === "function") {
-      const idle = window.requestIdleCallback(prefetchCryptoModule, {
-        timeout: 3000,
-      });
+      const idle = window.requestIdleCallback(prefetch, { timeout: 3000 });
       return () => window.cancelIdleCallback(idle);
     }
-    const timer = window.setTimeout(prefetchCryptoModule, 1000);
+    const timer = window.setTimeout(prefetch, 1000);
     return () => window.clearTimeout(timer);
   }, []);
 

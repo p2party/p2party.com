@@ -326,17 +326,18 @@ const PrivacyPage = () => {
           3.10 Peer-hosted groups
         </h3>
         <Para>
-          Members keep the signed group roster on their devices. Opening a room
-          link requests the room page and the room’s code from this website. The
-          part of the link after the hash stays in the browser, so the website
-          can tell that a room link was opened and not which room. Each guest
-          connects to the person managing invitations. Other members can connect
-          directly, including to prepare a successor. Direct peers may see one
-          another’s network addresses. A guest can restrict address sharing to
-          their inviter before joining. Each message and attachment is sealed
-          separately for every recipient, and a forwarding coordinator can open
-          only what is addressed to it. Every message is addressed to all
-          members when it is sent, so the coordinator, as a member, can read
+          Members keep the signed group roster on their devices. Every visit to
+          the room page requests the same files from this website, whichever
+          kind of room it is for, and the part of a link after the hash stays in
+          the browser. The files a visit asks for do not tell the website
+          whether it is for a room link or a words-and-PIN room, or which room.
+          Each guest connects to the person managing invitations. Other members
+          can connect directly, including to prepare a successor. Direct peers
+          may see one another’s network addresses. A guest can restrict address
+          sharing to their inviter before joining. Each message and attachment
+          is sealed separately for every recipient, and a forwarding coordinator
+          can open only what is addressed to it. Every message is addressed to
+          all members when it is sent, so the coordinator, as a member, can read
           group messages and attachments. It also sees who sends to whom, sizes
           and timing. Once admitted, a guest receives the signed roster history,
           including past members’ group keys and display names. The peer-hosted

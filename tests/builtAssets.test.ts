@@ -160,6 +160,7 @@ describe("each prerendered page preloads its own route's chunks", () => {
 });
 
 describe("a cold room page asks for its scripts at once", () => {
+  const PEER_ROOM_CODE = "src/lib/peerRoomCode.ts";
   const chunks = viteManifest();
   const entry = Object.keys(chunks).find((key) => chunks[key].isEntry);
   const pageModules = new Set(Object.values(PAGE_MODULES));
@@ -180,11 +181,18 @@ describe("a cold room page asks for its scripts at once", () => {
    * the entry and what it imports, the route's own chunks, and whatever those
    * chunks import lazily (a lazy component rendered on the page is a request
    * that starts only after its parent has run, one more round trip each). The
-   * entry's own lazy imports are the other routes, not this one's.
+   * entry's own lazy imports are the other routes, not this one's, with one
+   * exception: once idle, a room page fetches the code of a room kept by its
+   * members, on every visit, so the files a visit asks for never say which
+   * kind of room it is for.
    */
   const scripts = (route: string) => {
     const atOnce = statically([entry ?? "", ...routeModulesOf(route)]);
-    const later = new Set<string>();
+    // The idle fetch brings that code and what it imports; what the code
+    // would load later waits for someone to open such a room.
+    const later = new Set<string>(
+      [...statically([PEER_ROOM_CODE])].filter((key) => !atOnce.has(key)),
+    );
     let frontier = [...atOnce].filter((key) => key !== entry);
     while (frontier.length > 0) {
       const next: string[] = [];
@@ -219,7 +227,11 @@ describe("a cold room page asks for its scripts at once", () => {
   // scripts at once and /r 21, then two Capacitor plugins' web code (55 and
   // 59 scripts before, 30 and 32 of them lazy); since Capacitor left the web
   // build, 18 and 20 and nothing after. Two of headroom on the first count.
-  const SCRIPT_BUDGET = { "/rooms": 24, "/r": 25 };
+  // Since 5 December 2026 both pages also fetch the peer room's code when
+  // idle: 10 more scripts on /rooms and 8 on /r, about 94 and 86 KB with
+  // Brotli. That is the price of the website not learning which kind of
+  // room a visit is for, and it is most of what comes later.
+  const SCRIPT_BUDGET = { "/rooms": 34, "/r": 33 };
 
   test.each(Object.entries(SCRIPT_BUDGET))(
     "%s: at most %d",
