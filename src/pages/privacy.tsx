@@ -15,7 +15,7 @@ const Ul = ({ children }: { children: React.ReactNode }) => (
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-12-04'>
+    <LegalDocument title='Privacy Policy' updated='2026-12-05'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -326,7 +326,10 @@ const PrivacyPage = () => {
           3.10 Peer-hosted groups
         </h3>
         <Para>
-          Members keep the signed group roster on their devices. Each guest
+          Members keep the signed group roster on their devices. Opening a room
+          link requests the room page and the room’s code from this website. The
+          part of the link after the hash stays in the browser, so the website
+          can tell that a room link was opened and not which room. Each guest
           connects to the person managing invitations. Other members can connect
           directly, including to prepare a successor. Direct peers may see one
           another’s network addresses. A guest can restrict address sharing to

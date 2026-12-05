@@ -43,8 +43,12 @@ export default function PeerIntroductions() {
   } | null>(null);
   const [namedSetup, setNamedSetup] = useState(false);
   useEffect(() => {
-    // Reviewing either private fragment gives the website the same asset
-    // requests as an ordinary visit. Discovery waits for server consent.
+    // Every home visit fetches both, so reviewing a volunteer's offer gives
+    // the website the same asset requests as an ordinary visit, and Create
+    // opens at once. A room link does not look ordinary: its page is /r/,
+    // and it asks for the room's code, which a words-and-PIN visit there
+    // does not. The fragment never leaves the browser, and discovery waits
+    // for server consent.
     if (pathname === "/") void Promise.allSettled([loadDialog(), loadGroup()]);
   }, [pathname]);
   useEffect(() => {
