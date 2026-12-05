@@ -4,9 +4,9 @@
     "state": "live",
     "topic": "rooms",
     "title": "Private rooms for messages and files",
-    "description": "Browsers in a room send each other end-to-end encrypted messages and files, directly or through a relay that cannot read them.",
-    "evidence": "/blog/rooms-after-signaling-v5/",
-    "evidenceLabel": "Results on the public service"
+    "description": "Messages and files are end-to-end encrypted to their recipients. A relay or forwarding member carries them but cannot read them unless it is a recipient.",
+    "evidence": "/blog/the-forwarder-was-reading/",
+    "evidenceLabel": "End-to-end envelopes"
   },
   {
     "id": "transfer-resume",
@@ -21,10 +21,10 @@
     "id": "room-pin",
     "state": "live",
     "topic": "rooms",
-    "title": "Room name and four-word PIN",
-    "description": "Every new room has a two-word name and four generated PIN words. A guest can enter them on any device. A link or QR code shares just the name.",
+    "title": "Words-and-PIN rooms",
+    "description": "Type a two-word name and four PIN words under Join a room. Signaling v7 on server 0.12.0 introduces members; p2party’s server sees your IP and who joins.",
     "evidence": "/protocol/#joining-a-room",
-    "evidenceLabel": "How room invitations work"
+    "evidenceLabel": "How words and a PIN work"
   },
   {
     "id": "cover-schedule",
@@ -33,16 +33,16 @@
     "title": "A fixed sending rhythm",
     "description": "Existing scheduled rooms send on a fixed cadence. New named rooms deliver immediately. The privacy effect across real networks still needs measurement.",
     "evidence": "/protocol/#what-others-can-observe",
-    "evidenceLabel": "What others can observe"
+    "evidenceLabel": "Who sees what"
   },
   {
     "id": "re-keying",
     "state": "live",
     "topic": "rooms",
-    "title": "Sessions that change their keys",
-    "description": "In named rooms, each new message or file gets a fresh ML-KEM-1024 and HQC category-5 exchange with each recipient.",
-    "evidence": "https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md#guarantees-assuming-authenticated-peer-keys",
-    "evidenceLabel": "Security boundary"
+    "title": "A fresh post-quantum key for every message",
+    "description": "Every message gets a single-use ML-KEM-1024 and HQC-5 key for each recipient, in both kinds of room. The HQC-5 code is written to run in constant time.",
+    "evidence": "/blog/fresh-post-quantum-key-every-message/",
+    "evidenceLabel": "Per-message prekeys"
   },
   {
     "id": "contacts",
@@ -102,10 +102,19 @@
     "id": "blind-rendezvous",
     "state": "live",
     "topic": "rooms",
-    "title": "Finding each other without the signaling service",
-    "description": "Compact blind chats read about 17 MB per minute at a one-second interval across two participant-provided stores. Named rooms use signaling v5.",
-    "evidence": "/session-lab/#blind-chat",
-    "evidenceLabel": "Start a blind chat"
+    "title": "Joining by link without the signaling service",
+    "description": "A link introduces a newcomer through two signed stores. Each seat reads about 34 MB a minute, so six seats allow three introductions at once.",
+    "evidence": "/protocol/#blind-rendezvous",
+    "evidenceLabel": "What an introduction costs"
+  },
+  {
+    "id": "signaling-scale",
+    "state": "live",
+    "topic": "rooms",
+    "title": "A signaling host for 6,000 connections",
+    "description": "Server 0.12.0 runs three signaling processes on the hosted machine, up from one process and 1,700 connections. The hosted hardware is not load-tested.",
+    "evidence": "/blog/how-many-people-one-server-holds/",
+    "evidenceLabel": "How many people one server holds"
   },
   {
     "id": "ledger-replica",
@@ -133,6 +142,15 @@
     "description": "Four validators on one M2 Max delivered 521.53 wallet-verified payments/s with 1,000 offered each second. Public Hazel has one operator.",
     "evidence": "/protocol/#how-many-payments-can-the-network-settle",
     "evidenceLabel": "Throughput and receipt latency"
+  },
+  {
+    "id": "one-room",
+    "state": "planned",
+    "topic": "rooms",
+    "title": "One room with an optional words-and-PIN door",
+    "description": "One room kept by its members, a words-and-PIN door that is off by default, signaling protocol 8 and one reader per ciphertext.",
+    "evidence": "/roadmap/#now-one-room",
+    "evidenceLabel": "Now: one room"
   },
   {
     "id": "network-measurements",
