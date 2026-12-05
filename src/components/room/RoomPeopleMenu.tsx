@@ -12,7 +12,6 @@ import { NavbarItem } from "../navbar";
 import { SidebarItem } from "../sidebar";
 import { PEOPLE_HERE_LABEL } from "../../lib/roomPeople";
 
-import type { ReactNode } from "react";
 import type { RoomAction, RoomPeople } from "../../lib/roomView";
 
 const Actions = ({ actions }: { actions: readonly RoomAction[] }) =>
@@ -96,14 +95,7 @@ export function SidebarPeople({ people }: { people: RoomPeople }) {
 }
 
 /** The people button in the room's toolbar on a phone. */
-export function NavbarPeople({
-  people,
-  children,
-}: {
-  people: RoomPeople;
-  /** More of the menu: the address book, on a phone, is opened from here. */
-  children?: ReactNode;
-}) {
+export function NavbarPeople({ people }: { people: RoomPeople }) {
   return (
     <Dropdown>
       <DropdownButton
@@ -135,10 +127,8 @@ export function NavbarPeople({
           </div>
         </DropdownHeader>
 
-        {(people.actions.length > 0 || children) && <DropdownDivider />}
+        {people.actions.length > 0 && <DropdownDivider />}
         <Actions actions={people.actions} />
-        {people.actions.length > 0 && children && <DropdownDivider />}
-        {children}
       </DropdownMenu>
     </Dropdown>
   );

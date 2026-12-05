@@ -1,8 +1,17 @@
 import { suggestRoomWords } from "p2party/room-words";
 
-// This is the named-room SDK's ordered English list. A room name may also
-// contain words outside the list. Completion never validates or submits it.
+// This is the SDK's ordered English list. A room name may also contain words
+// outside the list. Completion never validates or submits it.
 const separator = /[\s\p{Pd}_]/u;
+
+/** A room's words as typed: compatibility forms folded, lower case, in order. */
+export const roomWords = (value: string): string[] =>
+  value
+    .normalize("NFKC")
+    .toLowerCase()
+    .split(/[\s\p{Pd}_]+/u)
+    .filter(Boolean);
+
 export function roomWordCompletion(
   value: string,
   caret: number,
@@ -16,10 +25,7 @@ export function roomWordCompletion(
   while (end < value.length && !separator.test(value[end]!)) end++;
   const prefix = value.slice(start, caret).normalize("NFKC").toLowerCase();
   if (!/^[a-z]+$/u.test(prefix) || prefix.length > 8) return;
-  const previous = value
-    .slice(0, start)
-    .split(/[\s\p{Pd}_]+/u)
-    .filter(Boolean).length;
+  const previous = roomWords(value.slice(0, start)).length;
   if (previous >= maxWords) return;
   const token = value.slice(start, end).toLowerCase();
   const matches = suggestRoomWords(prefix, 5)

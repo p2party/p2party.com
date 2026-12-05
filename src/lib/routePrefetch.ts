@@ -1,4 +1,4 @@
-import { pagesForPath, routeOf } from "../pages/routeTable";
+import { pagesForPath } from "../pages/routeTable";
 
 /**
  * Fetching a route's code before it is asked for.
@@ -6,10 +6,9 @@ import { pagesForPath, routeOf } from "../pages/routeTable";
  * Every prerendered page carries, in an inert JSON element, the chunks each
  * page module needs (scripts/prerender.mjs writes it from the build manifest).
  * A link that is pointed at, focused or touched adds a modulepreload for each
- * chunk of its route, and an idle page does the same for the likeliest next
- * routes. modulepreload fetches and compiles a module without running it, so
- * the room code (whose SDK opens a database worker as it loads) does nothing
- * until the visitor actually goes there. The apps' bundles have no
+ * chunk of its route. modulepreload fetches and compiles a module without
+ * running it, so the room code does nothing until the visitor actually goes
+ * there. The apps' bundles have no
  * prerendered page and no map; there, as for an address the map does not
  * know, nothing is fetched early.
  */
@@ -75,48 +74,4 @@ export const linkPath = (href: string): string | null => {
   } catch {
     return null;
   }
-};
-
-/** Opening a saved room is the next step from the room picker. Other pages
- * warm routes only on user intent, so reading an article never loads the chat SDK. */
-export const nextRoomRoute = (pathname: string) =>
-  routeOf(pathname) === "/rooms" ? "/r" : null;
-
-interface Connection {
-  saveData?: boolean;
-  type?: string;
-  effectiveType?: string;
-}
-
-/**
- * Whether the connection is one where fetching ahead costs the visitor
- * nothing they asked to save: never with Save-Data, never on a cellular
- * connection, and only when the browser says something about it (a reported
- * Wi-Fi or Ethernet link, or no reported type and a 4G-class link, which is
- * what desktop Chrome reports). Browsers that expose no connection
- * information get no idle fetching; pointing at a link still fetches.
- */
-export const connectionAllowsIdleFetch = (
-  connection: Connection | undefined,
-): boolean => {
-  if (connection === undefined || connection.saveData === true) return false;
-  if (connection.type !== undefined)
-    return connection.type === "wifi" || connection.type === "ethernet";
-  return connection.effectiveType === "4g";
-};
-
-/**
- * Once the page is idle, fetch the likeliest next routes other than the one
- * the visitor is on, if the connection allows it.
- */
-export const scheduleLikelyRoutes = (pathname: string) => {
-  const next = nextRoomRoute(pathname);
-  if (!next) return;
-  const connection = (navigator as Navigator & { connection?: Connection })
-    .connection;
-  if (!connectionAllowsIdleFetch(connection)) return;
-  const run = () => prefetchRoute(next);
-  if (typeof window.requestIdleCallback === "function")
-    window.requestIdleCallback(run, { timeout: 5000 });
-  else window.setTimeout(run, 2000);
 };

@@ -231,7 +231,9 @@ describe("a cold room page asks for its scripts at once", () => {
   // idle: 10 more scripts on /rooms and 8 on /r, about 94 and 86 KB with
   // Brotli. That is the price of the website not learning, before Join,
   // whether a visit opened a room link, and it is most of what comes later.
-  const SCRIPT_BUDGET = { "/rooms": 34, "/r": 33 };
+  // With the words-and-PIN rooms retired (6 December 2026): 31 on /rooms and
+  // 30 on /r, everything counted, and two of headroom on each.
+  const SCRIPT_BUDGET = { "/rooms": 33, "/r": 32 };
 
   test.each(Object.entries(SCRIPT_BUDGET))(
     "%s: at most %d",
@@ -332,6 +334,7 @@ describe("the entry carries only what every page uses", () => {
   // Measured when Headless UI, Capacitor and framer-motion left the entry:
   // 283.5 KB, 90.6 KB at gzip level 9 (372.5 KB and 120.8 KB before). About 5 %
   // of headroom; growing past it is a decision for review, not an accident.
+  // 93.9 KB with the words-and-PIN rooms retired (6 December 2026).
   const ENTRY_GZIP_BUDGET = 95_000;
 
   test(`the entry is under ${String(ENTRY_GZIP_BUDGET)} bytes compressed`, () => {

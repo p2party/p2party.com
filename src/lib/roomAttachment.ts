@@ -166,25 +166,6 @@ export const sizeNote = (bytes: number, wireBytes = 0): string =>
     .join(" · ");
 
 /**
- * The same bytes, in whatever unit and precision `reference` chose.
- *
- * For a climbing "x of y" the two halves must be commensurable: left to itself
- * the formatter walks 819 KB -> 1.2 MB -> 17 MB, and each step is a different
- * number of characters, so a bubble sized to its text twitches on every tick.
- * Pinned to the total's unit, the moving half can never be wider than the total
- * it counts towards, which makes the row's width a property of the file rather
- * than of how far along it is.
- */
-export const formatBytesLike = (bytes: number, reference: number): string => {
-  if (!Number.isFinite(reference) || reference <= 0) return formatBytes(bytes);
-  const exponent = unitExponent(reference);
-  const scaled = Math.max(0, bytes) / 1024 ** exponent;
-  // Precision follows the reference too, so both halves round the same way.
-  const digits = exponent === 0 || reference / 1024 ** exponent >= 10 ? 0 : 1;
-  return `${scaled.toFixed(digits)} ${UNITS[exponent]}`;
-};
-
-/**
  * The file types this app hands to a viewer, each with the extension a native
  * copy is saved under: a browser tab on the web, the operating system's opener
  * on Android and iOS.

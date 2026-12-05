@@ -1,6 +1,7 @@
 import { isRollingDigest, LOOKUP_DIRECTORY_KEY } from "p2party/room";
-/** Explicit agreement to use a named room server on this device. Earlier
- * versions recorded only that a notice was displayed. */
+/** Explicit agreement to use an introduction server on this device. The
+ * key keeps the name it had when words-and-PIN rooms used it first, so
+ * agreements given then still count. */
 export const SERVER_NOTICE_KEY = "namedRoomServerConsent.v2";
 
 const tabOnly = new Set<string>();
@@ -121,11 +122,6 @@ export function forgetJoinedInvitations(getStorage: () => Storage) {
   if (typeof window !== "undefined")
     window.dispatchEvent(new Event(SERVER_NOTICE_KEY));
 }
-
-export { DEFAULT_SIGNALING_URL } from "./roomConnection";
-
-/** Where Settings keeps the server this browser uses (usehooks-ts JSON). */
-export const SIGNALING_SERVER_KEY = "signalingServerUrl";
 
 /** One spelling per server, so " WSS://Host/ws" and "wss://host/ws" match. */
 export const canonicalServer = (serverUrl: string): string => {

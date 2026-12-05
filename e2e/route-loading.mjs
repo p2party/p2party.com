@@ -9,9 +9,7 @@
 //   code has arrived; the same between two room routes;
 // - pointing at, focusing or touching a link fetches each chunk of the route
 //   it names once, however often the intent is repeated, and nothing for a
-//   route whose chunks the page already has;
-// - an idle page fetches the likeliest next routes' chunks only on a
-//   connection that is not metered and not asking to save data.
+//   route whose chunks the page already has.
 //
 // No server but the fixture's own, on a loopback port the system picks; every
 // other request is aborted.
@@ -31,7 +29,6 @@ import {createRoot} from "react-dom/client";
 import {BrowserRouter, Outlet} from "react-router";
 import {AppRoutes} from "./src/routes";
 import {Link} from "./src/components/link";
-import {scheduleLikelyRoutes} from "./src/lib/routePrefetch";
 const waiting = {};
 window.release = (name) => waiting[name]?.();
 window.mounted = {};
@@ -55,7 +52,6 @@ const pages = {
 for (const name of ["TOS","Privacy","SessionLab","BlindChat","Explorer","Blog","BlogPost","NotFound"])
   pages[name] = page(name, () => <main><h1>{name}</h1></main>);
 createRoot(document.getElementById("root")).render(<BrowserRouter><AppRoutes pages={pages}/></BrowserRouter>);
-if (window.idleCase) scheduleLikelyRoutes(window.location.pathname);
 `;
 
 const bundle = await build({
@@ -225,57 +221,6 @@ try {
     );
     assert.deepEqual(errors, []);
     await context.close();
-  }
-
-  // 4. Idle: the likeliest next routes, only when the connection allows.
-  {
-    const connection = (value) =>
-      `Object.defineProperty(navigator, "connection", { value: ${value}, configurable: true });`;
-    const idle = async (label, value) => {
-      const context = await browser.newContext();
-      await context.route(
-        (url) => url.origin !== origin,
-        (route) => route.abort(),
-      );
-      const tab = await context.newPage();
-      await tab.addInitScript(connection(value));
-      await tab.addInitScript(() => {
-        window.idleCase = true;
-      });
-      requests.length = 0;
-      await tab.goto(origin + "/rooms/");
-      await tab.evaluate(() => window.release("Rooms"));
-      await tab.getByRole("heading", { name: "Rooms page" }).waitFor();
-      await tab.waitForTimeout(3500);
-      const seen = counts();
-      for (const own of [...chunkMap.ChatLayout, ...chunkMap.Rooms]) {
-        assert.equal(
-          seen[own],
-          1,
-          "each current-route chunk is requested once",
-        );
-        delete seen[own];
-      }
-      await context.close();
-      return [label, seen];
-    };
-    const cases = Object.fromEntries([
-      await idle("wifi", '{ type: "wifi", saveData: false }'),
-      await idle(
-        "unknown type, 4g",
-        '{ effectiveType: "4g", saveData: false }',
-      ),
-      await idle("save data", '{ type: "wifi", saveData: true }'),
-      await idle("cellular", '{ type: "cellular", saveData: false }'),
-      await idle("no information", "undefined"),
-    ]);
-    report.cases.idle = cases;
-    const likely = { "/assets/chat.js": 1 };
-    assert.deepEqual(cases.wifi, likely);
-    assert.deepEqual(cases["unknown type, 4g"], likely);
-    assert.deepEqual(cases["save data"], {});
-    assert.deepEqual(cases.cellular, {});
-    assert.deepEqual(cases["no information"], {});
   }
 
   report.passed = true;

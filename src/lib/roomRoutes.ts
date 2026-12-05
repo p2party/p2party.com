@@ -26,3 +26,19 @@ export const pastedInviteFragment = (text: string) =>
 /** The fragment of a pasted room invitation, or nothing. */
 export const roomInviteFragment = (text: string) =>
   privateGroupInviteFragment(signedForm(text));
+
+/**
+ * How a words-and-PIN room's link or saved address begins: its capability
+ * (`/r#v5.…`), its address on one device (`/r/#local.…`) or its name
+ * (`/rooms/#name-v3=…`). No other link begins this way.
+ */
+const RETIRED_ROOM = /^#(?:v\d+\.|local\.|name(?:-v\d+)?=)/u;
+
+/** A words-and-PIN room's link, opened or pasted. This release opens none. */
+export const retiredRoomLink = (text: string): boolean => {
+  const value = text.trim();
+  if (value.startsWith("#")) return RETIRED_ROOM.test(value);
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.origin === INVITE_ORIGIN && RETIRED_ROOM.test(url.hash);
+};

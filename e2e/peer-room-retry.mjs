@@ -14,7 +14,8 @@
 // back is a new member.
 //
 // First, what the website can tell before anyone taps Join: nothing. A room
-// link and a words-and-PIN address ask it for the same files.
+// link, the bare room page and a retired words-and-PIN address ask it for
+// the same files.
 //
 // Run through the hosted fixture, as e2e/blind-private-group.mjs is.
 import { hostedFixture } from "./hosted-loopback.mjs";
@@ -32,8 +33,6 @@ const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const { proxy: port, stun } = hostedFixture(origin);
 // The room's own data channel, as lib/dynamicGroupLink labels it.
 const ROOM_CHANNEL = "p2party-incremental-group-v6";
-const NAMED_ROOM =
-  "Use words and a PIN instead (opens a separate room; our server will see who joins)";
 const browser = await chromium.launch({
   args: [
     "--host-resolver-rules=" +
@@ -299,11 +298,7 @@ async function failures() {
     "The connection dropped before the room let you in.",
   );
   const ways = await failed(second).getByRole("button").allInnerTexts();
-  assert.ok(
-    ways.indexOf("Try again") >= 0 &&
-      ways.indexOf("Try again") < ways.indexOf(NAMED_ROOM),
-    "Try again comes first, then the separate words-and-PIN room: " + ways,
-  );
+  assert.ok(ways.includes("Try again"), "Try again is offered: " + ways);
   const report = await copy(second, "Copy connection report");
   assert.equal(report.match(/ failed problem=dropped error=\w+/gu)?.length, 2);
   await button(second, "Try again").click();

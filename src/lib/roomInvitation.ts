@@ -6,7 +6,7 @@ import {
   readRollingInvite,
   type DynamicGroupInvite,
 } from "p2party/room";
-import { roomInviteFragment } from "./roomRoutes";
+import { retiredRoomLink, roomInviteFragment } from "./roomRoutes";
 
 /** What a pasted or opened invitation to a room kept by its members is. */
 export type RoomInvitation =
@@ -14,7 +14,7 @@ export type RoomInvitation =
   | { kind: "link"; entry: GroupEntry }
   /** An invitation carried by hand, answered with a reply. */
   | { kind: "by-hand"; offer: DynamicGroupInvite }
-  /** A room format this release no longer opens. */
+  /** A room format this release no longer opens, words-and-PIN rooms too. */
   | { kind: "retired" };
 
 /**
@@ -26,6 +26,7 @@ export function readRoomInvitation(
   value: string,
   offline: boolean,
 ): RoomInvitation {
+  if (retiredRoomLink(value)) return { kind: "retired" };
   const input = roomInviteFragment(value);
   if (!input) throw Error("Paste the complete invitation.");
   if (input.startsWith("#" + BLIND_GROUP_INVITE_PREFIX)) {

@@ -23,7 +23,7 @@ import { shortPeerId } from "../../lib/roomPeople";
 import type { ReactNode } from "react";
 
 /** A sender's mark: the last two characters of their identity. */
-export const SenderAvatar = ({ peerId }: { peerId: string }) => (
+const SenderAvatar = ({ peerId }: { peerId: string }) => (
   <Avatar
     initials={peerId.slice(-2)}
     className='w-7 shrink-0 rounded-full sm:w-9'
@@ -32,24 +32,20 @@ export const SenderAvatar = ({ peerId }: { peerId: string }) => (
 
 /**
  * One message in a room's transcript: who sent it, the bubble or file card,
- * and when. Yours sit on the right. Every kind of room draws its messages
- * with this row, so a conversation looks the same whichever room it is in.
+ * and when. Yours sit on the right.
  */
 export function MessageRow({
   own,
   peerId,
   sender = shortPeerId(peerId),
-  avatar = <SenderAvatar peerId={peerId} />,
   time,
   children,
 }: {
   own: boolean;
   /** Who sent it. */
   peerId: string;
-  /** The name they chose, in a room that has names. */
+  /** The name they chose. */
   sender?: string;
-  /** Their avatar with its menu, in a room that has one. */
-  avatar?: ReactNode;
   /** When the message was sent or arrived. Absent when the room kept none. */
   time?: number;
   children: ReactNode;
@@ -60,7 +56,11 @@ export function MessageRow({
         own ? "justify-end" : "justify-start"
       }`}
     >
-      {!own && <div className='shrink-0 self-center'>{avatar}</div>}
+      {!own && (
+        <div className='shrink-0 self-center'>
+          <SenderAvatar peerId={peerId} />
+        </div>
+      )}
 
       <div className='flex max-w-[85%] min-w-0 flex-col md:max-w-[75%]'>
         <span
@@ -86,7 +86,11 @@ export function MessageRow({
         )}
       </div>
 
-      {own && <div className='shrink-0 self-center'>{avatar}</div>}
+      {own && (
+        <div className='shrink-0 self-center'>
+          <SenderAvatar peerId={peerId} />
+        </div>
+      )}
     </div>
   );
 }

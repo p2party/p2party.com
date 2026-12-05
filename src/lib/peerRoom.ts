@@ -17,8 +17,8 @@ export interface VolunteerGroup {
 
 /**
  * A room kept by its members that this tab is asked to open. It is handed
- * over in memory, never in the address: a room link is a secret, and the
- * address bar, history and synced tabs would keep it.
+ * over in memory, never in the address: a room link or a room's words are a
+ * secret, and the address bar, history and synced tabs would keep them.
  */
 export type PeerRoomRequest =
   | {
@@ -34,7 +34,14 @@ export type PeerRoomRequest =
       seat?: SeatHandoff;
     }
   | { kind: "restore"; handoff: GroupHandoff }
-  | { kind: "volunteer"; volunteer: VolunteerGroup };
+  | { kind: "volunteer"; volunteer: VolunteerGroup }
+  | {
+      kind: "door";
+      /** The room's two words, one space apart. */
+      name: string;
+      /** Its four PIN words, one space apart. */
+      pin: string;
+    };
 
 /** What an open room shows: the page's view, and what its menu lists. */
 export interface PeerRoomShown {

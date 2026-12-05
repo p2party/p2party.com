@@ -23,7 +23,12 @@ import {
   type SigningAlgorithm,
 } from "../../protocol/contactSigning";
 import { IdentitySharing } from "./IdentitySharing";
-import { useRoom } from "../../hooks/useRoom";
+import {
+  createRecoverableIdentity,
+  getIdentityBackupStatus,
+  identityIsRecoverable,
+  isInvalidRecoveryPhraseError,
+} from "../../protocol/identityBackup";
 
 import type {
   CreatedRecoverableIdentity,
@@ -75,16 +80,6 @@ const IdentityBackupAlert = ({
   isOpen,
   setIsOpen,
 }: IdentityBackupAlertProps) => {
-  const {
-    connect,
-    createRecoverableIdentity,
-    getIdentityBackupStatus,
-    identityIsRecoverable,
-    isInvalidRecoveryPhraseError,
-    keyPair,
-    roomUrl,
-  } = useRoom({ subscribeToMessages: false });
-
   const [view, setView] = useState<View>("status");
   const [status, setStatus] = useState<IdentityBackupStatus | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -125,7 +120,7 @@ const IdentityBackupAlert = ({
     return () => {
       cancelled = true;
     };
-  }, [getIdentityBackupStatus, isOpen]);
+  }, [isOpen]);
 
   /**
    * Closing drops the phrase from memory along with everything else, which is
@@ -192,58 +187,9 @@ const IdentityBackupAlert = ({
     }
   };
 
-  /**
-   * Rejoin the room under the identity that has just replaced the old one.
-   *
-   * Creating the identity disconnects signaling and tears the room's transports
-   * down, and nothing in the app brings them back on its own: the layout's
-   * auto-connect fires once per room and has already fired, so the only other
-   * thing that would reconnect is a window focus or a visibility change the
-   * user may never produce. Every way out of the phrase panel therefore runs
-   * this, not just the Done button.
-   */
-  const reconnectAfterSwap = useCallback(async () => {
-    if (!roomUrl) return;
-    await connect(roomUrl);
-  }, [connect, roomUrl]);
-
-  /**
-   * The identity has already been swapped by the time this runs. Rejoining is
-   * the last step, so the user ends up where they started rather than silently
-   * offline; a failure keeps the dialog open with the reason on it, and the
-   * ways out of it retry.
-   */
-  const handleDone = async () => {
-    setError("");
-    if (!roomUrl) {
-      close();
-      return;
-    }
-
-    setIsWorking(true);
-    try {
-      await reconnectAfterSwap();
-      close();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? `Your account was created, but the room could not reconnect: ${cause.message}`
-          : "Your account was created, but the room could not reconnect.",
-      );
-    } finally {
-      setIsWorking(false);
-    }
-  };
-
   const recoverable = status !== null && identityIsRecoverable(status);
-  const hasIdentity =
-    status !== null &&
-    (status.publicKey.length > 0 || keyPair.publicKey.length > 0);
-  const shownPublicKey =
-    created?.publicKey ??
-    (keyPair.publicKey.length > 0
-      ? keyPair.publicKey
-      : (status?.publicKey ?? ""));
+  const hasIdentity = status !== null && status.publicKey.length > 0;
+  const shownPublicKey = created?.publicKey ?? status?.publicKey ?? "";
   const words =
     created === null
       ? []
@@ -263,17 +209,8 @@ const IdentityBackupAlert = ({
       // Closable from the keyboard and the backdrop, except while a write is in
       // flight: abandoning a creation half-way would swap the identity and take
       // the only copy of its phrase with it.
-      //
-      // Once a swap has happened -- `created` is set only then -- escaping is
-      // still leaving a new identity behind on a connection the swap took
-      // down, so this exit rejoins the room too. It does not wait for the
-      // result the way Done does: the user asked to be gone, and a rejoin that
-      // fails here is picked up by the layout's wake handlers on the next
-      // focus.
       onClose={() => {
-        if (isWorking) return;
-        if (created !== null) void reconnectAfterSwap().catch(() => undefined);
-        close();
+        if (!isWorking) close();
       }}
       size='xl'
     >
@@ -539,8 +476,8 @@ const IdentityBackupAlert = ({
         )}
 
         {view === "phrase" && (
-          <Button disabled={!writtenDown || isWorking} onClick={handleDone}>
-            {isWorking ? "Rejoining…" : "Done"}
+          <Button disabled={!writtenDown} onClick={close}>
+            Done
           </Button>
         )}
       </AlertActions>

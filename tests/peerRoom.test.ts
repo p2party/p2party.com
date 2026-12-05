@@ -18,6 +18,7 @@ import { RoomRefusal } from "../src/lib/inviteProblems";
 import { roomLink } from "../src/lib/roomRoutes";
 import { roomFailure } from "../src/lib/roomFailure";
 import { readRoomInvitation } from "../src/lib/roomInvitation";
+import { roomWords } from "../src/lib/roomWordCompletion";
 
 import type { RoomView } from "../src/lib/roomView";
 
@@ -62,6 +63,35 @@ test("a link in an earlier room format is recognised as retired, and nothing els
     );
 });
 
+test("a words-and-PIN room's link reads as retired, wherever it is opened or pasted", () => {
+  const capability = "A".repeat(43);
+  for (const offline of [false, true])
+    for (const retired of [
+      "https://p2party.com/r#v5." + capability,
+      "https://p2party.com/r/#v5." + capability,
+      " https://p2party.com/r#v4." + capability + " ",
+      "#v5." + capability,
+      "https://p2party.com/r/#local." + "0f".repeat(16),
+      "https://p2party.com/rooms/#name-v3=brave-otter",
+    ])
+      expect(readRoomInvitation(retired, offline)).toEqual({
+        kind: "retired",
+      });
+  // Another site's address in that shape is not ours to read.
+  expect(() =>
+    readRoomInvitation("https://example.org/r#v5." + capability, false),
+  ).toThrow("Paste the complete invitation.");
+});
+
+test("a room's words are read the way they are typed, then joined by spaces", () => {
+  expect(roomWords("Brave-Otter")).toEqual(["brave", "otter"]);
+  expect(roomWords("  ＢＲＡＶＥ\u2010otter_ ")).toEqual(["brave", "otter"]);
+  expect(roomWords("one  two\tthree four").join(" ")).toBe(
+    "one two three four",
+  );
+  expect(roomWords("")).toEqual([]);
+});
+
 test("the tab holds one room, and only that room's session says what it shows", () => {
   // An address that names no room is marked as looked at, once.
   peerRoomExamined();
@@ -87,6 +117,20 @@ test("the tab holds one room, and only that room's session says what it shows", 
 
   closePeerRoom();
   expect(peerRoomEntry()).toEqual({ request: null, examined: true });
+});
+
+test("a room's words open the room page in memory, never in the address", () => {
+  openPeerRoom({
+    kind: "door",
+    name: "brave otter",
+    pin: "one two three four",
+  });
+  expect(peerRoomEntry().request).toMatchObject({
+    kind: "door",
+    name: "brave otter",
+    pin: "one two three four",
+  });
+  closePeerRoom();
 });
 
 test("a failed join is shown in the SDK's words, whatever the error said", () => {

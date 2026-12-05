@@ -1,32 +1,6 @@
-import {
-  beginConnectionTimeline,
-  connectionAttempt,
-  openConnectionInvitation,
-  type OperatorService,
-} from "p2party/room";
+import type { OperatorService } from "p2party/room";
 
-/** The server a browser uses until Settings names another. */
-export const DEFAULT_SIGNALING_URL = "wss://signaling.p2party.com/ws";
 export { DEFAULT_STUN_URLS } from "p2party/room";
-
-// The create dialog can join before navigation resolves its local /r alias.
-// Keep that one attempt across the handoff. The report receives no room key.
-let observedNamedRoom: { url?: string; signal: AbortSignal } | undefined;
-export function openedNamedRoom(url?: string) {
-  if (url && observedNamedRoom && !observedNamedRoom.signal.aborted) {
-    // A name link opens before entering its PIN yields the room capability.
-    observedNamedRoom.url ??= url;
-    if (observedNamedRoom.url === url) return;
-  }
-  openConnectionInvitation("named");
-  observedNamedRoom = { url, signal: connectionAttempt().signal };
-}
-export function beginNamedConnection(url: string) {
-  openedNamedRoom(url);
-  const report = beginConnectionTimeline("named");
-  observedNamedRoom = { url, signal: report.signal };
-  return report;
-}
 
 export type BlindService =
   | OperatorService
@@ -41,44 +15,19 @@ export type PrivateOptions = {
   inviterOnly: boolean;
   service?: BlindService;
 };
-export type RoomConfiguration =
-  | {
-      discovery: "named";
-      transport: { hostedRelay: true } | { directOnly: true };
-    }
-  | PrivateOptions;
-
+/** A new room's options: this browser's preferences, then the overrides. */
 export function roomConfiguration(
-  discovery: "named",
-  cover: import("../protocol/v4").RoomPolicyV2["coverMode"],
-): Extract<RoomConfiguration, { discovery: "named" }>;
-export function roomConfiguration(
-  discovery: "blind" | "exchange",
-  overrides?: Partial<Omit<PrivateOptions, "discovery" | "directOnly">>,
-): PrivateOptions;
-export function roomConfiguration(
-  discovery: RoomConfiguration["discovery"],
-  options:
-    | Partial<Omit<PrivateOptions, "discovery" | "directOnly">>
-    | import("../protocol/v4").RoomPolicyV2["coverMode"] = {},
-): RoomConfiguration {
-  if (discovery === "named")
-    return {
-      discovery,
-      transport:
-        options === "immediate" ? { hostedRelay: true } : { directOnly: true },
-    };
+  discovery: PrivateOptions["discovery"],
+  overrides: Partial<Omit<PrivateOptions, "discovery" | "directOnly">> = {},
+): PrivateOptions {
   return {
     discovery,
     directOnly: true,
     lookup: true,
     inviterOnly: inviterOnlyPreference(),
     recovery: discovery === "blind" ? "blind" : "peers",
-    ...(typeof options === "object" && options),
+    ...overrides,
   };
-}
-export function roomIceConfig(urls: string[]): RTCConfiguration {
-  return { iceServers: urls.length ? [{ urls }] : [] };
 }
 const key = "p2party.room-connection.v1";
 let tabPreference: boolean | undefined;
@@ -210,12 +159,3 @@ export function operatorName(value: unknown): value is string {
     !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)
   );
 }
-
-/** The host a visitor recognises, or the address as typed if it is not one. */
-export const serverHost = (serverUrl: string): string => {
-  try {
-    return new URL(serverUrl.trim()).host || serverUrl.trim();
-  } catch {
-    return serverUrl.trim();
-  }
-};

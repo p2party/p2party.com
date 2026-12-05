@@ -1,14 +1,3 @@
-import { NamedFacts } from "../RoomFacts";
-
-/** A words-and-PIN room's server: who it sees and what it relays. */
-export const ServerNotice = ({
-  serverUrl,
-  allowRelay = true,
-}: {
-  serverUrl: string;
-  allowRelay?: boolean;
-}) => <NamedFacts serverUrl={serverUrl} allowRelay={allowRelay} />;
-
 function PolicyLink({
   href,
   offline,

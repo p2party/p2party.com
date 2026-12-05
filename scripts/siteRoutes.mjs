@@ -109,7 +109,7 @@ export const PRIVATE_ROUTES = [
     path: "/rooms",
     title: "Your rooms · p2party",
     description:
-      "The p2party rooms saved in this browser. Open one to reconnect with its peers.",
+      "Create a p2party room, or join one with its invitation link or its words and PIN.",
     noindex: true,
   },
 ];

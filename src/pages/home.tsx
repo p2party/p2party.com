@@ -1,15 +1,8 @@
 "use client";
 
 import { useHydrated } from "../hooks/useHydrated";
-import { useInvitedRoomName } from "../hooks/useInvitedRoomName";
 
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  lazy,
-  Suspense,
-} from "react";
+import { useState, lazy, Suspense } from "react";
 
 import { documentHref } from "../lib/nativeShell";
 import { releases } from "../lib/releases";
@@ -19,11 +12,6 @@ import { Link } from "../components/link";
 import HeroDemo from "../components/custom/HeroDemo";
 import { prefetchCryptoModule } from "../protocol/wasm";
 import { prefetchRoute } from "../lib/routePrefetch";
-import {
-  onSavedRoomCount,
-  readSavedRoomCount,
-  writeSavedRoomCount,
-} from "../lib/savedRoomCount";
 
 const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
 
@@ -44,7 +32,6 @@ const roomSteps = [
 
 const HomePage = () => {
   const hydrated = useHydrated();
-  const invitedName = useInvitedRoomName();
   const [roomSetupOpen, setRoomSetupOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   // Pointing at or focusing the button that makes a room fetches what making
@@ -54,33 +41,6 @@ const HomePage = () => {
     prefetchRoute("/r");
     prefetchCryptoModule();
   };
-  const roomCount = useSyncExternalStore(
-    onSavedRoomCount,
-    readSavedRoomCount,
-    () => null,
-  );
-  useEffect(() => {
-    // Older installations have an identity marker but no cached count.
-    try {
-      if (
-        readSavedRoomCount() !== null ||
-        localStorage.getItem("peerId") === null
-      )
-        return;
-    } catch {
-      return;
-    }
-    let current = true;
-    void import("../protocol/sdk")
-      .then(({ default: sdk }) => sdk.getAllExistingRooms())
-      .then((rooms) => {
-        if (current) writeSavedRoomCount(rooms.length);
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, []);
 
   return (
     <main className='home-page'>
@@ -123,15 +83,8 @@ const HomePage = () => {
             className='home-join-form'
             hidden={!joinOpen}
           >
-            {joinOpen && (
-              <RoomEntry key={invitedName} invitedName={invitedName} />
-            )}
+            {joinOpen && <RoomEntry />}
           </div>
-          {roomCount !== null && roomCount > 0 && (
-            <Link href='/rooms/' className='home-return'>
-              Your rooms ({roomCount > 99 ? "99+" : String(roomCount)})
-            </Link>
-          )}
         </div>
         <HeroDemo />
         <div

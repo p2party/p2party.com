@@ -143,12 +143,6 @@
 .home-join-form .room-entry {
   margin: 0;
 }
-.home-return {
-  display: inline-block;
-  margin-top: 1rem;
-  font-weight: 650;
-  text-decoration: underline;
-}
 .home-hero-intro a {
   color: var(--site-ink);
   text-decoration: underline;
@@ -252,29 +246,6 @@
   .room-preview figcaption button {
     visibility: hidden;
   }
-}
-.invite-reveal-trigger {
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-  min-height: 2.75rem;
-  cursor: pointer;
-}
-.invite-reveal {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-block: 0.5rem;
-}
-.invite-reveal label,
-.invite-reveal p {
-  flex-basis: 100%;
-}
-.invite-reveal input {
-  min-width: 0;
-  max-width: 100%;
-  border: 1px solid currentColor;
-  padding: 0.5rem;
 }
 @media (max-width: 44rem) {
   .home-page {
@@ -1344,29 +1315,6 @@ fieldset.room-connection {
 .invite-instructions {
   margin-top: 0.4rem;
 }
-.invite-credentials {
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
-  gap: 0.75rem 1.25rem;
-  margin: 1rem 0;
-  padding-block: 0.85rem;
-  border-block: 1px solid var(--site-rule, #d4d4d8);
-}
-.invite-credentials dt {
-  color: var(--invite-muted);
-  font-size: 0.79rem;
-  font-weight: 650;
-}
-.invite-credentials dd {
-  margin-top: 0.15rem;
-  font-size: 1.08rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.invite-credentials [data-room-invite-pin] {
-  font-family: var(--font-mono, monospace);
-  font-weight: 550;
-}
 .invite-heading {
   display: flex;
   flex-wrap: wrap;
@@ -1401,11 +1349,6 @@ fieldset.room-connection {
   font-size: 0.9rem;
 }
 @media (max-width: 32rem) {
-  .invite-credentials {
-    grid-template-columns: 1fr;
-    gap: 0.55rem;
-    margin-bottom: 0.35rem;
-  }
   .named-invitation {
     margin-block: 0.75rem;
   }
@@ -1430,28 +1373,16 @@ fieldset.room-connection {
   justify-content: start;
   min-width: 0;
 }
-.room-heading .room-name:not(form) {
+.room-heading .room-name {
   display: contents;
 }
 .room-heading .room-name h1 {
   grid-area: 1 / 1;
   line-height: 1.15;
 }
-.room-heading .edit-room-name {
-  grid-area: 1 / 2 / span 2;
-}
 .room-heading .room-status-bar {
   grid-area: 2 / 1;
   line-height: 1.15;
-}
-.room-heading form.room-name {
-  grid-column: 1 / -1;
-}
-.room-heading:has(form.room-name) .room-heading-identity {
-  grid-column: 1 / -1;
-}
-.room-heading:has(form.room-name) .room-leave {
-  grid-row: auto;
 }
 .room-heading .room-leave {
   grid-area: 1 / 3;
@@ -1498,25 +1429,6 @@ fieldset.room-connection {
   font-size: 1.1rem;
   font-weight: 800;
   overflow-wrap: anywhere;
-}
-.room-name button {
-  font-size: 0.8rem;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-  padding: 0.45rem 0.2rem;
-}
-.room-name input {
-  max-width: 100%;
-  border: 1px solid currentColor;
-  padding: 0.35rem;
-}
-.room-name .edit-room-name {
-  display: grid;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  place-items: center;
-  color: var(--site-muted, GrayText);
 }
 @media (prefers-color-scheme: dark) {
   .named-invitation {

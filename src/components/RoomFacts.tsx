@@ -1,7 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
-  DEFAULT_SIGNALING_URL,
-  serverHost,
   onRoomConnection,
   requiresDirectConsent,
   allowDirectConnections,
@@ -17,13 +15,6 @@ import {
  * show them as plain lines.
  */
 export const DEFAULT_SERVER = "p2party’s server";
-
-/** The room server by name: ours by default, otherwise its host as typed. */
-export function ServerName({ url }: { url?: string }) {
-  if (!url || serverHost(url) === serverHost(DEFAULT_SIGNALING_URL))
-    return <>{DEFAULT_SERVER}</>;
-  return <strong className='break-all'>{serverHost(url)}</strong>;
-}
 
 /** Who introduces visitors, as an invitation names them. */
 export type Introducer = { name: string; origin?: string; store?: string };
@@ -94,30 +85,6 @@ export function CreateFacts({
         )}
       </p>
       <p>{ENCRYPTED_AND_PEERS}</p>
-    </div>
-  );
-}
-
-/** A words-and-PIN room: the room server's view, then the relay's. */
-export function NamedFacts({
-  serverUrl,
-  allowRelay = true,
-}: {
-  serverUrl: string;
-  allowRelay?: boolean;
-}) {
-  return (
-    <div className='room-facts'>
-      <p>
-        <ServerName url={serverUrl} /> sees your IP and who joins; members see
-        each other’s IP.
-      </p>
-      {allowRelay && (
-        <p>
-          If a direct link fails, it relays encrypted messages and sees their
-          size and timing.
-        </p>
-      )}
     </div>
   );
 }

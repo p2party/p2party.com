@@ -7,13 +7,8 @@ import type { RoomStatus } from "./roomStatus";
  * The page (components/room/RoomPage) draws one layout: the header with the
  * room's name, its status and Leave; the notices under it; the panels that
  * stand before the conversation (join, invitation); the transcript; and the
- * composer. A room fills this in from its own state. There are two sources:
- * a words-and-PIN room read from the SDK's store (pages/chat), and a room
- * kept by its members read from its session (components/PeerRoom).
- *
- * The transcript arrives as rows because the two rooms keep a message's bytes
- * in different places, the SDK's store or this tab's memory. Each source
- * turns its records into the same MessageRow, bubble and file card.
+ * composer. The room fills this in from its session (components/PeerRoom),
+ * turning its records into MessageRow, bubble and file card rows.
  */
 export interface RoomView {
   /** Changes when the page shows another conversation, which then opens at
@@ -21,9 +16,6 @@ export interface RoomView {
   key: string;
   /** The room's name in the header. Without one the header is not drawn. */
   name?: string;
-  /** Rename the room on this device and return the name now shown. Throws
-   * when the browser cannot save it. */
-  rename?: (name: string) => string;
   /** The tab's title. Counts only: history and the tab strip show it. */
   tabTitle: string;
   /** The header's one line about the room. Null before the visitor is in. */

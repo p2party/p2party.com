@@ -95,12 +95,7 @@ describe("the room's icon-only controls say what they do", () => {
     expect(named).toEqual([]);
   });
 
-  test("the sender menu and the microphone are named too", () => {
-    const sender = jsxControls(
-      "src/components/MessageItem/MessageSenderDropdown.tsx",
-    ).find((control) => control.tag === "DropdownButton");
-    expect(sender?.attributes.has("aria-label")).toBe(true);
-    expect(sender?.attributes.has("title")).toBe(true);
+  test("the microphone is named too", () => {
     const microphone = jsxControls(
       "src/components/MessageInput/MicrophoneButton.tsx",
     ).find((control) => control.tag === "button");

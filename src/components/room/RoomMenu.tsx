@@ -20,14 +20,11 @@ import type { RoomMenu } from "../../lib/roomMenu";
 export function RoomToolbar({
   menu,
   before,
-  peopleItems,
   children,
 }: {
   menu: RoomMenu;
   /** What comes first, such as New room where there is no room. */
   before?: ReactNode;
-  /** More items for the people menu. */
-  peopleItems?: ReactNode;
   children?: ReactNode;
 }) {
   const [showInvite, setShowInvite] = useState(false);
@@ -36,9 +33,7 @@ export function RoomToolbar({
       <NavbarSpacer />
       <NavbarSection className='[--navbar-section-gap:0.25rem]'>
         {before}
-        {menu.people && (
-          <NavbarPeople people={menu.people}>{peopleItems}</NavbarPeople>
-        )}
+        {menu.people && <NavbarPeople people={menu.people} />}
         {menu.invite && (
           <>
             <Share

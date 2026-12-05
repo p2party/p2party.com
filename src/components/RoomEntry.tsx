@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useId,
   useRef,
   useState,
@@ -7,36 +6,30 @@ import {
   type FormEvent,
 } from "react";
 import { useNavigate } from "react-router";
-import { readCopiedRoomInvitation } from "../lib/namedRoomLink";
 import { BLIND_CHAT_PATH, isBlindInvite } from "p2party/room";
-import { pastedInviteFragment } from "../lib/roomRoutes";
+import { openPeerRoom } from "../lib/peerRoom";
 import {
-  useConfiguredSignalingServer,
-  useServerNotice,
-} from "../hooks/useServerNotice";
-import { RoomAgreement, ServerNotice } from "./alerts/ServerNotice";
+  pastedInviteFragment,
+  retiredRoomLink,
+  ROOM_PATH,
+} from "../lib/roomRoutes";
+import { roomWords } from "../lib/roomWordCompletion";
+import { RoomAgreement } from "./alerts/ServerNotice";
 import RoomWordInput from "./room/RoomWordInput";
 import { RoomConnectionChoice } from "./RoomFacts";
 
-export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
+/**
+ * Join a room: paste its link, or type its two words and its four PIN words.
+ * The words open the room page, which looks for the room.
+ */
+export function RoomEntry() {
   const id = useId(),
     navigate = useNavigate();
-  const [server] = useConfiguredSignalingServer();
-  const { acknowledged, acknowledge } = useServerNotice(server);
-  const [typedName, setName] = useState<string | undefined>(),
+  const [name, setName] = useState(""),
     [pin, setPin] = useState("");
-  const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const active = useRef(true);
+  const [error, setError] = useState("");
   const pinInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-  const name = typedName ?? invitedName;
-  /** A link or a copied invitation opens or fills in the room it names. */
+  /** A link or a copied invitation opens what it names. */
   const route = (text: string): boolean => {
     const fragment = pastedInviteFragment(text);
     if (fragment) {
@@ -45,52 +38,36 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
       else window.location.hash = fragment;
       return true;
     }
-    const invite = readCopiedRoomInvitation(text);
-    if (!invite) {
-      if (text.trimStart().startsWith("Join me at ")) {
-        setPin("");
-        setError(
-          "This invitation could not be read. Ask your friend to copy and send it again.",
-        );
-        return true;
-      }
-      return false;
-    }
-    if (invitedName && invite.name !== invitedName) {
-      setPin("");
-      setError(
-        "This invitation is for a different room. Open the link in that invitation to join it.",
-      );
-      return true;
-    }
-    setName(invite.name);
-    setPin(invite.words);
-    setError("");
-    if (!invite.words) pinInput.current?.focus();
+    if (!retiredRoomLink(text)) return false;
+    // The room page says the link is retired.
+    openPeerRoom({ kind: "join", fragment: text });
+    void navigate(ROOM_PATH);
     return true;
   };
   const paste = (event: ClipboardEvent<HTMLInputElement>) => {
     if (route(event.clipboardData.getData("text/plain")))
       event.preventDefault();
   };
-  const enter = async (event: FormEvent) => {
+  const enter = (event: FormEvent) => {
     event.preventDefault();
-    if (busy || route(name)) return;
-    setBusy(true);
-    setError("");
-    try {
-      const { openNamedRoom } = await import("../protocol/namedRoom");
-      const path = await openNamedRoom({ create: false, name, words: pin });
-      if (!active.current) return;
-      if (!acknowledged) acknowledge();
-      setName(undefined);
-      setPin("");
-      await navigate(path);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not open the room.");
-    } finally {
-      setBusy(false);
+    if (route(name)) return;
+    const nameWords = roomWords(name),
+      pinWords = roomWords(pin);
+    if (nameWords.length !== 2) {
+      setError("Enter the room’s two words.");
+      return;
     }
+    if (pinWords.length !== 4) {
+      setError("Enter the four PIN words in order.");
+      pinInput.current?.focus();
+      return;
+    }
+    openPeerRoom({
+      kind: "door",
+      name: nameWords.join(" "),
+      pin: pinWords.join(" "),
+    });
+    void navigate(ROOM_PATH);
   };
   return (
     <section className='room-entry' aria-label='Enter a room'>
@@ -121,11 +98,10 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
           </div>
         </div>
         <RoomConnectionChoice consentOnly />
-        <ServerNotice serverUrl={server} />
         {error && <p role='alert'>{error}</p>}
         <RoomAgreement />
-        <button className='ex-button' type='submit' disabled={busy}>
-          {busy ? "Opening…" : "Join room"}
+        <button className='ex-button' type='submit'>
+          Join room
         </button>
       </form>
     </section>

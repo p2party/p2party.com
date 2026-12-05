@@ -44,6 +44,8 @@ import {
   type DynamicGroupState,
   createDynamicGroup,
   newDynamicGroupId,
+  freshRoomReload,
+  roomReloadDeadline,
 } from "p2party/room";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
 import { useInvitationConsent, useServerNotices } from "./useServerNotice";
@@ -77,7 +79,6 @@ import {
 } from "../lib/roomConnection";
 import { displayFileName } from "../lib/roomAttachment";
 import { shortPeerId } from "../lib/roomPeople";
-import { freshRoomReload, roomReloadDeadline } from "../protocol/roomReload";
 import { useRoomLookup } from "./useRoomLookup";
 import type { ServerDescriptor } from "p2party/session";
 
@@ -1478,14 +1479,6 @@ export function usePeerRoomSession({
       problem !== "relay-unreachable" &&
       problem !== "full" &&
       (reusableGroupEntry(entry) || (!!problem && !expiredGroupEntry(entry))),
-    /** A words-and-PIN room is worth offering in its place: the room server
-     * may reach someone an introduction could not. It cannot produce a
-     * person who is not there. */
-    offersNamedRoom:
-      !offline &&
-      (problem
-        ? problem !== "missing"
-        : !!startFailure && !isGuest && !volunteer),
 
     // In the room.
     active,

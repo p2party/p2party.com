@@ -21,25 +21,18 @@ import {Button} from './src/components/button';
 import {Input} from './src/components/input';
 import {Dropdown,DropdownButton,DropdownMenu,DropdownItem} from './src/components/dropdown';
 import SettingsAlert from './src/components/alerts/SettingsAlert';
-import ConnectAlert from './src/components/alerts/ConnectAlert';
-import QRCodeAlert from './src/components/alerts/QRCodeAlert';
 import RoomSetupAlert from './src/components/RoomSetupAlert';
 import IdentityBackupAlert from './src/components/alerts/IdentityBackupAlert';
 import RestoreIdentityAlert from './src/components/alerts/RestoreIdentityAlert';
-import AddressBookAlert from './src/components/alerts/AddressBookAlert';
-import BlacklistAlert from './src/components/alerts/BlacklistAlert';
-import DiagnosticsAlert from './src/components/alerts/DiagnosticsAlert';
 import {MemoryRouter} from 'react-router';
 import {useVisualViewport} from './src/hooks/useVisualViewport';
-const extraDialogs={'Room setup':RoomSetupAlert,'Identity backup':IdentityBackupAlert,'Identity restore':RestoreIdentityAlert,'Address book':AddressBookAlert,'Blacklist':BlacklistAlert,'Diagnostics':DiagnosticsAlert};
+const extraDialogs={'Room setup':RoomSetupAlert,'Identity backup':IdentityBackupAlert,'Identity restore':RestoreIdentityAlert};
 function Fixture(){
  useVisualViewport();
  const [kind,setKind]=useState('');const [nested,setNested]=useState(false);const [specific,setSpecific]=useState('');
  const Component=kind==='alert'?Alert:Dialog,Title=kind==='alert'?AlertTitle:DialogTitle,Body=kind==='alert'?AlertBody:DialogBody,Actions=kind==='alert'?AlertActions:DialogActions;
- return <><header className='fixed top-0 left-0 z-50 h-16 w-full bg-white'>Application navigation</header><main className='pt-20'><Button onClick={()=>setKind('alert')}>Open alert</Button><Button onClick={()=>setKind('dialog')}>Open dialog</Button>{['Settings','PIN Join','QR',...Object.keys(extraDialogs)].map(name=><Button key={name} onClick={()=>setSpecific(name)}>Open {name}</Button>)}</main>
+ return <><header className='fixed top-0 left-0 z-50 h-16 w-full bg-white'>Application navigation</header><main className='pt-20'><Button onClick={()=>setKind('alert')}>Open alert</Button><Button onClick={()=>setKind('dialog')}>Open dialog</Button>{['Settings',...Object.keys(extraDialogs)].map(name=><Button key={name} onClick={()=>setSpecific(name)}>Open {name}</Button>)}</main>
  <SettingsAlert isOpen={specific==='Settings'} setIsOpen={()=>setSpecific('')}/>
- <ConnectAlert roomUrl={'a'.repeat(64)} isOpen={specific==='PIN Join'} setIsOpen={()=>setSpecific('')} setPressedCancel={()=>{}}/>
- <QRCodeAlert inviteUrl={location.origin+'/r#v5.'+'A'.repeat(43)} roomPolicy={window.fixtureRoom.roomPolicy} isOpen={specific==='QR'} setIsOpen={()=>setSpecific('')}/>
  {Object.entries(extraDialogs).map(([name,Component])=><Component key={name+'-'+String(specific===name)} isOpen={specific===name} setIsOpen={()=>setSpecific('')}/>)}
  <Component open={!!kind} onClose={()=>setKind('')} size='md'><Title>Long settings form</Title><Body>
  <label>First setting<Input aria-label='First setting'/></label>
@@ -54,10 +47,6 @@ function Fixture(){
  <Alert open={nested} onClose={()=>setNested(false)}><AlertTitle>Confirm setting</AlertTitle><AlertBody>This confirmation opens above the form.</AlertBody><AlertActions><Button onClick={()=>setNested(false)}>Return to form</Button></AlertActions></Alert>
  </>;
 }
-window.fixtureRoom={roomUrl:'a'.repeat(64),roomPolicy:{version:2,messageSuite:"mlkem1024-hqc5-v510-v1",revision:0,wireVersion:4,authMode:'pin',pqMode:'hybrid-mlkem1024',rendezvousMode:'legacy-signaling',coverMode:'immediate',coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0},signalingServerConnectionState:{isConnected:false},signalingServerUrl:'wss://'+ 'long-unbroken-signaling-hostname'.repeat(8)+'.invalid/path',stunServerUrls:['stun:fixture.invalid:3478'],peers:[],onlyConnectWithKnownPeers:false,connect:async()=>{},connectToSignalingServer:async()=>{},disconnectFromSignalingServer:async()=>{},setOnlyConnectToKnownPeers:async()=>{},setSignalingServerUrl:()=>{},setStunServerUrls:()=>{}};
-window.fixturePeers=Array.from({length:20},(_,i)=>({peerId:('peer-'+i+'-')+'b'.repeat(64),peerPublicKey:'c'.repeat(64),username:'A_long_unbroken_contact_name_'.repeat(8)+i,dateAdded:1700000000000+i}));
-const forbidden=()=>{throw new Error('Identity/room mutation is outside this layout fixture');};
-Object.assign(window.fixtureRoom,{roomId:'synthetic-room-'+'d'.repeat(64),peerId:'local-peer-'+'e'.repeat(64),keyPair:{publicKey:'f'.repeat(64)},channels:[],messages:Array.from({length:20},(_,i)=>({sha512Hex:'f'.repeat(128),timestamp:i,filename:'long_unbroken_filename_'+i+'.bin',savedSize:100000,totalSize:100000,chunksReceivedTotal:240,chunksReceivedReal:12,retransmits:3})),peers:window.fixturePeers,coverStatusByPeer:{},handshakeStatusByPeer:{},getIdentityBackupStatus:async()=>({publicKey:'f'.repeat(64),derivation:'random'}),identityIsRecoverable:()=>false,createRecoverableIdentity:forbidden,restoreIdentityFromMnemonic:forbidden,isInvalidRecoveryPhraseError:()=>false,validateMnemonicWords:()=>({ok:false,reason:'Synthetic invalid phrase; no restore is performed.'})});
 createRoot(document.getElementById('root')).render(<MemoryRouter><Fixture/></MemoryRouter>);
 `;
 const bundled = await build({
@@ -73,32 +62,18 @@ const bundled = await build({
   },
   plugins: [
     {
-      name: "controlled-room-boundary",
+      name: "controlled-identity-boundary",
       setup(plugin) {
-        // The fixture measures dialogs without navigating to a content page.
-        plugin.onResolve({ filter: /pages\/registry$/ }, () => ({
-          path: "registry",
-          namespace: "fixture",
-        }));
-        plugin.onLoad({ filter: /^registry$/, namespace: "fixture" }, () => ({
-          contents: "export const pagesForPath=()=>[],routeOf=()=>undefined;",
-        }));
+        // The identity dialogs reach the SDK through protocol/identityBackup.
+        // Its four calls are synthetic: the status reads a key no phrase can
+        // restore, every phrase is invalid, and nothing replaces the identity.
         plugin.onResolve({ filter: /(?:^|\/)sdk$/ }, () => ({
           path: "sdk",
           namespace: "fixture",
         }));
-        plugin.onResolve({ filter: /hooks\/useRoom$/ }, () => ({
-          path: "useRoom",
-          namespace: "fixture",
-        }));
         plugin.onLoad({ filter: /^sdk$/, namespace: "fixture" }, () => ({
           contents:
-            "export default {WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,generateNamedRoomName:()=>'garden-party',normalizeRoomCapability:value=>value,getAllPeersInAddressBook:async()=>window.fixturePeers,getAllPeersInBlacklist:async()=>window.fixturePeers};",
-          loader: "js",
-        }));
-        plugin.onLoad({ filter: /^useRoom$/, namespace: "fixture" }, () => ({
-          contents:
-            'export const useRoom=()=>window.fixtureRoom;export const DEFAULT_SIGNALING_URL="wss://fixture.invalid";export const DEFAULT_STUN_URLS=["stun:fixture.invalid:3478"];',
+            "const forbidden=()=>{throw new Error('Identity mutation is outside this layout fixture');};export default {getIdentityBackupStatus:async()=>({publicKey:'f'.repeat(64),derivation:'random'}),validateMnemonicWords:()=>({ok:false,reason:'Synthetic invalid phrase; no restore is performed.'}),createRecoverableIdentity:forbidden,restoreIdentityFromMnemonic:forbidden};",
           loader: "js",
         }));
       },
@@ -473,20 +448,6 @@ try {
               for (const [name, title, actions, close] of [
                 ["Settings", "Settings", ["Done"], "Done"],
                 [
-                  // A fresh browser has not been told about the server, so
-                  // the PIN room's dialog is the one that also says so.
-                  "PIN Join",
-                  "Join this room",
-                  ["Cancel", "Join room"],
-                  "Cancel",
-                ],
-                [
-                  "QR",
-                  "Share this room",
-                  ["Close", "Download QR", "Copy link"],
-                  "Close",
-                ],
-                [
                   "Room setup",
                   "Create a room",
                   ["Cancel", "Create room"],
@@ -504,9 +465,6 @@ try {
                   ["Cancel", "Restore account"],
                   "Cancel",
                 ],
-                ["Address book", "Address Book", ["Done"], "Done"],
-                ["Blacklist", "Blacklist", ["Done"], "Done"],
-                ["Diagnostics", "Advanced diagnostics", ["Close"], "Close"],
               ]) {
                 await page
                   .getByRole("button", { name: "Open " + name, exact: true })
@@ -559,19 +517,6 @@ try {
                     .getByRole("button", { name: "Advanced", exact: true })
                     .click();
                 }
-                if (name === "Address book" || name === "Blacklist") {
-                  await expect(actual.locator("tbody tr")).toHaveCount(20);
-                  const lastCell = actual
-                    .locator("tbody tr")
-                    .last()
-                    .locator("td")
-                    .last();
-                  result.checks.push({
-                    phase: "actual-last-row-" + name,
-                    label: "Public key",
-                    ...(await reachable(lastCell)),
-                  });
-                }
                 const panelWidth = await actual
                   .getByRole("heading", { level: 2 })
                   .first()
@@ -590,19 +535,6 @@ try {
                   label: "Panel width",
                   ...panelWidth,
                 });
-                if (name === "QR") {
-                  await expect(
-                    actual.getByRole("button", {
-                      name: "Download QR",
-                      exact: true,
-                    }),
-                  ).toBeEnabled();
-                  result.checks.push({
-                    phase: "actual-QR",
-                    label: "Canvas",
-                    ...(await reachable(actual.locator("canvas"))),
-                  });
-                }
                 for (const label of actions)
                   result.checks.push({
                     phase: "actual-" + name,

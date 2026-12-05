@@ -414,7 +414,7 @@ export default function BlindPeerChat() {
         (phase === "expired" ||
           (phase === "idle" && expires > 0 && status)) && (
           <a className='blind-secondary' href='/rooms/'>
-            Open a named room
+            Open a room instead
           </a>
         )}
     </section>

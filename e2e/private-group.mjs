@@ -39,9 +39,7 @@ export async function exercisePrivateGroup({
   try {
     const roles = ["host", "guest1", "guest2"];
     const participants = await Promise.all(
-      roles.map((role) =>
-        participant(browser, origin, signaling, role, publicSmoke),
-      ),
+      roles.map(() => participant(browser, origin, signaling, publicSmoke)),
     );
     const [host, ...guests] = participants;
     // New groups use the current protocol. This archived host issues genuine

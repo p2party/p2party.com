@@ -6,11 +6,10 @@ import { isPrivateGroupInviteFragment } from "p2party/room";
 import { ROOM_PATH } from "../lib/roomRoutes";
 
 /**
- * Whether the room page is showing a room kept by its members, and what
- * opened it. Such a room is opened by PeerIntroductions, which holds it above
- * the pages. Its link is still in the address for a moment, and a reload may
- * be about to reopen one: both are that room's page already, not an
- * invitation for the room server to read.
+ * Whether the room page is showing the room this tab holds, and what opened
+ * it. The room is opened by PeerIntroductions, which holds it above the
+ * pages. Its link is still in the address for a moment, and a reload may be
+ * about to reopen one: both are that room's page already.
  *
  * The build cannot see an address's fragment or this tab's storage, so the
  * first render answers no, as the prerendered page does.

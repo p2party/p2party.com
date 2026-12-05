@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ChevronDownIcon } from "@heroicons/react/16/solid";
 
@@ -22,8 +22,13 @@ import {
   type SigningAlgorithm,
 } from "../../protocol/contactSigning";
 import { IdentitySharing } from "./IdentitySharing";
-import { useRoom } from "../../hooks/useRoom";
-import { INVALID_RECOVERY_PHRASE_MESSAGE } from "../../protocol/identityBackup";
+import {
+  getIdentityBackupStatus,
+  INVALID_RECOVERY_PHRASE_MESSAGE,
+  isInvalidRecoveryPhraseError,
+  restoreIdentityFromMnemonic,
+  validateMnemonicWords,
+} from "../../protocol/identityBackup";
 
 import type {
   MnemonicValidation,
@@ -84,16 +89,8 @@ const RestoreIdentityAlert = ({
   isOpen,
   setIsOpen,
 }: RestoreIdentityAlertProps) => {
-  const {
-    connect,
-    isInvalidRecoveryPhraseError,
-    keyPair,
-    restoreIdentityFromMnemonic,
-    roomUrl,
-    validateMnemonicWords,
-  } = useRoom({ subscribeToMessages: false });
-
   const [phrase, setPhrase] = useState("");
+  const [currentKey, setCurrentKey] = useState("");
   const [signingSuite, setSigningSuite] = useState<SigningAlgorithm>(
     defaultSigningAlgorithm,
   );
@@ -129,7 +126,22 @@ const RestoreIdentityAlert = ({
             : "The recovery phrase could not be checked.",
       };
     }
-  }, [phrase, validateMnemonicWords]);
+  }, [phrase]);
+
+  // The key this device holds now, beside the one a phrase would bring.
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    getIdentityBackupStatus().then(
+      (status) => {
+        if (!cancelled) setCurrentKey(status.publicKey);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   /**
    * What to say beside the input, and nowhere else.
@@ -206,50 +218,7 @@ const RestoreIdentityAlert = ({
     }
   };
 
-  /**
-   * Rejoin the room under the identity that has just replaced the old one.
-   *
-   * A restore disconnects signaling and tears the room's transports down, and
-   * nothing in the app brings them back on its own: the layout's auto-connect
-   * fires once per room and has already fired, so the only other thing that
-   * would reconnect is a window focus or a visibility change the user may never
-   * produce. Every way out of the restored panel therefore runs this, not just
-   * the Done button.
-   */
-  const reconnectAfterSwap = useCallback(async () => {
-    if (!roomUrl) return;
-    await connect(roomUrl);
-  }, [connect, roomUrl]);
-
-  /**
-   * The identity has already been swapped by the time this runs. Rejoining is
-   * the last step, so the user ends up where they started rather than silently
-   * offline; a failure keeps the dialog open with the reason on it, and the
-   * ways out of it retry.
-   */
-  const handleDone = async () => {
-    setError("");
-    if (!roomUrl) {
-      close();
-      return;
-    }
-
-    setIsWorking(true);
-    try {
-      await reconnectAfterSwap();
-      close();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? `Your account was restored, but the room could not reconnect: ${cause.message}`
-          : "Your account was restored, but the room could not reconnect.",
-      );
-    } finally {
-      setIsWorking(false);
-    }
-  };
-
-  const shownPublicKey = restored?.publicKey ?? keyPair.publicKey;
+  const shownPublicKey = restored?.publicKey ?? currentKey;
 
   return (
     <Alert
@@ -257,16 +226,8 @@ const RestoreIdentityAlert = ({
       // Closable from the keyboard and the backdrop, except while a restore is
       // in flight: abandoning it half-way would leave the swap to finish under
       // a dialog that is no longer watching it.
-      //
-      // Once a swap has happened -- `restored` is set only then -- escaping is
-      // still leaving a new identity behind on a connection the swap took down,
-      // so this exit rejoins the room too. It does not wait for the result the
-      // way Done does: the user asked to be gone, and a rejoin that fails here
-      // is picked up by the layout's wake handlers on the next focus.
       onClose={() => {
-        if (isWorking) return;
-        if (restored !== null) void reconnectAfterSwap().catch(() => undefined);
-        close();
+        if (!isWorking) close();
       }}
       size='xl'
     >
@@ -448,8 +409,8 @@ const RestoreIdentityAlert = ({
         )}
 
         {restored !== null && (
-          <Button autoFocus disabled={isWorking} onClick={handleDone}>
-            {isWorking ? "Rejoining…" : "Done"}
+          <Button autoFocus onClick={close}>
+            Done
           </Button>
         )}
       </AlertActions>

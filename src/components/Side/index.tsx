@@ -1,28 +1,20 @@
 import { useState } from "react";
 
-import {
-  ArchiveBoxXMarkIcon,
-  BookOpenIcon,
-  Cog8ToothIcon,
-} from "@heroicons/react/20/solid";
+import { Cog8ToothIcon } from "@heroicons/react/20/solid";
 
 import { SidebarHeading, SidebarItem, SidebarSection } from "../sidebar";
 
 import SettingsAlert from "../alerts/SettingsAlert";
-import DiagnosticsAlert from "../alerts/DiagnosticsAlert";
 import {
   IdentityBackupAlert,
   RestoreIdentityAlert,
 } from "../alerts/DeferredIdentityAlerts";
-import AddressBookAlert from "../alerts/AddressBookAlert";
-import BlacklistAlert from "../alerts/BlacklistAlert";
 import { ConnectionReport } from "../VolunteerControls";
 import { RoomSidebar } from "../room/RoomMenu";
-import SignalingDropdown from "./SignalingDropdown";
 import IdentityDropdown from "./IdentityDropdown";
 import DeleteDropdown from "./DeleteDropdown";
 
-import { useRoom } from "../../hooks/useRoom";
+import { identityBackupIsAvailable } from "../../protocol/identityBackup";
 import p2party from "../../protocol/sdk";
 
 import type { RoomMenu } from "../../lib/roomMenu";
@@ -33,19 +25,13 @@ import type { RoomMenu } from "../../lib/roomMenu";
  * device's tools and the server are the site's.
  */
 const SideBar = ({ menu }: { menu: RoomMenu }) => {
-  const { identityBackupIsAvailable } = useRoom({
-    subscribeToMessages: false,
-  });
   // A vendored build from before the identity backup API would show an entry
   // whose every button throws, so ask the build first.
   const canBackUpIdentity = identityBackupIsAvailable();
 
   const [showSettings, setShowSettings] = useState(false);
-  const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [showIdentityBackup, setShowIdentityBackup] = useState(false);
   const [showIdentityRestore, setShowIdentityRestore] = useState(false);
-  const [showAddressBook, setShowAddressBook] = useState(false);
-  const [showBlacklist, setShowBlacklist] = useState(false);
 
   return (
     // The logo that goes home and the account menu are in the site's header
@@ -68,56 +54,18 @@ const SideBar = ({ menu }: { menu: RoomMenu }) => {
         </>
       }
       footer={
-        <>
-          <SidebarSection>
-            <details className='sidebar-connection-info'>
-              <summary>Server</summary>
-              {menu.keptByMembers ? (
-                <ConnectionReport copyOnly />
-              ) : (
-                <>
-                  <SignalingDropdown />
-                  {menu.inRoom && (
-                    <SidebarItem onClick={() => setShowDiagnostics(true)}>
-                      Advanced diagnostics
-                    </SidebarItem>
-                  )}
-                </>
-              )}
-              <SidebarHeading>
-                Using p2party-js v{p2party.VERSION}
-              </SidebarHeading>
-            </details>
-          </SidebarSection>
-          <DiagnosticsAlert
-            isOpen={showDiagnostics}
-            setIsOpen={setShowDiagnostics}
-          />
-        </>
+        <SidebarSection>
+          <details className='sidebar-connection-info'>
+            <summary>Server</summary>
+            <ConnectionReport copyOnly />
+            <SidebarHeading>Using p2party-js v{p2party.VERSION}</SidebarHeading>
+          </details>
+        </SidebarSection>
       }
     >
       <details className='sidebar-tools'>
         <summary>Manage on this device</summary>
         <SidebarSection>
-          <SidebarItem onClick={() => setShowAddressBook(true)}>
-            <span className='flex min-w-0 items-center gap-3'>
-              <BookOpenIcon className='size-9 lg:size-7' />
-              <span className='truncate text-sm/5 font-medium text-zinc-100'>
-                Address Book
-              </span>
-            </span>
-          </SidebarItem>
-          <SidebarItem onClick={() => setShowBlacklist(true)}>
-            <span className='flex min-w-0 items-center gap-3'>
-              <ArchiveBoxXMarkIcon className='size-9 lg:size-7' />
-              <span className='min-w-0'>
-                <span className='block truncate text-sm/5 font-medium text-zinc-100'>
-                  Blacklist
-                </span>
-              </span>
-            </span>
-          </SidebarItem>
-
           {canBackUpIdentity && (
             <IdentityDropdown
               setShowIdentityBackup={setShowIdentityBackup}
@@ -129,11 +77,6 @@ const SideBar = ({ menu }: { menu: RoomMenu }) => {
       </details>
       {/* A menu unmounts its panel on selection. Mount dialogs alongside
           their triggers so closing a dialog cannot reopen it. */}
-      <AddressBookAlert
-        isOpen={showAddressBook}
-        setIsOpen={setShowAddressBook}
-      />
-      <BlacklistAlert isOpen={showBlacklist} setIsOpen={setShowBlacklist} />
       {canBackUpIdentity && (
         <>
           <IdentityBackupAlert

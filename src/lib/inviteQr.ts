@@ -2,9 +2,9 @@ import { LOGO } from "./logo";
 
 /**
  * The room invitation as a QR code, drawn the one way the site draws it: a
- * high-contrast code on white with a small cat emblem. The share dialog and
- * the panel a room shows while its creator is alone both draw with this, so a
- * code scanned from either is the same picture.
+ * high-contrast code on white with a small cat emblem. Every room
+ * invitation's code is drawn with this, so a code scanned anywhere on the site
+ * is the same picture.
  */
 
 const QR_SIZE = 1024;
@@ -47,9 +47,6 @@ const loadImage = (src: string, label: string): Promise<HTMLImageElement> =>
     image.onerror = () => reject(new Error(`Could not load ${label}`));
     image.src = src;
   });
-
-/** The canvas size the code is drawn at; CSS scales it down. */
-export const INVITE_QR_PIXELS = QR_SIZE;
 
 /**
  * Draw the invitation onto `canvas`, unless `stillWanted` says by then that

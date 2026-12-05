@@ -21,7 +21,7 @@ function staticRequest(request, origin) {
   );
 }
 
-async function participant(browser, origin, signaling, role, publicSmoke) {
+async function participant(browser, origin, signaling, publicSmoke) {
   const context = await browser.newContext({
     serviceWorkers: "block",
     viewport: { width: 1110, height: 850 },
@@ -61,15 +61,10 @@ async function participant(browser, origin, signaling, role, publicSmoke) {
     if (url.host === new URL(signaling).host) evidence.httpToSignaling++;
     // The guest reviews a URL fragment and downloads the static web client.
     // Do not save URLs, contact codes, SDP, raw request headers or messages.
-    if ((role !== "namedHost" || publicSmoke) && !staticRequest(r, origin))
-      evidence.unexpectedHttp++;
+    if (!staticRequest(r, origin)) evidence.unexpectedHttp++;
   });
   await context.addInitScript(
-    ({ signaling, publicSmoke, publicStun }) => {
-      if (!publicSmoke) {
-        localStorage.setItem("signalingServerUrl", JSON.stringify(signaling));
-        localStorage.setItem("stunServerUrls", JSON.stringify([]));
-      }
+    ({ publicSmoke, publicStun }) => {
       window.__groupClipboard = "";
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
@@ -174,7 +169,7 @@ async function participant(browser, origin, signaling, role, publicSmoke) {
         },
       });
     },
-    { signaling, publicSmoke, publicStun },
+    { publicSmoke, publicStun },
   );
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
@@ -258,86 +253,6 @@ async function copy(page, name) {
   await button(page, name).click();
   await page.waitForFunction(() => window.__groupClipboard.length > 10);
   return page.evaluate(() => window.__groupClipboard);
-}
-
-function assertNamedFrames(frames, host) {
-  const keys = {
-    challenge: [
-      "type",
-      "publicKey",
-      "challenge",
-      "signature",
-      "protocolVersion",
-    ],
-    room: [
-      "type",
-      "fromPeerId",
-      "roomLocator",
-      "roomRequestId",
-      "protocolVersion",
-    ],
-    peers: [
-      "type",
-      "fromPeerId",
-      "roomId",
-      "rosterRequestId",
-      "targetPeerIds",
-      "protocolVersion",
-    ],
-    pong: ["type", "fromPeerId", "protocolVersion"],
-  };
-  const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-  for (const f of frames) {
-    assert.ok(
-      Object.hasOwn(keys, f.type),
-      "Host sent a frame outside normal sole-member v7 activity",
-    );
-    assert.ok(
-      Object.keys(f).every((k) => keys[f.type].includes(k)),
-      "Host sent unexpected signaling fields",
-    );
-    if (f.type !== "pong" || "protocolVersion" in f)
-      assert.equal(f.protocolVersion, 7);
-    if (f.type === "challenge") {
-      assert.ok(
-        f.publicKey === host.key &&
-          /^[0-9a-f]{64}$/i.test(f.challenge) &&
-          /^[0-9a-f]{128}$/i.test(f.signature),
-        "Signaling proof must bind only the authenticated named host",
-      );
-    } else {
-      assert.ok(
-        f.fromPeerId === host.peer,
-        "Unexpected sender in host signaling frame",
-      );
-    }
-    if (f.type === "room")
-      assert.ok(
-        f.roomLocator === host.locator &&
-          /^[0-9a-f]{128}$/.test(f.roomLocator) &&
-          uuid.test(f.roomRequestId),
-        "The host may only register its named room locator",
-      );
-    if (f.type === "peers")
-      assert.ok(
-        f.roomId === host.room &&
-          (!f.rosterRequestId || uuid.test(f.rosterRequestId)) &&
-          (f.targetPeerIds === undefined ||
-            (Array.isArray(f.targetPeerIds) && f.targetPeerIds.length === 0)),
-        "The host may only request its named room roster",
-      );
-  }
-  assert.ok(
-    frames.some((f) => f.type === "challenge") &&
-      frames.some((f) => f.type === "room"),
-    "Missing genuine v7 login or room frame",
-  );
-  return Object.fromEntries(
-    [...new Set(frames.map((f) => f.type))].map((k) => [
-      k,
-      frames.filter((f) => f.type === k).length,
-    ]),
-  );
 }
 
 function groupBrowser(
@@ -501,11 +416,7 @@ async function deliver(sender, name, recipients) {
 }
 function assertGroupNetwork(participants, entry) {
   for (const [i, { evidence }] of participants.entries()) {
-    assert.equal(
-      evidence.webSockets,
-      i === 0 && entry === "named" ? 1 : 0,
-      "Unexpected browser WebSocket",
-    );
+    assert.equal(evidence.webSockets, 0, "Unexpected browser WebSocket");
     assert.equal(
       evidence.httpToSignaling,
       0,
@@ -543,7 +454,6 @@ export {
   readLinks,
   reciprocal,
   deliver,
-  assertNamedFrames,
   assertGroupNetwork,
   publicStun,
 };

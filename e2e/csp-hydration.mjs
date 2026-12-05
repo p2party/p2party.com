@@ -243,8 +243,13 @@ try {
       healthAnswers = true;
     }
     if (pathname === "/r/") {
-      await page.getByRole("button", { name: "Join room" }).waitFor();
-      // No click: creating production signaling state is outside this fixture.
+      // A words-and-PIN room's link: the room page says it is retired, and
+      // nothing is contacted.
+      await page
+        .getByRole("heading", {
+          name: "This invitation uses an older room format",
+        })
+        .waitFor();
     }
     if (pathname === "/") {
       // Check that visitors can open a room and see what its protocols do

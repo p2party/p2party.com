@@ -13,17 +13,17 @@ import {
   PRERENDERED_ROUTE,
   ROUTE_PENDING,
 } from "./lib/prerenderedRoute";
-import { scrubLegacyRoomUiKeysAtStartup } from "./protocol/roomUiStorage";
-import { discardUnrelatedRoomReload } from "./protocol/roomReload";
+import { forgetRetiredRooms } from "./lib/retiredRooms";
 import { legacyBlindChatPath } from "./lib/blindChatPaths";
 import { NATIVE_BUILD } from "./lib/nativeShell";
 
-// Earlier builds named per-room UI flags in localStorage by the room
-// capability. Move them to the room's tag now, on every route and before
-// anything renders, so a visit that never opens a room still removes them.
-// The scrub module does not import the SDK, which stays on the room routes.
-scrubLegacyRoomUiKeysAtStartup(() => window.localStorage);
-discardUnrelatedRoomReload();
+// Words-and-PIN rooms are retired. What they kept in this browser's storage
+// goes now, on every route and before anything renders, so a visit that
+// never opens a room still removes it.
+forgetRetiredRooms(
+  () => window.localStorage,
+  () => window.sessionStorage,
+);
 
 // On Android and iOS, opened attachments and saved room QR codes are copies in
 // the cache folder, and earlier builds left copies in the app's documents.

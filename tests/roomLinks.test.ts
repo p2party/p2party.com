@@ -88,8 +88,6 @@ describe("internal links name the addresses the host serves directly", () => {
     const checked = new Map(
       [
         "src/components/alerts/ServerNotice.tsx",
-        "src/components/room/ServerUnreachable.tsx",
-        "src/components/room/InvitationProblem.tsx",
         "src/components/SharedWalletBalance.tsx",
       ].map((file) => [file, linkTargets(file).map(({ target }) => target)]),
     );

@@ -1,25 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useLocalStorage } from "usehooks-ts";
-import { useHydrated } from "./useHydrated";
 
 import {
   acceptServerTerms,
-  DEFAULT_SIGNALING_URL,
   hasServerConsent,
   invitationConsent,
   invitationDigest,
   SERVER_NOTICE_KEY,
-  SIGNALING_SERVER_KEY,
 } from "../lib/serverNotice";
-
-/** An invitation and the connection it opens must show the same server. */
-export function useConfiguredSignalingServer() {
-  const [stored, set] = useLocalStorage(
-    SIGNALING_SERVER_KEY,
-    DEFAULT_SIGNALING_URL,
-  );
-  return [useHydrated() ? stored : DEFAULT_SIGNALING_URL, set] as const;
-}
 
 function subscribe(listener: () => void) {
   window.addEventListener(SERVER_NOTICE_KEY, listener);
@@ -65,10 +52,6 @@ export function useInvitationConsent(bindings?: string[], anchor?: string) {
     status,
     checking: Boolean(bindings && bindings !== checked?.bindings),
   };
-}
-
-export function useServerNotice(serverUrl: string) {
-  return useServerNotices([serverUrl]);
 }
 
 export function useServerNotices(servers: readonly string[]) {

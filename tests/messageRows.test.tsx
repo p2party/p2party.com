@@ -2,28 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { Message } from "p2party";
+import { renderToString } from "react-dom/server";
 
-// The SDK reads localStorage as it loads. Configurable, and only when nothing
-// has stubbed it already: bun runs every test file in one process.
-if (!("localStorage" in globalThis))
-  Object.defineProperty(globalThis, "localStorage", {
-    value: {
-      length: 0,
-      clear: () => undefined,
-      getItem: () => null,
-      key: () => null,
-      removeItem: () => undefined,
-      setItem: () => undefined,
-    } satisfies Storage,
-    configurable: true,
-    writable: true,
-  });
-
-const { renderToString } = await import("react-dom/server");
-const { Provider } = await import("react-redux");
-const { default: p2party } = await import("p2party");
-const { default: MessageItem } = await import("../src/components/MessageItem");
+import { MessageRow } from "../src/components/room/MessageRow";
 
 /** The declarations of one class rule in the app stylesheet. */
 const ruleDeclarations = (selector: string): Record<string, string> => {
@@ -53,19 +34,6 @@ const ruleDeclarations = (selector: string): Record<string, string> => {
 const rootClasses = (html: string): string[] =>
   (/^<[a-z]+[^>]*\sclass="([^"]*)"/u.exec(html)?.[1] ?? "").split(/\s+/u);
 
-const message = (fromPeerId: string): Message =>
-  ({
-    merkleRootHex: "ab".repeat(32),
-    sha512Hex: "cd".repeat(64),
-    fromPeerId,
-    timestamp: 0,
-    totalChunks: 1,
-    chunksCreated: 1,
-    savedSize: 5,
-    totalSize: 5,
-    channelLabel: "main",
-  }) as unknown as Message;
-
 describe("long message histories", () => {
   test("message rows skip rendering while off screen", () => {
     // Every row of a long history used to be laid out and painted on every
@@ -79,14 +47,13 @@ describe("long message histories", () => {
     );
 
     // Both shapes of row carry the class on the element the list lays out:
-    // the chat page's direct child of the history, which is also what its
+    // the room page's direct child of the history, which is also what its
     // scroll anchoring measures.
-    const ownPeerId = p2party.keyPairSelector(p2party.store.getState()).peerId;
-    for (const fromPeerId of [ownPeerId, "ef".repeat(32)]) {
+    for (const own of [true, false]) {
       const html = renderToString(
-        <Provider store={p2party.store}>
-          <MessageItem message={message(fromPeerId)} roomId='room' />
-        </Provider>,
+        <MessageRow own={own} peerId={"ef".repeat(32)}>
+          <p>hello</p>
+        </MessageRow>,
       );
       expect(rootClasses(html)).toContain("message-row");
     }

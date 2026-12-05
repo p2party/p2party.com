@@ -8,24 +8,26 @@ import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import { chromium, firefox, webkit, expect } from "@playwright/test";
 
-// Actual chat, bubble, composer, shell and current Tailwind CSS. Only room/SDK
-// boundaries are controlled. Synthetic payloads persist in this isolated local
-// browser context, so reload exercises component mounting without real data.
+// The real room page, transcript rows, composer, shell and current Tailwind
+// CSS. Only the room's session is synthetic: the page gets a RoomView built
+// from fixture state, as PeerRoom builds one from its session. That state
+// persists in this isolated local browser context, so reload exercises
+// component mounting without real data.
 const root = new URL("../", import.meta.url);
 const out = new URL("../logs/chat-scroll/", import.meta.url);
 const options = Object.fromEntries(
   process.argv.slice(2).map((arg) => arg.replace(/^--/, "").split("=")),
 );
 const label = options.label ?? process.env.CHAT_SCROLL_LABEL ?? "current";
+const trace = options.trace ?? process.env.CHAT_SCROLL_TRACE;
 const fixture = `
 import React from "react";
 import {createRoot} from "react-dom/client";
-import {Provider} from "react-redux";
 import {BrowserRouter} from "react-router";
-import ChatPage from "./src/pages/chat";
+import RoomPage from "./src/components/room/RoomPage";
+import {PeerMessageRow} from "./src/components/room/PeerMessages";
 import {SidebarLayout} from "./src/components/sidebar-layout";
-import {RoomContext} from "./src/hooks/useRoom";
-import sdk from "./src/protocol/sdk";
+import {roomStatus} from "./src/lib/roomStatus";
 import {useVisualViewport} from "./src/hooks/useVisualViewport";
 const vv = new EventTarget();
 let visual = null;
@@ -33,46 +35,51 @@ for (const [key, getter] of Object.entries({height:()=>visual?.height??innerHeig
 Object.defineProperty(window,"visualViewport",{value:vv,configurable:true});
 window.scrollTrace=[];
 window.setFixtureViewport = value => {visual=value;vv.dispatchEvent(new Event("resize"));vv.dispatchEvent(new Event("scroll"));};
-const keyPair = {peerId:"local-peer",publicKey:""};
-// The fixture's server counts as one this browser was told about, as it is
-// for anyone who has joined a room before; otherwise the room waits on the
-// join dialog and shows no status.
-localStorage.setItem("namedRoomServerConsent.v2",JSON.stringify(["wss://fixture.invalid/ws"]));
-const roomPolicy = {version:2,messageSuite:"mlkem1024-hqc5-v510-v1",revision:0,wireVersion:4,authMode:"nopin",pqMode:"hybrid-mlkem1024",rendezvousMode:"legacy-signaling",coverMode:"immediate",coverCadenceMs:0,coverLanes:0,coverFramesPerCell:0,coverDurationEpochs:0};
-const store = {getState:()=>({keyPair}),subscribe:()=>()=>{},dispatch:()=>{}};
-window.payloads = JSON.parse(sessionStorage.getItem("fixture-payloads")??"{}");
-function message(id, text, own=false, channel="main") {
-  window.payloads[id]=text;
-  return {sha512Hex:id,merkleRootHex:"root-"+id,fromPeerId:own?"local-peer":"remote-peer",channelLabel:channel,timestamp:1700000000000+Number(id.match(/\\d+$/)?.[0]??0),totalChunks:1,chunksCreated:1,savedSize:text.length,totalSize:text.length,chunksReceivedTotal:1};
+// A RoomMessage as the room's session keeps it. Yours carry a transfer id, so
+// their caption shows delivery as a sent message's does.
+function message(id, text, own=false) {
+  return {id,from:own?"local-peer":"remote-peer",mine:own,text,time:1700000000000+(Number(id.slice(id.lastIndexOf("-")+1))||0),transferId:own?id:undefined};
 }
-function room(id) {return {roomId:id,roomUrl:id,selectedChannel:"main",messages:Array.from({length:50},(_,i)=>message("fixture-"+id+"-"+i,"fixture-"+id+"-"+i+" A readable message with wrapping text.",i%2===0))};}
+function room(id) {return {roomId:id,messages:Array.from({length:50},(_,i)=>message("fixture-"+id+"-"+i,"fixture-"+id+"-"+i+" A readable message with wrapping text.",i%2===0))};}
 function Fixture() {
   useVisualViewport();
   const [state,setState] = React.useState(()=>JSON.parse(sessionStorage.getItem("fixture-room")??"null")??room("a"));
   const change = update => setState(prev=>typeof update==="function"?update(prev):{...prev,...update});
-  React.useEffect(()=>{sessionStorage.setItem("fixture-room",JSON.stringify(state));sessionStorage.setItem("fixture-payloads",JSON.stringify(window.payloads));},[state]);
+  React.useEffect(()=>{sessionStorage.setItem("fixture-room",JSON.stringify(state));},[state]);
+  window.payloads = Object.fromEntries(state.messages.map(m=>[m.id,m.text]));
   window.fixture = {
     append:(id,text="Arrived after existing history.",own=false)=>change(prev=>({...prev,messages:[...prev.messages,message(id,id+" "+text,own)]})),
     prepend:(id)=>change(prev=>({...prev,messages:[message(id,id+" Earlier message arrived out of order."),...prev.messages]})),
-    replaceText:(id,text)=>{window.payloads[id]=id+" "+text;change(prev=>({...prev,messages:prev.messages.map(m=>m.sha512Hex===id?{...m,savedSize:m.savedSize+1}:m)}));},
+    replaceText:(id,text)=>change(prev=>({...prev,messages:prev.messages.map(m=>m.id===id?{...m,text:id+" "+text}:m)})),
     navigate:id=>change(room(id)),
-    channel:channel=>change({selectedChannel:channel}),
-    pending:enabled=>{window.fixturePending=enabled;},
-    connection:connected=>change({connection:{isConnected:connected,isVerified:connected}}),
-    handshake:enabled=>change({handshake:enabled?{"remote-peer":{status:"failed",reason:"pin-mismatch",peerPublicKey:"fixture-key"}}:{}}),
-    messages:()=>state.messages.map(m=>m.sha512Hex),
+    messages:()=>state.messages.map(m=>m.id),
   };
-  const value={...state,roomPolicy,signalingServerUrl:"wss://fixture.invalid/ws",reachablePeers:[{peerId:"remote-peer"}],disconnectFromRoom:async()=>{},peers:[{peerId:"remote-peer"}],channels:[{label:"main"}],handshakeStatusByPeer:state.handshake??{},signalingServerConnectionState:state.connection??{isConnected:true,isVerified:true},connectToSignalingServer:()=>{},disconnectFromSignalingServer:()=>{},sendMessage:(text,channel)=>{
-    if(window.fixtureSendFailure)throw new Error(window.fixtureSendFailure);
-    const id="fixture-sent-"+Date.now();
-    const next=message(id,text,true,channel);next.transferId=id;
-    change(prev=>({...prev,messages:[...prev.messages,next]}));
-    return {transferId:id,cancel:async()=>{},done:Promise.resolve({outcomes:[{peerId:"remote-peer",status:"delivered"}]})};
-  }};
-  return <Provider store={store}><BrowserRouter><RoomContext.Provider value={value}><SidebarLayout navbar={<span>Fixture room</span>} sidebar={<div>Fixture sidebar</div>}><ChatPage/></SidebarLayout></RoomContext.Provider></BrowserRouter></Provider>;
+  const sendText = React.useCallback(text=>{
+    change(prev=>({...prev,messages:[...prev.messages,message("fixture-sent-"+Date.now(),text,true)]}));
+    return true;
+  },[]);
+  const view = {
+    key:state.roomId,
+    name:"Your room",
+    tabTitle:"Fixture room",
+    status:roomStatus(1),
+    leave:()=>{},
+    messages:state.messages.map(m=><PeerMessageRow key={m.id} message={m}/>),
+    messageCount:state.messages.length,
+    messagesLabel:"Messages in this room",
+    composer:{canSend:true,allowDraft:true,sendText,sendFiles:()=>{},acceptsDrop:true},
+  };
+  return <BrowserRouter><SidebarLayout navbar={<span>Fixture room</span>} sidebar={<div>Fixture sidebar</div>}><RoomPage view={view}/></SidebarLayout></BrowserRouter>;
 }
 createRoot(document.getElementById("root")).render(<Fixture/>);
 `;
+// With --trace, RoomPage records each pin decision. A needle that no longer
+// matches fails the build instead of tracing nothing.
+const tracePatch = (source, needle, replacement) => {
+  if (!source.includes(needle))
+    throw new Error(`trace patch no longer matches RoomPage: ${needle}`);
+  return source.replace(needle, replacement);
+};
 const bundle = await build({
   stdin: { contents: fixture, resolveDir: fileURLToPath(root), loader: "tsx" },
   bundle: true,
@@ -84,70 +91,33 @@ const bundle = await build({
     "process.env.NODE_ENV": '"production"',
     "import.meta.env": "undefined",
   },
-  plugins: [
-    {
-      name: "controlled-room-sdk",
-      setup(plugin) {
-        // The fixture renders the room. Site links do not navigate to another route.
-        plugin.onResolve({ filter: /pages\/registry$/ }, () => ({
-          path: "site-routes",
-          namespace: "fixture",
-        }));
-        plugin.onLoad(
-          { filter: /^site-routes$/, namespace: "fixture" },
-          () => ({
-            contents: "export const pagesForPath=()=>[],routeOf=()=>undefined;",
-          }),
-        );
-        if (options.trace ?? process.env.CHAT_SCROLL_TRACE)
-          plugin.onLoad(
-            { filter: /\/src\/pages\/chat.tsx$/ },
-            async (args) => ({
-              contents: (await readFile(args.path, "utf8"))
-                .replace(
+  // Nothing on the page reaches the SDK, so nothing is stubbed.
+  plugins: trace
+    ? [
+        {
+          name: "trace-room-scroll",
+          setup(plugin) {
+            plugin.onLoad(
+              { filter: /\/src\/components\/room\/RoomPage\.tsx$/ },
+              async (args) => {
+                let contents = await readFile(args.path, "utf8");
+                contents = tracePatch(
+                  contents,
                   "const observer = new ResizeObserver(() => {",
                   'const observer = new ResizeObserver(() => { window.scrollTrace.push({kind:"resize",pin:stickToBottomRef.current,previous:observedMessageGeometryRef.current,top:messageList.scrollTop,height:messageList.clientHeight,extent:messageList.scrollHeight});',
-                )
-                .replace(
+                );
+                contents = tracePatch(
+                  contents,
                   "stickToBottomRef.current = isNearMessageBottom(messageList);",
                   'window.scrollTrace.push({kind:"scroll-intent",pin:stickToBottomRef.current,previous:previousGeometry,current:currentGeometry}); stickToBottomRef.current = isNearMessageBottom(messageList);',
-                ),
-              loader: "tsx",
-            }),
-          );
-        plugin.onResolve({ filter: /(?:^|\/)useRoom$/ }, () => ({
-          path: "room",
-          namespace: "fixture",
-        }));
-        plugin.onResolve({ filter: /(?:^|\/)useRoomInvite$/ }, () => ({
-          path: "room-invite",
-          namespace: "fixture",
-        }));
-        plugin.onLoad(
-          { filter: /^room-invite$/, namespace: "fixture" },
-          () => ({
-            contents:
-              'import {useRoom} from "./useRoom";export const useRoomInvite=()=>({kind:"valid",roomUrl:useRoom().roomUrl});',
-            resolveDir: fileURLToPath(root),
-          }),
-        );
-        plugin.onResolve({ filter: /(?:^|\/)sdk$/ }, () => ({
-          path: "sdk",
-          namespace: "fixture",
-        }));
-        plugin.onLoad({ filter: /^room$/, namespace: "fixture" }, () => ({
-          contents:
-            'import {createContext,useContext} from "react";export const RoomContext=createContext(null);export const useRoom=()=>useContext(RoomContext);',
-          loader: "js",
-          resolveDir: fileURLToPath(root),
-        }));
-        plugin.onLoad({ filter: /^sdk$/, namespace: "fixture" }, () => ({
-          contents: `export default {normalizeRoomCapability:value=>value,WIRE_CHUNK_FRAME_LEN:65490,MAX_CHUNK_SIZE:61912,MessageCategory:{Text:"Text"},keyPairSelector:state=>state.keyPair,roomSelector:()=>[],store:{getState:()=>({})},readMessage:async(root,id)=>({message:window.payloads[id]??"",size:100,filename:"",category:"Text",extension:"",percentage:100}),getPeerAddressBookEntry:async()=>undefined,getPeerIsBlacklisted:async()=>false,listPendingMessages:async(roomId)=>window.fixturePending?Array.from({length:8},(_,i)=>({roomId,channelLabel:"main",transferId:"pending-"+i,filename:"queued-file-"+i+".txt",phase:"ready",retryable:true,retryAfter:0})).filter(row=>!window.fixtureCancelled?.includes(row.transferId)):[],cancelPendingMessage:async(room,id)=>{(window.fixtureCancelled??=[]).push(id);},getTransferAcks:()=>[]};`,
-          loader: "js",
-        }));
-      },
-    },
-  ],
+                );
+                return { contents, loader: "tsx" };
+              },
+            );
+          },
+        },
+      ]
+    : [],
 });
 const compiler = await compile(
   await readFile(new URL("src/index.css", root), "utf8"),
@@ -186,8 +156,10 @@ const report = {
   cases: [],
 };
 for (const file of [
-  "src/pages/chat.tsx",
+  "src/components/room/RoomPage.tsx",
   "src/pages/chatScroll.ts",
+  "src/components/room/MessageRow.tsx",
+  "src/components/room/PeerMessages.tsx",
   "src/components/MessageInput/RoomComposer.tsx",
   "src/components/sidebar-layout.tsx",
   "src/hooks/useVisualViewport.ts",
@@ -338,10 +310,9 @@ try {
             pass: false,
             error: error.message,
             geometry: await geometry(page).catch(() => null),
-            trace:
-              (options.trace ?? process.env.CHAT_SCROLL_TRACE)
-                ? await page.evaluate(() => window.scrollTrace)
-                : undefined,
+            trace: trace
+              ? await page.evaluate(() => window.scrollTrace)
+              : undefined,
           });
           await page.screenshot({
             path: fileURLToPath(
@@ -596,39 +567,6 @@ try {
         await page.setViewportSize({ width, height });
         return g;
       });
-      await run("pending-keyboard-draft", async () => {
-        const input = page.getByRole("textbox", {
-          name: "Message",
-          exact: true,
-        });
-        try {
-          await page.evaluate(() => window.fixture.pending(true));
-          await expect(
-            page.getByRole("region", {
-              name: "Pending transfers",
-              exact: true,
-            }),
-          ).toBeVisible();
-          await page.evaluate(
-            (h) =>
-              window.setFixtureViewport({
-                height: Math.min(h - 100, 300),
-                offsetTop: 35,
-              }),
-            height,
-          );
-          await input.fill(
-            Array.from({ length: 18 }, (_, i) => `Line ${i}`).join("\n"),
-          );
-          return await assertBottom(page);
-        } finally {
-          await input.fill("");
-          await page.evaluate(() => {
-            window.fixture.pending(false);
-            window.setFixtureViewport(null);
-          });
-        }
-      });
       if (width <= 430)
         await run("iphone-safe-area-keyboard-draft", async () => {
           const input = page.getByRole("textbox", {
@@ -678,38 +616,12 @@ try {
             });
           }
         });
-      await run("status-banner-pan", async () => {
-        await page.evaluate(() => {
-          window.fixture.connection(false);
-          window.setFixtureViewport({ height: 300, offsetTop: 200 });
-        });
-        await settle(page);
-        // Disconnected, the room says it cannot reach its server.
-        const badge = page.getByRole("heading", {
-          name: "Can’t reach the server",
-          exact: true,
-        });
-        await badge.waitFor({ timeout: 10000 });
-        const rect = await badge.boundingBox();
-        assert(
-          rect.y >= 200,
-          "status banner stayed outside the panned visual viewport",
-        );
-        assert(
-          rect.y + rect.height <= 500,
-          "status banner extends below the visible keyboard boundary",
-        );
-        await page.evaluate(() => {
-          window.fixture.connection(true);
-          window.setFixtureViewport(null);
-        });
-        return rect;
-      });
       await run("focus-history", async () => {
-        await page.evaluate(() => window.fixture.connection(true));
         const log = page.getByRole("log");
         await log.focus();
-        await page.keyboard.press("Tab");
+        // Safari's Tab skips buttons and links unless the visitor turns that
+        // on; Option-Tab reaches them.
+        await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
         await settle(page);
         const focused = await log.evaluate((element) => {
           const active = document.activeElement;
@@ -769,104 +681,6 @@ try {
         );
         await page.evaluate(() => window.getSelection()?.removeAllRanges());
         return { row, viewport: rect };
-      });
-      await run("status-reader-transition", async () => {
-        const before = await geometry(page);
-        await page.evaluate(() => window.fixture.connection(false));
-        await settle(page);
-        const after = await geometry(page);
-        assert.equal(
-          after.anchor.id,
-          before.anchor.id,
-          "status arrival moved reader to another message",
-        );
-        assert(
-          Math.abs(after.anchor.top - before.anchor.top) < 3,
-          "status arrival changed reading offset",
-        );
-        const unobscured = await page.getByRole("log").evaluate((log) => {
-          const r = log.getBoundingClientRect();
-          return log.contains(
-            document.elementFromPoint(
-              r.left + r.width / 2,
-              r.top + Math.min(20, r.height / 2),
-            ),
-          );
-        });
-        assert(unobscured, "connection status overlays readable history");
-        await page.evaluate(() => window.fixture.connection(true));
-        await settle(page);
-        const removed = await geometry(page);
-        assert.equal(removed.anchor.id, before.anchor.id);
-        assert(
-          Math.abs(removed.anchor.top - before.anchor.top) < 3,
-          "status removal changed reading offset",
-        );
-        return {
-          before: before.anchor,
-          shown: after.anchor,
-          removed: removed.anchor,
-        };
-      });
-      await run("status-keyboard-draft-queue", async () => {
-        const input = page.getByRole("textbox", {
-          name: "Message",
-          exact: true,
-        });
-        await page.evaluate(() => {
-          window.fixture.pending(true);
-          window.fixture.handshake(true);
-          window.setFixtureViewport({ height: 300, offsetTop: 35 });
-        });
-        await expect(
-          page.getByText("PIN did not match", { exact: true }),
-        ).toBeVisible();
-        await expect(
-          page.getByRole("region", { name: "Pending transfers", exact: true }),
-        ).toBeVisible();
-        await input.fill(
-          Array.from({ length: 18 }, (_, i) => `Line ${i}`).join("\n"),
-        );
-        await page.evaluate(() => {
-          window.fixtureSendFailure = "Controlled send failure. ".repeat(8);
-        });
-        await input.press("Enter");
-        await settle(page);
-        const g = await geometry(page);
-        assert(
-          g.height >= 48,
-          `message viewport collapsed to ${g.height}px with status/queue/send error`,
-        );
-        assert(
-          g.visible.length > 0,
-          "no readable history with status/queue/send error",
-        );
-        const status = page.getByRole("region", {
-          name: "Room status",
-          exact: true,
-        });
-        for (const name of [
-          "Enter the PIN again",
-          "Cancel pending queued-file-7.txt",
-        ]) {
-          const action = page.getByRole("button", { name, exact: true });
-          await action.scrollIntoViewIfNeeded();
-          const bounds = await action.boundingBox();
-          const panel = await status.boundingBox();
-          assert(
-            bounds.y + bounds.height > panel.y &&
-              bounds.y < panel.y + panel.height,
-            `${name} cannot be reached in status scroll`,
-          );
-          await action.click();
-        }
-        assert(
-          (await page.evaluate(() => window.fixtureCancelled)).includes(
-            "pending-7",
-          ),
-          "Cancel did not reach the pending transfer",
-        );
-        return g;
       });
       report.cases.push({
         browser: browserName,

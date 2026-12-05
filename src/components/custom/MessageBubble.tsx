@@ -1,7 +1,32 @@
 import { formatBytes } from "../../lib/roomAttachment";
 
 import type { CSSProperties, ReactNode } from "react";
-import type { DeliverySummary, DeliveryTone } from "../../protocol/delivery";
+
+/**
+ * How a sent message's delivery stands. `tone` is the semantic, not a colour:
+ * the bubble decides how to paint it.
+ */
+type DeliveryTone = "pending" | "good" | "warn" | "bad";
+
+/** What a sent message's caption says about its delivery. */
+export interface DeliverySummary {
+  tone: DeliveryTone;
+  /** Caption for the bubble. Short enough to sit under a line of text. */
+  label: string;
+  /** Per-peer lines, for the expanded view. Empty while still in flight. */
+  detail: string[];
+  /** True while the transfer can still be cancelled. */
+  cancellable: boolean;
+  /**
+   * Ticks to draw, in the sense every messaging app has taught people to read:
+   * one while the message is still on its way, two once it arrived, in the
+   * good tone once receipts come back. Zero when the send never got far
+   * enough to claim either.
+   */
+  ticks: 0 | 1 | 2;
+  /** 0-100, only while there is a real denominator to report against. */
+  progress?: number;
+}
 
 /**
  * The one definition of what a p2party message looks like.
@@ -18,8 +43,8 @@ import type { DeliverySummary, DeliveryTone } from "../../protocol/delivery";
  * displayed no size at all despite being handed one. So the demo won: this is
  * its design, and the chat renders it too.
  */
-export type BubbleTone = "own" | "peer";
-export type BubbleSize = "sm" | "md";
+type BubbleTone = "own" | "peer";
+type BubbleSize = "sm" | "md";
 
 /**
  * Direction is carried by fill in light mode and by border colour in dark.
@@ -41,7 +66,7 @@ const PADDING: Record<BubbleSize, string> = {
   md: "p-2.5",
 };
 
-export interface MessageBubbleProps {
+interface MessageBubbleProps {
   tone: BubbleTone;
   size?: BubbleSize;
   /** The demo's entry animation. Off in the chat, where messages really arrive. */
@@ -262,7 +287,7 @@ const Tick = ({ className = "" }: { className?: string }) => (
  * cannot see colour -- green versus grey must never be the only thing carrying
  * the state.
  */
-export const DeliveryTicks = ({
+const DeliveryTicks = ({
   count,
   tone,
   surface = "peer",

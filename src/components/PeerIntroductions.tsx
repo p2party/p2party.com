@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { loadGroup } from "../lib/openPrivateGroup";
 import { GROUP_HANDOFF_KEY, isPrivateGroupInviteFragment } from "p2party/room";
-import { ROOM_PATH } from "../lib/roomRoutes";
+import { ROOM_PATH, retiredRoomLink } from "../lib/roomRoutes";
 import {
   closePeerRoom,
   openPeerRoom,
@@ -18,12 +18,14 @@ import {
 
 const loadDialog = () => import("./VolunteerDialog");
 const VolunteerDialog = lazy(loadDialog);
-const RoomSetupAlert = lazy(() => import("./RoomSetupAlert"));
 const PeerRoom = lazy(async () => ({ default: (await loadGroup()).PeerRoom }));
 
+const isRoomPage = (pathname: string) =>
+  pathname.replace(/\/+$/, "") + "/" === ROOM_PATH;
+
 /**
- * The rooms and introductions a visitor opens without the room server: a
- * room kept by its members, and volunteering to introduce two people.
+ * The rooms and introductions a visitor opens: a room kept by its members,
+ * and volunteering to introduce two people.
  *
  * It reads every address the site opens. A room link is taken out of the
  * address at once and handed to the room page in memory. The room itself
@@ -33,12 +35,11 @@ const PeerRoom = lazy(async () => ({ default: (await loadGroup()).PeerRoom }));
 export default function PeerIntroductions() {
   const { pathname, key } = useLocation();
   const navigate = useNavigate();
-  const onRoomPage = pathname.replace(/\/+$/, "") + "/" === ROOM_PATH;
+  const onRoomPage = isRoomPage(pathname);
   const { request } = usePeerRoomEntry();
   const [volunteering, setVolunteering] = useState<{
     fragment?: string;
   } | null>(null);
-  const [namedSetup, setNamedSetup] = useState(false);
   useEffect(() => {
     // Every home visit fetches both, so reviewing a volunteer's offer gives
     // the website the same asset requests as an ordinary visit, and Create
@@ -88,9 +89,10 @@ export default function PeerIntroductions() {
           openPeerRoom({ kind: "create", configure: true });
           void navigate(ROOM_PATH + hash, { replace: true });
         }
-      } else if (invited) {
+      } else if (invited || retiredRoomLink(hash)) {
         // The link is a secret: it leaves the address before anything else,
-        // and the room page reads it from memory, once.
+        // and the room page reads it from memory, once. A words-and-PIN
+        // room's link is read there too, and says it is retired.
         openPeerRoom({ kind: "join", fragment: hash });
         void navigate(ROOM_PATH, { replace: true });
       } else if (
@@ -106,6 +108,14 @@ export default function PeerIntroductions() {
           "",
           pathname + search,
         );
+      } else if (
+        isRoomPage(window.location.pathname) &&
+        !peerRoomEntry().request
+      ) {
+        // The room page with no room in this tab asks for an invitation,
+        // and reads whatever else its address holds as one.
+        openPeerRoom({ kind: "join", fragment: hash });
+        if (hash) void navigate(ROOM_PATH, { replace: true });
       } else peerRoomExamined();
     };
     const read = () => void readLocation();
@@ -154,15 +164,7 @@ export default function PeerIntroductions() {
               closePeerRoom();
               if (onRoomPage) void navigate("/");
             }}
-            onNamedRoom={() => {
-              closePeerRoom();
-              void navigate("/");
-              setNamedSetup(true);
-            }}
           />
-        )}
-        {namedSetup && (
-          <RoomSetupAlert isOpen setIsOpen={setNamedSetup} words />
         )}
       </Suspense>
     </>

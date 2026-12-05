@@ -4,18 +4,12 @@
  * connected peers, so someone alone in a new room read that one peer was
  * connected and looked for the person they were connected to.
  *
- * `reachable` are the others a message would reach now; `connecting` are the
- * others the server has introduced whose secure connection is not ready yet.
+ * `reachable` are the others a message would reach now.
  */
-export const peopleHere = (reachable: number, connecting: number): string => {
-  const others =
-    reachable === 0
-      ? "Only you"
-      : `You and ${String(reachable)} other${reachable === 1 ? "" : "s"}`;
-  return connecting > 0
-    ? `${others} · ${String(connecting)} connecting`
-    : others;
-};
+export const peopleHere = (reachable: number): string =>
+  reachable === 0
+    ? "Only you"
+    : `You and ${String(reachable)} other${reachable === 1 ? "" : "s"}`;
 
 /**
  * The room tab's title: the same count, between the page's name and the
@@ -23,8 +17,8 @@ export const peopleHere = (reachable: number, connecting: number): string => {
  * the window list and history show the title, so nothing about the room
  * itself may.
  */
-export const roomTitle = (reachable: number, connecting: number): string =>
-  `Room · ${peopleHere(reachable, connecting)} · p2party`;
+export const roomTitle = (reachable: number): string =>
+  `Room · ${peopleHere(reachable)} · p2party`;
 
 /** How a room labels someone who gave no name: the start of their identity. */
 export const shortPeerId = (id: string) => id.slice(0, 8);

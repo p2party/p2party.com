@@ -4,7 +4,7 @@ import { roomWordCompletion } from "../src/lib/roomWordCompletion";
 const atEnd = (value: string, limit: number) =>
   roomWordCompletion(value, value.length, value.length, limit);
 
-describe("local named-room word completion", () => {
+describe("local room word completion", () => {
   it("completes just the word at the caret and keeps custom room names", () => {
     expect(atEnd("ＡＢＡ", 2)?.matches).toContain("abandon");
     expect(atEnd("Κύμα—zeb", 2)).toEqual({

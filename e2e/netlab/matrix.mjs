@@ -117,8 +117,7 @@ async function report(page) {
   const button = btn(page, "Copy connection report");
   const visible = button.filter({ visible: true }).first();
   if (!(await visible.isVisible())) {
-    // The member-kept room keeps its report in the members list; a named
-    // room keeps it under Advanced diagnostics.
+    // The room keeps its report in the members list.
     const opener = page
       .locator("details:not([open]) > summary")
       .filter({ hasText: /^\d+ members?$/ })
@@ -190,111 +189,51 @@ async function clockOffset(page, expectedMs) {
   return Math.round(observed - (before + after) / 2);
 }
 
-async function joinRoom(kind, host, guest, progress) {
+async function joinRoom(host, guest, progress) {
   await host.goto(site);
-  if (kind === "members") {
-    progress("host chooses Create a room, creates it and copies the link");
-    await btn(host, "Create a room").click();
-    await btn(host.getByRole("dialog"), "Create room").click();
-    const invitation = new URL(await copy(host, "Copy link"));
-    assert.equal(invitation.origin, site);
-    assert.ok(invitation.hash);
-    const start = performance.now();
-    progress("guest opens the member-kept invitation");
-    await guest.goto(invitation.href, { waitUntil: "domcontentloaded" });
-    await btn(guest.getByRole("main"), "Join").click();
-    return start;
-  }
-  progress("host opens a named room from Join with words and a PIN");
-  await btn(host, "Join a room").click();
-  await host
-    .getByLabel("Link or room name")
-    .fill("netlab " + ["otter", "maple", "comet"][Date.now() % 3]);
-  await host
-    .getByLabel("Four-word PIN", { exact: true })
-    .fill(
-      Array.from(
-        { length: 4 },
-        (_, i) =>
-          ["abandon", "ability", "able", "about", "above", "absent"][
-            (Date.now() >> (i * 3)) % 6
-          ],
-      ).join(" "),
-    );
-  await host
-    .locator("#home-join-form")
-    .getByRole("button", { name: "Join room" })
-    .click();
-  const pin = await host.locator("[data-room-invite-pin]").innerText();
-  const roomName = await host.locator("[data-room-invite-name]").innerText();
-  progress("host copies the named invitation");
-  const invitation = await copy(host, "Copy invite");
-  const link = new URL(invitation.split("\n")[0].replace(/^Join me at /, ""));
-  assert.equal(link.origin, site);
-  progress("guest opens the named invitation and enters the PIN");
-  await guest.goto(link.href);
-  await guest
-    .getByRole("heading", { name: "Join " + roomName, exact: true })
-    .waitFor();
-  await guest.getByLabel("Four-word PIN", { exact: true }).fill(pin);
+  progress("host chooses Create a room, creates it and copies the link");
+  await btn(host, "Create a room").click();
+  await btn(host.getByRole("dialog"), "Create room").click();
+  const invitation = new URL(await copy(host, "Copy link"));
+  assert.equal(invitation.origin, site);
+  assert.ok(invitation.hash);
   const start = performance.now();
-  progress("guest consents and enters the named room");
-  await btn(guest, "Join room").click();
-  await guest.waitForURL(/\/r\/#local\./u);
+  progress("guest opens the member-kept invitation");
+  await guest.goto(invitation.href, { waitUntil: "domcontentloaded" });
+  await btn(guest.getByRole("main"), "Join").click();
   return start;
 }
 
-async function sendMessage(kind, from, to, body) {
+async function sendMessage(from, to, body) {
   await Promise.all(
     [from, to].map((page) =>
-      (kind === "members"
-        ? page
-            .getByRole("list", { name: "Room members" })
-            .getByRole("listitem")
-            .nth(1)
-        : page.getByRole("status").filter({ hasText: "You and 1 other" })
-      )
+      page
+        .getByRole("list", { name: "Room members" })
+        .getByRole("listitem")
+        .nth(1)
         .first()
         .waitFor(),
     ),
   );
-  // Both kinds of room have the one composer and the one transcript.
   await from.getByRole("textbox", { name: "Message", exact: true }).fill(body);
   await btn(from, "Send message").click();
-  if (kind === "members")
-    await messageRows(to).getByText(body, { exact: true }).first().waitFor();
-  else await to.getByText(body, { exact: true }).first().waitFor();
+  await messageRows(to).getByText(body, { exact: true }).first().waitFor();
 }
 
-async function sendFile(kind, from, to, name, size) {
+async function sendFile(from, to, name, size) {
   const bytes = randomBytes(size);
   await from.locator('.chat-composer input[type="file"]').setInputFiles({
     name,
     buffer: bytes,
     mimeType: "application/octet-stream",
   });
-  if (kind === "members") {
-    assert.equal(await downloadHash(to, name), digest(bytes));
-    return;
-  }
-  await to
-    .getByRole("button", { name: new RegExp(name.replaceAll(".", "\\.")) })
-    .click();
-  const [download] = await Promise.all([
-    to.waitForEvent("download"),
-    to.getByRole("menuitem", { name: "Download file" }).click(),
-  ]);
-  assert.equal(download.suggestedFilename(), name);
-  const hash = createHash("sha512");
-  for await (const chunk of await download.createReadStream())
-    hash.update(chunk);
-  assert.equal(hash.digest("hex"), digest(bytes));
+  assert.equal(await downloadHash(to, name), digest(bytes));
 }
 
-async function run(kind, browsers) {
+async function run(browsers) {
   const fields = {
     row: name,
-    kind,
+    kind: "members",
     browser: engineName,
     version: browsers[0].version(),
     calibration,
@@ -330,7 +269,7 @@ async function run(kind, browsers) {
     for (const [i, side] of ["a", "b"].entries())
       pages.push(await newPeer(browsers[i], side, counters));
     const [host, guest] = pages;
-    const start = await joinRoom(kind, host, guest, (step) => {
+    const start = await joinRoom(host, guest, (step) => {
       stage = step;
     });
     stage = "verify both clocks in the room";
@@ -362,10 +301,10 @@ async function run(kind, browsers) {
     } else {
       stage = "recipient sees host message";
       const firstText = "Netlab message for the guest";
-      const delivered = sendMessage(kind, host, guest, firstText).then(
+      const delivered = sendMessage(host, guest, firstText).then(
         () => "delivered",
       );
-      const slow = expected === "slow" && kind === "members";
+      const slow = expected === "slow";
       const result = slow
         ? await Promise.race([
             delivered,
@@ -377,23 +316,18 @@ async function run(kind, browsers) {
           ])
         : await delivered;
       if (result === "too slow") {
-        await btn(
-          guest,
-          "Use words and a PIN instead (opens a separate room; our server will see who joins)",
-        ).click();
-        await guest.getByLabel("Two-word room name").waitFor();
         outcome = {
           status: "pass",
-          evidence: "Guest saw the slow-link explanation and named-room action",
+          evidence: "Guest saw the slow-link explanation",
         };
       } else {
         const firstMessageMs = Math.round(performance.now() - start);
         stage = "host sees guest message";
-        await sendMessage(kind, guest, host, "Netlab reply for the host");
+        await sendMessage(guest, host, "Netlab reply for the host");
         stage = "guest downloads and hashes the host file";
-        await sendFile(kind, host, guest, "from-host.bin", 1000000);
+        await sendFile(host, guest, "from-host.bin", 1000000);
         stage = "host downloads and hashes the guest file";
-        await sendFile(kind, guest, host, "from-guest.bin", 1000000);
+        await sendFile(guest, host, "from-guest.bin", 1000000);
         stage =
           "both connection reports show the direct pair and a message acknowledgment";
         reports = await Promise.all(pages.map(report));
@@ -432,7 +366,7 @@ async function run(kind, browsers) {
         .catch(() => {});
   }
   const spent = bookings() - before;
-  if (spent !== (kind === "members" ? 1 : 0) || counters.grants !== 0) {
+  if (spent !== 1 || counters.grants !== 0) {
     outcome = {
       ...outcome,
       status: "fail",
@@ -460,17 +394,15 @@ try {
         "ws+unix://" + join(dir, side + ".sock") + ":/netlab",
       ),
     );
-  for (const kind of ["named", "members"]) {
-    const result = await run(kind, browsers);
-    await appendFile(resultPath, JSON.stringify(result) + "\n");
-    console.log(
-      result.row,
-      kind,
-      result.status,
-      result.reason ?? result.evidence,
-    );
-    if (result.status === "fail") process.exitCode = 1;
-  }
+  const result = await run(browsers);
+  await appendFile(resultPath, JSON.stringify(result) + "\n");
+  console.log(
+    result.row,
+    result.kind,
+    result.status,
+    result.reason ?? result.evidence,
+  );
+  if (result.status === "fail") process.exitCode = 1;
 } finally {
   await Promise.allSettled(browsers.map((b) => b.close()));
 }

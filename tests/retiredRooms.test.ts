@@ -1,0 +1,115 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+
+import { forgetRetiredRooms } from "../src/lib/retiredRooms";
+
+const memoryStorage = (initial: Record<string, string> = {}) => {
+  const rows = new Map(Object.entries(initial));
+  const storage: Storage = {
+    get length() {
+      return rows.size;
+    },
+    clear: () => rows.clear(),
+    getItem: (key) => rows.get(key) ?? null,
+    key: (index) => [...rows.keys()][index] ?? null,
+    removeItem: (key) => {
+      rows.delete(key);
+    },
+    setItem: (key, value) => {
+      rows.set(key, value);
+    },
+  };
+  return { rows, storage };
+};
+
+/** What words-and-PIN rooms left behind, keyed the ways they wrote it. */
+const RETIRED = {
+  ["alertIsOpenInRoom" + "ab".repeat(32)]: "true",
+  ["pressedCancelButtonInRoom:" + "a".repeat(32)]: "true",
+  "p2party.room-name.0123": "brave otter",
+  "p2party.shared-room-name.0123": "brave otter",
+  "unconfirmedDelivery:0123": "[]",
+  roomAddresses: "{}",
+  "savedRoomCount.v2": "3",
+  signalingServerUrl: '"wss://signaling.p2party.com/ws"',
+  stunServerUrls: "[]",
+  percentageFilledChunk: "90",
+  chunksToSplitMessage: "1",
+};
+
+/** What the rooms kept by their members, and the rest of the site, keep. */
+const KEPT = {
+  "p2party.room-connection.v1": "auto",
+  "p2party.private-group.recovery.v1": "on",
+  "namedRoomServerConsent.v2": '["wss://signaling.p2party.com/ws"]',
+  theme: "dark",
+};
+
+describe("what words-and-PIN rooms stored is removed", () => {
+  test("every retired key goes, and nothing else", () => {
+    const local = memoryStorage({ ...RETIRED, ...KEPT });
+    const tab = memoryStorage({
+      "p2party.roomReload.v1": "{}",
+      "p2party.groupReload.v3": "{}",
+    });
+    forgetRetiredRooms(
+      () => local.storage,
+      () => tab.storage,
+    );
+    expect(Object.fromEntries(local.rows)).toEqual(KEPT);
+    expect([...tab.rows.keys()]).toEqual(["p2party.groupReload.v3"]);
+  });
+
+  test("it is safe where storage is unavailable or throws", () => {
+    const insecure = () => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    };
+    expect(() => forgetRetiredRooms(insecure, insecure)).not.toThrow();
+    for (const method of ["key", "removeItem"] as const) {
+      const local = memoryStorage(RETIRED);
+      local.storage[method] = insecure;
+      expect(() =>
+        forgetRetiredRooms(
+          () => local.storage,
+          () => local.storage,
+        ),
+      ).not.toThrow();
+    }
+  });
+
+  test("the entry runs it on every route, before anything renders", () => {
+    const entry = readFileSync(
+      join(import.meta.dir, "..", "src", "main.tsx"),
+      "utf8",
+    );
+    const call = entry.indexOf("\nforgetRetiredRooms(");
+    expect(call).toBeGreaterThan(-1);
+    expect(call).toBeLessThan(entry.indexOf("const boot"));
+    expect(call).toBeLessThan(entry.indexOf("void boot()"));
+  });
+
+  test("its module imports nothing, so every page can carry it", () => {
+    const srcRoot = join(import.meta.dir, "..", "src");
+    const statement =
+      /(?:^|[\n;])\s*(?:import|export)\s+(?!type\s)(?:[^'"()]*?\s+from\s+)?["']([^"']+)["']/gu;
+    const reached = new Set<string>();
+    const visit = (file: string) => {
+      if (reached.has(file)) return;
+      reached.add(file);
+      for (const [, specifier] of readFileSync(file, "utf8").matchAll(
+        statement,
+      )) {
+        const base = resolve(dirname(file), specifier);
+        const target = [base + ".ts", base + ".tsx"].find(existsSync);
+        if (!specifier.startsWith(".") || target === undefined)
+          reached.add(specifier);
+        else visit(target);
+      }
+    };
+    visit(join(srcRoot, "lib", "retiredRooms.ts"));
+    expect([...reached].map((file) => relative(srcRoot, file))).toEqual([
+      "lib/retiredRooms.ts",
+    ]);
+  });
+});

@@ -6,7 +6,6 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   assertGroupNetwork,
-  assertNamedFrames,
   button,
   copy,
   downloadHash,
@@ -553,32 +552,21 @@ export async function exerciseRollingGroup({
   assert.ok(engines.length > 0);
   const browsers = new Map();
   const people = [];
-  assert.ok(["offline", "named", "standalone"].includes(entry));
+  assert.ok(["offline", "standalone"].includes(entry));
   try {
-    const profileFor = async (engine, role) => {
+    const profileFor = async (engine) => {
       if (!browsers.has(engine))
         browsers.set(
           engine,
           await groupBrowser(origin, signaling, publicSmoke, stockIce, engine),
         );
-      return participant(
-        browsers.get(engine),
-        origin,
-        signaling,
-        role,
-        publicSmoke,
-      );
+      return participant(browsers.get(engine), origin, signaling, publicSmoke);
     };
-    let webHost,
-      hostedGuest,
-      hostFrameCounts = {};
-    // The website no longer opens a group setup without starting it, and a
-    // named room no longer starts a member-kept one: Create a room starts the
-    // room at once. The saved client hosts this group; the website still
-    // checks how it answers the client's invitations.
-    assert.notEqual(entry, "named", "Start member-kept rooms from Create");
-    if (entry !== "offline")
-      hostedGuest = await profileFor(engines[0], "guest");
+    let hostedGuest;
+    // The website no longer opens a group setup without starting it: Create a
+    // room starts the room at once. The saved client hosts this group; the
+    // website still checks how it answers the client's invitations.
+    if (entry !== "offline") hostedGuest = await profileFor(engines[0]);
     const makeMember = async () => {
       const i = people.length;
       const profile = await profileFor(
@@ -692,15 +680,7 @@ export async function exerciseRollingGroup({
         await import("./private-group-chat-history.mjs");
       await verifyPrivateGroupChatHistory(live[0].page, live[1].page);
     }
-    const registered = await checkpoint();
-    if (webHost) {
-      if (entry === "named")
-        hostFrameCounts = assertNamedFrames(
-          webHost.evidence.signals,
-          registered,
-        );
-      assertGroupNetwork([webHost], entry);
-    }
+    await checkpoint();
     for (let i = 0; i < churn; i++) {
       const temporary = await invite(founder);
       await button(temporary.page, "Leave room").click();
@@ -736,8 +716,6 @@ export async function exerciseRollingGroup({
     if (departure !== "planned")
       await Promise.all(lost.map((p) => p.context.close()));
     for (const p of lost) live.splice(live.indexOf(p), 1);
-    // The named host keeps its original registration while the saved client chats.
-    await webHost?.context.close();
     const common = {
       fileDelivery,
       entry,
@@ -748,7 +726,6 @@ export async function exerciseRollingGroup({
       directLinks,
       confirmedDeliveriesBeforeExit: before,
       departure,
-      hostFrameCounts,
       lookupPolicy: stun,
       inviterOnly,
     };

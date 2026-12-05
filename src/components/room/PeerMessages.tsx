@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { StopIcon } from "@heroicons/react/24/solid";
 
-import { DeliveryCaption } from "../custom/MessageBubble";
+import { DeliveryCaption, type DeliverySummary } from "../custom/MessageBubble";
 import { DropdownItem } from "../dropdown";
 import {
   FileMenuItems,
@@ -18,7 +18,6 @@ import {
   useRoomFileActions,
 } from "../../lib/roomAttachment";
 
-import type { DeliverySummary } from "../../protocol/delivery";
 import type { GroupChatMessage } from "p2party/room";
 import type { FileProgress, RoomMessage } from "../../hooks/usePeerRoomSession";
 

@@ -1,6 +1,5 @@
 import { lazy, Suspense, useId } from "react";
 
-import { Button } from "../button";
 import { RoomAgreement } from "../alerts/ServerNotice";
 import { PrivateGroupSharing } from "../PrivateGroupSharing";
 import { ConnectionChoices, RoomConnectionChoice } from "../RoomFacts";
@@ -20,17 +19,6 @@ const clockTime = (time: number) => new Date(time).toLocaleTimeString();
  * see what and the Join button, how the room is opening, or why it did not.
  * Each is a panel of the room page.
  */
-
-/** The offer of a words-and-PIN room when this one cannot be reached. */
-function NamedRoomOffer({ open }: { open?: () => void }) {
-  if (!open) return null;
-  return (
-    <Button outline className='mt-4' onClick={open}>
-      Use words and a PIN instead (opens a separate room; our server will see
-      who joins)
-    </Button>
-  );
-}
 
 /** Who sees what, the agreement and the one button that joins or creates. */
 function BeforeTheRoom({
@@ -150,13 +138,7 @@ function Setup({ room }: { room: PeerRoomSession }) {
 }
 
 /** The room is opening: what it is doing now. */
-function Opening({
-  room,
-  onNamedRoom,
-}: {
-  room: PeerRoomSession;
-  onNamedRoom?: () => void;
-}) {
+function Opening({ room }: { room: PeerRoomSession }) {
   if (room.guestReply)
     return (
       <RoomPanel title='Send your reply'>
@@ -193,19 +175,12 @@ function Opening({
       {room.notice && (
         <RoomPanelText role='status'>{room.notice}</RoomPanelText>
       )}
-      {room.offersNamedRoom && <NamedRoomOffer open={onNamedRoom} />}
     </RoomPanel>
   );
 }
 
 /** The room did not open: why, and every way on. */
-function Failed({
-  room,
-  onNamedRoom,
-}: {
-  room: PeerRoomSession;
-  onNamedRoom?: () => void;
-}) {
+function Failed({ room }: { room: PeerRoomSession }) {
   return (
     <RoomPanel
       title={
@@ -232,20 +207,12 @@ function Failed({
           <RoomPanelAction onClick={room.begin}>Try again</RoomPanelAction>
         </>
       )}
-      {room.offersNamedRoom && <NamedRoomOffer open={onNamedRoom} />}
     </RoomPanel>
   );
 }
 
 /** The panel for the session's phase, or nothing once the room is live. */
-export function PeerEntry({
-  room,
-  onNamedRoom,
-}: {
-  room: PeerRoomSession;
-  /** Open a words-and-PIN room instead. Absent where there is none to open. */
-  onNamedRoom?: () => void;
-}) {
+export function PeerEntry({ room }: { room: PeerRoomSession }) {
   switch (room.phase) {
     case "left":
       return (
@@ -256,7 +223,7 @@ export function PeerEntry({
         </RoomPanel>
       );
     case "failed":
-      return <Failed room={room} onNamedRoom={onNamedRoom} />;
+      return <Failed room={room} />;
     case "lookup-failed":
       return (
         <RoomPanel title='Couldn’t open the room'>
@@ -283,7 +250,7 @@ export function PeerEntry({
         </RoomPanel>
       );
     case "opening":
-      return <Opening room={room} onNamedRoom={onNamedRoom} />;
+      return <Opening room={room} />;
     default:
       return null;
   }

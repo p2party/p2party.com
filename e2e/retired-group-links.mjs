@@ -1,7 +1,8 @@
 // Every peer-hosted room before the current format retired with no
-// compatibility reader. Opening one of their links on the website or in the saved client
-// shows the older-format notice and makes no network request beyond the
-// static page: no fetch to a service, no WebSocket and no peer connection.
+// compatibility reader, and so did the words-and-PIN rooms. Opening one of
+// their links on the website or in the saved client shows the older-format
+// notice and makes no network request beyond the static page: no fetch to a
+// service, no WebSocket and no peer connection.
 //
 // npm run build && npx vite preview --port 5379 --strictPort
 // APP_URL=http://127.0.0.1:5379 node e2e/retired-group-links.mjs
@@ -16,6 +17,12 @@ const retired = [
   "#p2party-group-blind-v3." + "B".repeat(64),
   "#p2party-private-group-v3.retired",
 ];
+// A words-and-PIN room's link and its local address, which only the website
+// ever opened.
+const words = [
+  "r#v5." + "C".repeat(43),
+  "r/#local." + "0123456789abcdef".repeat(2),
+];
 const notice = "This invitation uses an older room format";
 
 function staticRequest(url) {
@@ -25,7 +32,9 @@ function staticRequest(url) {
     (url.protocol === "file:" && url.href.startsWith(offline.split("#")[0])) ||
     (url.origin === origin &&
       !url.search &&
-      (url.pathname === "/" ||
+      // The page itself: the landing page, or the room page a words-and-PIN
+      // link names.
+      (/^\/(?:r\/?)?$/.test(url.pathname) ||
         /\.(?:css|m?js|wasm|woff2?|ttf|svg|png|ico|webp|jpe?g|webmanifest|json)$/i.test(
           url.pathname,
         )))
@@ -35,11 +44,11 @@ function staticRequest(url) {
 const browser = await chromium.launch();
 const results = [];
 try {
-  for (const [where, base] of [
-    ["website", origin + "/"],
-    ["saved client", offline],
+  for (const [where, base, fragments] of [
+    ["website", origin + "/", [...retired, ...words]],
+    ["saved client", offline, retired],
   ])
-    for (const fragment of retired) {
+    for (const fragment of fragments) {
       const context = await browser.newContext({ serviceWorkers: "block" });
       const requests = [];
       context.on("request", (r) => requests.push(new URL(r.url())));

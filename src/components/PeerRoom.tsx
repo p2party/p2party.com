@@ -40,7 +40,7 @@ import type { RoomView } from "../lib/roomView";
 
 const IDLE_TITLE = "Room · p2party";
 
-/** The header's line: how the room is doing, in the named room's words. */
+/** The header's line: how the room is doing. */
 function statusOf(room: PeerRoomSession): RoomStatus | null {
   switch (room.phase) {
     case "checking":
@@ -58,15 +58,7 @@ function statusOf(room: PeerRoomSession): RoomStatus | null {
       // A room with members and no live link is not ready, whatever it holds.
       return room.members.length > 1 && room.reachable === 0
         ? { text: "Reconnecting…", tone: "pending" }
-        : roomStatus({
-            joined: true,
-            connected: true,
-            verified: true,
-            unreachable: false,
-            reachable: room.reachable,
-            connecting: 0,
-            failed: false,
-          });
+        : roomStatus(room.reachable);
     default:
       return null;
   }
@@ -76,12 +68,10 @@ function statusOf(room: PeerRoomSession): RoomStatus | null {
 function Notices({
   room,
   inviting,
-  onNamedRoom,
 }: {
   room: PeerRoomSession;
   /** The invitation panel is up: it says what a guest's arrival is doing. */
   inviting: boolean;
-  onNamedRoom?: () => void;
 }) {
   if (room.phase !== "live") return null;
   return (
@@ -141,30 +131,18 @@ function Notices({
       )}
       {room.notice && <RoomNotice>{room.notice}</RoomNotice>}
       {room.sendError && <RoomNotice tone='bad'>{room.sendError}</RoomNotice>}
-      {room.offersNamedRoom && onNamedRoom && (
-        <RoomNotice>
-          <button
-            type='button'
-            className='cursor-pointer underline'
-            onClick={onNamedRoom}
-          >
-            Use words and a PIN instead (opens a separate room; our server will
-            see who joins)
-          </button>
-        </RoomNotice>
-      )}
     </>
   );
 }
 
-function useShown(id: number, room: PeerRoomSession, onNamedRoom?: () => void) {
+function useShown(id: number, room: PeerRoomSession) {
   const [qrOpen, setQrOpen] = useState(false);
   const live = room.phase === "live";
   const alone = room.members.length <= 1;
   const paged = !!room.history?.latest;
-  // The invitation is the page while its maker is alone in an empty room, as
-  // in a words-and-PIN room; it also stays while its QR code is being shown
-  // or an invitation carried by hand is waiting for its reply.
+  // The invitation is the page while its maker is alone in an empty room; it
+  // also stays while its QR code is being shown or an invitation carried by
+  // hand is waiting for its reply.
   const inviting =
     live &&
     room.isHost &&
@@ -174,20 +152,18 @@ function useShown(id: number, room: PeerRoomSession, onNamedRoom?: () => void) {
   const view: RoomView = {
     key: id + "/" + (room.history?.start ?? ""),
     name: room.isGuest && !room.active ? "Room invitation" : "Your room",
-    tabTitle: room.active ? roomTitle(room.reachable, 0) : IDLE_TITLE,
+    tabTitle: room.active ? roomTitle(room.reachable) : IDLE_TITLE,
     status: statusOf(room),
     leave: room.leave,
     leaving: room.leaving,
-    notices: (
-      <Notices room={room} inviting={inviting} onNamedRoom={onNamedRoom} />
-    ),
+    notices: <Notices room={room} inviting={inviting} />,
     panels:
       !live || inviting ? (
         <RoomPanelArea>
           {live ? (
             <PeerInvitation room={room} onQr={setQrOpen} />
           ) : (
-            <PeerEntry room={room} onNamedRoom={onNamedRoom} />
+            <PeerEntry room={room} />
           )}
         </RoomPanelArea>
       ) : undefined,
@@ -248,7 +224,7 @@ function useShown(id: number, room: PeerRoomSession, onNamedRoom?: () => void) {
     view,
     people: live
       ? {
-          summary: peopleHere(room.reachable, 0),
+          summary: peopleHere(room.reachable),
           count: room.reachable + 1,
           members: room.members,
           epoch: room.epoch,
@@ -284,14 +260,12 @@ function useShow(id: number, shown: Parameters<typeof showPeerRoom>[1]) {
 function Session({
   id,
   options,
-  onNamedRoom,
 }: {
   id: number;
   options: PeerRoomSessionOptions;
-  onNamedRoom?: () => void;
 }) {
   const room = usePeerRoomSession(options);
-  useShow(id, useShown(id, room, onNamedRoom));
+  useShow(id, useShown(id, room));
   return null;
 }
 
@@ -333,14 +307,11 @@ export default function PeerRoom({
   request,
   offline = false,
   onClose,
-  onNamedRoom,
 }: {
   request: PeerRoomRequest & { id: number };
   /** The saved client: invitations travel by hand. */
   offline?: boolean;
   onClose: () => void;
-  /** Open a words-and-PIN room instead, where the site can. */
-  onNamedRoom?: () => void;
 }) {
   const { id } = request;
   const opened = request.kind === "join" ? request.fragment : undefined;
@@ -355,11 +326,17 @@ export default function PeerRoom({
     }
   }, [pasted, opened, offline]);
 
+  if (request.kind === "door")
+    // The room's words open its door: enterThroughDoor, from p2party/room.
+    return (
+      <Notice id={id} title='Opening the room'>
+        <RoomPanelText role='status'>Connecting…</RoomPanelText>
+      </Notice>
+    );
   if (request.kind !== "join")
     return (
       <Session
         id={id}
-        onNamedRoom={onNamedRoom}
         options={{
           offline,
           onClose,
@@ -411,7 +388,6 @@ export default function PeerRoom({
       <Session
         key={pasted}
         id={id}
-        onNamedRoom={onNamedRoom}
         options={{
           entry: invitation.entry,
           // The identity goes with the invitation the tab opened, never

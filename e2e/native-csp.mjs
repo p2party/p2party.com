@@ -141,13 +141,15 @@ try {
   await settle();
   report.steps.push("room dialog open");
 
-  // An invitation: no Connect click, which would start signaling.
+  // A words-and-PIN room's link: the room page says it is retired.
   await page.goto(origin + "/r#v5." + randomBytes(32).toString("base64url"), {
     waitUntil: "networkidle",
   });
-  await page.getByRole("button", { name: "Join room" }).waitFor();
+  await page
+    .getByRole("heading", { name: "This invitation uses an older room format" })
+    .waitFor();
   await settle();
-  report.steps.push("invitation ready");
+  report.steps.push("retired invitation shown");
 
   // The local crypto proof fetches and compiles the WASM, offline.
   await page.goto(origin + "/session-lab", { waitUntil: "networkidle" });

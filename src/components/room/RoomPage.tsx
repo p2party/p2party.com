@@ -235,7 +235,7 @@ const RoomPage = ({ view }: { view: RoomView }) => {
             onLeave={view.leave}
             leaving={view.leaving}
           >
-            <RoomName name={view.name} rename={view.rename} />
+            <RoomName name={view.name} />
           </RoomStatusBar>
         )}
         {/* Status, errors and queued transfers share one height budget, so

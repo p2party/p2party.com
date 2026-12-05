@@ -11,7 +11,7 @@ const destinations = [
   {
     href: "/rooms/",
     title: "Rooms",
-    text: "The rooms saved in this browser.",
+    text: "Create a room, or join one with its link or its words.",
   },
   {
     href: "/blog/",

@@ -1,4 +1,3 @@
-import { readSigningIdentityId } from "p2party/contact-verifier";
 import {
   Dropdown,
   DropdownButton,
@@ -7,15 +6,10 @@ import {
 } from "../dropdown";
 import { SidebarItem } from "../sidebar";
 
-import {
-  UserMinusIcon,
-  ScissorsIcon,
-  FireIcon,
-} from "@heroicons/react/16/solid";
+import { UserMinusIcon, FireIcon } from "@heroicons/react/16/solid";
 
 import PurgeAlert from "../alerts/PurgeAlert";
 
-import { useRoom } from "../../hooks/useRoom";
 import { usePurge } from "../../hooks/usePurge";
 import { TrashIcon } from "@heroicons/react/20/solid";
 
@@ -28,8 +22,7 @@ import { TrashIcon } from "@heroicons/react/20/solid";
  * is a sibling of the menu rather than a child of it.
  */
 const DeleteDropdown = () => {
-  const { roomUrl, keyPair, roomId } = useRoom({ subscribeToMessages: false });
-  const { pending, outcome, run, retry, dismiss } = usePurge(roomUrl);
+  const { hasAccount, pending, outcome, run, retry, dismiss } = usePurge();
 
   return (
     <>
@@ -42,26 +35,18 @@ const DeleteDropdown = () => {
                 Delete:
               </span>
               <span className='block font-mono text-xs/5 font-normal text-zinc-400'>
-                Room, account or everything
+                Account or everything
               </span>
             </span>
           </span>
         </DropdownButton>
         <DropdownMenu className='min-w-64' anchor='bottom start'>
-          {readSigningIdentityId(keyPair.publicKey) && (
+          {hasAccount && (
             <DropdownItem onClick={() => run("identity")}>
               <UserMinusIcon />
               Remove account from device
             </DropdownItem>
           )}
-
-          {roomId.length > 0 && roomUrl !== undefined && (
-            <DropdownItem onClick={() => run("room")}>
-              <ScissorsIcon />
-              Purge Room Data
-            </DropdownItem>
-          )}
-
           <DropdownItem onClick={() => run("everything")}>
             <FireIcon />
             Purge All Data

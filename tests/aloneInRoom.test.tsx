@@ -19,18 +19,10 @@ if (!("localStorage" in globalThis))
   });
 
 const { renderToString } = await import("react-dom/server");
-const { default: InvitePanel } =
-  await import("../src/components/room/InvitePanel");
 const { default: RoomPage } = await import("../src/components/room/RoomPage");
 const { COMPOSER_WAITING } =
   await import("../src/components/MessageInput/RoomComposer");
-const { ShareRoomWords } = await import("../src/components/alerts/QRCodeAlert");
-const { INVITE_PIN, INVITE_WHO } = await import("../src/lib/inviteWords");
 const { peopleHere, roomTitle } = await import("../src/lib/roomPeople");
-const { immediateRoomPolicy } = await import("../src/protocol/v4");
-
-const LINK =
-  "https://p2party.com/r#v5.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 /** Visible words of rendered markup, tags dropped and entities decoded. */
 const words = (html: string): string =>
@@ -43,49 +35,15 @@ const words = (html: string): string =>
     .replace(/\s+/gu, " ")
     .trim();
 
-const buttons = (html: string): string[] =>
-  [...html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gu)].map(([, inner]) =>
-    words(inner),
-  );
-
 describe("a room whose creator is alone", () => {
-  test("says the room is ready and gives the link, a Copy button and space for the QR code", () => {
-    const html = renderToString(
-      <InvitePanel inviteUrl={LINK} pinRequired={false} canShare={false} />,
-    );
-    expect(words(html)).toContain("Your room is ready");
-    expect(INVITE_WHO).toBe(
-      "Send this link to the people you want to talk to. Anyone with the link can join.",
-    );
-    expect(words(html)).toContain(INVITE_WHO);
-    expect(html).toContain(`value="${LINK}"`);
-    expect(html).toMatch(/<label[^>]*>Invitation link<\/label>/u);
-    expect(buttons(html)).toEqual(["Copy link"]);
-    expect(html).toMatch(/<canvas[^>]*role="img"[^>]*aria-hidden="true"/u);
-  });
-
-  test("offers Share only where the browser can share", () => {
-    const html = renderToString(
-      <InvitePanel inviteUrl={LINK} pinRequired={false} canShare />,
-    );
-    expect(buttons(html)).toEqual(["Copy link", "Share"]);
-  });
-
-  test("a PIN room's panel says the PIN travels separately", () => {
-    const html = renderToString(
-      <InvitePanel inviteUrl={LINK} pinRequired canShare={false} />,
-    );
-    expect(words(html)).toContain(INVITE_PIN);
-  });
-
   test("the message box is there with no one to send to, and says why", () => {
-    // Either kind of room gives the page this: a composer that cannot send.
+    // The room gives the page this: a composer that cannot send.
     const html = renderToString(
       <RoomPage
         view={{
           key: "",
           name: "brave otter",
-          tabTitle: roomTitle(0, 0),
+          tabTitle: roomTitle(0),
           status: { text: "Waiting for others to join", tone: "waiting" },
           messages: null,
           messageCount: 0,
@@ -104,10 +62,9 @@ describe("a room whose creator is alone", () => {
   });
 
   test("being alone is not counted as one connected peer", () => {
-    expect(peopleHere(0, 0)).toBe("Only you");
-    expect(peopleHere(0, 1)).toBe("Only you · 1 connecting");
-    expect(peopleHere(1, 0)).toBe("You and 1 other");
-    expect(peopleHere(3, 2)).toBe("You and 3 others · 2 connecting");
+    expect(peopleHere(0)).toBe("Only you");
+    expect(peopleHere(1)).toBe("You and 1 other");
+    expect(peopleHere(3)).toBe("You and 3 others");
 
     const sources = (directory: string): string[] =>
       readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
@@ -126,28 +83,10 @@ describe("a room whose creator is alone", () => {
   // The tab's title is read where the menus are not: in the tab strip, the
   // window list and history. It used to say "1 peers" to someone alone.
   test("the tab's title counts people the same way, and holds only counts", () => {
-    expect(roomTitle(0, 0)).toBe("Room · Only you · p2party");
-    expect(roomTitle(1, 0)).toBe("Room · You and 1 other · p2party");
-    expect(roomTitle(0, 1)).toBe("Room · Only you · 1 connecting · p2party");
-    expect(roomTitle(2, 0)).toBe("Room · You and 2 others · p2party");
-    for (const title of [roomTitle(0, 0), roomTitle(1, 0), roomTitle(0, 1)])
+    expect(roomTitle(0)).toBe("Room · Only you · p2party");
+    expect(roomTitle(1)).toBe("Room · You and 1 other · p2party");
+    expect(roomTitle(2)).toBe("Room · You and 2 others · p2party");
+    for (const title of [roomTitle(0), roomTitle(1), roomTitle(2)])
       expect(title).not.toMatch(/\bpeers?\b/iu);
-  });
-});
-
-describe("the share dialog explains the link in plain words", () => {
-  test("who the link is for, the PIN only when the room has one, and no protocol words", () => {
-    for (const policy of [
-      immediateRoomPolicy("nopin"),
-      immediateRoomPolicy("pin"),
-    ]) {
-      const html = renderToString(<ShareRoomWords roomPolicy={policy} />);
-      expect(words(html)).toContain(INVITE_WHO);
-      expect(words(html).includes(INVITE_PIN)).toBe(policy.authMode === "pin");
-      expect(html).not.toContain("<details");
-      expect(words(html)).not.toMatch(
-        /capability|request line|ML-KEM|cover|immediate delivery|#/iu,
-      );
-    }
   });
 });

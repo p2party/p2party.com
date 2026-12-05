@@ -20,9 +20,9 @@ import { SELF_HOSTED_WASM_PATH } from "./wasm";
  * happens exactly once, on the first module that actually needs cryptography,
  * and never on a page that does not.
  */
-// Guarded because this module is now reachable from unit tests: roomAccess and
-// v4 import it, and they are tested in a Node-like environment where there is
-// no page to resolve a relative path against. In a browser this always runs.
+// Guarded because this module is reachable from unit tests, which run in a
+// Node-like environment where there is no page to resolve a relative path
+// against. In a browser this always runs.
 if (typeof window !== "undefined") {
   p2party.setContactSignatureProvider(nativeContactProvider);
   p2party.setAllowedIdentitySigningSuites(enabledSigningAlgorithms);

@@ -251,15 +251,10 @@ describe("native attachment opening", () => {
       mimeType: "image/png",
     });
 
-    // Neither the attachment path nor the room QR writes anywhere else: both
-    // go through openFileInApp, which loads the plugins and calls this.
+    // The attachment path writes nowhere else: it goes through
+    // openFileInApp, which loads the plugins and calls this.
     for (const [source, entry] of [
-      [
-        read("../src/components/MessageItem/MessageDropdown.tsx"),
-        "useRoomFileActions(",
-      ],
       [read("../src/components/room/PeerMessages.tsx"), "useRoomFileActions("],
-      [read("../src/components/alerts/QRCodeAlert.tsx"), "openFileInApp("],
     ]) {
       expect(source).toContain(entry);
       expect(source).not.toMatch(/Directory\.(Documents|Data|External)/);
@@ -439,31 +434,22 @@ describe("native attachment opening", () => {
     const steps = {
       purgeIdentity: () => Promise.resolve(),
       purge: () => Promise.resolve(),
-      purgeRoom: () => Promise.resolve(),
     };
     const storage = emptyStorage;
 
-    for (const target of ["identity", "room", "everything"] as const) {
+    for (const target of ["identity", "everything"] as const) {
       const device = fakeDevice({
         [`CACHE/${NATIVE_ATTACHMENT_FOLDER}/a1-photo.png`]: "x",
       });
-      const outcome = await settlePurge(
-        target,
-        "https://example.com/r#room",
-        steps,
-        storage,
-        () => removeNativeFileCopies("ios", device.filesystem),
+      const outcome = await settlePurge(target, steps, storage, () =>
+        removeNativeFileCopies("ios", device.filesystem),
       );
       expect(outcome.tone).toBe("good");
       expect(device.files.size).toBe(0);
     }
 
-    const failed = await settlePurge(
-      "everything",
-      undefined,
-      steps,
-      storage,
-      () => Promise.reject(new Error("cache folder is locked")),
+    const failed = await settlePurge("everything", steps, storage, () =>
+      Promise.reject(new Error("cache folder is locked")),
     );
     expect(failed.tone).toBe("bad");
     expect(failed.causes).toEqual(["cache folder is locked"]);
@@ -476,7 +462,7 @@ describe("native attachment opening", () => {
     expect(openableMimeType("text/html")).toBeUndefined();
     expect(openableMimeType("constructor")).toBeUndefined();
 
-    const dropdown = read("../src/components/MessageItem/MessageDropdown.tsx");
+    const dropdown = read("../src/components/room/PeerMessages.tsx");
     expect(dropdown).toContain("useRoomFileActions(");
     expect(read("../src/lib/roomAttachment.ts")).toContain(
       "openableMimeType(file.type)",

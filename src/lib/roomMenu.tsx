@@ -6,15 +6,12 @@ import type { RoomPeople } from "./roomView";
 
 /**
  * What the room's menu shows of the room on the page: who is here and how to
- * invite someone. The toolbar and the sidebar both draw it. A words-and-PIN
- * room fills it from the SDK's store (hooks/useRoomMenu); a room kept by its
- * members from what its session shows.
+ * invite someone. The toolbar and the sidebar both draw it from what the
+ * room's session shows.
  */
 export interface RoomMenu {
   /** A room is on the page. */
   inRoom: boolean;
-  /** The room's members keep it: the room server's tools do not apply. */
-  keptByMembers: boolean;
   people?: RoomPeople;
   invite?: {
     label: string;
@@ -28,10 +25,12 @@ export interface RoomMenu {
   };
 }
 
-/** The menu of a room kept by its members. */
+/** The menu where no room is on the page. */
+export const NO_ROOM: RoomMenu = { inRoom: false };
+
+/** The menu of the room on the page. */
 export const membersRoomMenu = (shown: PeerRoomShown | null): RoomMenu => ({
   inRoom: true,
-  keptByMembers: true,
   people: shown?.people,
   invite: shown?.invitation
     ? {

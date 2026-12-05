@@ -1,18 +1,10 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readSigningIdentityId } from "p2party/contact-verifier";
 
 import p2party from "../protocol/sdk";
+import { getIdentityBackupStatus } from "../protocol/identityBackup";
 import { removeAppFileCopies } from "../protocol/nativeFiles";
-import { forgetSavedRoomCount } from "../lib/savedRoomCount";
 import { purgeFailed, purgeSucceeded } from "../protocol/purgeOutcome";
-import {
-  forgetPreparedRoomTags,
-  forgetRoomUiState,
-} from "../protocol/roomUiKeys";
-import {
-  clearTransientRoomAccess,
-  forgetRoomAccess,
-} from "../protocol/roomAccess";
-import { forgetAllRoomUiState } from "../protocol/roomUiStorage";
 import {
   forgetJoinedInvitations,
   forgetServerNotices,
@@ -24,23 +16,22 @@ import type {
   PurgeTarget,
 } from "../protocol/purgeOutcome";
 
-/** The library's three purges, as settlePurge calls them. */
+/** The library's two purges, as settlePurge calls them. */
 export interface PurgeSteps {
   purgeIdentity: () => Promise<void | MembershipReceipt>;
   purge: () => Promise<void | MembershipReceipt>;
-  purgeRoom: (roomUrl: string) => Promise<void>;
 }
 
 /**
  * Run one purge to the end and say what it did.
  *
- * The library deletes what it stores. The join dialog's per-room flags are
- * this app's own localStorage keys, so no library purge reaches them: a room
- * purge removes that room's, a full purge removes every room's and forgets
- * which servers this browser was told about, and an identity purge, which
- * leaves rooms alone, removes none. That step runs
- * whether or not the library's step succeeded, as every step of a purge is
- * attempted before anything is reported.
+ * The library deletes what it stores. What this browser agreed to is this
+ * app's own localStorage, so no library purge reaches it: a full purge
+ * forgets which servers this browser was told about and every invitation it
+ * accepted, and an identity purge forgets the invitations, which were
+ * accepted as that identity. That step runs whether or not the library's step
+ * succeeded, as every step of a purge is attempted before anything is
+ * reported.
  *
  * A failure of that step is a local deletion that did not happen, so it is
  * reported, never swallowed. When the library's step failed too, both are
@@ -57,23 +48,16 @@ export interface PurgeSteps {
  */
 export const settlePurge = async (
   target: PurgeTarget,
-  roomUrl: string | undefined,
   steps: PurgeSteps,
   uiStorage: () => Storage,
   removeFileCopies: () => Promise<void>,
 ): Promise<PurgeOutcome> => {
   const failures: unknown[] = [];
-  let receipt: MembershipReceipt | void = undefined;
+  let receipt: MembershipReceipt | void;
 
   try {
-    if (target === "identity") receipt = await steps.purgeIdentity();
-    else if (target === "everything") receipt = await steps.purge();
-    else if (roomUrl !== undefined) await steps.purgeRoom(roomUrl);
-    // The row is only offered while a room is open, so this guards a future
-    // caller rather than a reachable state. It reports instead of throwing
-    // into a discarded promise, which is the whole point here: purgeRoom("")
-    // rejects on the capability before touching anything.
-    else throw new Error("There is no room open in this tab to purge.");
+    receipt =
+      target === "identity" ? await steps.purgeIdentity() : await steps.purge();
   } catch (cause) {
     // A storage error can wrap the SDK settlement as its native Error.cause.
     const settled = cause as {
@@ -85,13 +69,8 @@ export const settlePurge = async (
   }
 
   try {
-    if (target === "everything") {
-      forgetServerNotices(uiStorage);
-      forgetPreparedRoomTags();
-      forgetAllRoomUiState(uiStorage());
-    } else if (target === "identity") forgetJoinedInvitations(uiStorage);
-    else if (target === "room" && roomUrl !== undefined)
-      await forgetRoomUiState(uiStorage(), roomUrl);
+    if (target === "everything") forgetServerNotices(uiStorage);
+    else forgetJoinedInvitations(uiStorage);
   } catch (cause) {
     failures.push(cause);
   }
@@ -116,6 +95,8 @@ export const settlePurge = async (
 };
 
 export interface PurgeAction {
+  /** This device holds an account to remove. */
+  hasAccount: boolean;
   /** The purge currently settling, or null. */
   pending: PurgeTarget | null;
   /** What the last purge did, or null before one has settled. */
@@ -128,60 +109,65 @@ export interface PurgeAction {
 /**
  * Run a purge and keep what it did.
  *
- * The menus used to hand `purgeIdentity`, `purgeRoom` and `purge` straight to
- * onClick. React discards the promise a handler returns, this app installs no
- * unhandledrejection listener and has no error boundary, so a purge that only
- * half settled reported nothing at all -- and it failed silent in the dangerous
- * direction, because the identity reset and the signaling disconnect happen
- * before the durable deletions are awaited.
- *
- * The SDK is called through protocol/sdk rather than through useRoom: useRoom
- * only re-exports these three functions, and the room chrome that hosts this
- * already subscribes to the store once.
+ * The menus used to hand the purges straight to onClick. React discards the
+ * promise a handler returns, this app installs no unhandledrejection listener
+ * and has no error boundary, so a purge that only half settled reported
+ * nothing at all -- and it failed silent in the dangerous direction, because
+ * the identity reset and the signaling disconnect happen before the durable
+ * deletions are awaited.
  */
-export const usePurge = (roomUrl: string | undefined): PurgeAction => {
+export const usePurge = (): PurgeAction => {
   const [pending, setPending] = useState<PurgeTarget | null>(null);
   const [outcome, setOutcome] = useState<PurgeOutcome | null>(null);
+  const [hasAccount, setHasAccount] = useState(false);
+  useEffect(() => {
+    // Asked again after each purge settles: removing the account is offered
+    // only while there is one.
+    if (pending !== null) return;
+    let active = true;
+    void getIdentityBackupStatus().then(
+      (status) => {
+        if (active) setHasAccount(!!readSigningIdentityId(status.publicKey));
+      },
+      () => {
+        if (active) setHasAccount(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [pending]);
   // Read and written synchronously inside one handler, so it is a ref rather
   // than state: a second click must be refused before the next render.
   const inFlight = useRef(false);
 
-  const run = useCallback(
-    (target: PurgeTarget) => {
-      // Two terminal teardowns racing would report whichever finished last.
-      if (inFlight.current) return;
-      inFlight.current = true;
-      if (target === "room" && roomUrl) forgetRoomAccess(roomUrl);
-      else if (target !== "room") clearTransientRoomAccess();
-      setOutcome(null);
-      setPending(target);
+  const run = useCallback((target: PurgeTarget) => {
+    // Two terminal teardowns racing would report whichever finished last.
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setOutcome(null);
+    setPending(target);
 
-      void (async () => {
-        try {
-          setOutcome(
-            await settlePurge(
-              target,
-              roomUrl,
-              p2party,
-              () => window.localStorage,
-              removeAppFileCopies,
-            ),
-          );
-        } catch (cause) {
-          // settlePurge reports every step failure itself; this keeps a
-          // future bug in it from becoming a discarded rejection.
-          setOutcome(purgeFailed(target, cause));
-        } finally {
-          // The landing page's count is stale now; the next room page that
-          // opens counts again.
-          forgetSavedRoomCount();
-          setPending(null);
-          inFlight.current = false;
-        }
-      })();
-    },
-    [roomUrl],
-  );
+    void (async () => {
+      try {
+        setOutcome(
+          await settlePurge(
+            target,
+            p2party,
+            () => window.localStorage,
+            removeAppFileCopies,
+          ),
+        );
+      } catch (cause) {
+        // settlePurge reports every step failure itself; this keeps a
+        // future bug in it from becoming a discarded rejection.
+        setOutcome(purgeFailed(target, cause));
+      } finally {
+        setPending(null);
+        inFlight.current = false;
+      }
+    })();
+  }, []);
 
   const retry = useCallback(() => {
     if (outcome !== null) run(outcome.target);
@@ -194,5 +180,5 @@ export const usePurge = (roomUrl: string | undefined): PurgeAction => {
     setOutcome(null);
   }, []);
 
-  return { pending, outcome, run, retry, dismiss };
+  return { hasAccount, pending, outcome, run, retry, dismiss };
 };

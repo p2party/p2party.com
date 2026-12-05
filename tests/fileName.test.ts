@@ -134,8 +134,5 @@ describe("every place that shows or saves a peer's file name uses it", () => {
         );
     });
     expect(raw).toEqual([]);
-    expect(
-      readFileSync(join(root, "components", "RoomItem", "index.tsx"), "utf8"),
-    ).toContain("fileName: displayFileName");
   });
 });

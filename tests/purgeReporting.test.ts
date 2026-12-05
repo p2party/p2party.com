@@ -11,12 +11,12 @@ import { join } from "node:path";
  *
  *  - a purge must never be handed straight to onClick again. React discards the
  *    promise a handler returns, and with no unhandledrejection listener and no
- *    error boundary here, that is how three destructive actions came to report
+ *    error boundary here, that is how destructive actions came to report
  *    neither success nor failure;
  *  - the report must be mounted outside the menu, because a Headless UI menu
  *    unmounts its panel as it closes and would take the report with it -- and
  *    the row that started the purge is gone by then in any case; and
- *  - both layouts must offer the same three actions under the same words, since
+ *  - both layouts must offer the same actions under the same words, since
  *    they are one feature reached from a phone and from a desktop.
  */
 const componentsRoot = join(import.meta.dir, "..", "src", "components");
@@ -34,22 +34,15 @@ describe("purge reporting entry points", () => {
 
     expect(source).not.toMatch(/onClick=\{\s*purgeIdentity\s*\}/u);
     expect(source).not.toMatch(/onClick=\{\s*purge\s*\}/u);
-    // The old room row awaited inside a discarded async handler, which is the
-    // same defect wearing an await.
-    expect(source).not.toContain("purgeRoom(");
   });
 
-  test.each(LAYOUTS)(
-    "%s routes all three rows through one runner",
-    (layout) => {
-      const source = readComponent(layout, "DeleteDropdown.tsx");
+  test.each(LAYOUTS)("%s routes both rows through one runner", (layout) => {
+    const source = readComponent(layout, "DeleteDropdown.tsx");
 
-      expect(source).toContain("usePurge(roomUrl)");
-      expect(source).toContain('run("identity")');
-      expect(source).toContain('run("room")');
-      expect(source).toContain('run("everything")');
-    },
-  );
+    expect(source).toContain("usePurge()");
+    expect(source).toContain('run("identity")');
+    expect(source).toContain('run("everything")');
+  });
 
   test.each(LAYOUTS)("%s reports the outcome outside the menu", (layout) => {
     const source = readComponent(layout, "DeleteDropdown.tsx");
@@ -61,26 +54,20 @@ describe("purge reporting entry points", () => {
   });
 
   test.each(LAYOUTS)(
-    "%s only offers the room row when there is a room to name",
+    "%s offers to remove the account only when there is one",
     (layout) => {
-      // purgeRoom("") rejects on the capability, so the guard is what keeps the
-      // SDK's argument check from becoming the user-facing error message.
       expect(readComponent(layout, "DeleteDropdown.tsx")).toContain(
-        "roomUrl !== undefined",
+        "{hasAccount && (",
       );
     },
   );
 
-  test("both layouts offer the same three rows under the same words", () => {
+  test("both layouts offer the same rows under the same words", () => {
     const sources = LAYOUTS.map((layout) =>
       readComponent(layout, "DeleteDropdown.tsx"),
     );
 
-    for (const label of [
-      "Remove account from device",
-      "Purge Room Data",
-      "Purge All Data",
-    ])
+    for (const label of ["Remove account from device", "Purge All Data"])
       for (const source of sources) expect(source).toContain(label);
   });
 });

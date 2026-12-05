@@ -1,21 +1,10 @@
 import { useState } from "react";
-import {
-  ArchiveBoxXMarkIcon,
-  BookOpenIcon,
-  ChartBarSquareIcon,
-  Cog8ToothIcon,
-  PlusIcon,
-} from "@heroicons/react/20/solid";
+import { Cog8ToothIcon, PlusIcon } from "@heroicons/react/20/solid";
 
-import { DropdownItem } from "../dropdown";
 import { NavbarItem } from "../navbar";
 import { RoomToolbar } from "../room/RoomMenu";
 
-import CoverStatusPill from "../custom/CoverStatusPill";
 import SettingsAlert from "../alerts/SettingsAlert";
-import AddressBookAlert from "../alerts/AddressBookAlert";
-import BlacklistAlert from "../alerts/BlacklistAlert";
-import DiagnosticsAlert from "../alerts/DiagnosticsAlert";
 import {
   IdentityBackupAlert,
   RestoreIdentityAlert,
@@ -24,7 +13,7 @@ import RoomSetupAlert from "../RoomSetupAlert";
 import IdentityDropdown from "./IdentityDropdown";
 import DeleteDropdown from "./DeleteDropdown";
 
-import { useRoom } from "../../hooks/useRoom";
+import { identityBackupIsAvailable } from "../../protocol/identityBackup";
 
 import type { RoomMenu } from "../../lib/roomMenu";
 
@@ -33,20 +22,13 @@ import type { RoomMenu } from "../../lib/roomMenu";
  * on the page offers; the tools after it are the ones the drawer also holds.
  */
 const NavBar = ({ menu }: { menu: RoomMenu }) => {
-  const { identityBackupIsAvailable } = useRoom({
-    subscribeToMessages: false,
-  });
   // A vendored build from before the identity backup API would show a menu
   // whose every item throws, so ask the build first.
   const canBackUpIdentity = identityBackupIsAvailable();
-  const serverRoom = menu.inRoom && !menu.keptByMembers;
   const waitingForGuest = menu.people?.count === 1;
 
   const [showSettings, setShowSettings] = useState(false);
-  const [showAddressBook, setShowAddressBook] = useState(false);
-  const [showBlacklist, setShowBlacklist] = useState(false);
   const [showRoomSetup, setShowRoomSetup] = useState(false);
-  const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [showIdentityBackup, setShowIdentityBackup] = useState(false);
   const [showIdentityRestore, setShowIdentityRestore] = useState(false);
 
@@ -54,9 +36,7 @@ const NavBar = ({ menu }: { menu: RoomMenu }) => {
     <RoomToolbar
       menu={menu}
       before={
-        menu.inRoom ? (
-          serverRoom && <CoverStatusPill />
-        ) : (
+        !menu.inRoom && (
           <NavbarItem
             aria-label='New room'
             title='New room'
@@ -66,37 +46,8 @@ const NavBar = ({ menu }: { menu: RoomMenu }) => {
           </NavbarItem>
         )
       }
-      peopleItems={
-        serverRoom && (
-          <>
-            <DropdownItem onClick={() => setShowAddressBook(true)}>
-              <BookOpenIcon />
-              Show address book
-            </DropdownItem>
-            <DropdownItem onClick={() => setShowBlacklist(true)}>
-              <ArchiveBoxXMarkIcon />
-              Show blacklist
-            </DropdownItem>
-          </>
-        )
-      }
     >
-      <AddressBookAlert
-        isOpen={showAddressBook}
-        setIsOpen={setShowAddressBook}
-      />
-      <BlacklistAlert isOpen={showBlacklist} setIsOpen={setShowBlacklist} />
       <div className={waitingForGuest ? "hidden" : "contents"}>
-        {serverRoom && (
-          <NavbarItem
-            aria-label='Advanced diagnostics'
-            title='Advanced diagnostics'
-            onClick={() => setShowDiagnostics(true)}
-          >
-            <ChartBarSquareIcon />
-          </NavbarItem>
-        )}
-
         <NavbarItem
           aria-label='Settings'
           title='Settings'
@@ -133,10 +84,6 @@ const NavBar = ({ menu }: { menu: RoomMenu }) => {
 
         <DeleteDropdown />
       </div>
-      <DiagnosticsAlert
-        isOpen={showDiagnostics}
-        setIsOpen={setShowDiagnostics}
-      />
       <SettingsAlert isOpen={showSettings} setIsOpen={setShowSettings} />
       <RoomSetupAlert isOpen={showRoomSetup} setIsOpen={setShowRoomSetup} />
     </RoomToolbar>

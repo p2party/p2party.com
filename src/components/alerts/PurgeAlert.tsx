@@ -7,7 +7,7 @@ import { PURGE_TITLES, PURGE_WORKING } from "../../protocol/purgeOutcome";
 import type { PurgeOutcome, PurgeTarget } from "../../protocol/purgeOutcome";
 import type { FC } from "react";
 
-export interface PurgeAlertProps {
+interface PurgeAlertProps {
   pending: PurgeTarget | null;
   outcome: PurgeOutcome | null;
   onRetry: () => void;
@@ -22,8 +22,7 @@ export interface PurgeAlertProps {
  * never inside it -- a Headless UI menu unmounts its panel as it closes and
  * would take this with it -- and it has to exist at all because the rows that
  * start these purges disappear the moment they run: the identity reset empties
- * `keyPair.publicKey` and the room delete empties `roomId`, whether or not the
- * deletion behind them succeeded.
+ * the account's public key whether or not the deletion behind it succeeded.
  */
 const PurgeAlert: FC<PurgeAlertProps> = ({
   pending,
@@ -51,9 +50,8 @@ const PurgeAlert: FC<PurgeAlertProps> = ({
           <>
             <Text>{PURGE_WORKING[pending]}</Text>
             <Text className='mt-2'>
-              {pending === "room"
-                ? "Closing this room and asking the signaling server to remove its membership."
-                : "Waiting up to three seconds for room leaves, then disconnecting and removing local data."}
+              Waiting up to three seconds for room leaves, then disconnecting
+              and removing local data.
             </Text>
           </>
         )}
