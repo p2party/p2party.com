@@ -81,12 +81,8 @@ const Guide = ({ page }: { page: GuidePage }) => {
         </div>
         {page === "protocol" && (
           <nav aria-label='Protocol questions'>
-            <a href='#when-both-wallets-are-offline'>
-              Can I accept a payment offline?
-            </a>
-            <a href='#what-hazel-still-needs'>
-              What does Hazel need for mainnet?
-            </a>
+            <a href='#what-others-can-observe'>Who sees what in a room?</a>
+            <a href='#coming'>What changes next?</a>
           </nav>
         )}
       </header>

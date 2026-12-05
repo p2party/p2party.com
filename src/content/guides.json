@@ -1,8 +1,8 @@
 {
   "protocol": {
     "title": "Protocol",
-    "description": "Follow a message between browsers, a payment between wallets and a voting unit from a member to their delegate.",
-    "updated": "2026-12-02"
+    "description": "How rooms connect and encrypt today, who sees what, what the servers keep and what is coming. Then Hazel, the separate ledger experiment.",
+    "updated": "2026-12-05"
   },
   "roadmap": {
     "title": "Roadmap",

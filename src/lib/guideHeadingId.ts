@@ -1,6 +1,8 @@
-// These fragments are published in older wallets and operator guides.
+// These fragments are published in older wallets, operator guides, status
+// lines and field notes, under headings that have since been renamed.
 const publishedIds: Readonly<Record<string, string>> = {
-  "Peer-hosted groups": "private-groups",
+  "Peer-hosted rooms": "private-groups",
+  "Who sees what": "what-others-can-observe",
   "Hazel upgrade at height 4": "testnet-1-upgrade-at-height-4",
   "Sign a Hazel payment": "sign-an-upgraded-testnet-1-payment",
   "Using your wallet after a network upgrade": "upgrading-an-existing-unit",

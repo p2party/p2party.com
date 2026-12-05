@@ -225,13 +225,13 @@ export const stories: Story[] = [
   {
     id: "rooms",
     label: "Encrypted rooms",
-    context: "Public rooms · peer v4",
+    context: "Words-and-PIN rooms · peer v4",
     frames: [
       {
         title: "Find the other browser",
         detail:
-          "Alice and Bob open the same invitation. Each signs a challenge for the signaling host and supplies a hash of the room secret. The host introduces the peers.",
-        value: "Signaling v5 · signed challenge + room hash",
+          "Alice and Bob type the same words and PIN. Each signs a challenge from the signaling server and sends the SHA-512 room locator. The server introduces the peers and passes on their connection details.",
+        value: "Signaling v7 · signed challenge + SHA-512 room locator",
         nodes: peers,
         edges: peerEdges,
         active: [0, 1],
@@ -239,8 +239,8 @@ export const stories: Story[] = [
       {
         title: "Agree on a shared secret",
         detail:
-          "Across their WebRTC connection the browsers combine X25519 three-DH with the room’s ML-KEM exchange. Ed25519 authenticates identity keys. Both peers confirm the resulting session before using it.",
-        value: "Hybrid key agreement · classical identity signatures",
+          "Across their WebRTC connection the browsers combine X25519 three-DH with ML-KEM-1024, and CPace proves that both know the PIN. Each signs with its account key: Ed25519, ML-DSA-65 or SLH-DSA-SHA2-192s. Both peers confirm the session before using it.",
+        value: "Hybrid key agreement · PIN proof · chosen signatures",
         nodes: peers,
         edges: peerEdges,
         active: [2, 3],
@@ -248,7 +248,7 @@ export const stories: Story[] = [
       {
         title: "Send encrypted cells",
         detail:
-          "A ratchet advances the message keys. Alice splits and encrypts the message into fixed-size cells. Her browser sends those cells to Bob over their authenticated connection.",
+          "Alice takes one of Bob’s single-use ML-KEM-1024 and HQC-5 prekeys and derives a key for this message alone. She encrypts the message into fixed-size cells; the first carries the prekey capsule in its padding.",
         value: "65,490 bytes per encrypted cell",
         nodes: peers,
         edges: peerEdges,
@@ -257,7 +257,7 @@ export const stories: Story[] = [
       {
         title: "Verify and reassemble",
         detail:
-          "Bob opens the cells and verifies their chunks against the message’s Merkle root. He can assemble the file once all the required chunks verify.",
+          "Bob opens the capsule, erases that prekey and verifies each chunk against the message’s SHA-512 Merkle root. He can assemble the file once all the required chunks verify.",
         value: "Checked chunks → complete message",
         nodes: peers,
         edges: [],
