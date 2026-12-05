@@ -30,11 +30,11 @@ const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
 const roomSteps = [
   {
     title: "Create a room",
-    body: "One tap makes your room and its link. Members keep the room on their own devices.",
+    body: "One tap opens your room on its own page, with its link. Members keep the room on their own devices.",
   },
   {
     title: "Invite someone",
-    body: "Send the link privately or show its QR code. Your friend opens it and taps Join.",
+    body: "Send the link privately or show its QR code. It opens the room’s page, where your friend taps Join.",
   },
   {
     title: "Talk and send files",

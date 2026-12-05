@@ -12,17 +12,20 @@ Direction, not a schedule: nothing here is promised by a date. Anything not yet 
 
 **Signaling server 0.12 (5 December).** Three processes on the hosted machine accept 6,000 connections instead of 1,700. In a lab run, all 28,000 people in a reconnect storm got back in within 9.2 seconds. [Field note](/blog/how-many-people-one-server-holds/)
 
-Each result was measured on local services or in a lab. None has yet been tested on phones across independent networks.
+**The room has a page of its own (5 December).** A room made with **Create a room** used to open in a dialog over the home page. It now opens on the room page that words-and-PIN rooms use, with the same header, menu, messages and composer. A room link opens that page. A join that fails is tried once more by itself, then offers **Try again**, and says what went wrong in one plain sentence. [Field note](/blog/a-phone-on-5g/)
+
+Each result was measured on local services or in a lab, and the room page was checked on local services with scripted browsers. One phone has been tested on mobile data, on 5 December, before the room page changed: it joined a peer-hosted room in 5 of 8 attempts, in 14.6 to 26.5 seconds, and a words-and-PIN room in 4 of 4, in about 2 seconds or less. [Field note](/blog/a-phone-on-5g/)
 
 ## Now: one room
 
 **Planned, not shipped.** This is the work in progress. [The plan, explained](/blog/one-room-fewer-words/#the-direction-one-room-with-an-optional-door)
 
 - **One kind of room, kept by its members.** Today’s peer-hosted room will become the only room: a certified member list, seats that pause when a member’s link is seen to drop, envelopes sealed per recipient, recovery through members and a send window. The room will move from the website into the SDK.
+- **A way in through the server for members whose private entry fails.** The phone test is the reason: on mobile data the private entry failed in 3 of 8 attempts and took 14.6 to 26.5 seconds when it worked. A member whose introduction fails will enter the same room through the signaling server automatically, by a door derived from the link’s secret, with connection candidates exchanged as they are found and a capped relay. Until then, a failed join offers a separate words-and-PIN room.
 - **An optional words-and-PIN door, off by default.** One switch at Create will turn it on. One member will hold the door on a signaling server. A newcomer who types the words and PIN will knock there, and the members will admit them. The server will see the door holder and the people who use that door, never the member list.
 - **Signaling protocol 8.** The server will keep only the door holder’s connection, and the door’s state will sit in database tables that skip the write-ahead log and backups. Today’s words-and-PIN rooms and peer-hosted groups will retire, with no compatibility path.
 - **One reader per ciphertext.** Every encrypted byte will be readable by exactly one recipient. Today a peer-hosted room seals a text’s body once and gives each recipient its own key to that body.
-- **Verification.** Check what each operator sees through each door. Then test two phones on different mobile networks and a laptop on home Wi-Fi.
+- **Verification.** Check what each operator sees through each door. Test every room change on a real phone on mobile data before it ships. Then test two phones on different mobile networks and a laptop on home Wi-Fi.
 
 ## Next milestones
 

@@ -947,6 +947,7 @@ describe("guides read versions and states from one place", () => {
       "faster-hqc-in-constant-time",
       "one-room-fewer-words",
       "how-many-people-one-server-holds",
+      "a-phone-on-5g",
     ])
       expect(notes).toContain(`/blog/${slug}/`);
     // What is not built says so.

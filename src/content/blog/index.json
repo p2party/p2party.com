@@ -285,6 +285,17 @@
       "date": "2026-12-05",
       "author": "p2party",
       "commitAnchors": ["933e2b1", "2bdc32a", "5d82faa", "d86e42f"]
+    },
+    {
+      "order": 23,
+      "slug": "a-phone-on-5g",
+      "href": "/blog/a-phone-on-5g",
+      "file": "23-a-phone-on-5g.md",
+      "title": "A phone on 5G: five joins in eight",
+      "description": "We joined both kinds of room from an iPhone on mobile data. The words-and-PIN room connected four times in four, in about two seconds or less. The room kept by its members connected five times in eight and took 14.6 to 26.5 seconds. What differs, what we did not establish, and what changes.",
+      "date": "2026-12-05",
+      "author": "p2party",
+      "commitAnchors": ["5da66c3", "1e71c33"]
     }
   ]
 }

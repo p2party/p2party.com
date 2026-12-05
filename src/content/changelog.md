@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 5 · The room has a page of its own
+
+**Create a room** now opens your room on the room page, where a words-and-PIN room already opened, with the same header, menu, messages and composer. Until today it opened in a dialog over the home page. A room link opens that page too and leaves the address bar at once. Links copied earlier still work. A join that fails is tried once more by itself, then offers **Try again**. The page says what went wrong in one plain sentence and keeps the technical detail in the connection report you can copy. On a phone on mobile data, before this change, a room made with **Create a room** connected in 5 of 8 attempts and a words-and-PIN room in 4 of 4. This change does not make an introduction faster, and one failure is not fixed: a connection that drops just after the host has added a guest. [A phone on 5G](/blog/a-phone-on-5g/#one-failure-the-retry-does-not-fix)
+
 ## December 5 · Navigation, roadmap and protocol brought up to date
 
 The navbar now reads Protocol, Roadmap, Blog and Rooms. The whitepaper and the explorer, which belong to the Hazel ledger experiment, moved to the footer. The [roadmap](/roadmap/) lists what shipped in December, the one-room work under way and what comes after it, in order, with planned work marked as planned. The [protocol page](/protocol/) describes the rooms that run on SDK 0.23.0 and signaling server 0.12.0, what each server keeps and what is coming. [Who sees what](/protocol/#what-others-can-observe)

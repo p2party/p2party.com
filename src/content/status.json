@@ -9,6 +9,15 @@
     "evidenceLabel": "End-to-end envelopes"
   },
   {
+    "id": "room-page",
+    "state": "live",
+    "topic": "rooms",
+    "title": "One room page for both kinds of room",
+    "description": "Create a room opens its room on the page words-and-PIN rooms use. A failed join is tried once more, then offers Try again.",
+    "evidence": "/blog/a-phone-on-5g/",
+    "evidenceLabel": "A phone on 5G"
+  },
+  {
     "id": "transfer-resume",
     "state": "live",
     "topic": "rooms",
@@ -148,7 +157,7 @@
     "state": "planned",
     "topic": "rooms",
     "title": "One room with an optional words-and-PIN door",
-    "description": "One room kept by its members, a words-and-PIN door that is off by default, signaling protocol 8 and one reader per ciphertext.",
+    "description": "One room kept by its members, a way in through the server when the private entry fails, an optional words-and-PIN door and signaling protocol 8.",
     "evidence": "/roadmap/#now-one-room",
     "evidenceLabel": "Now: one room"
   },
@@ -157,7 +166,7 @@
     "state": "planned",
     "topic": "rooms",
     "title": "Measurements across real networks",
-    "description": "Repeat the timing, cover-traffic and recovery tests with more browsers and real network delay.",
+    "description": "One phone on 5G was tested on 5 December. Repeat the timing, cover-traffic and recovery tests on more phones, carriers and networks.",
     "evidence": "/roadmap/#now-one-room",
     "evidenceLabel": "Verification in the one-room work"
   },

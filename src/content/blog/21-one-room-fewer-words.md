@@ -59,6 +59,8 @@ The host screen gained a few visible words because that one line now sits beside
 
 The named room still exists. The Join field accepts a link, or two words and a PIN. Words and a PIN still open a named room, creating it if needed. If a peer-hosted introduction fails or is too slow, the room dialog offers one trade-off: “Use words and a PIN instead (our server will see who joins)”. That is the only room-type choice left, and it appears at the moment the person would give something up.
 
+> **Update, 5 December.** On an iPhone on 5G this room connected in 5 of 8 attempts, and a link to it showed the home page before the dialog. The room now opens on the room page that words-and-PIN rooms use, a failed join is tried once more and then offers **Try again**, and the offer reads “Use words and a PIN instead (opens a separate room; our server will see who joins)”. [A phone on 5G](/blog/a-phone-on-5g/)
+
 Some screens are not done yet. The blind-chat page, the volunteer dialog and the wallet still carry long text. Peer-hosted rooms do not yet appear in **Your rooms**.
 
 ## Why there is no room-type choice: one month of evenings
