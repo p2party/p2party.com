@@ -463,25 +463,28 @@
   min-height: 0;
   isolation: isolate;
 }
+/* Sized from the room's stage, which keeps its height while lines come and
+   go, and kept on its own layer so changes above it never repaint it. */
 .room-watermark {
   position: absolute;
   inset: 0;
   margin: auto;
   width: min(65%, 18rem);
-  height: min(74%, 19rem);
+  height: min(60%, 19rem);
   object-fit: contain;
   opacity: 0.075;
   pointer-events: none;
   user-select: none;
+  transform: translateZ(0);
 }
-.room-transcript[data-empty="true"] .room-watermark {
+.room-stage:has(.room-transcript[data-empty="true"]) .room-watermark {
   opacity: 0.21;
 }
 @media (prefers-color-scheme: dark) {
   .room-watermark {
     opacity: 0.14;
   }
-  .room-transcript[data-empty="true"] .room-watermark {
+  .room-stage:has(.room-transcript[data-empty="true"]) .room-watermark {
     opacity: 0.3;
   }
 }

@@ -218,7 +218,9 @@ try {
         cat.evaluate((image) => {
           const bounds = image.getBoundingClientRect();
           const pane = image.parentElement.getBoundingClientRect();
-          const log = image.nextElementSibling;
+          const log = image.parentElement.querySelector(
+            ".room-transcript > :not(.room-watermark)",
+          );
           return (
             image.complete &&
             image.naturalWidth > 0 &&

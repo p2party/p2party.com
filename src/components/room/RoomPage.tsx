@@ -214,8 +214,20 @@ const RoomPage = ({ view }: { view: RoomView }) => {
           ? handleFiles
           : undefined
       }
-      className='relative flex min-h-0 flex-1 flex-col overflow-hidden lg:my-2'
+      className='room-stage relative flex min-h-0 flex-1 flex-col overflow-hidden lg:my-2'
     >
+      {/* Behind the whole room, not the transcript: notices, panels and a
+          growing composer change the transcript's height, and an image sized
+          from it would be redrawn on every line. */}
+      {LOGO_TIGHT && (
+        <img
+          className='room-watermark'
+          src={LOGO_TIGHT}
+          alt=''
+          aria-hidden='true'
+          draggable={false}
+        />
+      )}
       <div className='relative z-10 flex min-h-0 flex-1 flex-col'>
         {view.name !== undefined && (
           <RoomStatusBar
@@ -242,15 +254,6 @@ const RoomPage = ({ view }: { view: RoomView }) => {
             empty list mounted preserves the same geometry before the first
             message instead of switching layout modes. */}
         <div className='room-transcript' data-empty={view.messageCount === 0}>
-          {LOGO_TIGHT && (
-            <img
-              className='room-watermark'
-              src={LOGO_TIGHT}
-              alt=''
-              aria-hidden='true'
-              draggable={false}
-            />
-          )}
           <div
             ref={messageListRef}
             onScroll={handleMessageListScroll}
