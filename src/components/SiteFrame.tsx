@@ -5,12 +5,15 @@ import { SiteHeader } from "./SiteHeader";
 import { usePageHead } from "../hooks/usePageHead";
 
 // Pages a visitor looks for at the foot of a site: how to build with it,
-// what changed, who runs it and how to report a problem.
+// what changed, who runs it and how to report a problem, and Hazel, the
+// separate ledger experiment.
 const more = [
   ["Changelog", "/changelog/"],
   ["Developers", "/developers/"],
   ["Self-hosting", "/self-hosting/"],
   ["Security", "/security/"],
+  ["Whitepaper", "/whitepaper/"],
+  ["Explorer", "/explorer/"],
   ["P2PARTY", "/token/"],
   ["About", "/about/"],
 ] as const;
@@ -66,17 +69,17 @@ export function SiteFrame() {
             </p>
           </div>
           <nav aria-label='More from p2party'>
-            <Link
-              href='/blog/'
-              aria-current={path.startsWith("/blog") ? "location" : undefined}
-            >
-              Field notes
-            </Link>
             {more.map(([label, href]) => (
               <Link
                 key={href}
                 href={href}
-                aria-current={path + "/" === href ? "page" : undefined}
+                aria-current={
+                  path + "/" === href
+                    ? "page"
+                    : (path + "/").startsWith(href)
+                      ? "location"
+                      : undefined
+                }
               >
                 {label}
               </Link>

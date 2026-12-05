@@ -403,7 +403,8 @@ describe("an address with no page says so", () => {
     expect(hrefs(html)).toEqual(
       expect.arrayContaining(["/", "/rooms/", "/blog/", "/protocol/"]),
     );
-    // The blog is "Field notes" in the footer, its own heading and its title.
+    // Every link to the blog calls it "Blog", as the navbar does; its own
+    // heading names the series, Field notes.
     const document = parse(html) as unknown as Element;
     const blogLinks = elements(document)
       .filter(
@@ -412,7 +413,7 @@ describe("an address with no page says so", () => {
       )
       .map((element) => text(element).replace("→", "").trim());
     expect(blogLinks.length).toBeGreaterThan(1);
-    expect(new Set(blogLinks)).toEqual(new Set(["Field notes"]));
+    expect(new Set(blogLinks)).toEqual(new Set(["Blog"]));
   });
 
   test("an unknown field note renders the field-note view", async () => {
@@ -1696,10 +1697,37 @@ describe("the room pages are part of the same site", () => {
       expect(header(route).sections).toEqual([
         "/protocol/",
         "/roadmap/",
-        "/whitepaper/",
-        "/explorer/",
+        "/blog/",
         "/rooms/",
       ]);
+    },
+  );
+});
+
+describe("the navbar names the blog; the footer holds the Hazel pages", () => {
+  const navLinks = (route: string, label: string) => {
+    const nav = elements(
+      parse(site.read(routeFile(route))) as unknown as Element,
+    ).find(
+      (element) =>
+        element.tagName === "nav" && attribute(element, "aria-label") === label,
+    );
+    return elements(nav ?? { nodeName: "#none" })
+      .filter((element) => element.tagName === "a")
+      .map((element) => [text(element).trim(), attribute(element, "href")]);
+  };
+
+  test.each(["/", "/protocol", "/blog", "/explorer/testnet"])(
+    "%s: Blog in the navbar, Whitepaper and Explorer only in the footer",
+    (route) => {
+      const navbar = navLinks(route, "Site navigation");
+      const footer = navLinks(route, "More from p2party");
+      expect(navbar).toContainEqual(["Blog", "/blog/"]);
+      expect(footer).toContainEqual(["Whitepaper", "/whitepaper/"]);
+      expect(footer).toContainEqual(["Explorer", "/explorer/"]);
+      expect(navbar.map(([, href]) => href)).not.toContain("/whitepaper/");
+      expect(navbar.map(([, href]) => href)).not.toContain("/explorer/");
+      expect(footer.map(([, href]) => href)).not.toContain("/blog/");
     },
   );
 });

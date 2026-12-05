@@ -4,12 +4,12 @@ import { AccountMenu } from "./SharedWalletBalance";
 import type { ReactNode } from "react";
 
 // Links name the slashed URLs the host answers directly; the bare form costs a
-// redirect on every full page load.
+// redirect on every full page load. The whitepaper and the explorer belong to
+// Hazel, a separate experiment, and sit in the footer.
 const SITE_SECTIONS = [
   ["Protocol", "/protocol/"],
   ["Roadmap", "/roadmap/"],
-  ["Whitepaper", "/whitepaper/"],
-  ["Explorer", "/explorer/"],
+  ["Blog", "/blog/"],
   ["Rooms", "/rooms/"],
 ] as const;
 

@@ -15,7 +15,7 @@ const destinations = [
   },
   {
     href: "/blog/",
-    title: "Field notes",
+    title: "Blog",
     text: "Release reports and experiments.",
   },
   {

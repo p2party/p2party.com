@@ -185,9 +185,17 @@ try {
               .isVisible(),
           );
       }
-      if (["/protocol/", "/whitepaper/", "/roadmap/"].includes(pathname)) {
+      if (["/protocol/", "/roadmap/"].includes(pathname)) {
         const current = header.locator('a[aria-current="page"]');
         assert.equal(await current.getAttribute("href"), pathname);
+      }
+      if (pathname === "/whitepaper/") {
+        // The Hazel pages sit in the footer, not the navbar.
+        const current = page
+          .getByRole("navigation", { name: "More from p2party", exact: true })
+          .locator('a[aria-current="page"]');
+        assert.equal(await current.getAttribute("href"), pathname);
+        assert.equal(await header.locator('a[href="/whitepaper/"]').count(), 0);
       }
       if (guides.includes(pathname)) {
         const sections = page.getByRole("navigation", {
@@ -259,15 +267,21 @@ try {
           );
         }
       }
-      for (const [label, path, heading] of [
-        ["Protocol", "/protocol/", "Protocol"],
-        ["Roadmap", "/roadmap/", "Roadmap"],
-        ["Explorer", "/explorer/", "Ledger explorer"],
+      const navbar = page.getByRole("navigation", {
+        name: "Site navigation",
+        exact: true,
+      });
+      const footer = page.getByRole("navigation", {
+        name: "More from p2party",
+        exact: true,
+      });
+      for (const [where, label, path, heading] of [
+        [navbar, "Protocol", "/protocol/", "Protocol"],
+        [navbar, "Roadmap", "/roadmap/", "Roadmap"],
+        [footer, "Whitepaper", "/whitepaper/", "P2PARTY whitepaper"],
+        [footer, "Explorer", "/explorer/", "Ledger explorer"],
       ]) {
-        await page
-          .getByRole("link", { name: label, exact: true })
-          .first()
-          .click();
+        await where.getByRole("link", { name: label, exact: true }).click();
         await page.waitForURL(new URL(path, app).href);
         await page
           .getByRole("heading", { level: 1, name: heading, exact: true })
@@ -275,9 +289,7 @@ try {
         await page.goBack();
         await page.waitForURL(new URL("/", app).href);
       }
-      await page
-        .getByRole("link", { name: "Field notes", exact: true })
-        .click();
+      await navbar.getByRole("link", { name: "Blog", exact: true }).click();
       await page.waitForURL(new URL("/blog/", app).href);
       await page
         .getByRole("heading", {
