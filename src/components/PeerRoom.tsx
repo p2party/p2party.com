@@ -8,6 +8,7 @@ import { RoomPanelArea } from "./room/RoomPage";
 import { RoomPanel, RoomPanelText } from "./room/RoomPanel";
 import { PeerEntry } from "./room/PeerEntry";
 import { PeerInvitation } from "./room/PeerInvitation";
+import { RoomWords } from "./room/RoomWords";
 import {
   FileProgressRow,
   PeerMessageRow,
@@ -56,7 +57,8 @@ function statusOf(room: PeerRoomSession): RoomStatus | null {
       };
     case "live":
       // A room with members and no live link is not ready, whatever it holds.
-      return room.members.length > 1 && room.reachable === 0
+      return room.reconnecting ||
+        (room.members.length > 1 && room.reachable === 0)
         ? { text: "Reconnecting…", tone: "pending" }
         : roomStatus(room.reachable);
     default:
@@ -129,6 +131,14 @@ function Notices({
       {room.invitation && room.step && !inviting && (
         <RoomNotice>{room.step}</RoomNotice>
       )}
+      {room.operatorRelay && (
+        <RoomNotice>
+          A direct connection wasn’t possible, so your link to the room runs
+          through a relay at <bdi>{new URL(room.operatorRelay).host}</bdi>. It
+          sees when you send and how much, never what.
+        </RoomNotice>
+      )}
+      {!room.isHost && room.words.on && <RoomWords room={room} />}
       {room.notice && <RoomNotice>{room.notice}</RoomNotice>}
       {room.sendError && <RoomNotice tone='bad'>{room.sendError}</RoomNotice>}
     </>
@@ -151,7 +161,12 @@ function useShown(id: number, room: PeerRoomSession) {
       (qrOpen && !!room.invitation));
   const view: RoomView = {
     key: id + "/" + (room.history?.start ?? ""),
-    name: room.isGuest && !room.active ? "Room invitation" : "Your room",
+    name:
+      room.isGuest && !room.active
+        ? room.enteringByWords
+          ? "Joining a room"
+          : "Room invitation"
+        : "Your room",
     tabTitle: room.active ? roomTitle(room.reachable) : IDLE_TITLE,
     status: statusOf(room),
     leave: room.leave,
@@ -326,13 +341,6 @@ export default function PeerRoom({
     }
   }, [pasted, opened, offline]);
 
-  if (request.kind === "door")
-    // The room's words open its door: enterThroughDoor, from p2party/room.
-    return (
-      <Notice id={id} title='Opening the room'>
-        <RoomPanelText role='status'>Connecting…</RoomPanelText>
-      </Notice>
-    );
   if (request.kind !== "join")
     return (
       <Session
@@ -343,13 +351,15 @@ export default function PeerRoom({
           startOnOpen:
             request.kind !== "create" || !(request.configure ?? offline),
           ...(request.kind === "create"
-            ? { initialLookup: request.initialLookup }
+            ? { initialLookup: request.initialLookup, words: request.words }
             : request.kind === "restore"
               ? { handoff: request.handoff }
-              : {
-                  volunteer: request.volunteer,
-                  offer: request.volunteer.offer,
-                }),
+              : request.kind === "door"
+                ? { door: { name: request.name, pin: request.pin } }
+                : {
+                    volunteer: request.volunteer,
+                    offer: request.volunteer.offer,
+                  }),
         }}
       />
     );

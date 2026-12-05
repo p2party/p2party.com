@@ -87,7 +87,8 @@ export default function VolunteerGuest({
     setStep("preparing");
     setNotice("");
     try {
-      const { createVolunteerEndpoint } = await import("../lib/volunteerTransport");
+      const { createVolunteerEndpoint } =
+        await import("../lib/volunteerTransport");
       if (run !== generation.current) return;
       const peer = await createVolunteerEndpoint({
         role: offer.role,

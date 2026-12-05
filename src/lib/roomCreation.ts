@@ -68,7 +68,7 @@ export async function prepareRoomCreation() {
     })),
     lookupName: preview.session.selected?.name,
     /** The agreement beside Create covers every server this room uses. */
-    open() {
+    open(words: boolean) {
       for (const endpoint of new Set([
         ...(operators
           ? [
@@ -79,7 +79,7 @@ export async function prepareRoomCreation() {
         ...preview.consent,
       ]))
         acceptServerTerms(endpoint);
-      openPeerRoom({ kind: "create", initialLookup: preview.session });
+      openPeerRoom({ kind: "create", initialLookup: preview.session, words });
     },
   };
 }

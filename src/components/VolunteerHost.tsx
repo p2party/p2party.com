@@ -62,7 +62,8 @@ export default function VolunteerHost() {
     setBytes(0);
     setFinished(false);
     try {
-      const { createVolunteerRelay } = await import("../lib/volunteerTransport");
+      const { createVolunteerRelay } =
+        await import("../lib/volunteerTransport");
       if (run !== generation.current || !volunteeringAllowed()) return;
       const job = makeVolunteerJob(maxBytes);
       const relay = createVolunteerRelay({

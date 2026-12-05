@@ -3,12 +3,16 @@ import {
   openConnectionInvitation,
   operatorConsent,
   savedOperators,
-  IntroductionError,
   connectionProblemWords,
   type ConnectionProblem,
   groupEntryLink,
   groupLookupBinding,
   enterGroup,
+  enterThroughDoor,
+  joinByLink,
+  memorySeat,
+  type DynamicGroupDoorOptions,
+  type JoinSeat,
   privateGroupServers,
   expiredGroupEntry,
   reusableGroupEntry,
@@ -47,7 +51,10 @@ import {
   freshRoomReload,
   roomReloadDeadline,
 } from "p2party/room";
+import * as roomSdk from "p2party/session";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
+import { serverInstances } from "../lib/siteServers";
+import { stepWords, wordsNoticeWords } from "../lib/roomSteps";
 import { useInvitationConsent, useServerNotices } from "./useServerNotice";
 import {
   hasServerConsent,
@@ -83,7 +90,12 @@ import { useRoomLookup } from "./useRoomLookup";
 import type { ServerDescriptor } from "p2party/session";
 
 /** What the page says while a failed join tries once more by itself. */
-const SECOND_TRY = "That didn’t connect. Trying once more…";
+/**
+ * How long an entry by link or by words keeps trying by itself before the
+ * page offers Try again: long enough for the private introduction, the
+ * backup way after its head start and one retry with backoff.
+ */
+const ENTRY_PATIENCE_MS = 60_000;
 /** The transcript keeps this many messages on the page at once. */
 const GROUP_HISTORY_LIMIT = 100;
 const PERMISSIONS_CHANGED =
@@ -171,6 +183,10 @@ export interface PeerRoomSessionOptions {
   offline?: boolean;
   /** Start without a setup step when nothing needs an answer. */
   startOnOpen?: boolean;
+  /** Create: let people join with words and a PIN from the start. */
+  words?: boolean;
+  /** Join with a room's two words and four PIN words, as typed. */
+  door?: { name: string; pin: string };
   /** The visitor left: the room is over for this tab. */
   onClose: () => void;
 }
@@ -201,6 +217,8 @@ export function usePeerRoomSession({
   volunteer,
   offline = false,
   startOnOpen = false,
+  words = false,
+  door,
   onClose,
 }: PeerRoomSessionOptions) {
   const [name, setName] = useState("");
@@ -232,7 +250,7 @@ export function usePeerRoomSession({
         (entry?.service?.kind === "custom" ||
         entry?.service?.kind === "operators"
           ? entry.service
-          : !offline && !entry && !offer && !handoff && !volunteer
+          : !offline && !entry && !offer && !handoff && !volunteer && !door
             ? savedOperators()
             : undefined),
     });
@@ -329,6 +347,10 @@ export function usePeerRoomSession({
    * nobody took.
    */
   const seat = useRef<{ until: number; name?: string } | null>(null);
+  /** Every attempt of one entry joins as this identity (see `seat`). */
+  const joinSeat = useRef<JoinSeat | null>(null);
+  /** Which attempt's room speaks: a room an entry gave up on says nothing. */
+  const roomAttempt = useRef(0);
   const keptClaimed = useRef(false);
   const [canRestore, setCanRestore] = useState(false);
   const resumingFile = useRef<AbortController | null>(null);
@@ -338,7 +360,7 @@ export function usePeerRoomSession({
   const [problem, setProblem] = useState<ConnectionProblem>();
   const introduction = useRef<AbortController | null>(null);
   const operatorCheck = useRef<AbortController | null>(null);
-  const isGuest = !!(offer || entry);
+  const isGuest = !!(offer || entry || door);
   useEffect(() => {
     openConnectionInvitation("members");
   }, [offer, entry]);
@@ -353,6 +375,7 @@ export function usePeerRoomSession({
   const [starting, setStarting] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [startFailure, setStartFailure] = useState("");
+  const [retryable, setRetryable] = useState(true);
   const [notice, setNotice] = useState("");
   const [handoffHost, setHandoffHost] = useState<string | null>(null);
   const [own, setOwn] = useState<DynamicGroupContact | null>(null);
@@ -405,6 +428,7 @@ export function usePeerRoomSession({
         vault.current?.close(keep);
         vault.current = undefined;
         seat.current = null;
+        joinSeat.current = null;
       }
       latest.current = null;
       clearHistory();
@@ -746,10 +770,8 @@ export function usePeerRoomSession({
       }
     }
   };
-  /** One automatic second try per press, for a problem that can pass. */
-  const retried = useRef(false);
   const timeline = useRef<ReturnType<typeof beginConnectionTimeline>>(null);
-  const begin = async (explicitJoin = false, automatic = false) => {
+  const begin = async (explicitJoin = false) => {
     if (working.current || session.current || stopped) return;
     if (!lookup || lookup.error) return;
     if (
@@ -767,10 +789,7 @@ export function usePeerRoomSession({
         (!explicitJoin && savedInvitation.readStatus() !== "accepted"))
     )
       return;
-    // A second try by itself continues the first one's report, so whoever
-    // reads it sees both.
-    const attempt =
-      (automatic && timeline.current) || beginConnectionTimeline("members");
+    const attempt = beginConnectionTimeline("members");
     timeline.current = attempt;
     if (!offline && requiresDirectConsent()) {
       setNotice("Allow direct connections to continue.");
@@ -802,14 +821,12 @@ export function usePeerRoomSession({
       return;
     }
     working.current = true;
-    retried.current = automatic;
     setStarting(true);
     setStartFailure("");
+    setRetryable(true);
     setProblem(undefined);
-    setNotice(automatic ? SECOND_TRY : "");
+    setNotice("");
     const token = ++version.current;
-    /** The guest's wait for the room, which a dropped link ends. */
-    let entering: AbortController | undefined;
     try {
       const approvalGeneration = await startInvitationGeneration();
       if (version.current !== token) return;
@@ -887,225 +904,252 @@ export function usePeerRoomSession({
         }
         return verifiedPair;
       };
-      const group = await createDynamicGroup({
-        groupId,
-        founder: !isGuest && !restored,
-        recovery,
-        recoveryOperators: operators,
-        verifyIntroducers: async (pair, signal) => {
-          await checkPair(pair, signal);
-        },
-        restored:
-          restored && handoff ? { ...restored, state: handoff.state } : own,
-        storage: async (identity, cert) => {
-          if (entry)
-            seat.current ??= {
-              until: roomReloadDeadline(),
-              ...(joinName && { name: joinName }),
-            };
-          if (vault.current) {
-            setCanRestore(true);
-            return vault.current;
-          }
-          if (offline) return;
-          const store = await GroupReload.create(identity, cert).catch(
-            () => undefined,
-          );
-          if (version.current !== token) {
-            store?.close();
-            return;
-          }
-          vault.current = store;
-          setCanRestore(!!store);
-          return store;
-        },
-        allowDirect: !restrictDirect,
-        useStun: selectedLookup || afterIntroduction ? "auto" : false,
-        lookupPolicy: lookup.policy,
-        carriedLookupPolicy: lookup.carriedPolicy,
-        confirmLookup: async () => {
-          if (
-            version.current !== token ||
-            currentInvitationGeneration() !== approvalGeneration ||
-            (needsServerConsent && !consent.every(hasServerConsent)) ||
-            (entry &&
-              !explicitJoin &&
-              savedInvitation.readStatus() !== "accepted")
-          )
-            throw new RoomRefusal(PERMISSIONS_CHANGED);
-          // A volunteer or a member recovery can succeed without an operator.
-          // Verify that pair only when an actual hosted introduction starts.
-          const checkedOperators =
-            operators &&
-            !restored &&
-            !offer &&
-            !volunteer &&
-            discovery === "blind"
-              ? await checkPair(operators, attempt.signal)
-              : [];
-          if (
-            version.current !== token ||
-            currentInvitationGeneration() !== approvalGeneration ||
-            (needsServerConsent && !consent.every(hasServerConsent))
-          )
-            throw new RoomRefusal(PERMISSIONS_CHANGED);
-          sessionLookup.current = { policy: lookup.policy, afterIntroduction };
-          if (!selectedLookup) return [];
-          try {
-            // An introducer can advertise a STUN endpoint at a different hostname.
-            // Its just-verified role must constrain this very first session too.
-            if (
-              checkedOperators.length &&
-              !selectRoomLookup(
-                { mode: "pin", hint: selectedLookup },
-                roomLookupHints(checkedOperators),
-                operators,
-              )
-            )
-              throw Error("Lookup is operated by a room introducer.");
-            await confirmRoomLookup(selectedLookup, attempt.signal);
+      const doorOptions: DynamicGroupDoorOptions | undefined = offline
+        ? undefined
+        : {
+            instances: serverInstances,
+            onNotice: (notice) => {
+              if (version.current === token)
+                setNotice(wordsNoticeWords[notice]);
+            },
+          };
+      /**
+       * This browser's room, for one attempt of an entry (joinByLink and
+       * enterThroughDoor make one per attempt, as the same identity) or for
+       * the whole visit. Only the latest attempt's room speaks.
+       */
+      const openRoom = async (
+        roomId: string,
+        identity: typeof own,
+        roomDoor: DynamicGroupDoorOptions | undefined = doorOptions,
+      ) => {
+        const current = ++roomAttempt.current;
+        const speaks = () =>
+          version.current === token && roomAttempt.current === current;
+        const group = await createDynamicGroup({
+          groupId: roomId,
+          founder: !isGuest && !restored,
+          ...(roomDoor && { door: roomDoor }),
+          recovery,
+          recoveryOperators: operators,
+          verifyIntroducers: async (pair, signal) => {
+            await checkPair(pair, signal);
+          },
+          restored:
+            restored && handoff
+              ? { ...restored, state: handoff.state }
+              : identity,
+          storage: async (identity, cert) => {
+            if (entry)
+              seat.current ??= {
+                until: roomReloadDeadline(),
+                ...(joinName && { name: joinName }),
+              };
+            if (vault.current) {
+              setCanRestore(true);
+              return vault.current;
+            }
+            if (offline) return;
+            const store = await GroupReload.create(identity, cert).catch(
+              () => undefined,
+            );
+            if (version.current !== token) {
+              store?.close();
+              return;
+            }
+            vault.current = store;
+            setCanRestore(!!store);
+            return store;
+          },
+          allowDirect: !restrictDirect,
+          useStun: selectedLookup || afterIntroduction ? "auto" : false,
+          lookupPolicy: lookup.policy,
+          carriedLookupPolicy: lookup.carriedPolicy,
+          confirmLookup: async () => {
             if (
               version.current !== token ||
-              currentInvitationGeneration() !== approvalGeneration
-            )
-              throw Error("Your saved permissions changed.");
-            sessionLookup.current.selected = selectedLookup;
-            return [selectedLookup.url];
-          } catch {
-            attempt.signal.throwIfAborted();
-            if (
-              version.current !== token ||
-              currentInvitationGeneration() !== approvalGeneration
+              currentInvitationGeneration() !== approvalGeneration ||
+              (needsServerConsent && !consent.every(hasServerConsent)) ||
+              (entry &&
+                !explicitJoin &&
+                savedInvitation.readStatus() !== "accepted")
             )
               throw new RoomRefusal(PERMISSIONS_CHANGED);
-            setNotice(
-              "Couldn’t check the address lookup. Trying without it; some networks may not connect.",
-            );
-            return [];
-          }
-        },
-        ...(afterIntroduction && {
-          confirmIntroducedLookup: async (
-            stores: readonly string[],
-            signal: AbortSignal,
-          ) => {
-            const permitted = () =>
-              version.current === token &&
-              currentInvitationGeneration() === approvalGeneration &&
-              hasServerConsent(introductionLookupConsent(afterIntroduction));
-            if (!permitted()) return [];
+            // A volunteer or a member recovery can succeed without an operator.
+            // Verify that pair only when an actual hosted introduction starts.
+            const checkedOperators =
+              operators &&
+              !restored &&
+              !offer &&
+              !volunteer &&
+              discovery === "blind"
+                ? await checkPair(operators, attempt.signal)
+                : [];
+            if (
+              version.current !== token ||
+              currentInvitationGeneration() !== approvalGeneration ||
+              (needsServerConsent && !consent.every(hasServerConsent))
+            )
+              throw new RoomRefusal(PERMISSIONS_CHANGED);
+            sessionLookup.current = {
+              policy: lookup.policy,
+              afterIntroduction,
+            };
+            if (!selectedLookup) return [];
             try {
-              const urls = await confirmedIntroductionUrls(
-                afterIntroduction,
-                stores,
-                signal,
-                await verifiedPair,
-              );
-              return permitted() ? urls : [];
+              // An introducer can advertise a STUN endpoint at a different hostname.
+              // Its just-verified role must constrain this very first session too.
+              if (
+                checkedOperators.length &&
+                !selectRoomLookup(
+                  { mode: "pin", hint: selectedLookup },
+                  roomLookupHints(checkedOperators),
+                  operators,
+                )
+              )
+                throw Error("Lookup is operated by a room introducer.");
+              await confirmRoomLookup(selectedLookup, attempt.signal);
+              if (
+                version.current !== token ||
+                currentInvitationGeneration() !== approvalGeneration
+              )
+                throw Error("Your saved permissions changed.");
+              sessionLookup.current.selected = selectedLookup;
+              return [selectedLookup.url];
             } catch {
-              signal.throwIfAborted();
-              if (permitted())
-                setNotice(
-                  "Couldn’t check the address lookup. Trying without it; some networks may not connect.",
-                );
+              attempt.signal.throwIfAborted();
+              if (
+                version.current !== token ||
+                currentInvitationGeneration() !== approvalGeneration
+              )
+                throw new RoomRefusal(PERMISSIONS_CHANGED);
+              setNotice(
+                "Couldn’t check the address lookup. Trying without it; some networks may not connect.",
+              );
               return [];
             }
           },
-        }),
-        ...(joinName ? { name: joinName } : {}),
-        onState: (next) => {
-          if (version.current !== token) return;
-          if (next.connected.length) setHeldVerifiedEdge(true);
-          const previous = latest.current;
-          if (
-            previous?.coordinator &&
-            next.coordinator &&
-            previous.coordinator !== next.coordinator &&
-            previous.names.has(session.current?.contact.identity ?? "")
-          )
-            setHandoffHost(next.coordinator);
-          const sameRoster =
-            previous?.epoch === next.epoch &&
-            previous.members.length === next.members.length;
-          const view = {
-            ...next,
-            names: sameRoster ? previous.names : rosterNames(next.members),
-            directIds: new Set(next.connected),
-            relayedIds: new Set(next.relayed),
-          };
-          latest.current = view;
-          setSnapshot(view);
-          const outside = !view.names.has(
-            session.current?.contact.identity ?? "",
-          );
-          if (next.phase === "closed") {
-            clearHistory();
-            setStopped(true);
-            setPending(null);
-            setGuestReply("");
-          } else if (offer && next.phase === "unavailable" && outside)
-            setGuestReply("");
-          else if (next.phase === "ready") setGuestReply("");
-          // The link to the room closed before the room confirmed this
-          // guest. Nothing else ends that wait, so end the attempt here.
-          if (next.phase === "unavailable" && outside)
-            entering?.abort(new IntroductionError("link"));
-        },
-        onMessage: ({ from, text, id }) => {
-          if (version.current === token)
-            return append(from, text, undefined, id);
-        },
-        onFile: (from, progress, transferId) => {
-          if (version.current !== token) return;
-          const file = progress?.file;
-          const saved = file
-            ? append(
-                from,
-                "",
-                { file, mimeType: progress.mimeType },
-                transferId,
-              )
-            : undefined;
-          setReceiving((previous) => {
-            if (!progress || file) {
-              if (!(from in previous)) return previous;
-              const next = { ...previous };
-              delete next[from];
-              return next;
-            }
-            return {
-              ...previous,
-              [from]: {
-                name: displayFileName(progress.filename),
-                size: progress.totalSize,
-                percent: Math.floor(
-                  (100 * progress.savedSize) / progress.totalSize,
-                ),
-                from,
-                sender: readableLabel(from, latest.current),
-              },
+          ...(afterIntroduction && {
+            confirmIntroducedLookup: async (
+              stores: readonly string[],
+              signal: AbortSignal,
+            ) => {
+              const permitted = () =>
+                version.current === token &&
+                currentInvitationGeneration() === approvalGeneration &&
+                hasServerConsent(introductionLookupConsent(afterIntroduction));
+              if (!permitted()) return [];
+              try {
+                const urls = await confirmedIntroductionUrls(
+                  afterIntroduction,
+                  stores,
+                  signal,
+                  await verifiedPair,
+                );
+                return permitted() ? urls : [];
+              } catch {
+                signal.throwIfAborted();
+                if (permitted())
+                  setNotice(
+                    "Couldn’t check the address lookup. Trying without it; some networks may not connect.",
+                  );
+                return [];
+              }
+            },
+          }),
+          ...(joinName ? { name: joinName } : {}),
+          onState: (next) => {
+            if (!speaks()) return;
+            if (next.connected.length) setHeldVerifiedEdge(true);
+            const previous = latest.current;
+            if (
+              previous?.coordinator &&
+              next.coordinator &&
+              previous.coordinator !== next.coordinator &&
+              previous.names.has(session.current?.contact.identity ?? "")
+            )
+              setHandoffHost(next.coordinator);
+            const sameRoster =
+              previous?.epoch === next.epoch &&
+              previous.members.length === next.members.length;
+            const view = {
+              ...next,
+              names: sameRoster ? previous.names : rosterNames(next.members),
+              directIds: new Set(next.connected),
+              relayedIds: new Set(next.relayed),
             };
-          });
-          return saved;
-        },
-        onError: (message) => {
-          if (version.current === token) setNotice(message);
-        },
-      });
-      if (version.current !== token) {
-        group.close();
-        return;
-      }
-      session.current = group;
-      if (
-        currentInvitationGeneration() !== approvalGeneration ||
-        ((invited || operators) && !consent.every(hasServerConsent)) ||
-        (entry && !explicitJoin && savedInvitation.readStatus() !== "accepted")
-      )
-        throw new RoomRefusal(PERMISSIONS_CHANGED);
-      if (version.current !== token) return;
-      setOwn(group.contact);
+            latest.current = view;
+            setSnapshot(view);
+            const outside = !view.names.has(
+              session.current?.contact.identity ?? "",
+            );
+            if (next.phase === "closed") {
+              clearHistory();
+              setStopped(true);
+              setPending(null);
+              setGuestReply("");
+            } else if (offer && next.phase === "unavailable" && outside)
+              setGuestReply("");
+            else if (next.phase === "ready") setGuestReply("");
+          },
+          onMessage: ({ from, text, id }) => {
+            if (speaks()) return append(from, text, undefined, id);
+          },
+          onFile: (from, progress, transferId) => {
+            if (!speaks()) return;
+            const file = progress?.file;
+            const saved = file
+              ? append(
+                  from,
+                  "",
+                  { file, mimeType: progress.mimeType },
+                  transferId,
+                )
+              : undefined;
+            setReceiving((previous) => {
+              if (!progress || file) {
+                if (!(from in previous)) return previous;
+                const next = { ...previous };
+                delete next[from];
+                return next;
+              }
+              return {
+                ...previous,
+                [from]: {
+                  name: displayFileName(progress.filename),
+                  size: progress.totalSize,
+                  percent: Math.floor(
+                    (100 * progress.savedSize) / progress.totalSize,
+                  ),
+                  from,
+                  sender: readableLabel(from, latest.current),
+                },
+              };
+            });
+            return saved;
+          },
+          onError: (message) => {
+            if (speaks()) setNotice(message);
+          },
+        });
+        if (!speaks()) {
+          group.close();
+          throw new DOMException("A later attempt took over.", "AbortError");
+        }
+        session.current = group;
+        if (
+          currentInvitationGeneration() !== approvalGeneration ||
+          ((invited || operators) && !consent.every(hasServerConsent)) ||
+          (entry &&
+            !explicitJoin &&
+            savedInvitation.readStatus() !== "accepted")
+        )
+          throw new RoomRefusal(PERMISSIONS_CHANGED);
+        setOwn(group.contact);
+        return group;
+      };
       if (restored) {
+        const group = await openRoom(groupId, undefined);
         group.reconnect();
         const resume = new AbortController();
         resumingFile.current = resume;
@@ -1138,40 +1182,83 @@ export function usePeerRoomSession({
       } else if (entry) {
         const controller = new AbortController();
         introduction.current = controller;
-        entering = controller;
-        await enterGroup({
-          group,
+        joinSeat.current ??=
+          own && vault.current ? vault.current : memorySeat();
+        const joined = await joinByLink({
+          sdk: roomSdk,
+          module: roomSdk,
           entry,
-          host: false,
+          room: (identity) => openRoom(entry.groupId, identity),
+          seat: joinSeat.current,
+          instances: offline ? [] : await serverInstances(),
           lookup: networkHelp,
-          lookupUrls: sessionLookup.current?.selected
-            ? [sessionLookup.current.selected.url]
-            : [],
+          lookupUrls: selectedLookup ? [selectedLookup.url] : [],
+          patienceMs: ENTRY_PATIENCE_MS,
           signal: controller.signal,
-          onAdmitted: (anchor) => {
-            if (
-              version.current === token &&
-              savedInvitation.digest &&
-              consent.every(hasServerConsent)
-            )
-              rememberJoinedInvitation(
-                savedInvitation.digest,
-                anchor,
-                approvalGeneration,
-              );
+          onStep: (step, detail, problem) => {
+            if (version.current !== token) return;
+            setStep(stepWords("link", step, detail, problem));
+            setProblem(problem);
           },
-          onStep: (message, problem) => {
-            if (version.current === token) {
-              setStep(message);
-              setProblem(problem);
-            }
+          introduce: (options) =>
+            enterGroup({
+              ...options,
+              onAdmitted: (anchor) => {
+                if (
+                  version.current === token &&
+                  savedInvitation.digest &&
+                  consent.every(hasServerConsent)
+                )
+                  rememberJoinedInvitation(
+                    savedInvitation.digest,
+                    anchor,
+                    approvalGeneration,
+                  );
+              },
+            }),
+        });
+        if (version.current !== token) return;
+        session.current = joined.group;
+        setOwn(joined.group.contact);
+        setStep("");
+      } else if (door) {
+        const controller = new AbortController();
+        introduction.current = controller;
+        joinSeat.current ??= memorySeat();
+        await enterThroughDoor({
+          sdk: roomSdk,
+          module: roomSdk,
+          name: door.name,
+          pin: door.pin,
+          instances: await serverInstances(),
+          // Coming in by the words is not consent to keep them available:
+          // the member who turned them on holds them.
+          group: (invite, origin, keys, identity) =>
+            openRoom(invite.groupId, identity, {
+              instances: serverInstances,
+              ...doorOptions,
+              entered: {
+                origin,
+                name: door.name,
+                words: door.pin,
+                keys,
+                holdDoor: false,
+              },
+            }),
+          seatFor: joinSeat.current,
+          patienceMs: ENTRY_PATIENCE_MS,
+          signal: controller.signal,
+          onStep: (step, detail) => {
+            if (version.current === token)
+              setStep(stepWords("words", step, detail));
           },
         });
-        entering = undefined;
-        // In the room: the second try has nothing left to say.
-        if (version.current === token)
-          setNotice((said) => (said === SECOND_TRY ? "" : said));
+        // The room that admitted this browser is the one openRoom made for
+        // that attempt, and holds the session already.
+        if (version.current !== token) return;
+        setStep("");
       } else if (volunteer && !offer) {
+        const group = await openRoom(groupId, own);
         setStep("Exchanging the invitation through the volunteer…");
         const card = await group.createInvite();
         await volunteer.channel.send(rollingInviteLink(card));
@@ -1181,6 +1268,7 @@ export function usePeerRoomSession({
         );
         await group.acceptAnswer(answer, answer.member);
       } else if (offer) {
+        const group = await openRoom(groupId, own);
         const answer = await group.answerInvite(offer, offer.coordinator);
         if (version.current === token) {
           const reply = rollingReplyText(answer, offer);
@@ -1190,27 +1278,29 @@ export function usePeerRoomSession({
           } else setGuestReply(reply);
         }
       } else {
+        const group = await openRoom(
+          groupId,
+          own,
+          doorOptions && (words ? { ...doorOptions, open: true } : doorOptions),
+        );
         await prepareInvite(group, token);
       }
     } catch (error) {
       if (version.current === token) {
-        // The page says which problem this is in its own words; the report
-        // keeps the kind of error behind it.
-        const { problem, words, retry } = roomFailure(error);
-        stop(false, !!entry);
+        // The page says which problem this is in the SDK's one wording.
+        const failure = roomFailure(error);
+        stop(false, !!(entry || door));
         working.current = false;
         setOwn(null);
         setSnapshot(null);
         setCanRestore(false);
         setStep("");
-        if (entry && !retried.current && retry && !expiredGroupEntry(entry)) {
-          // The same join, once more, before asking the visitor anything.
-          void begin(explicitJoin, true);
-          return;
-        }
+        // An entry has already tried again by itself: what is left is the
+        // visitor's Try again, where another attempt can help.
         setStarting(false);
-        setProblem(problem);
-        setStartFailure(words);
+        setProblem(failure.problem);
+        setRetryable(failure.retry);
+        setStartFailure(failure.words);
       }
     } finally {
       if (version.current === token) {
@@ -1304,6 +1394,27 @@ export function usePeerRoomSession({
         working.current = false;
         setBusy(false);
       }
+    }
+  };
+  const [wordsBusy, setWordsBusy] = useState(false);
+  /**
+   * Turn joining by words and a PIN on or off. Only the member managing
+   * invitations may turn it on: it holds the words at our server, so the
+   * choice is theirs. Anyone may turn it off.
+   */
+  const setWords = async (on: boolean) => {
+    const group = session.current,
+      token = version.current;
+    if (!group || wordsBusy) return;
+    setWordsBusy(true);
+    setNotice("");
+    try {
+      await group.setDoor(on);
+    } catch {
+      if (version.current === token)
+        setNotice("The room is confirming a change. Try again in a moment.");
+    } finally {
+      if (version.current === token) setWordsBusy(false);
     }
   };
   const coordinator = snapshot?.coordinator;
@@ -1416,6 +1527,26 @@ export function usePeerRoomSession({
     (!handoff || heldVerifiedEdge);
 
   return {
+    /** Joining by words and a PIN: its state, and who may change it. */
+    words: {
+      on: snapshot?.door?.state === "on",
+      name: snapshot?.door?.name,
+      pin: snapshot?.door?.words,
+      /** Waiting for the members to confirm the change. */
+      pending: !!snapshot?.door?.pending,
+      /** A member who knew them left: they admit nobody until renewed. */
+      stale: !!snapshot?.door?.stale,
+      busy: wordsBusy,
+      set: setWords,
+    },
+    /** No live path to anyone in a room that has others in it. */
+    reconnecting: !!snapshot?.reconnecting,
+    /** The operator whose relay carries this member's link, while it does. */
+    operatorRelay: snapshot?.operatorRelay,
+    /** Words and a PIN can be offered: this site knows a server to hold them. */
+    canUseWords: !offline,
+    /** How this visit comes in: by a link, or by words and a PIN. */
+    enteringByWords: !!door,
     phase,
     isGuest,
     offline,
@@ -1474,11 +1605,14 @@ export function usePeerRoomSession({
     entryReusable: !!entry && reusableGroupEntry(entry),
     /** The same link can be tried again. */
     canRetry:
-      !!entry &&
-      !expired &&
+      retryable &&
       problem !== "relay-unreachable" &&
       problem !== "full" &&
-      (reusableGroupEntry(entry) || (!!problem && !expiredGroupEntry(entry))),
+      ((!!door && !!startFailure) ||
+        (!!entry &&
+          !expired &&
+          (reusableGroupEntry(entry) ||
+            (!!problem && !expiredGroupEntry(entry))))),
 
     // In the room.
     active,

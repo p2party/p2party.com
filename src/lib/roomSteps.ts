@@ -1,0 +1,59 @@
+import {
+  connectionProblemWords,
+  type ConnectionProblem,
+  type DoorNotice,
+  type LinkStep,
+} from "p2party/room";
+
+/**
+ * What the room page's progress line says while someone comes in, by link or
+ * by words and a PIN, and what the room says when its words change. One
+ * phrasing each. The SDK words problems (describeProblem); these are the
+ * steps and notices it leaves to the page.
+ */
+
+/** How this browser is coming in. */
+export type EntryWay = "link" | "words";
+
+/**
+ * A step of an entry, in the page's words. `detail` is the SDK's own plain
+ * wording for the private introduction, a wait or a retry, and is shown as
+ * it is.
+ */
+export function stepWords(
+  way: EntryWay,
+  step: LinkStep,
+  detail?: string,
+  problem?: ConnectionProblem,
+): string {
+  switch (step) {
+    case "introducing":
+      return detail || "Connecting privately…";
+    case "finding":
+      return way === "words" ? "Finding the room…" : "Trying another way in…";
+    case "checking":
+      return way === "words" ? "Checking the PIN…" : "Checking the link…";
+    case "confirming":
+      return "The room is confirming you…";
+    case "waiting":
+      return detail || connectionProblemWords["door-absent"];
+    case "retrying":
+      return (
+        detail ||
+        (problem ? connectionProblemWords[problem] : "") ||
+        "That didn’t connect. Trying again…"
+      );
+  }
+}
+
+/** What a member sees when the room's words and PIN change. */
+export const wordsNoticeWords: Record<DoorNotice, string> = {
+  squatted:
+    "Someone outside the room answered for its words. New words are being made.",
+  rotated: "This room has new words and a new PIN.",
+  closed:
+    "Joining with words and a PIN is off: the member who could keep it on left.",
+  absent: "Nobody in this room is keeping its words and PIN available now.",
+  "link-squatted":
+    "Someone else with this room’s link is answering for it. People can still join by the link; a new link brings the backup way back.",
+};

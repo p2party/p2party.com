@@ -16,7 +16,7 @@ import {
 import { roomWords } from "../lib/roomWordCompletion";
 import { RoomAgreement } from "./alerts/ServerNotice";
 import RoomWordInput from "./room/RoomWordInput";
-import { RoomConnectionChoice } from "./RoomFacts";
+import { RoomConnectionChoice, WORDS_ARRIVAL_FACT } from "./RoomFacts";
 
 /**
  * Join a room: paste its link, or type its two words and its four PIN words.
@@ -97,6 +97,7 @@ export function RoomEntry() {
             />
           </div>
         </div>
+        <p>{WORDS_ARRIVAL_FACT}</p>
         <RoomConnectionChoice consentOnly />
         {error && <p role='alert'>{error}</p>}
         <RoomAgreement />

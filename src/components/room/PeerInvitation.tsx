@@ -5,6 +5,7 @@ import { PastePrivateCode, SelectToCopy } from "../VolunteerControls";
 import { RoomFactsLine } from "../PrivateGroupSharing";
 import { InviteQr } from "./InviteQr";
 import { RoomInvitation } from "./RoomInvitation";
+import { RoomWords } from "./RoomWords";
 import { groupEntryLink, rollingInviteLink } from "p2party/room";
 import { roomLink } from "../../lib/roomRoutes";
 
@@ -155,6 +156,7 @@ export function PeerInvitation({
                   : "Invite one person at a time. Each invitation is answered by hand."
                 : "Inviting is paused while the room reconnects."}
         </p>
+        {room.canUseWords && <RoomWords room={room} />}
       </RoomInvitation>
     );
 
@@ -186,6 +188,7 @@ export function PeerInvitation({
           : `Share this link privately. The first person to open it can join. It expires at ${clockTime(invitation.expires)}.`}
       </p>
       <RoomFactsLine config={room.config} />
+      {room.canUseWords && <RoomWords room={room} />}
       {manual && (
         <div className='site-tokens mt-3'>
           <SelectToCopy value={shared} />

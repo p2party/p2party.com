@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { Alert, AlertBody, AlertTitle } from "./alert";
 import { Button } from "./button";
 import { RoomAgreement } from "./alerts/ServerNotice";
-import { CreateFacts, RoomConnectionChoice } from "./RoomFacts";
+import { CreateFacts, RoomConnectionChoice, WordsChoice } from "./RoomFacts";
 import { loadGroup } from "../lib/openPrivateGroup";
 import { ROOM_PATH } from "../lib/roomRoutes";
 import type { RoomCreation } from "../lib/roomCreation";
@@ -24,6 +24,7 @@ export default function RoomSetupAlert({
 function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   const [creation, setCreation] = useState<RoomCreation>();
   const [error, setError] = useState("");
+  const [words, setWords] = useState(false);
   useEffect(() => {
     let active = true;
     // The room this opens is the chunk that knows the servers.
@@ -46,7 +47,7 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   const create = () => {
     if (!creation) return;
     close();
-    creation.open();
+    creation.open(words);
     void navigate(ROOM_PATH);
   };
   return (
@@ -64,6 +65,7 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
           introducers={creation?.introducers}
           lookupName={creation?.lookupName}
         />
+        <WordsChoice checked={words} change={setWords} />
         <RoomConnectionChoice consentOnly />
         {error && (
           <p

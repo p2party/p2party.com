@@ -89,6 +89,38 @@ export function CreateFacts({
   );
 }
 
+/** What turning on words and a PIN discloses, in one phrasing. */
+export const WORDS_FACT = "Our server can see who uses those words to come in.";
+
+/** What coming in by words and a PIN discloses, in one phrasing. */
+export const WORDS_ARRIVAL_FACT =
+  "When you join with words and a PIN, our server sees your IP.";
+
+/**
+ * Joining by words and a PIN: off unless the person managing invitations
+ * turns it on, at Create or later beside the room's link.
+ */
+export function WordsChoice({
+  checked,
+  change,
+  disabled = false,
+}: Choice & { disabled?: boolean }) {
+  return (
+    <label className='room-words-choice'>
+      <input
+        type='checkbox'
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => change(event.target.checked)}
+      />
+      <span>
+        <b>Let people join with words and a PIN</b>
+        {WORDS_FACT}
+      </span>
+    </label>
+  );
+}
+
 /** The one prompt a browser set to relay-only sees before it can join. */
 function DirectConsent() {
   return (

@@ -26,6 +26,8 @@ export type PeerRoomRequest =
       /** Show the setup step first, as a paid introduction's return does. */
       configure?: boolean;
       initialLookup?: RoomLookupSession;
+      /** Let people join with words and a PIN from the start. */
+      words?: boolean;
     }
   | {
       kind: "join";

@@ -1202,19 +1202,45 @@ fieldset.room-connection {
   padding-inline: 0.25rem;
   font-weight: 650;
 }
-.room-connection label {
+.room-connection label,
+.room-words-choice {
   display: flex;
   align-items: start;
   gap: 0.6rem;
   cursor: pointer;
   padding: 0.45rem 0;
 }
-.room-connection input {
+.room-connection input,
+.room-words-choice input {
   margin-top: 0.32rem;
   accent-color: var(--color-darkOrange);
 }
-.room-connection b {
+.room-connection b,
+.room-words-choice b {
   display: block;
+}
+.room-words,
+.room-words-choice {
+  font-size: 0.91rem;
+  line-height: 1.5;
+  text-align: start;
+}
+.room-words {
+  margin-top: 0.75rem;
+}
+.room-words-values {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.5rem;
+}
+.room-words-values dt {
+  font-weight: 650;
+}
+.room-words-values dd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .home-room-guide {
   width: 100%;
