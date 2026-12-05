@@ -1,17 +1,18 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { useLocation } from "react-router";
-import {
-  PRIVATE_GROUP_HOST_EVENT,
-  loadGroup,
-  type PrivateGroupRequest,
-} from "../lib/openPrivateGroup";
+import { useLocation, useNavigate } from "react-router";
+import { loadGroup } from "../lib/openPrivateGroup";
 import {
   GROUP_HANDOFF_KEY,
+  ROOM_PATH,
   isPrivateGroupInviteFragment,
 } from "../lib/privateGroupInviteRoute";
-import type { VolunteerGroup } from "./PrivateGroupDialog";
-import type { GroupHandoff } from "../lib/groupReload";
-
+import {
+  closePeerRoom,
+  openPeerRoom,
+  peerRoomExamined,
+  peerRoomEntry,
+  usePeerRoomEntry,
+} from "../lib/peerRoom";
 import {
   isVolunteerInviteFragment,
   VOLUNTEER_SETTINGS_EVENT,
@@ -21,27 +22,25 @@ import {
 const loadDialog = () => import("./VolunteerDialog");
 const VolunteerDialog = lazy(loadDialog);
 const RoomSetupAlert = lazy(() => import("./RoomSetupAlert"));
-const GroupHost = lazy(async () => ({
-  default: (await loadGroup()).PrivateGroupHostDialog,
-}));
-const GroupGuest = lazy(async () => ({
-  default: (await loadGroup()).PrivateGroupGuestDialog,
-}));
-type GroupRequest =
-  | {
-      host: true;
-      namedRoom: boolean;
-      configure: boolean;
-      initialLookup?: PrivateGroupRequest["initialLookup"];
-      handoff?: GroupHandoff;
-      volunteer?: VolunteerGroup;
-    }
-  | { host: false; fragment: string };
+const PeerRoom = lazy(async () => ({ default: (await loadGroup()).PeerRoom }));
 
+/**
+ * The rooms and introductions a visitor opens without the room server: a
+ * room kept by its members, and volunteering to introduce two people.
+ *
+ * It reads every address the site opens. A room link is taken out of the
+ * address at once and handed to the room page in memory. The room itself
+ * lives here, above the pages, so it stays open while the visitor reads
+ * another page of the site; the room page shows it.
+ */
 export default function PeerIntroductions() {
   const { pathname, key } = useLocation();
-  const [request, setRequest] = useState<{ fragment?: string } | null>(null);
-  const [group, setGroup] = useState<GroupRequest | null>(null);
+  const navigate = useNavigate();
+  const onRoomPage = pathname.replace(/\/+$/, "") + "/" === ROOM_PATH;
+  const { request } = usePeerRoomEntry();
+  const [volunteering, setVolunteering] = useState<{
+    fragment?: string;
+  } | null>(null);
   const [namedSetup, setNamedSetup] = useState(false);
   useEffect(() => {
     // Reviewing either private fragment gives the website the same asset
@@ -49,40 +48,24 @@ export default function PeerIntroductions() {
     if (pathname === "/") void Promise.allSettled([loadDialog(), loadGroup()]);
   }, [pathname]);
   useEffect(() => {
-    const show = () => setRequest({});
-    const host = (event: Event) => {
-      setGroup({
-        host: true,
-        ...(event as CustomEvent<PrivateGroupRequest>).detail,
-      });
-    };
+    const show = () => setVolunteering({});
     let active = true;
     let reading = 0;
     const readLocation = async (traversed = false) => {
       const attempt = ++reading;
-      const { pathname, search, hash } = window.location;
+      const { hash } = window.location;
+      const invited = isPrivateGroupInviteFragment(hash);
       try {
-        if (
-          (!hash || isPrivateGroupInviteFragment(hash)) &&
-          sessionStorage.getItem(GROUP_HANDOFF_KEY)
-        ) {
+        if ((!hash || invited) && sessionStorage.getItem(GROUP_HANDOFF_KEY)) {
           const { takeGroupHandoff } = await import("../lib/groupReload");
           if (!active || reading !== attempt || window.location.hash !== hash)
             return;
           const handoff = takeGroupHandoff(hash, traversed);
           if (handoff) {
-            if (hash)
-              window.history.replaceState(
-                window.history.state,
-                "",
-                pathname + search,
-              );
-            setGroup({
-              host: true,
-              namedRoom: handoff.namedRoom,
-              configure: false,
-              handoff,
-            });
+            // A reload reopens the room where the visitor was. A link to a
+            // room this tab still holds reopens it on the room page.
+            openPeerRoom({ kind: "restore", handoff });
+            if (hash) void navigate(ROOM_PATH, { replace: true });
             return;
           }
         }
@@ -90,20 +73,31 @@ export default function PeerIntroductions() {
         /* Tab storage can be disabled. */
       }
       if (hash.startsWith("#group-booking=")) {
-        setGroup({ host: true, namedRoom: false, configure: true });
-        return;
-      }
-      if (isPrivateGroupInviteFragment(hash)) {
-        setGroup({ host: false, fragment: hash });
+        // A paid introduction's checkout returns here. The room's setup
+        // reads the booking from the address and removes it.
+        if (!peerRoomEntry().request) {
+          openPeerRoom({ kind: "create", configure: true });
+          void navigate(ROOM_PATH + hash, { replace: true });
+        }
+      } else if (invited) {
+        // The link is a secret: it leaves the address before anything else,
+        // and the room page reads it from memory, once.
+        openPeerRoom({ kind: "join", fragment: hash });
+        void navigate(ROOM_PATH, { replace: true });
       } else if (
         isVolunteerInviteFragment(hash) ||
         hash === VOLUNTEER_SETTINGS_FRAGMENT
       ) {
-        setRequest(
+        setVolunteering(
           hash === VOLUNTEER_SETTINGS_FRAGMENT ? {} : { fragment: hash },
         );
-      } else return;
-      window.history.replaceState(window.history.state, "", pathname + search);
+        const { pathname, search } = window.location;
+        window.history.replaceState(
+          window.history.state,
+          "",
+          pathname + search,
+        );
+      } else peerRoomExamined();
     };
     const read = () => void readLocation();
     const onShow = (event: PageTransitionEvent) => {
@@ -111,54 +105,57 @@ export default function PeerIntroductions() {
     };
     read();
     window.addEventListener(VOLUNTEER_SETTINGS_EVENT, show);
-    window.addEventListener(PRIVATE_GROUP_HOST_EVENT, host);
     window.addEventListener("hashchange", read);
     window.addEventListener("pageshow", onShow);
     return () => {
       window.removeEventListener(VOLUNTEER_SETTINGS_EVENT, show);
-      window.removeEventListener(PRIVATE_GROUP_HOST_EVENT, host);
       active = false;
       window.removeEventListener("hashchange", read);
       window.removeEventListener("pageshow", onShow);
     };
-  }, [key]);
+  }, [key, navigate]);
   return (
-    <Suspense fallback={null}>
-      {request && (
-        <VolunteerDialog
-          request={request}
-          groupOpen={!!group}
-          onIntroduced={(volunteer) => {
-            setGroup({
-              host: true,
-              namedRoom: false,
-              configure: false,
-              volunteer,
-            });
-          }}
-        />
+    <>
+      {request?.kind === "join" && !onRoomPage && (
+        // An earlier link names the home page. Say what is happening while
+        // the room page's code arrives, instead of showing the home page.
+        <p
+          role='status'
+          className='fixed inset-0 z-[90] grid place-items-center bg-white text-lg font-semibold text-zinc-950 dark:bg-black dark:text-white'
+        >
+          Opening the invitation…
+        </p>
       )}
-      {group &&
-        (group.host ? (
-          <GroupHost
-            key={group.handoff?.claim}
-            namedRoom={group.namedRoom}
-            configure={group.configure}
-            initialLookup={group.initialLookup}
-            handoff={group.handoff}
-            volunteer={group.volunteer}
-            onDismiss={() => setGroup(null)}
-            onNamedRoom={() => setNamedSetup(true)}
+      <Suspense fallback={null}>
+        {volunteering && (
+          <VolunteerDialog
+            request={volunteering}
+            groupOpen={!!request}
+            onIntroduced={(volunteer) => {
+              openPeerRoom({ kind: "volunteer", volunteer });
+              void navigate(ROOM_PATH);
+            }}
           />
-        ) : (
-          <GroupGuest
-            key={group.fragment}
-            fragment={group.fragment}
-            onDismiss={() => setGroup(null)}
-            onNamedRoom={() => setNamedSetup(true)}
+        )}
+        {request && (
+          <PeerRoom
+            key={request.id}
+            request={request}
+            onClose={() => {
+              closePeerRoom();
+              if (onRoomPage) void navigate("/");
+            }}
+            onNamedRoom={() => {
+              closePeerRoom();
+              void navigate("/");
+              setNamedSetup(true);
+            }}
           />
-        ))}
-      {namedSetup && <RoomSetupAlert isOpen setIsOpen={setNamedSetup} words />}
-    </Suspense>
+        )}
+        {namedSetup && (
+          <RoomSetupAlert isOpen setIsOpen={setNamedSetup} words />
+        )}
+      </Suspense>
+    </>
   );
 }

@@ -3,6 +3,8 @@ import { isVolunteerInviteFragment } from "./openVolunteerSettings";
 import { ROLLING_VERSION } from "./rollingGroupProtocol";
 import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
 import { VOLUNTEER_MAX_SDP } from "./volunteerLimits";
+/** The room page. Every way into a room arrives here. */
+export const ROOM_PATH = "/r/";
 export const LOOKUP_DIRECTORY_KEY = "p2party.lookup-directory.v1";
 export const GROUP_HANDOFF_KEY = "p2party.groupReload.v3";
 
@@ -32,6 +34,14 @@ export function isPrivateGroupInviteFragment(hash: string): boolean {
   );
 }
 
+/**
+ * The link people share: a room's invitation, opening on the room page.
+ * Members certify and sign the form without the page (groupEntryLink), so a
+ * link means the same to every member whichever page they opened it on.
+ */
+export const roomLink = (link: string) =>
+  link.replace(PUBLIC_ORIGIN + "/#", PUBLIC_ORIGIN + ROOM_PATH + "#");
+
 /** Route the invite locally. The individual decoders validate its contents. */
 export function peerInviteFragment(input: string): string | undefined {
   if (input.length > MAX_EXTENDED_GROUP_CODE + 100) return;
@@ -50,7 +60,15 @@ export function peerInviteFragment(input: string): string | undefined {
     )
       return;
     hash = url.hash;
-    if (url.pathname !== (isBlindInvite(hash) ? BLIND_CHAT_PATH : "/")) return;
+    // A room link opens on the room page; links made before it existed name
+    // the home page.
+    const page = url.pathname.replace(/\/$/u, "") + "/";
+    if (
+      isBlindInvite(hash)
+        ? url.pathname !== BLIND_CHAT_PATH
+        : page !== "/" && page !== ROOM_PATH
+    )
+      return;
   }
   return isPrivateGroupInviteFragment(hash) ||
     isVolunteerInviteFragment(hash) ||

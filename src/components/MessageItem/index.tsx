@@ -16,6 +16,7 @@ import {
 
 import MessageSenderDropdown from "./MessageSenderDropdown";
 import MessageDropdown from "./MessageDropdown";
+import { MessageRow } from "../room/MessageRow";
 
 import type { FC } from "react";
 import type { Message, FileExtension } from "p2party";
@@ -330,61 +331,26 @@ const MessageItem: FC<MessageItemProps> = ({
   );
 
   return (
-    <div
-      className={`message-row mb-3 flex items-end gap-2 sm:mb-4 ${
-        own ? "justify-end" : "justify-start"
-      }`}
+    <MessageRow
+      own={own}
+      sender={message.fromPeerId.slice(0, 8)}
+      avatar={<MessageSenderDropdown message={message} />}
+      time={message.timestamp}
     >
-      {!own && (
-        <div className='shrink-0 self-center'>
-          <MessageSenderDropdown message={message} />
-        </div>
-      )}
-
-      <div className='flex max-w-[85%] min-w-0 flex-col md:max-w-[75%]'>
-        {!own && (
-          <span className='mb-0.5 ml-1 text-left text-[11px] font-medium tracking-wide text-zinc-500 dark:text-zinc-300'>
-            {message.fromPeerId.slice(0, 8)}
-          </span>
-        )}
-
-        {own && (
-          <span className='mr-1 mb-0.5 text-right text-[11px] font-medium tracking-wide text-zinc-500 dark:text-zinc-300'>
-            {message.fromPeerId.slice(0, 8)}
-          </span>
-        )}
-
-        <MessageDropdown
-          roomTag={roomTag}
-          message={message}
-          roomId={roomId}
-          msg={msg}
-          msgCategory={msgCategory}
-          msgExtension={msgExtension}
-          msgSize={msgSize}
-          msgFilename={msgFilename}
-          msgPercentage={msgPercentage}
-          subtitle={subtitle}
-          sendProgress={own ? summary?.progress : undefined}
-        />
-
-        {/* Time only. Sizes and delivery moved inside the bubble, where they
-            belong to the message instead of stacking lines under it. */}
-        <span
-          className={`mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-300 ${
-            own ? "mr-1 text-right" : "ml-1 text-left"
-          }`}
-        >
-          {new Date(message.timestamp).toLocaleString()}
-        </span>
-      </div>
-
-      {own && (
-        <div className='shrink-0 self-center'>
-          <MessageSenderDropdown message={message} />
-        </div>
-      )}
-    </div>
+      <MessageDropdown
+        roomTag={roomTag}
+        message={message}
+        roomId={roomId}
+        msg={msg}
+        msgCategory={msgCategory}
+        msgExtension={msgExtension}
+        msgSize={msgSize}
+        msgFilename={msgFilename}
+        msgPercentage={msgPercentage}
+        subtitle={subtitle}
+        sendProgress={own ? summary?.progress : undefined}
+      />
+    </MessageRow>
   );
 };
 

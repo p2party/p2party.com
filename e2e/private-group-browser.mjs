@@ -195,9 +195,34 @@ async function participant(browser, origin, signaling, role, publicSmoke) {
   return { context, page, evidence };
 }
 
+/** The room page's transcript, and its rows: one per message. */
+export const transcript = (page) => page.getByRole("log");
+export const messageRows = (page) => transcript(page).locator(".message-row");
+
 export async function downloadHash(page, name) {
-  const action = button(page, "Download " + name);
-  await action.waitFor({ timeout: 90_000 });
+  // A file's card opens its menu. A file still on its way has no Download
+  // yet, so look again until it has arrived.
+  const card = transcript(page)
+    .getByRole("button", { name: new RegExp(RegExp.escape(name), "u") })
+    .last();
+  const action = page.getByRole("menuitem", {
+    name: "Download file",
+    exact: true,
+  });
+  const deadline = Date.now() + 90_000;
+  for (;;) {
+    await card.waitFor({ timeout: Math.max(1, deadline - Date.now()) });
+    await card.click();
+    if (
+      await action.waitFor({ timeout: 1500 }).then(
+        () => true,
+        () => false,
+      )
+    )
+      break;
+    await page.keyboard.press("Escape");
+    assert.ok(Date.now() < deadline, name + " did not arrive");
+  }
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     action.click(),
@@ -207,6 +232,23 @@ export async function downloadHash(page, name) {
   for await (const chunk of await download.createReadStream())
     hash.update(chunk);
   return hash.digest("hex");
+}
+
+/** The connection report, from the Server section of the room's menu. */
+export async function copyConnectionReport(page) {
+  const menu = page.getByRole("button", { name: "Open room menu" });
+  const drawer = await menu.isVisible();
+  if (drawer) await menu.click();
+  await page
+    .locator("summary")
+    .filter({ hasText: /^Server$/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  const report = await copy(page, "Copy connection report");
+  if (drawer)
+    await page.getByRole("button", { name: "Close room menu" }).first().click();
+  return report;
 }
 
 async function copy(page, name) {
@@ -438,35 +480,23 @@ function reciprocal(left, right) {
 }
 async function deliver(sender, name, recipients) {
   const text = randomUUID();
-  const conversation = sender.page.getByRole("region", {
-    name: "Group conversation",
-  });
-  await textbox(conversation, "Message").fill(text);
-  await conversation
-    .getByRole("button", { name: /^Send(?: message)?$/u })
-    .click();
+  await textbox(sender.page, "Message").fill(text);
+  await button(sender.page, "Send message").click();
+  const row = (page) => messageRows(page).filter({ hasText: text });
+  // A row off screen is not laid out, so read its words, not its rendering.
+  const from = (page) => row(page).locator("bdi").first().textContent();
   await Promise.all(
     recipients.map(async ({ page }) => {
-      const item = page
-        .getByRole("list", { name: "Group messages" })
-        .getByRole("listitem")
-        .filter({ hasText: text });
-      await item.waitFor();
-      assert.equal(
-        await item.locator("strong").innerText(),
-        name,
-        "Wrong authenticated group sender",
-      );
+      await row(page).waitFor();
+      assert.equal(await from(page), name, "Wrong authenticated group sender");
     }),
   );
   // The sending UI commits its own row only after every intended peer
   // returns a matching authenticated acknowledgment.
-  const sent = conversation
-    .getByRole("list", { name: "Group messages" })
-    .getByRole("listitem")
-    .filter({ hasText: text });
-  await sent.waitFor();
-  assert.equal(await sent.locator("strong").innerText(), name + " · You");
+  await row(sender.page).waitFor();
+  assert.equal(await from(sender.page), name);
+  // The sender's own messages sit on the right.
+  assert.match(await row(sender.page).getAttribute("class"), /\bjustify-end\b/);
   return recipients.length;
 }
 function assertGroupNetwork(participants, entry) {

@@ -12,7 +12,7 @@ import { TwoBrowserExample } from "../components/guide/TwoBrowserExample";
 import { VersionTable } from "../components/guide/VersionTable";
 import guides from "../content/guides.json";
 import { loadArticle, type GuideArticle } from "../lib/guideArticles";
-import type { GuidePage } from "./registry";
+import type { GuidePage } from "./routeTable";
 
 /**
  * What a guide can place on a line of its own as {{part:name}}: content that

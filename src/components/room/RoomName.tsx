@@ -1,29 +1,41 @@
 import { useState, useId } from "react";
 import { PencilIcon } from "@heroicons/react/20/solid";
-import { roomDisplayName, saveRoomName } from "../../protocol/roomUiKeys";
 
-export function RoomName({ roomUrl }: { roomUrl: string }) {
-  const [name, setName] = useState(() => roomDisplayName(roomUrl));
+/**
+ * The room's name in the header. A room that can be renamed on this device
+ * passes `rename`, which saves the name and returns the one now shown.
+ */
+export function RoomName({
+  name: given,
+  rename,
+}: {
+  name: string;
+  rename?: (name: string) => string;
+}) {
+  const [renamed, setName] = useState<string>();
+  const name = renamed ?? given;
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(name),
     [error, setError] = useState("");
   const id = useId();
-  if (!editing)
+  if (!editing || !rename)
     return (
       <div className='room-name'>
         <h1 title={name}>{name}</h1>
-        <button
-          type='button'
-          className='edit-room-name'
-          title='Rename on this device'
-          aria-label='Rename on this device'
-          onClick={() => {
-            setValue(name);
-            setEditing(true);
-          }}
-        >
-          <PencilIcon aria-hidden='true' className='size-4' />
-        </button>
+        {rename && (
+          <button
+            type='button'
+            className='edit-room-name'
+            title='Rename on this device'
+            aria-label='Rename on this device'
+            onClick={() => {
+              setValue(name);
+              setEditing(true);
+            }}
+          >
+            <PencilIcon aria-hidden='true' className='size-4' />
+          </button>
+        )}
       </div>
     );
   return (
@@ -33,8 +45,7 @@ export function RoomName({ roomUrl }: { roomUrl: string }) {
         event.preventDefault();
         if (!value.trim()) return;
         try {
-          saveRoomName(roomUrl, value);
-          setName(roomDisplayName(roomUrl));
+          setName(rename(value));
           setEditing(false);
           setError("");
         } catch {

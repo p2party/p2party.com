@@ -1694,11 +1694,6 @@ fieldset.room-connection {
   min-height: 2.75rem;
   font-size: 1rem;
 }
-.blind-chat .blind-privacy-note {
-  margin-block: 0.35rem 1rem;
-  font-size: 0.875rem;
-  color: var(--site-muted);
-}
 .blind-setup-intro {
   margin-block: 0.6rem 1rem;
 }
@@ -1780,93 +1775,9 @@ fieldset.room-connection {
   letter-spacing: -0.045em;
   line-height: 1.1;
 }
-.vol-dialog[open]:has(.group-setup) {
-  --dialog-gutter: clamp(1rem, 3vw, 2rem);
-  display: flex;
-  flex-direction: column;
-  width: min(57rem, calc(100% - 1.5rem));
-  padding: 0;
-  overflow: hidden;
-}
-.vol-dialog:has(.group-setup) .vol-dialog-header {
-  align-items: center;
-  flex: none;
-  margin: 0;
-  padding: var(--dialog-gutter) var(--dialog-gutter) 0.5rem;
-}
-.vol-dialog:has(.group-setup) > div:last-of-type,
-.vol-card.group-setup {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  gap: 0;
-}
-.group-setup-scroll {
-  padding: 0 var(--dialog-gutter) 1rem;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.group-setup-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
-  grid-template-areas: "fields disclosure";
-  align-items: start;
-  gap: 0.9rem 1.7rem;
-  margin-top: 1.1rem;
-}
-.group-setup-fields {
-  grid-area: fields;
-  display: grid;
-  min-width: 0;
-  gap: 0.85rem;
-}
-.group-setup .group-sharing {
-  grid-area: disclosure;
-  background: var(--site-paper);
-}
-.group-setup-footer {
-  flex: none;
-  display: flex;
-  justify-content: flex-end;
-  padding: 0.7rem var(--dialog-gutter) 0.85rem;
-  border-top: 1px solid var(--site-rule);
-  background: var(--site-paper);
-}
 .room-join-terms a {
   white-space: nowrap;
 }
-.group-setup-footer:has(.room-join-terms) {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.8rem;
-}
-.group-setup-footer > .room-join-terms {
-  flex: 1 1 16rem;
-  margin: 0;
-}
-@media (max-width: 48rem) {
-  .group-setup-footer > .room-join-terms {
-    flex-basis: 100%;
-  }
-  .group-setup-footer > .room-join-terms + .ex-button {
-    margin-inline-start: auto;
-  }
-  .group-setup-footer {
-    justify-content: space-between;
-    gap: 0.6rem;
-    align-items: center;
-  }
-  .group-setup-content {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "disclosure" "fields";
-    gap: 1.2rem;
-  }
-  .group-setup-footer .ex-button {
-    max-width: 60%;
-    justify-content: center;
-  }
-}
-.group-setup-intro,
 .group-introduction {
   display: grid;
   gap: 0.25rem;
@@ -1913,55 +1824,19 @@ fieldset.room-connection {
 .room-entry .room-facts {
   margin: 0.9rem 0 0.7rem;
 }
+/* Inside the room page's panels: who sees what before Join, and the one
+   line beside a room link. */
+.room-panel .group-sharing,
+.room-panel .room-join-terms {
+  margin-top: 0.9rem;
+}
+.named-invitation .room-facts-line {
+  color: var(--invite-muted);
+}
 .room-direct-consent {
   font-size: 0.875rem;
   line-height: 1.45;
   text-align: start;
-}
-.group-room-banner {
-  margin: 0;
-  padding: 0.3rem 0.6rem;
-  border-inline-start: 3px solid var(--site-accent, #e85d24);
-  font-size: 0.875rem;
-}
-.group-name small,
-.group-option small {
-  color: var(--site-muted);
-  font-weight: 400;
-}
-.group-name input {
-  width: 100%;
-  min-height: 2.6rem;
-  padding: 0.4rem 0.65rem;
-  border: 1px solid var(--site-ink);
-  background: var(--site-paper);
-  font-weight: 400;
-}
-.group-setup fieldset {
-  min-width: 0;
-}
-.group-setup legend {
-  margin-bottom: 0.4rem;
-  font-weight: 700;
-}
-.group-option {
-  display: flex;
-  gap: 0.65rem;
-  align-items: baseline;
-  padding-block: 0.28rem;
-  cursor: pointer;
-}
-.group-option input {
-  flex: none;
-  accent-color: var(--site-ink);
-}
-.group-option strong,
-.group-option small {
-  display: block;
-}
-.group-option small {
-  font-size: 0.875rem;
-  line-height: 1.4;
 }
 .group-introduction .blind-paid,
 .group-introduction .blind-custom {
@@ -2060,260 +1935,11 @@ fieldset.room-connection {
 .vol-copy .vol-field {
   margin-top: 0.5rem;
 }
-.group-session {
-  gap: 0.6rem;
-}
-.group-session .group-invitation {
-  gap: 0.4rem;
-}
-.group-session .group-sharing {
-  border-inline-start: 0;
-  padding: 0.65rem 0 0;
-  border-top: 1px solid var(--site-rule);
-}
-.group-session .group-sharing h3 {
-  margin-bottom: 0.45rem;
-}
-.vol-dialog:has(.group-session) .vol-dialog-header {
-  align-items: center;
-  margin-bottom: 0.5rem;
-}
-@media (max-width: 32rem) {
-  .vol-dialog:has(.group-session) {
-    width: calc(100% - 1rem);
-    max-width: calc(100% - 1rem);
-    max-height: calc(100dvh - 1.5rem);
-    padding: 0.85rem;
-  }
-  .vol-dialog:has(.group-session) .vol-dialog-header h2 {
-    font-size: 1.4rem;
-  }
-}
-/* Keep the room in place as admission updates arrive. The conversation owns
-   the remaining space and scrolls independently of its composer. */
-.vol-dialog[open]:has(.group-session) {
-  display: flex;
-  flex-direction: column;
-  inline-size: min(45rem, calc(100% - 2rem));
-  block-size: min(46rem, calc(var(--app-viewport-height, 100dvh) - 2rem));
-  max-block-size: calc(var(--app-viewport-height, 100dvh) - 2rem);
-  overflow: hidden;
-}
-.vol-dialog:has(.group-session) .vol-dialog-header {
-  flex: none;
-}
-.vol-dialog[open]:has(.group-session-live) {
-  container: private-room / size;
-  inset-block-start: calc(
-    var(--app-viewport-top, 0px) + var(--app-viewport-height, 100dvh) / 2
-  );
-  inset-block-end: auto;
-  margin-block: 0;
-  transform: translateY(-50%);
-}
-.vol-dialog:has(.group-session-live) .vol-dialog-header button {
-  white-space: nowrap;
-}
-.vol-dialog:has(.group-session) > div:last-of-type {
-  min-block-size: 0;
-  flex: 1;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.group-session-live {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  block-size: 100%;
-  min-block-size: 0;
-}
-.group-room-controls {
-  display: contents;
-}
-.group-room-bar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0 1rem;
-  border-block: 1px solid var(--site-rule);
-}
-.group-room-disclosure > summary {
-  display: list-item;
-  padding-block: 0.6rem;
-  cursor: pointer;
-  font-weight: 650;
-}
-.group-room-disclosure > summary h3 {
-  display: inline;
-}
-.group-room-popover {
-  position: absolute;
-  z-index: 60;
-  inset-inline: 0;
-  display: grid;
-  align-content: start;
-  gap: 0.75rem;
-  max-block-size: 75%;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 1rem;
-  background: var(--site-paper);
-  border: 1px solid var(--site-ink);
-  box-shadow: var(--shadow-brutal);
-}
-.group-room-activity {
-  display: grid;
-  align-content: start;
-  gap: 0.5rem;
-  max-block-size: 38%;
-  overflow: auto;
-  overscroll-behavior: contain;
-  overflow-wrap: anywhere;
-}
-/* A scannable invitation needs its full square, including the quiet zone.
-   The native dialog keeps it outside the room's scrolling controls. */
-.group-qr-dialog {
-  box-sizing: border-box;
-  margin: auto;
-  max-inline-size: calc(100% - 1rem);
-  max-block-size: calc(var(--app-viewport-height, 100dvh) - 1rem);
-  padding: 1rem;
-  overflow: auto;
-  color: var(--site-ink);
-  background: var(--site-paper);
-  border: 2px solid var(--site-ink);
-}
-.group-qr-dialog[open] {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 0.5rem;
-}
-.group-qr-dialog::backdrop {
-  background: rgb(0 0 0 / 65%);
-}
-.group-qr-dialog canvas {
-  display: block;
-  inline-size: min(
-    18rem,
-    100%,
-    calc(var(--app-viewport-height, 100dvh) - 8rem)
-  );
-  block-size: auto;
-  margin: 0;
-}
-.group-room-activity:empty {
-  display: none;
-}
-.group-session-live > .group-conversation {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-block-size: 0;
-}
-.group-session-live .vol-messages,
-.group-session-live .vol-messages:empty {
-  display: block;
-  flex: 1;
-  min-block-size: 0;
-  max-block-size: none;
-  overscroll-behavior: contain;
-}
-.group-session-live .chat-composer {
-  flex: none;
-  margin-block-start: auto;
-}
-@container private-room (max-width: 22rem) {
-  .group-room-context {
-    position: absolute;
-    clip-path: inset(50%);
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-  }
-  .group-room-disclosure > summary::first-letter {
-    text-transform: uppercase;
-  }
-}
-@container private-room (max-height: 23rem) {
-  .vol-dialog:has(.group-session-live) .vol-dialog-header h2 {
-    font-size: 1.15rem;
-  }
-  .group-session-live {
-    gap: 0.25rem;
-  }
-  .group-room-activity {
-    max-block-size: 24%;
-  }
-  .composer-frame {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-  .composer-tools {
-    padding-block: 0;
-  }
-}
-@media (32rem < width <= 52rem) {
-  .vol-dialog[open]:has(.group-session-live) {
-    inline-size: calc(100% - 1rem);
-    block-size: min(46rem, calc(var(--app-viewport-height, 100dvh) - 1rem));
-    max-block-size: calc(var(--app-viewport-height, 100dvh) - 1rem);
-    padding: clamp(0.4rem, calc(var(--app-viewport-height, 100dvh) / 28), 1rem);
-  }
-}
-/* On a short, wide screen, the conversation gets the full height alongside
-   the room controls. Invitations and admission forms scroll in that column. */
-@container private-room (min-width: 30rem) and (max-height: 23rem) {
-  .group-session-live {
-    display: grid;
-    grid-template-columns: minmax(10rem, 32%) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    column-gap: 0.75rem;
-  }
-  .group-room-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-  .group-room-activity {
-    flex: none;
-    max-block-size: none;
-    overflow: visible;
-  }
-  .group-room-popover {
-    inset-inline-start: calc(32% + 0.75rem);
-    inset-block-start: 0;
-    max-block-size: 100%;
-  }
-  .group-qr-dialog[open] {
-    grid-template-columns: auto minmax(6rem, 10rem);
-    align-content: center;
-    align-items: end;
-  }
-  .group-qr-dialog canvas {
-    grid-row: span 2;
-    inline-size: min(18rem, calc(var(--app-viewport-height, 100dvh) - 4rem));
-  }
-  .group-qr-dialog form {
-    align-self: start;
-  }
-}
-@media (max-width: 32rem) {
-  .vol-dialog[open]:has(.group-session) {
-    inline-size: calc(100% - 1rem);
-    block-size: calc(var(--app-viewport-height, 100dvh) - 1.5rem);
-    max-block-size: calc(var(--app-viewport-height, 100dvh) - 1.5rem);
-  }
-}
 .vol-field {
   min-width: 0;
   gap: 0.35rem;
 }
+.vol-field input,
 .vol-field textarea,
 .vol-field select {
   width: 100%;
@@ -2354,26 +1980,6 @@ fieldset.room-connection {
 .vol-error {
   border-inline-start: 0.2rem solid var(--site-link);
   padding-inline-start: 0.6rem;
-}
-.vol-compose {
-  display: flex;
-  align-items: end;
-  gap: 0.6rem;
-}
-.vol-compose .vol-field {
-  flex: 1;
-}
-.vol-messages {
-  overflow-wrap: anywhere;
-  max-height: 24rem;
-  overflow-y: auto;
-}
-.vol-messages:empty {
-  display: none;
-}
-.vol-messages li {
-  padding-block: 0.25rem;
-  white-space: pre-wrap;
 }
 .blind-copy {
   display: flex;

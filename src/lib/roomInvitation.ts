@@ -1,0 +1,38 @@
+import { readGroupEntry, type GroupEntry } from "./groupIntroduction";
+import {
+  BLIND_GROUP_INVITE_PREFIX,
+  privateGroupInviteFragment,
+} from "./privateGroupInviteRoute";
+import {
+  isRetiredRollingInvite,
+  readRollingInvite,
+} from "./rollingGroupInvite";
+import type { DynamicGroupInvite } from "./dynamicGroupTransport";
+
+/** What a pasted or opened invitation to a room kept by its members is. */
+export type RoomInvitation =
+  /** A room link: an introduction brings the guest in. */
+  | { kind: "link"; entry: GroupEntry }
+  /** An invitation carried by hand, answered with a reply. */
+  | { kind: "by-hand"; offer: DynamicGroupInvite }
+  /** A room format this release no longer opens. */
+  | { kind: "retired" };
+
+/**
+ * Read an invitation on this device. Nothing is contacted. Throws when the
+ * text is not a whole invitation, or names a kind this client cannot open:
+ * the saved client has no introduction servers, so it cannot follow a link.
+ */
+export function readRoomInvitation(
+  value: string,
+  offline: boolean,
+): RoomInvitation {
+  const input = privateGroupInviteFragment(value);
+  if (!input) throw Error("Paste the complete invitation.");
+  if (input.startsWith("#" + BLIND_GROUP_INVITE_PREFIX)) {
+    if (offline) throw Error("Room links open on p2party.com.");
+    return { kind: "link", entry: readGroupEntry(input) };
+  }
+  if (isRetiredRollingInvite(input)) return { kind: "retired" };
+  return { kind: "by-hand", offer: readRollingInvite(input) };
+}

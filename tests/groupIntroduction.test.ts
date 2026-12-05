@@ -5,7 +5,11 @@ import {
 } from "p2party/contact-verifier";
 import { expect, spyOn, test } from "bun:test";
 import * as connection from "../src/lib/blindConnection";
-import { discoveryProblem, IntroductionError } from "../src/lib/inviteProblems";
+import {
+  discoveryProblem,
+  IntroductionError,
+  retriesJoin,
+} from "../src/lib/inviteProblems";
 import type { DynamicGroup } from "../src/lib/dynamicGroupTransport";
 import {
   groupEntryLink,
@@ -34,7 +38,9 @@ import { groupOpenings } from "../src/lib/groupOpenings";
 import { encodePrivateFields } from "../src/lib/privateInviteFields";
 import {
   BLIND_GROUP_INVITE_PREFIX,
+  ROOM_PATH,
   privateGroupInviteFragment,
+  roomLink,
 } from "../src/lib/privateGroupInviteRoute";
 
 test("recovery contacts cannot transfer the returning browser's consent to another operator", async () => {
@@ -86,6 +92,23 @@ test("a missed window counts once and the slow-link threshold is strictly over 2
   expect(discoveryProblem(0, 0)).toBe("missing");
   expect(discoveryProblem(4, 1)).toBe("missing");
   expect(discoveryProblem(3, 1)).toBe("slow");
+});
+
+test("a join is tried again without asking only where running it again can help", () => {
+  // A dropped link, a slow or unreachable introduction, or a failure nobody
+  // named may pass on a second run. The others need the visitor first:
+  // another network, the other person, or a place to open.
+  for (const problem of ["dropped", "slow", "service", "failed"] as const)
+    expect(retriesJoin(problem)).toBe(true);
+  for (const problem of [
+    "missing",
+    "direct",
+    "relay-busy",
+    "relay-unreachable",
+    "full",
+    undefined,
+  ] as const)
+    expect(retriesJoin(problem)).toBe(false);
 });
 
 test("a failed direct path stops the current introduction after one guest reservation", async () => {
@@ -203,8 +226,15 @@ test("authorization errors and paid checkouts do not trigger automatic reservati
 test("pasting a public private-group invitation opens the same local fragment as visiting it", () => {
   const group = newGroupEntry("a".repeat(32), "b".repeat(64), true);
   const url = new URL(groupEntryLink(group));
+  // People share the link to the room page. Members certify the form that
+  // names no page, so both must read as the same invitation.
+  const shared = new URL(roomLink(url.href));
+  expect(shared.pathname).toBe(ROOM_PATH);
+  expect(shared.hash).toBe(url.hash);
   for (const text of [
     url.href,
+    shared.href,
+    shared.origin + "/r" + shared.hash,
     url.origin + url.hash,
     url.hash,
     url.hash.slice(1),

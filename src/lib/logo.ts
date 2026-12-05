@@ -4,4 +4,6 @@
 declare const __SITE_LOGO_URL__: string;
 export const LOGO =
   typeof __SITE_LOGO_URL__ === "string" ? __SITE_LOGO_URL__ : "/logo-cat.svg";
-export const LOGO_TIGHT = LOGO + "#svgView(viewBox(210,45,591,837))";
+/** The cat alone, without the artwork's margins. Empty where a build
+ * carries no artwork: the saved client requests nothing, images included. */
+export const LOGO_TIGHT = LOGO && LOGO + "#svgView(viewBox(210,45,591,837))";

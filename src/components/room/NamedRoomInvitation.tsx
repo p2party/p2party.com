@@ -9,9 +9,10 @@ import RoomWordInput from "./RoomWordInput";
 import { InviteQr } from "./InviteQr";
 import { Button } from "../button";
 import { Link } from "../link";
-import { AlertTitle } from "../alert";
+import { RoomInvitation } from "./RoomInvitation";
 import { getSpokenInvite } from "../../protocol/roomAccess";
 import { sharedRoomName } from "../../protocol/roomUiKeys";
+import { useCopy } from "../../hooks/useCopy";
 import type { SpokenInvite } from "../../protocol/namedRoom";
 
 export function NamedRoomInvitation({
@@ -27,7 +28,13 @@ export function NamedRoomInvitation({
   const name = canonical.replace("-", " ");
   const url = namedRoomLink(canonical);
   const [showQr, setShowQr] = useState(false);
-  const [copied, setCopied] = useState("");
+  const { result, copy: copyText } = useCopy();
+  const copied =
+    result === "copied"
+      ? "Invitation copied."
+      : result === "manual"
+        ? "Select and copy the room name and PIN below."
+        : "";
   const [entering, setEntering] = useState(false);
   const [words, setWords] = useState("");
   const [checking, setChecking] = useState(false);
@@ -50,21 +57,15 @@ export function NamedRoomInvitation({
       setChecking(false);
     }
   };
-  const copy = async () => {
-    if (!invite) return;
-    try {
-      await navigator.clipboard.writeText(namedRoomInvitation(invite));
-      setCopied("Invitation copied.");
-    } catch {
-      setCopied("Select and copy the room name and PIN below.");
-    }
+  const copy = () => {
+    if (invite) void copyText(namedRoomInvitation(invite));
   };
-  const Heading = inDialog ? AlertTitle : "h2";
   return (
-    <section aria-label='Room invitation' className='named-invitation'>
-      <div className='invite-heading'>
-        <Heading>Invite someone</Heading>
-        <div className='flex flex-wrap gap-2'>
+    <RoomInvitation
+      inDialog={inDialog}
+      feedback={copied}
+      actions={
+        <>
           {invite && (
             <Button color='orange' onClick={copy}>
               Copy invite
@@ -77,8 +78,9 @@ export function NamedRoomInvitation({
           >
             {showQr ? "Hide QR code" : "Show QR code"}
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
       {invite && (
         <p className='invite-instructions'>
           Send the whole invitation privately. Your guest can paste it to join.
@@ -143,9 +145,6 @@ export function NamedRoomInvitation({
           .
         </p>
       )}
-      <p role='status' className='invite-feedback'>
-        {copied}
-      </p>
-    </section>
+    </RoomInvitation>
   );
 }

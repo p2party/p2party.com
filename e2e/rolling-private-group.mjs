@@ -18,6 +18,7 @@ import {
   publicStun,
   reciprocal,
   textbox,
+  transcript,
 } from "./private-group-browser.mjs";
 
 const names = [
@@ -37,7 +38,7 @@ async function enterGroup(person, founder, offline) {
   const { page } = person;
   await textbox(page, "Your display name (optional)").fill(person.name);
   assert.equal(await page.evaluate(() => window.__groupConnectionCount()), 0);
-  const privacy = page.getByRole("group", { name: "Settings" });
+  const privacy = page.getByRole("group", { name: "Connection" });
   assert.equal(await privacy.isVisible(), true);
   const lookup = privacy.getByRole("checkbox", {
     name: /Use an address lookup/,
@@ -206,7 +207,7 @@ async function everyoneSends(group) {
 async function checkMobileConversation(page) {
   const original = page.viewportSize();
   const draft = textbox(page, "Message");
-  const messages = page.getByRole("list", { name: "Group messages" });
+  const messages = transcript(page);
   const afterLayout = () =>
     page.evaluate(
       () =>
@@ -260,9 +261,14 @@ async function checkMobileConversation(page) {
     await draft.fill("");
   }
   // Someone reading older messages keeps their place when the draft grows.
-  await messages.evaluate((node) => {
-    node.scrollTop = 0;
-  });
+  // A reader scrolls with the wheel; a scroll nobody made is taken for the
+  // browser correcting its layout and the room returns to the newest.
+  await messages.hover();
+  await page.mouse.wheel(0, -100000);
+  await page.waitForFunction(
+    (node) => node.scrollTop <= 1,
+    await messages.elementHandle(),
+  );
   await afterLayout();
   assert.ok(
     await messages.evaluate(
@@ -311,29 +317,29 @@ async function attachments(group) {
       },
     });
   });
-  await sender.page
-    .locator('section[aria-label="Group conversation"] input[type="file"]')
-    .setInputFiles([
-      {
-        name: filename,
-        mimeType: "application/octet-stream",
-        buffer: bytes,
-      },
-      { name: "group-picture.png", mimeType: "image/png", buffer: picture },
-    ]);
+  await sender.page.locator(".chat-composer input[type=file]").setInputFiles([
+    {
+      name: filename,
+      mimeType: "application/octet-stream",
+      buffer: bytes,
+    },
+    { name: "group-picture.png", mimeType: "image/png", buffer: picture },
+  ]);
   const expected = createHash("sha512").update(bytes).digest("hex");
   for (const digest of await Promise.all(
     group.map((person) => downloadHash(person.page, filename)),
   ))
     assert.equal(digest, expected);
 
-  const card = guest
-    .getByRole("listitem")
-    .filter({ has: button(guest, "Download group-picture.png") });
-  await card.getByText("File options", { exact: true }).click();
+  // A file's card opens its menu: open it, download it, save it elsewhere.
+  const card = transcript(guest)
+    .getByRole("button", { name: /group-picture\.png/u })
+    .last();
+  const action = (name) => guest.getByRole("menuitem", { name, exact: true });
+  await card.click();
   const [viewer] = await Promise.all([
     guest.waitForEvent("popup"),
-    card.getByRole("button", { name: "Open file" }).click(),
+    action("Open file").click(),
   ]);
   try {
     await viewer.waitForFunction(
@@ -345,22 +351,23 @@ async function attachments(group) {
   } finally {
     await viewer.close();
   }
-  if (await card.getByRole("button", { name: "Save as…" }).count()) {
-    await card.getByRole("button", { name: "Save as…" }).click();
+  await card.click();
+  await action("Download file").waitFor();
+  if (await action("Save as…").count()) {
+    await action("Save as…").click();
     await guest.waitForFunction(() => window.__savedGroupFile);
     assert.deepEqual(await guest.evaluate(() => window.__savedGroupFile), {
       suggestedName: "group-picture.png",
       hash: createHash("sha512").update(picture).digest("hex"),
     });
-  }
+  } else await guest.keyboard.press("Escape");
 
   const dropped = "An attachment dropped into the group conversation.";
   await sender.page.waitForFunction(() =>
     document.querySelector('button[aria-label="Attach files"]:enabled'),
   );
-  const target = sender.page.getByRole("region", {
-    name: "Group conversation",
-  });
+  // Anywhere over the room takes the drop.
+  const target = transcript(sender.page);
   const drag = (type) =>
     target.evaluate(
       (element, { type, text }) => {
@@ -379,7 +386,7 @@ async function attachments(group) {
       { type, text: dropped },
     );
   assert.equal(await drag("dragenter"), false);
-  await target.getByText("Drop to send", { exact: true }).waitFor();
+  await sender.page.getByText("Drop to send", { exact: true }).waitFor();
   assert.equal(await drag("drop"), false);
   for (const hash of await Promise.all(
     recipients.map((person) => downloadHash(person.page, "group-drop.txt")),
@@ -434,18 +441,28 @@ async function attachments(group) {
   };
 }
 
+// Only the host's menu offers Invite to room.
+const invitesFrom = (page) => button(page, "Invite to room");
+
+/** Open the host's invitation from the menu and start one for a guest. */
+async function startInvitation(page) {
+  await invitesFrom(page).click();
+  await button(page, "Invite someone").click();
+  // The invitation stays on the page until its reply is admitted.
+  await button(page.getByRole("dialog"), "Close").click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+}
+
 async function currentCoordinator(group, paused) {
   const coordinator = await Promise.any(
     group.map(async (p) => {
-      await button(p.page, "Invite someone").waitFor({ timeout: 60000 });
+      await invitesFrom(p.page).waitFor({ timeout: 60000 });
       return p;
     }),
   );
   await checkMembers(group, coordinator, paused);
   assert.deepEqual(
-    await Promise.all(
-      group.map((p) => button(p.page, "Invite someone").isVisible()),
-    ),
+    await Promise.all(group.map((p) => invitesFrom(p.page).isVisible())),
     group.map((p) => p === coordinator),
   );
   return coordinator;
@@ -591,8 +608,7 @@ export async function exerciseRollingGroup({
     let firstInvitation = true;
     async function invite(coordinator) {
       const guest = await makeMember();
-      if (!firstInvitation)
-        await button(coordinator.page, "Invite someone").click();
+      if (!firstInvitation) await startInvitation(coordinator.page);
       let card = new URL(await copy(coordinator.page, "Copy invitation"));
       assert.ok(
         card.origin === "https://p2party.com" &&
@@ -752,9 +768,7 @@ export async function exerciseRollingGroup({
       );
       assert.ok(
         (
-          await Promise.all(
-            live.map((p) => button(p.page, "Invite someone").isVisible()),
-          )
+          await Promise.all(live.map((p) => invitesFrom(p.page).isVisible()))
         ).every((v) => !v),
       );
       assertGroupNetwork(people, "offline");
@@ -789,7 +803,10 @@ export async function exerciseRollingGroup({
       paused.push(departing);
       await checkMembers(live, next, paused);
       afterOrdinaryExit = await everyoneSends(live);
+      // The room can invite again.
+      await invitesFrom(next.page).click();
       await button(next.page, "Invite someone").waitFor();
+      await button(next.page.getByRole("dialog"), "Close").click();
     }
     await checkpoint({ hostClosed: true });
     assertGroupNetwork(people, "offline");

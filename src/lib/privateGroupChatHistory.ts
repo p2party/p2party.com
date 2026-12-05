@@ -5,7 +5,12 @@ export type GroupChatMessage = {
   text: string;
   attachment?: { file: File; mimeType: string };
   transferId?: string;
+  /** When this tab sent or received it. */
+  time?: number;
 };
+
+/** The transcript keeps this many messages on the page at once. */
+export const GROUP_HISTORY_LIMIT = 100;
 
 /** Messages belong to this open conversation. Appending keeps earlier entries in place. */
 export class PrivateGroupChatHistory {

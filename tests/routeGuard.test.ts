@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 import { canHydrate } from "../src/lib/prerenderedRoute";
-import { directoryAddress, pagesForPath } from "../src/pages/registry";
+import { directoryAddress, pagesForPath } from "../src/pages/routeTable";
 
 /**
  * The host answers an unknown address with 404 and the landing page's bytes.

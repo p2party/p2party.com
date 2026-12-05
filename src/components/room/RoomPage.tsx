@@ -1,0 +1,310 @@
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+
+import {
+  captureMessageReadingAnchor,
+  restoreMessageReadingAnchor,
+  isLayoutOnlyMessageScroll,
+  isNearMessageBottom,
+  type MessageReadingAnchor,
+  type MessageScrollGeometry,
+} from "../../pages/chatScroll";
+import { LOGO_TIGHT } from "../../lib/logo";
+import RoomComposer from "../MessageInput/RoomComposer";
+import { RoomFileDrop } from "../MessageInput/FileButton";
+import RoomStatusBar from "./RoomStatusBar";
+import { RoomName } from "./RoomName";
+
+import type { ReactNode } from "react";
+import type { RoomView } from "../../lib/roomView";
+
+/**
+ * Where a room's panels stand, above the conversation: its invitation while
+ * its maker is alone, or what it asks of a visitor first. The area scrolls on
+ * its own when a phone cannot show a panel whole.
+ */
+export const RoomPanelArea = ({ children }: { children: ReactNode }) => (
+  <div className='max-h-[75%] min-h-0 overflow-y-auto overscroll-contain'>
+    {children}
+  </div>
+);
+
+/**
+ * The room page: one layout for every kind of room. The header names the
+ * room, says how it is doing and leaves it; notices sit under the header;
+ * panels stand before the conversation; the transcript follows its newest
+ * message unless the reader has scrolled away; the composer is last. What
+ * fills it comes from a RoomView (lib/roomView).
+ */
+const RoomPage = ({ view }: { view: RoomView }) => {
+  const { composer } = view;
+  const messageListRef = useRef<HTMLDivElement>(null);
+  const messageContentRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
+  const observedMessageGeometryRef = useRef<MessageScrollGeometry | null>(null);
+  const resizeObserverOwnsGeometryRef = useRef(false);
+  const readerScrollIntentUntilRef = useRef(0);
+  const layoutCorrectionUntilRef = useRef(0);
+  const readingAnchorRef = useRef<MessageReadingAnchor | null>(null);
+
+  const scrollToMessageBottom = useCallback(() => {
+    const messageList = messageListRef.current;
+    if (!messageList) return;
+    messageList.scrollTop = messageList.scrollHeight;
+    stickToBottomRef.current = true;
+    readingAnchorRef.current = null;
+    observedMessageGeometryRef.current = {
+      scrollHeight: messageList.scrollHeight,
+      clientHeight: messageList.clientHeight,
+      scrollTop: messageList.scrollTop,
+    };
+  }, []);
+
+  // New messages follow the live edge only while the reader is already there.
+  // Unlike scrollIntoView, this cannot scroll the page or jump a reader who is
+  // looking at older history.
+  useLayoutEffect(() => {
+    if (stickToBottomRef.current) scrollToMessageBottom();
+    else if (messageListRef.current)
+      restoreMessageReadingAnchor(
+        messageListRef.current,
+        readingAnchorRef.current,
+      );
+  }, [view.messageCount, scrollToMessageBottom]);
+
+  // A room or channel switch is explicit navigation, so enter the thread at
+  // its live edge. Per-channel scroll restoration does not exist here; carrying
+  // an unrelated numeric scrollTop across threads would be accidental state.
+  useLayoutEffect(() => {
+    stickToBottomRef.current = true;
+    readerScrollIntentUntilRef.current = 0;
+    scrollToMessageBottom();
+  }, [view.key, scrollToMessageBottom]);
+
+  // The shared viewport, status region and growing composer can all resize
+  // history. Preserve its live edge or the visible row the reader chose.
+  useEffect(() => {
+    const messageList = messageListRef.current;
+    if (!messageList || typeof ResizeObserver === "undefined") return;
+
+    resizeObserverOwnsGeometryRef.current = true;
+    observedMessageGeometryRef.current = {
+      scrollHeight: messageList.scrollHeight,
+      clientHeight: messageList.clientHeight,
+      scrollTop: messageList.scrollTop,
+    };
+    const observer = new ResizeObserver(() => {
+      layoutCorrectionUntilRef.current = performance.now() + 250;
+      if (stickToBottomRef.current) scrollToMessageBottom();
+      else restoreMessageReadingAnchor(messageList, readingAnchorRef.current);
+      observedMessageGeometryRef.current = {
+        scrollHeight: messageList.scrollHeight,
+        clientHeight: messageList.clientHeight,
+        scrollTop: messageList.scrollTop,
+      };
+    });
+    observer.observe(messageList);
+    if (messageContentRef.current) observer.observe(messageContentRef.current);
+    return () => {
+      observer.disconnect();
+      resizeObserverOwnsGeometryRef.current = false;
+      observedMessageGeometryRef.current = null;
+    };
+  }, [scrollToMessageBottom]);
+
+  const handleMessageListScroll = useCallback(
+    (event: React.UIEvent<HTMLDivElement>) => {
+      const messageList = event.currentTarget;
+      const previousGeometry = observedMessageGeometryRef.current;
+      const currentGeometry = {
+        scrollHeight: messageList.scrollHeight,
+        clientHeight: messageList.clientHeight,
+        scrollTop: messageList.scrollTop,
+      };
+      const hasReaderScrollIntent =
+        performance.now() < readerScrollIntentUntilRef.current;
+
+      // WebKit may restore the pre-resize scrollTop after ResizeObserver has
+      // pinned a growing composer. That later event has unchanged extents.
+      // Following latest ends on reader input, not a browser layout correction.
+      if (
+        stickToBottomRef.current &&
+        !hasReaderScrollIntent &&
+        performance.now() < layoutCorrectionUntilRef.current &&
+        !isNearMessageBottom(currentGeometry, 1)
+      ) {
+        scrollToMessageBottom();
+        return;
+      }
+
+      // Scroll anchoring changes scrollTop while async bubbles grow. This can
+      // arrive before ResizeObserver and is not evidence the reader scrolled
+      // away. Explicit input still wins when layout and reader movement overlap.
+      if (
+        resizeObserverOwnsGeometryRef.current &&
+        previousGeometry &&
+        isLayoutOnlyMessageScroll(
+          previousGeometry,
+          currentGeometry,
+          hasReaderScrollIntent,
+        )
+      )
+        return;
+
+      stickToBottomRef.current = isNearMessageBottom(messageList);
+      readingAnchorRef.current =
+        !stickToBottomRef.current && messageContentRef.current
+          ? captureMessageReadingAnchor(messageList, messageContentRef.current)
+          : null;
+      observedMessageGeometryRef.current = currentGeometry;
+    },
+    [scrollToMessageBottom],
+  );
+
+  const markReaderScrollIntent = useCallback(() => {
+    readerScrollIntentUntilRef.current = performance.now() + 250;
+  }, []);
+
+  useEffect(() => {
+    const markSelectionIntent = () => {
+      const selection = window.getSelection();
+      if (
+        selection &&
+        !selection.isCollapsed &&
+        messageListRef.current?.contains(selection.anchorNode)
+      )
+        markReaderScrollIntent();
+    };
+    document.addEventListener("selectionchange", markSelectionIntent);
+    return () =>
+      document.removeEventListener("selectionchange", markSelectionIntent);
+  }, [markReaderScrollIntent]);
+
+  useEffect(() => {
+    document.title = view.tabTitle;
+  }, [view.tabTitle]);
+
+  // Sending is explicit navigation back to the live conversation. Pin before
+  // the room's own record of the message appears, so the new send and the
+  // composer shrinking after it cannot stay hidden below history.
+  const followSend = useCallback(() => {
+    readerScrollIntentUntilRef.current = 0;
+    scrollToMessageBottom();
+  }, [scrollToMessageBottom]);
+  const sendText = composer?.sendText;
+  const sendFiles = composer?.sendFiles;
+  const onSend = useCallback(
+    (text: string) => {
+      followSend();
+      return sendText ? sendText(text) : false;
+    },
+    [followSend, sendText],
+  );
+  const handleFiles = useCallback(
+    (files: FileList) => {
+      followSend();
+      sendFiles?.(files);
+    },
+    [followSend, sendFiles],
+  );
+
+  return (
+    <RoomFileDrop
+      handleFiles={
+        composer?.sendFiles && composer.acceptsDrop !== false
+          ? handleFiles
+          : undefined
+      }
+      className='relative flex min-h-0 flex-1 flex-col overflow-hidden lg:my-2'
+    >
+      <div className='relative z-10 flex min-h-0 flex-1 flex-col'>
+        {view.name !== undefined && (
+          <RoomStatusBar
+            status={view.status}
+            onLeave={view.leave}
+            leaving={view.leaving}
+          >
+            <RoomName name={view.name} rename={view.rename} />
+          </RoomStatusBar>
+        )}
+        {/* Status, errors and queued transfers share one height budget, so
+            several simultaneous problems cannot crowd history offscreen. */}
+        <div
+          role='region'
+          aria-label='Room status'
+          className='max-h-[25%] shrink-0 overflow-y-auto overscroll-contain empty:hidden'
+        >
+          {view.notices}
+        </div>
+
+        {view.panels}
+
+        {/* One scroll owner followed by one measured composer row. Keeping the
+            empty list mounted preserves the same geometry before the first
+            message instead of switching layout modes. */}
+        <div className='room-transcript' data-empty={view.messageCount === 0}>
+          {LOGO_TIGHT && (
+            <img
+              className='room-watermark'
+              src={LOGO_TIGHT}
+              alt=''
+              aria-hidden='true'
+              draggable={false}
+            />
+          )}
+          <div
+            ref={messageListRef}
+            onScroll={handleMessageListScroll}
+            onWheel={markReaderScrollIntent}
+            onTouchMove={markReaderScrollIntent}
+            onFocusCapture={(event) => {
+              if (event.target !== event.currentTarget)
+                markReaderScrollIntent();
+            }}
+            onPointerDown={(event) => {
+              if (event.target === event.currentTarget)
+                markReaderScrollIntent();
+            }}
+            onKeyDown={(event) => {
+              if (
+                [
+                  "ArrowUp",
+                  "ArrowDown",
+                  "PageUp",
+                  "PageDown",
+                  "Home",
+                  "End",
+                  " ",
+                  "Tab",
+                ].includes(event.key)
+              )
+                markReaderScrollIntent();
+            }}
+            role='log'
+            aria-label={view.messagesLabel}
+            aria-live='polite'
+            aria-relevant='additions text'
+            tabIndex={0}
+            className='relative h-full overflow-x-hidden overflow-y-auto overscroll-contain'
+          >
+            <div ref={messageContentRef} className='flow-root'>
+              {view.messages}
+            </div>
+          </div>
+        </div>
+
+        {composer && (
+          <RoomComposer
+            hasRecipients={composer.canSend}
+            allowDraftWhileWaiting={composer.allowDraft}
+            maxLength={composer.maxLength}
+            transferring={composer.transferring}
+            handleFiles={composer.sendFiles ? handleFiles : undefined}
+            onSend={onSend}
+          />
+        )}
+      </div>
+    </RoomFileDrop>
+  );
+};
+
+export default RoomPage;

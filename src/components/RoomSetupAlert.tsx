@@ -21,7 +21,8 @@ import RoomWordInput from "./room/RoomWordInput";
 import { RoomAgreement } from "./alerts/ServerNotice";
 import { CreateFacts, NamedFacts, RoomConnectionChoice } from "./RoomFacts";
 import { loadGroup } from "../lib/openPrivateGroup";
-import type { RoomCreation } from "./PrivateGroupDialog";
+import { ROOM_PATH } from "../lib/privateGroupInviteRoute";
+import type { RoomCreation } from "../lib/roomCreation";
 
 interface RoomSetupAlertProps {
   isOpen: boolean;
@@ -63,13 +64,13 @@ function SetupHeader({
   );
 }
 
-/** One button: a room its members keep, with its link shown at once. */
+/** One button: a room its members keep, opened on the room page. */
 function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   const [creation, setCreation] = useState<RoomCreation>();
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    // The room dialog this opens is the chunk that knows the servers.
+    // The room this opens is the chunk that knows the servers.
     void loadGroup()
       .then(({ prepareRoomCreation }) => prepareRoomCreation())
       .then(
@@ -84,11 +85,13 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
       active = false;
     };
   }, []);
+  const navigate = useNavigate();
   const close = () => setIsOpen(false);
   const create = () => {
     if (!creation) return;
     close();
     creation.open();
+    void navigate(ROOM_PATH);
   };
   return (
     <Alert open onClose={close} size='md'>

@@ -258,10 +258,7 @@ describe("native attachment opening", () => {
         read("../src/components/MessageItem/MessageDropdown.tsx"),
         "useRoomFileActions(",
       ],
-      [
-        read("../src/components/PrivateGroupMessages.tsx"),
-        "useRoomFileActions(",
-      ],
+      [read("../src/components/room/PeerMessages.tsx"), "useRoomFileActions("],
       [read("../src/components/alerts/QRCodeAlert.tsx"), "openFileInApp("],
     ]) {
       expect(source).toContain(entry);

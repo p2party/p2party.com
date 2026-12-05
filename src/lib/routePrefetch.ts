@@ -1,4 +1,4 @@
-import { pagesForPath, routeOf } from "../pages/registry";
+import { pagesForPath, routeOf } from "../pages/routeTable";
 
 /**
  * Fetching a route's code before it is asked for.

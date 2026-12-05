@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { randomBytes, createHash } from "node:crypto";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
-import { button, copy, downloadHash } from "./private-group-browser.mjs";
+import {
+  button,
+  copy,
+  downloadHash,
+  messageRows,
+  transcript,
+} from "./private-group-browser.mjs";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const { proxy: port, stun: testStunPort } = hostedFixture(origin);
@@ -113,15 +119,34 @@ try {
   }
   await button(host, "Create a room").click();
   await button(host.getByRole("dialog"), "Create room").click();
-  const readLink = async (source) => {
-    await button(source, "Copy link").waitFor();
-    return new URL(await copy(source, "Copy link"));
+  // Create opens the room's page. Its invitation is on the page while the
+  // host is alone, and behind Invite to room in the menu afterwards.
+  await host.waitForURL(origin + "/r/");
+  const inviting = async (source, act) => {
+    const onPage = source
+      .getByRole("main")
+      .getByRole("region", { name: "Room invitation", exact: true });
+    await onPage.or(button(source, "Invite to room")).first().waitFor();
+    if (await onPage.isVisible()) return act();
+    await button(source, "Invite to room").click();
+    try {
+      return await act();
+    } finally {
+      await button(source.getByRole("dialog"), "Close").click();
+    }
   };
+  const readLink = (source) =>
+    inviting(source, async () => new URL(await copy(source, "Copy link")));
   const original = await readLink(host);
+  assert.equal(original.pathname, "/r/");
+  let opened = 0;
   const openLink = async (url) => {
     const guest = await visitor();
-    await guest.goto(origin + "/" + url.hash);
-    await button(guest.getByRole("dialog"), "Join").click();
+    // The first guest opens the link as links were made before the room
+    // page: on the home page. It must still reach the room.
+    await guest.goto(origin + (opened++ ? "/r/" : "/") + url.hash);
+    await button(guest, "Join").click();
+    await guest.waitForURL(origin + "/r/");
     return guest;
   };
   const waitRoster = async (count, timeout = 85000) => {
@@ -173,10 +198,7 @@ try {
     await guest.getByPlaceholder("Write a message…").fill(text);
     await button(guest, "Send message").click();
     for (const p of pages)
-      await p
-        .getByRole("list", { name: "Group messages" })
-        .getByText(text, { exact: false })
-        .waitFor();
+      await transcript(p).getByText(text, { exact: false }).waitFor();
   };
   await say(
     startingMembers === 3
@@ -198,6 +220,7 @@ try {
           .getByLabel("Room members")
           .getAttribute("data-membership-epoch"),
       );
+      await button(host, "Invite to room").click();
       await button(host, "Revoke link").click();
       await Promise.all(
         pages.map((page) =>
@@ -213,7 +236,8 @@ try {
         ),
       );
       await button(host, "Create a new link").click();
-      const replacement = await readLink(host);
+      const replacement = new URL(await copy(host, "Copy link"));
+      await button(host.getByRole("dialog"), "Close").click();
       assert.ok(
         replacement.hash !== earlier.hash,
         "Cancellation must retire the original invitation",
@@ -226,8 +250,8 @@ try {
           new URL(response.url()).pathname === "/service/reserve" &&
           response.status() === 200,
       );
-      await revokedVisitor.goto(origin + "/" + original.hash);
-      await button(revokedVisitor.getByRole("dialog"), "Join").click();
+      await revokedVisitor.goto(origin + "/r/" + original.hash);
+      await button(revokedVisitor, "Join").click();
       await attempted;
     }
     const survivors = pages.slice(1);
@@ -261,7 +285,7 @@ try {
           // The host-change banner appears only when hosting changes.
           const observer = new MutationObserver(() => {
             const status = document.querySelector(
-              '[aria-label="Group coordinator"]',
+              '[aria-label="Room host"]',
             )?.textContent;
             if (status?.includes("Choosing the next host")) stamp("electing");
             if (status?.includes("Hosting transferred automatically")) {
@@ -285,7 +309,7 @@ try {
     const elected = Promise.all(
       pages.map((survivor) =>
         survivor
-          .getByLabel("Group coordinator")
+          .getByLabel("Room host")
           .filter({ hasText: "Hosting transferred automatically" })
           .waitFor(),
       ),
@@ -306,10 +330,7 @@ try {
         0,
         "An old link must not admit a visitor during handoff",
       );
-      assert.equal(
-        await revokedVisitor.getByLabel("Group messages").count(),
-        0,
-      );
+      assert.equal(await messageRows(revokedVisitor).count(), 0);
       await revokedVisitor.context().close();
     }
     console.log(
@@ -362,13 +383,11 @@ try {
     });
     const bytes = randomBytes(2 * 1024 * 1024 + 519),
       name = "returning-transfer.bin";
-    await guest
-      .locator('section[aria-label="Group conversation"] input[type="file"]')
-      .setInputFiles({
-        name,
-        buffer: bytes,
-        mimeType: "application/octet-stream",
-      });
+    await guest.locator(".chat-composer input[type=file]").setInputFiles({
+      name,
+      buffer: bytes,
+      mimeType: "application/octet-stream",
+    });
     await held.waitForFunction(() => window.__heldReceipt === true);
     if (transferCase === "admission") await join(4);
     else await (transferCase === "sender-refresh" ? guest : held).reload();
@@ -380,7 +399,7 @@ try {
     ))
       assert.equal(digest, hash);
     if (transferCase === "admission")
-      assert.equal(await button(pages[3], "Download " + name).count(), 0);
+      assert.equal(await transcript(pages[3]).getByText(name).count(), 0);
   } else if (recovery) {
     const returning = process.env.GROUP_HOST_REFRESH === "1" ? host : guest;
     // The roster marks the member who hosts.
@@ -445,7 +464,7 @@ try {
   for (const p of pages)
     console.error(
       await p
-        .locator("dialog")
+        .getByRole("main")
         .innerText({ timeout: 1500 })
         .then((s) =>
           s
@@ -453,7 +472,7 @@ try {
             .replace(/Member [0-9a-f]{8}/g, "Member")
             .slice(0, 1200),
         )
-        .catch(() => "No group dialog"),
+        .catch(() => "No room page"),
     );
   throw error;
 } finally {

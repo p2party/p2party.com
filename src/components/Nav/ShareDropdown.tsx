@@ -16,12 +16,13 @@ import {
 import type { FC, Dispatch, SetStateAction } from "react";
 
 export interface ShareProps {
-  named?: boolean;
-  inviteUrl: string;
+  /** A link the device's share sheet can take. Without one, the invitation
+   * opens in its dialog. */
+  inviteUrl?: string;
   setShowQRCode: Dispatch<SetStateAction<boolean>>;
 }
 
-const Share: FC<ShareProps> = ({ named, inviteUrl, setShowQRCode }) => {
+const Share: FC<ShareProps> = ({ inviteUrl, setShowQRCode }) => {
   const shareData: ShareData = {
     title: "p2party room",
     text: "Join my p2party room.",
@@ -37,7 +38,7 @@ const Share: FC<ShareProps> = ({ named, inviteUrl, setShowQRCode }) => {
   };
 
   // @ts-expect-error navigator.share may not be defined
-  if (navigator.share && !named) {
+  if (navigator.share && inviteUrl) {
     return (
       <Dropdown>
         <DropdownButton

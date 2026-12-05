@@ -7,8 +7,10 @@ import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 import {
   button,
   copy,
+  copyConnectionReport,
   downloadHash,
   scanInviteQr,
+  transcript,
 } from "./private-group-browser.mjs";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
@@ -72,7 +74,9 @@ async function visitor(engine, isHost) {
         const request = route.request(),
           url = new URL(request.url());
         const reservation = !isHost && url.pathname === "/service/reserve";
-        if (reservation && ++reservations <= 3)
+        // The outage outlasts the join's one automatic second try: three
+        // requests each.
+        if (reservation && ++reservations <= 6)
           return route.fulfill({
             status: 503,
             contentType: "text/html",
@@ -127,19 +131,28 @@ try {
   await host.goto(origin);
   await button(host, "Create a room").click();
   await button(host.getByRole("dialog"), "Create room").click();
+  // Create opens the room on its own page, with the invitation in it.
+  await host.waitForURL(origin + "/r/");
   const link = await copy(host, "Copy link");
+  assert.equal(new URL(link).pathname, "/r/");
   assert(new URL(link).hash.startsWith("#p2party-group-blind-v3."));
-  const hostDialog = host.getByRole("dialog", { name: "Your room" });
+  assert.equal(await host.getByRole("dialog").count(), 0);
+  const room = host.getByRole("main");
+  const invitation = room.getByRole("region", {
+    name: "Room invitation",
+    exact: true,
+  });
+  await room.getByRole("heading", { name: "Your room", level: 1 }).waitFor();
   // The host sees who learns what once, as one line beside the link.
   assert.match(
-    await hostDialog.locator(".room-facts-line").innerText(),
+    await invitation.locator(".room-facts-line").innerText(),
     /sees your IP when someone joins; members see each other’s IP\.$/u,
   );
   for (const width of [320, 390, 768, 1100]) {
     await host.setViewportSize({ width, height: 844 });
     const [copyBox, qrBox] = await Promise.all(
       ["Copy link", "Show QR code"].map((name) =>
-        button(hostDialog, name).boundingBox(),
+        button(invitation, name).boundingBox(),
       ),
     );
     // Firefox reports transformed viewport coordinates with float precision.
@@ -150,22 +163,26 @@ try {
       "Copy and QR must have distinct touch targets on phones and desktops",
     );
     assert.ok(
-      await hostDialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      await invitation.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     );
   }
-  await button(host, "Show QR code").click();
+  await button(invitation, "Show QR code").click();
   const qr = host.getByRole("img", {
     name: "QR code for the room link",
   });
   const scanned = await scanInviteQr(host, "QR code for the room link");
+  // The code is part of the invitation panel, as in a words-and-PIN room.
+  // Scrolled to, its whole square shows, quiet zone included.
   for (const [width, height] of [
     [320, 568],
-    [667, 220],
     [1100, 844],
   ]) {
     await host.setViewportSize({ width, height });
+    await qr.scrollIntoViewIfNeeded();
     await host.waitForFunction(() => {
-      const canvas = document.querySelector(".group-qr-dialog[open] canvas");
+      const canvas = document.querySelector(
+        'canvas[aria-label="QR code for the room link"]',
+      );
       if (!canvas) return false;
       const box = canvas.getBoundingClientRect();
       const fractions = [0.01, 0.5, 0.99];
@@ -183,8 +200,10 @@ try {
         )
       );
     });
+    const hide = button(invitation, "Hide QR code");
+    await hide.scrollIntoViewIfNeeded();
     assert.ok(
-      await button(host, "Hide QR code").evaluate((node) => {
+      await hide.evaluate((node) => {
         const box = node.getBoundingClientRect();
         return node.contains(
           document.elementFromPoint(
@@ -195,12 +214,14 @@ try {
       }),
     );
   }
-  // The QR is sized from the app's viewport variable, which follows a resize
-  // a moment later. Measure the resting position, not the last resize step.
+  await qr.scrollIntoViewIfNeeded();
+  // Measure the resting position, not the last resize step.
   await host.waitForFunction(
     () =>
       new Promise((resolve) => {
-        const canvas = document.querySelector(".group-qr-dialog[open] canvas");
+        const canvas = document.querySelector(
+          'canvas[aria-label="QR code for the room link"]',
+        );
         const settled =
           getComputedStyle(document.documentElement).getPropertyValue(
             "--app-viewport-height",
@@ -250,10 +271,14 @@ try {
       }),
     );
   }, scanned);
+  // A pasted link opens the room page, and leaves the address at once.
+  await guest.waitForURL(origin + "/r/");
+  const join = guest
+    .getByRole("main")
+    .getByRole("region", { name: "Join this room", exact: true });
   {
     // Before Join: three lines at most, each naming who sees what.
-    const guestDialog = guest.getByRole("dialog", { name: "Join this room" });
-    const said = guestDialog
+    const said = join
       .getByRole("region", { name: "Who sees what" })
       .getByRole("listitem");
     await said.first().waitFor();
@@ -264,24 +289,35 @@ try {
       "Who sees what stays within 25 words: " + lines.join(" | "),
     );
     assert.equal(
-      await guestDialog
-        .getByRole("button", { name: "Who sees my data?" })
-        .count(),
+      await join.getByRole("button", { name: "Who sees my data?" }).count(),
       0,
     );
+    assert.equal(await guest.getByRole("dialog").count(), 0);
   }
-  await button(guest.getByRole("dialog"), "Join").click();
+  await button(join, "Join").click();
   {
-    await guest
-      .getByRole("heading", { name: "Couldn’t join the room" })
-      .waitFor();
-    assert.equal(reservations, 3);
+    const failed = guest
+      .getByRole("main")
+      .getByRole("region", { name: "Couldn’t join the room", exact: true });
+    await failed.waitFor();
+    assert.equal(reservations, 6);
+    // The page says it in the site's words, never the service's.
+    assert.equal(
+      await failed.getByRole("alert").innerText(),
+      "The introduction service could not be reached. Check your connection and try again.",
+    );
+    assert.doesNotMatch(await failed.innerText(), /maintenance|503/iu);
     assert.equal(
       await host.locator('ul[aria-label="Room members"] li').count(),
       1,
     );
     const failure = await copy(guest, "Copy connection report");
     assert.match(failure, /reservation httpStatus=503/);
+    // Both tries are in the report, each ending with the kind of failure.
+    assert.equal(
+      failure.match(/ failed problem=service error=\w+/gu)?.length,
+      2,
+    );
     assert.doesNotMatch(
       failure,
       /peer-found|ice-gathering|session-ready|first-ack/,
@@ -304,17 +340,20 @@ try {
       );
       await button(host, "Hide QR code").click();
     }
-    const dialog = p.getByRole("dialog", { name: "Your room" });
+    // The same page is now the conversation, with no dialog over it.
+    const page = p.getByRole("main");
+    await page.getByRole("heading", { name: "Your room", level: 1 }).waitFor();
+    assert.equal(await p.getByRole("dialog").count(), 0);
     // No nested room or connection details: facts stay visible or absent.
     assert.equal(
-      await dialog
+      await page
         .locator("summary")
         .filter({ hasText: /^(Room details|Connection details)$/ })
         .count(),
       0,
     );
     assert.ok(
-      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      await page.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     );
   }
   for (const [sender, recipient, message] of [
@@ -323,21 +362,16 @@ try {
   ]) {
     await sender.getByPlaceholder("Write a message…").fill(message);
     await button(sender, "Send message").click();
-    await recipient
-      .getByRole("list", { name: "Group messages" })
-      .getByText(message)
-      .waitFor();
+    await transcript(recipient).getByText(message).waitFor();
   }
   {
     const bytes = randomBytes(140_193);
     const filename = "guest-attachment.bin";
-    await guest
-      .locator('section[aria-label="Group conversation"] input[type="file"]')
-      .setInputFiles({
-        name: filename,
-        buffer: bytes,
-        mimeType: "application/octet-stream",
-      });
+    await guest.locator(".chat-composer input[type=file]").setInputFiles({
+      name: filename,
+      buffer: bytes,
+      mimeType: "application/octet-stream",
+    });
     assert.equal(
       await downloadHash(host, filename),
       createHash("sha512").update(bytes).digest("hex"),
@@ -353,11 +387,7 @@ try {
     [host, hostEngine],
     [guest, "Chromium"],
   ]) {
-    await page
-      .locator("summary")
-      .filter({ hasText: /^\d+ members?$/ })
-      .click();
-    const report = await copy(page, "Copy connection report");
+    const report = await copyConnectionReport(page);
     for (const stage of [
       "invitation-opened",
       "reservation",
@@ -383,7 +413,7 @@ try {
     );
     console.log(engine + " connection report\n" + report);
   }
-  assert.equal(new URL(guest.url()).hash, "");
+  assert.equal(guest.url(), origin + "/r/");
   console.log(
     hostEngine +
       " and Chromium exchanged messages and a file after a gateway outage and a lost reservation reply.",

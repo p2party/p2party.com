@@ -1,4 +1,4 @@
-import type { GuidePage } from "../pages/registry";
+import type { GuidePage } from "../pages/routeTable";
 
 export interface GuideArticle {
   sections: { id: string; title: string }[];

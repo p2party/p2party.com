@@ -20,10 +20,13 @@ const DOT: Record<RoomStatusTone, string> = {
 const RoomStatusBar = ({
   status,
   onLeave,
+  leaving = false,
   children,
 }: {
   status: RoomStatus | null;
-  onLeave: () => void;
+  onLeave?: () => void;
+  /** The room is being told; the button waits for its answer. */
+  leaving?: boolean;
   children?: ReactNode;
 }) => (
   <header className='room-heading'>
@@ -52,17 +55,24 @@ const RoomStatusBar = ({
         </p>
       )}
     </div>
-    {status && (
+    {status && onLeave && (
       <Button
         outline
         onClick={onLeave}
+        disabled={leaving}
         aria-label='Leave room'
         title='Leave room'
         className='room-leave cursor-pointer'
       >
         <ArrowLeftStartOnRectangleIcon />
         <span>
-          Leave<span className='room-leave-suffix'> room</span>
+          {leaving ? (
+            "Leaving…"
+          ) : (
+            <>
+              Leave<span className='room-leave-suffix'> room</span>
+            </>
+          )}
         </span>
       </Button>
     )}

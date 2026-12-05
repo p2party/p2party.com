@@ -7,18 +7,15 @@ export interface AttachmentControlProps {
   disabled?: boolean;
 }
 
-/** A file drop in a group dialog belongs to that group, including when a
- * named room is open underneath it. Browser text drags keep their usual behavior. */
+/** A file dropped anywhere over the room is sent to it. Without
+ * `handleFiles` the drop is refused. Browser text drags keep their usual
+ * behavior. */
 export function RoomFileDrop({
-  as: Container = "div",
   className,
-  label,
   handleFiles,
   children,
 }: {
-  as?: "div" | "section";
   className?: string;
-  label?: string;
   handleFiles?: AttachmentControlProps["handleFiles"];
   children: ReactNode;
 }) {
@@ -30,9 +27,8 @@ export function RoomFileDrop({
     return true;
   };
   return (
-    <Container
+    <div
       className={className}
-      aria-label={label}
       onDragEnter={(event) => {
         if (accept(event)) setDragging(!!handleFiles);
       }}
@@ -62,7 +58,7 @@ export function RoomFileDrop({
         </div>
       )}
       {children}
-    </Container>
+    </div>
   );
 }
 

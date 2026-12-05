@@ -9,6 +9,7 @@ import { activateHosted, pilot } from "./hostedBlindChat";
 import {
   discoveryProblem,
   IntroductionError,
+  RoomRefusal,
   roomCryptoEnabled,
 } from "./inviteProblems";
 import { DEFAULT_STUN_URLS, roomIceConfig } from "./roomConnection";
@@ -16,7 +17,8 @@ import { DEFAULT_STUN_URLS, roomIceConfig } from "./roomConnection";
 type Stage = Parameters<
   Parameters<typeof connectBrowserPeer>[0]["onProgress"]
 >[0];
-const introductionProgress: Record<Exclude<Stage, "authenticated">, string> = {
+export type IntroductionStage = Exclude<Stage, "authenticated">;
+const introductionProgress: Record<IntroductionStage, string> = {
   discovery: "Looking for the other browser. Keep both tabs open…",
   identity: "Found the other browser. Checking the invitation…",
   exchange: "Invitation verified. Exchanging connection details…",
@@ -36,7 +38,8 @@ type Options = {
   ) => Promise<string[]>;
   signal: AbortSignal;
   onAdmission?: (end: number) => void;
-  onProgress?: (message: string) => void;
+  /** What the introduction is doing now, in words, and which step that is. */
+  onProgress?: (message: string, stage: IntroductionStage) => void;
   onIntroductionEnd?: (connected: boolean) => void;
 };
 
@@ -50,18 +53,18 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
     fetch(discovery.wasmPath, { integrity: discovery.wasmIntegrity }).then(
       (response) => {
         if (!response.ok)
-          throw Error("Could not load introduction cryptography.");
+          throw new RoomRefusal("Could not load introduction cryptography.");
         return response.arrayBuffer();
       },
     ),
   ]);
   signal.throwIfAborted();
   if (!roomCryptoEnabled(sdk.trialRoomPolicy, undefined, "Ed25519"))
-    throw Error(
+    throw new RoomRefusal(
       "This release has retired an algorithm required by blind chat.",
     );
   if (typeof RTCPeerConnection !== "function")
-    throw Error("This browser cannot open a WebRTC data channel.");
+    throw new RoomRefusal("This browser cannot open a WebRTC data channel.");
   const seat = options.seat ?? invite.guestPass;
   const access =
     options.access ?? (seat ? await activateHosted(seat, signal) : undefined);
@@ -126,7 +129,7 @@ export async function connectBlindPeer(options: Options): Promise<BrowserPeer> {
         if (!signal.aborted && next === "authenticated")
           report.record("session-ready");
         if (!signal.aborted && next !== "authenticated")
-          options.onProgress?.(introductionProgress[next]);
+          options.onProgress?.(introductionProgress[next], next);
       },
     });
     const connected = peer;

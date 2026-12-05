@@ -1,4 +1,5 @@
 import type { ServerDescriptor } from "p2party/session";
+import { RoomRefusal } from "./inviteProblems";
 import {
   operatorFields,
   operatorName,
@@ -45,7 +46,7 @@ export async function resolveOperators(
         (d) => d.origin === p.origin && d.operator.name === p.name,
       );
       if (!entry)
-        throw Error(
+        throw new RoomRefusal(
           "The signed directory entry did not confirm the operator name and origin.",
         );
       return operatorFields(fromDescriptor(entry, index === 0));
@@ -63,7 +64,7 @@ export async function verifyOperators(pair: OperatorPair, signal: AbortSignal) {
     entries = checked;
   });
   if (pair.some((p, i) => fresh[i].key !== p.key || fresh[i].store !== p.store))
-    throw Error("This invitation changed. Ask for a new link.");
+    throw new RoomRefusal("This invitation changed. Ask for a new link.");
   await Promise.all(
     pair.map(async ({ store }) => {
       const response = await fetch(store + "/service/terms", {
@@ -74,7 +75,7 @@ export async function verifyOperators(pair: OperatorPair, signal: AbortSignal) {
         referrerPolicy: "no-referrer",
       });
       if (!response.ok || (await response.json()).splitStoreVersion !== 1)
-        throw Error(
+        throw new RoomRefusal(
           "This link’s introduction servers can’t introduce you. Ask for a new link.",
         );
     }),

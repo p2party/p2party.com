@@ -13,7 +13,9 @@ import { connectBlindPeer } from "./blindConnection";
 import { connectionAttempt } from "./connectionTimeline";
 import {
   connectionProblemWords,
+  INVITATION_EXPIRED,
   IntroductionError,
+  RoomRefusal,
   type ConnectionProblem,
 } from "./inviteProblems";
 import {
@@ -551,11 +553,12 @@ export async function listenForGuest(options: Meet) {
         options.onStep?.("");
       } catch (error) {
         signal.throwIfAborted();
+        // Never the error's own text: it may be a library's or a server's.
         const cause =
-          error instanceof Error && error.name === "TimeoutError"
-            ? "The introduction timed out before the guest joined."
-            : error instanceof Error && error.message
-              ? error.message
+          error instanceof IntroductionError || error instanceof RoomRefusal
+            ? error.message
+            : error instanceof Error && error.name === "TimeoutError"
+              ? "The introduction timed out before the guest joined."
               : "The introduction stopped before the guest joined.";
         options.onStep?.(
           `${cause} The same invitation is still open.`,
@@ -646,7 +649,7 @@ export async function meetGroup({
     reusableGroupEntry(entry) || membersOnly
       ? VOLUNTEER_INTRO_MS
       : Math.min(VOLUNTEER_INTRO_MS, entry.expires - Date.now());
-  if (life <= 0) throw Error("The invitation expired.");
+  if (life <= 0) throw new RoomRefusal(INVITATION_EXPIRED);
   const active = AbortSignal.any([signal, AbortSignal.timeout(life)]);
   let seat: string | undefined;
   const service = entry.service;
@@ -665,7 +668,7 @@ export async function meetGroup({
   if (opening?.guestSeat && !host) seat = opening.guestSeat;
   else if (service?.kind === "reserved") {
     seat = host ? hostSeat : service.guest;
-    if (!seat) throw Error("The reserved introduction has expired.");
+    if (!seat) throw new RoomRefusal("The reserved introduction has expired.");
   } else if (!service) {
     const reservation = reserve
       ? await reserveSponsored(checkout, active, () =>
@@ -688,6 +691,8 @@ export async function meetGroup({
   );
   let peer: Awaited<ReturnType<typeof connectBlindPeer>> | undefined;
   let pendingInvite: string | undefined;
+  /** The two browsers have found each other through the service. */
+  let found = false;
   try {
     peer = await connectBlindPeer({
       invite,
@@ -700,7 +705,18 @@ export async function meetGroup({
       lookupUrls,
       afterActivation: group.lookupAfterIntroduction,
       signal: active,
-      onProgress: onStep,
+      onProgress: (message, stage) => {
+        found ||= stage !== "discovery";
+        onStep?.(message);
+      },
+    }).catch((error: unknown) => {
+      active.throwIfAborted();
+      // Which part failed, in the visitor's terms: the service, until the
+      // browsers have found each other; the link between them after that.
+      // What the library said stays with the error, for the report.
+      throw error instanceof IntroductionError || error instanceof RoomRefusal
+        ? error
+        : new IntroductionError(found ? "dropped" : "service", error);
     });
     onStep?.("Secure connection ready. The room is confirming you…");
     const ticket = entry.authority
@@ -746,7 +762,9 @@ export async function meetGroup({
           ? request.anchor !== entry.authority.anchor
           : request.coordinator.identity !== entry.coordinator)
       )
-        throw Error("The invitation belongs to another group or host.");
+        throw new RoomRefusal(
+          "The invitation belongs to another group or host.",
+        );
       const answer = await group.answerInvite(
         request,
         request.coordinator,

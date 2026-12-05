@@ -2,7 +2,9 @@ import PeerIntroductions from "./components/PeerIntroductions";
 import { Route, Routes } from "react-router";
 
 import { SiteFrame } from "./components/SiteFrame";
-import { GUIDE_PAGES, type RoutePages } from "./pages/registry";
+import { GUIDE_PAGES } from "./pages/routeTable";
+
+import type { RoutePages } from "./pages/registry";
 
 /**
  * The route table, independent of which router encloses it and of how its

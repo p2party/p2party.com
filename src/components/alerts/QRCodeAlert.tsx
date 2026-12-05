@@ -1,3 +1,4 @@
+import { InvitationAlert } from "../room/InvitationAlert";
 import { NamedRoomInvitation } from "../room/NamedRoomInvitation";
 import { sharedRoomName } from "../../protocol/roomUiKeys";
 import { useEffect, useRef, useState } from "react";
@@ -148,14 +149,9 @@ const QRCodeAlert = ({
 
   if (room && sharedRoomName(room))
     return (
-      <Alert open={isOpen} onClose={handleOpenChange} size='lg'>
+      <InvitationAlert isOpen={isOpen} setIsOpen={handleOpenChange}>
         <NamedRoomInvitation key={room} room={room} inDialog />
-        <AlertActions>
-          <Button plain onClick={close}>
-            Close
-          </Button>
-        </AlertActions>
-      </Alert>
+      </InvitationAlert>
     );
   return (
     <Alert open={isOpen} onClose={handleOpenChange} size='lg'>

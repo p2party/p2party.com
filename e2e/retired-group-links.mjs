@@ -20,6 +20,8 @@ const notice = "This invitation uses an older room format";
 
 function staticRequest(url) {
   return (
+    // The room page's SDK starts its worker from a Blob of its own code.
+    url.protocol === "blob:" ||
     (url.protocol === "file:" && url.href.startsWith(offline.split("#")[0])) ||
     (url.origin === origin &&
       !url.search &&
@@ -64,6 +66,9 @@ try {
       await page
         .getByRole("heading", { name: notice, exact: true })
         .waitFor({ timeout: 15000 });
+      // The website shows it on the room page, with the link out of the
+      // address.
+      if (where === "website") assert.equal(page.url(), origin + "/r/");
       // Leave time for anything the notice could have started.
       await page.waitForTimeout(1500);
       const opened = await page.evaluate(() => ({

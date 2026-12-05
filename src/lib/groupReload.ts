@@ -56,7 +56,6 @@ export type GroupHandoff = {
   recovery: boolean;
   lookup: boolean;
   inviterOnly: boolean;
-  namedRoom: boolean;
 };
 let database: Promise<IDBDatabase> | undefined;
 const request = <T>(r: IDBRequest<T>) =>

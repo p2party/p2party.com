@@ -1,0 +1,104 @@
+import { useSyncExternalStore, type ReactNode } from "react";
+
+import type { DynamicGroupInvite } from "./dynamicGroupTransport";
+import type { GroupHandoff } from "./groupReload";
+import type { RoomLookupSession } from "./roomLookup";
+import type { RoomPeople, RoomView } from "./roomView";
+import type { VolunteerExchange } from "./volunteerTransport";
+
+/** Two people a volunteer is introducing, and the invitation one of them holds. */
+export interface VolunteerGroup {
+  channel: VolunteerExchange;
+  offer?: DynamicGroupInvite;
+}
+
+/**
+ * A room kept by its members that this tab is asked to open. It is handed
+ * over in memory, never in the address: a room link is a secret, and the
+ * address bar, history and synced tabs would keep it.
+ */
+export type PeerRoomRequest =
+  | {
+      kind: "create";
+      /** Show the setup step first, as a paid introduction's return does. */
+      configure?: boolean;
+      initialLookup?: RoomLookupSession;
+    }
+  | { kind: "join"; fragment: string }
+  | { kind: "restore"; handoff: GroupHandoff }
+  | { kind: "volunteer"; volunteer: VolunteerGroup };
+
+/** What an open room shows: the page's view, and what its menu lists. */
+export interface PeerRoomShown {
+  view: RoomView;
+  /** Who is in the room, once the visitor is. */
+  people?: RoomPeople;
+  /** The invitation panel, for the menu's Invite to room. */
+  invitation?: ReactNode;
+}
+
+interface PeerRoomEntry {
+  /** The room this tab is opening or has open; `id` tells two apart. */
+  request: (PeerRoomRequest & { id: number }) | null;
+  /** This address has been checked for a room to reopen after a reload. */
+  examined: boolean;
+}
+
+// Which room is open and what it shows change at different rates: a room
+// shows something new with every message. They are read apart, so whoever
+// holds the room is not drawn again each time it speaks.
+const IDLE: PeerRoomEntry = { request: null, examined: false };
+let entry = IDLE;
+let shown: PeerRoomShown | null = null;
+let requests = 0;
+const listeners = new Set<() => void>();
+const changed = () => {
+  for (const listener of listeners) listener();
+};
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+/** Open a room in this tab. The room page shows it. */
+export function openPeerRoom(request: PeerRoomRequest) {
+  entry = { request: { ...request, id: ++requests }, examined: true };
+  shown = null;
+  changed();
+}
+
+/** The room is over for this tab. */
+export function closePeerRoom() {
+  if (!entry.request) return;
+  entry = { ...entry, request: null };
+  shown = null;
+  changed();
+}
+
+/** The address was checked and names no room to reopen. */
+export function peerRoomExamined() {
+  if (entry.examined) return;
+  entry = { ...entry, examined: true };
+  changed();
+}
+
+/** The open room's session says what the page and its menu show now. */
+export function showPeerRoom(id: number, next: PeerRoomShown | null) {
+  if (entry.request?.id !== id) return;
+  shown = next;
+  changed();
+}
+
+export const peerRoomEntry = () => entry;
+
+/** The room this tab is opening or has open. */
+export const usePeerRoomEntry = () =>
+  useSyncExternalStore(subscribe, peerRoomEntry, () => IDLE);
+
+/** What the open room shows now, for the room page and its menu. */
+export const usePeerRoomShown = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => shown,
+    () => null,
+  );

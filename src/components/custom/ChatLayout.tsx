@@ -1,14 +1,22 @@
 import { useEffect, useRef, useSyncExternalStore, FC } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router";
+import {
+  Outlet,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+} from "react-router";
 
 import { localNetwork } from "../../protocol/localNetwork";
 import p2party from "../../protocol/sdk";
 import { SidebarLayout } from "../sidebar-layout";
+import { SiteHeader, SiteSections } from "../SiteHeader";
 
 import { useJoinRoom } from "../../hooks/useJoinRoom";
 import { useRoom } from "../../hooks/useRoom";
 import { Provider } from "react-redux";
 import { RoomInviteProvider, useRoomInvite } from "../../hooks/useRoomInvite";
+import { useRoomMenu } from "../../hooks/useRoomMenu";
+import { useMembersRoom } from "../../hooks/useMembersRoom";
 import { watchJoinedRoom } from "../../protocol/roomAccess";
 import {
   localRoomPath,
@@ -40,6 +48,21 @@ import {
 import ConnectAlert from "../alerts/ConnectAlert";
 import InvitationProblem from "../room/InvitationProblem";
 
+/** What the room's layout has decided for the page inside it. */
+interface RoomLayoutContext {
+  /** The page shows a room kept by its members, not one the address names. */
+  membersRoom: ReturnType<typeof useMembersRoom>;
+}
+
+/**
+ * The layout's decisions, for the page it frames. The page and its layout
+ * always load together, so the page takes what the layout already worked out
+ * instead of working it out again.
+ */
+// The layout and the hook that reads it share this module on purpose.
+// eslint-disable-next-line react-refresh/only-export-components
+export const useRoomLayout = () => useOutletContext<RoomLayoutContext>();
+
 const ChatLayout: FC<PropsWithChildren> = () => {
   const location = useLocation();
   const path = location.pathname.replace(/\/+$/, "");
@@ -55,6 +78,8 @@ const ChatLayout: FC<PropsWithChildren> = () => {
   } = useRoom({ subscribeToMessages: false });
   const roomInvite = useRoomInvite();
   const navigate = useNavigate();
+  const membersRoom = useMembersRoom();
+  const menu = useRoomMenu(!!membersRoom);
 
   // A room page is where rooms are made and joined: fetch the cryptography
   // module once the page has settled, so the first handshake does not wait
@@ -215,9 +240,12 @@ const ChatLayout: FC<PropsWithChildren> = () => {
   }
   return (
     <SidebarLayout
-      sitePath={path}
-      navbar={<NavBar roomUrl={roomUrl ?? ""} />}
-      sidebar={<SideBar />}
+      header={(roomMenu) => (
+        <SiteHeader path={path} inRoom roomMenu={roomMenu} />
+      )}
+      drawerLinks={(close) => <SiteSections path={path} onNavigate={close} />}
+      navbar={<NavBar menu={menu} />}
+      sidebar={<SideBar menu={menu} />}
     >
       {localNetworkDenied && (
         <aside role='status' className='p-3 text-sm'>
@@ -233,10 +261,10 @@ const ChatLayout: FC<PropsWithChildren> = () => {
           </button>
         </aside>
       )}
-      {roomInviteProblem ? (
+      {roomInviteProblem && !membersRoom ? (
         <InvitationProblem problem={roomInviteProblem} />
       ) : (
-        <Outlet />
+        <Outlet context={{ membersRoom } satisfies RoomLayoutContext} />
       )}
 
       {path === "/rooms" &&

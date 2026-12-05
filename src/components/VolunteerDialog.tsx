@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useHydrated } from "../hooks/useHydrated";
 import VolunteerHost from "./VolunteerHost";
 import VolunteerGuest from "./VolunteerGuest";
-import type { VolunteerGroup } from "./PrivateGroupDialog";
+import type { VolunteerGroup } from "../lib/peerRoom";
 import { PastePrivateCode } from "./VolunteerControls";
 import {
   readVolunteerInvite,

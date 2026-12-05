@@ -19,14 +19,11 @@ if (!("localStorage" in globalThis))
   });
 
 const { renderToString } = await import("react-dom/server");
-const { StaticRouter } = await import("react-router");
-const { Provider } = await import("react-redux");
-const { default: p2party } = await import("p2party");
-const { RoomInviteProvider } = await import("../src/hooks/useRoomInvite");
 const { default: InvitePanel } =
   await import("../src/components/room/InvitePanel");
-const { default: MessageInput, COMPOSER_WAITING } =
-  await import("../src/components/MessageInput");
+const { default: RoomPage } = await import("../src/components/room/RoomPage");
+const { COMPOSER_WAITING } =
+  await import("../src/components/MessageInput/RoomComposer");
 const { ShareRoomWords } = await import("../src/components/alerts/QRCodeAlert");
 const { INVITE_PIN, INVITE_WHO } = await import("../src/lib/inviteWords");
 const { peopleHere, roomTitle } = await import("../src/lib/roomPeople");
@@ -82,14 +79,24 @@ describe("a room whose creator is alone", () => {
   });
 
   test("the message box is there with no one to send to, and says why", () => {
+    // Either kind of room gives the page this: a composer that cannot send.
     const html = renderToString(
-      <StaticRouter location='/r/'>
-        <Provider store={p2party.store}>
-          <RoomInviteProvider>
-            <MessageInput handleFiles={() => undefined} onSend={() => false} />
-          </RoomInviteProvider>
-        </Provider>
-      </StaticRouter>,
+      <RoomPage
+        view={{
+          key: "",
+          name: "brave otter",
+          tabTitle: roomTitle(0, 0),
+          status: { text: "Waiting for others to join", tone: "waiting" },
+          messages: null,
+          messageCount: 0,
+          messagesLabel: "Messages in main",
+          composer: {
+            canSend: false,
+            sendText: () => false,
+            sendFiles: () => undefined,
+          },
+        }}
+      />,
     );
     expect(html).toMatch(/<textarea[^>]*aria-label="Message"[^>]*disabled/u);
     expect(words(html)).toContain(COMPOSER_WAITING);

@@ -1,21 +1,19 @@
 import assert from "node:assert/strict";
-import { button, deliver } from "./private-group-browser.mjs";
+import { button, deliver, messageRows } from "./private-group-browser.mjs";
 
 /** Run once with two verified members. All messages pass through the real composer. */
 export async function verifyPrivateGroupChatHistory(senderPage, receiverPage) {
   const sender = { page: senderPage };
   const receiver = { page: receiverPage };
+  // The roster marks this member, and the host after that.
   const own = senderPage
     .getByRole("list", { name: "Room members" })
     .getByRole("listitem")
-    .filter({ hasText: / · You$/u });
-  const name = (await own.innerText()).replace(/ · You$/u, "");
-  const rows = (page) =>
-    page.getByRole("list", { name: "Group messages" }).getByRole("listitem");
+    .filter({ hasText: / · You(?: · Host)?$/u });
+  const name = (await own.innerText()).split(" · ")[0];
+  const rows = messageRows;
   const lastText = (page) =>
-    rows(page)
-      .last()
-      .evaluate((row) => row.lastChild.textContent.trim());
+    rows(page).last().locator('[data-slot="text"]').textContent();
 
   await deliver(sender, name, [receiver]);
   const first = await lastText(senderPage);

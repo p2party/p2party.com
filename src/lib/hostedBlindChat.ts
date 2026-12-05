@@ -195,6 +195,10 @@ export async function waitingSeats(
     if (!waitSeconds) await waitForService(1800, signal);
   }
 }
+/** The HTTP status the introduction service refused with, if it did. Zero
+ * when it could not be reached at all. */
+export const serviceStatus = (error: unknown) =>
+  error instanceof HostedServiceError ? error.status : undefined;
 export function dailyAllowanceReset(error: unknown) {
   if (
     !(error instanceof HostedServiceError) ||

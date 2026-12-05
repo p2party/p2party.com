@@ -8,7 +8,7 @@ import { withReleaseValues } from "../src/lib/releases";
 import { capabilities, STATES } from "../src/lib/status";
 import { ROUTES } from "../scripts/siteRoutes.mjs";
 import guides from "../src/content/guides.json";
-import { GUIDE_PAGES } from "../src/pages/registry";
+import { GUIDE_PAGES } from "../src/pages/routeTable";
 
 const root = join(import.meta.dir, "..");
 const read = (...path: string[]) => readFileSync(join(root, ...path));

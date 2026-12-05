@@ -61,9 +61,7 @@ const RoomComposer = ({
   const resizeDraft = useCallback(() => {
     const input = textareaRef.current;
     if (!input) return;
-    const available =
-      input.closest(".group-session-live, main")?.clientHeight ??
-      window.innerHeight;
+    const available = input.closest("main")?.clientHeight ?? window.innerHeight;
     const width = input.clientWidth;
     const previous = measuredDraft.current;
     // During a keyboard animation only the available height changes. Keep
@@ -91,7 +89,7 @@ const RoomComposer = ({
   }, [waiting]);
   useLayoutEffect(resizeDraft, [newMessage, resizeDraft]);
   useLayoutEffect(() => {
-    const shell = inputBarRef.current?.closest(".group-session-live, main");
+    const shell = inputBarRef.current?.closest("main");
     if (!shell) return;
     const observer = new ResizeObserver(resizeDraft);
     observer.observe(shell);

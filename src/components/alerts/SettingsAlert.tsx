@@ -31,7 +31,7 @@ import { Switch, SwitchField, SwitchGroup } from "../switch";
 
 import type { ChangeEvent, Dispatch, SetStateAction } from "react";
 
-// The operator form rides in the room dialog's chunk, fetched when Advanced opens.
+// The operator form rides in the room's chunk, fetched when Advanced opens.
 const IntroductionOperatorSettings = lazy(async () => ({
   default: (await loadGroup()).IntroductionOperatorSettings,
 }));

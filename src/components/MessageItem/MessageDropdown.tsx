@@ -3,32 +3,11 @@ import { isLocalMessage } from "../../protocol/messageIdentity";
 
 import { useSelector } from "react-redux";
 import p2party from "../../protocol/sdk";
-import {
-  openPeerMessageUrl,
-  peerMessageUrl,
-} from "../../protocol/peerMessageUrl";
 import { useRoomFileActions } from "../../lib/roomAttachment";
 
-import { FileCard, MessageBubble } from "../custom/MessageBubble";
-
-import { Text } from "../text";
-import {
-  Dropdown,
-  DropdownButton,
-  DropdownLabel,
-  DropdownMenu,
-  DropdownItem,
-} from "../dropdown";
-import {
-  // ArrowTopRightOnSquareIcon,
-  ArrowDownOnSquareIcon,
-  StopIcon,
-  TrashIcon,
-} from "@heroicons/react/24/solid";
-import {
-  ArrowTopRightOnSquareIcon,
-  ClipboardIcon,
-} from "@heroicons/react/20/solid";
+import { FileMenuItems, MessageBody, TextMenuItems } from "../room/MessageRow";
+import { DropdownLabel, DropdownItem } from "../dropdown";
+import { StopIcon, TrashIcon } from "@heroicons/react/24/solid";
 
 import type { ReactNode } from "react";
 import type { Message, FileExtension } from "p2party";
@@ -66,7 +45,6 @@ const MessageDropdown = ({
 }: MessageDropdownProps) => {
   const localPublicKey = useSelector(p2party.keyPairSelector).publicKey;
   const own = isLocalMessage(message, localPublicKey);
-  const url = peerMessageUrl(msg) ?? "";
 
   // Materialize the file only on user action (not on render). For a big file
   // this streams the IndexedDB chunks to a disk-backed OPFS File in the worker.
@@ -97,207 +75,92 @@ const MessageDropdown = ({
 
   const isFile = msgCategory !== p2party.MessageCategory.Text;
 
-  // A file is a card rather than a bubble -- it carries a badge, a size and a
-  // fill bar, which a plain bubble has nowhere to put -- but it takes the same
-  // orange-for-sent colouring, so a file reads as one more thing you said
-  // rather than as a different kind of object in the thread.
-  //
-  // Written as JSX rather than a wrapper component defined here: a component
-  // created during render is a new type on every render, so React would unmount
-  // and remount the whole message -- losing the open dropdown and any selection.
-  const edge = `my-1 ${own ? "ml-3 lg:ml-0" : "mr-3 lg:mr-0"} md:max-w-lg`;
+  return (
+    <MessageBody
+      own={own}
+      text={isFile ? undefined : msg}
+      file={
+        isFile
+          ? {
+              name: msgFilename,
+              extension: msgExtension,
+              size: msgSize,
+              percentage: msgPercentage,
+              progress: sendProgress,
+            }
+          : undefined
+      }
+      subtitle={subtitle}
+      error={fileError}
+    >
+      {msgPercentage === 100 && !isFile && <TextMenuItems text={msg} />}
 
-  const body = (
-    <>
-      <Dropdown>
-        <DropdownButton
-          plain
-          className='size-fit max-w-full cursor-pointer p-0!'
-        >
-          {msgCategory === p2party.MessageCategory.Text && url.length === 0 && (
-            <Text
-              className={`text-left tracking-wide wrap-break-word whitespace-pre-line ${own ? "font-medium text-white" : "font-normal text-zinc-950 dark:text-white"} text-pretty wrap-break-word text-clip hyphens-auto antialiased select-text`}
-            >
-              {msg as string}
-            </Text>
-          )}
-
-          {msgCategory === p2party.MessageCategory.Text && url.length > 0 && (
-            <Text
-              className={`text-left font-semibold tracking-wide text-pretty wrap-break-word break-all text-clip hyphens-auto whitespace-normal text-sky-700 underline decoration-sky-400 antialiased select-text dark:font-normal dark:text-sky-400`}
-            >
-              {msg as string}
-            </Text>
-          )}
-
-          {isFile && (
-            <FileCard
-              filename={msgFilename}
-              extension={msgExtension}
-              size={msgSize}
-              percentage={msgPercentage}
-              progress={sendProgress}
-              tone={own ? "own" : "peer"}
-              subtitle={subtitle}
-              showSize={false}
-            />
-          )}
-        </DropdownButton>
-        <DropdownMenu
-          className='min-w-64'
-          anchor={!own ? "bottom start" : "bottom end"}
-        >
-          {msgPercentage === 100 &&
-            msgCategory === p2party.MessageCategory.Text &&
-            url.length > 0 && (
-              <DropdownItem onClick={() => openPeerMessageUrl(url)}>
-                <ArrowTopRightOnSquareIcon />
-                <DropdownLabel>Open URL in a new tab</DropdownLabel>
-              </DropdownItem>
-            )}
-
-          {msgPercentage === 100 &&
-            msgCategory === p2party.MessageCategory.Text && (
-              <DropdownItem onClick={() => navigator.clipboard.writeText(msg)}>
-                <ClipboardIcon />
-                <DropdownLabel>Copy text</DropdownLabel>
-              </DropdownItem>
-            )}
-
-          {msgPercentage === 100 && isFile && (
-            <>
-              {open && (
-                <DropdownItem onClick={open}>
-                  <ArrowTopRightOnSquareIcon />
-                  <DropdownLabel>Open file</DropdownLabel>
-                </DropdownItem>
-              )}
-              <DropdownItem onClick={download}>
-                <ArrowDownOnSquareIcon />
-                <DropdownLabel>Download file</DropdownLabel>
-              </DropdownItem>
-              {saveAs && (
-                <DropdownItem onClick={saveAs}>
-                  <ArrowDownOnSquareIcon />
-                  <DropdownLabel>Save as…</DropdownLabel>
-                </DropdownItem>
-              )}
-            </>
-          )}
-
-          {msgPercentage < 100 && (
-            <DropdownItem
-              onClick={async () =>
-                await p2party.cancelMessage(
-                  roomId,
-                  message.channelLabel,
-                  message.merkleRootHex || undefined,
-                  message.sha512Hex,
-                  message.transferId,
-                )
-              }
-            >
-              <StopIcon />
-              Cancel
-            </DropdownItem>
-          )}
-
-          {/* {!own && (
-        <DropdownItem>
-          <NoSymbolIcon />
-          Prevent
-        </DropdownItem>
-      )} */}
-
-          <DropdownItem
-            onClick={async () => {
-              await p2party.deleteMessage(
-                roomId,
-                message.merkleRootHex || undefined,
-                message.sha512Hex,
-              );
-              if (roomTag && message.transferId)
-                localStorage.removeItem(
-                  deliveryKey(roomTag, message.transferId),
-                );
-            }}
-          >
-            <TrashIcon />
-            <DropdownLabel>Delete</DropdownLabel>
-          </DropdownItem>
-
-          {/* The privacy machinery this app markets, per message: how many
-              uniform cells actually arrived, how many carried real bytes,
-              and how many resend rounds it took. Receiver-side counters are
-              absent on messages you sent. */}
-          {message.chunksReceivedTotal !== undefined && (
-            // col-span-full is load-bearing: the menu is a five-column grid,
-            // and without a span this footer sits in column one and stretches
-            // it to the width of "641 cells received · 641 real · 0 cover" --
-            // which pushed every icon to the far left edge and every label to
-            // the far right, with a canyon between them.
-            <div className='col-span-full border-t-2 border-zinc-950/15 px-3.5 pt-2 pb-1 font-mono text-[11px] leading-relaxed text-zinc-500 sm:px-3 dark:border-white/15 dark:text-zinc-400'>
-              <div>
-                {message.chunksReceivedTotal} cells received ·{" "}
-                {message.chunksReceivedReal ?? 0} real ·{" "}
-                {message.chunksReceivedTotal -
-                  (message.chunksReceivedReal ?? 0)}{" "}
-                cover
-              </div>
-              {(message.retransmits ?? 0) > 0 && (
-                <div>{message.retransmits} resend rounds</div>
-              )}
-              {/* OPFS is origin-private: the browser holds these bytes on disk
-                  for this site alone, and there is no path outside the browser
-                  to point anyone at. Saying where it is not is more useful than
-                  implying a location that does not exist. */}
-              {isFile && (
-                <div>in private browser storage · Save as… to keep a copy</div>
-              )}
-            </div>
-          )}
-        </DropdownMenu>
-      </Dropdown>
-
-      {fileError && (
-        <p
-          role='alert'
-          className='mt-1 border-2 border-red-700 bg-red-50 px-2 py-1 font-mono text-xs text-red-800 dark:bg-red-950 dark:text-red-300'
-        >
-          {fileError}
-        </p>
+      {msgPercentage === 100 && isFile && (
+        <FileMenuItems open={open} download={download} saveAs={saveAs} />
       )}
 
-      {/* Loading Line */}
-      {/*
       {msgPercentage < 100 && (
-        <div className='absolute bottom-0 left-0 w-full'>
-          <div className='whitespace-no-wrap absolute -top-7 left-1/2 max-w-xs -translate-x-1/2 truncate border-2 border-zinc-950 bg-zinc-900 px-4 py-2 font-mono text-xs text-white'>
-            {msgLoadingText}
-          </div>
+        <DropdownItem
+          onClick={async () =>
+            await p2party.cancelMessage(
+              roomId,
+              message.channelLabel,
+              message.merkleRootHex || undefined,
+              message.sha512Hex,
+              message.transferId,
+            )
+          }
+        >
+          <StopIcon />
+          Cancel
+        </DropdownItem>
+      )}
 
-          <div className='h-1 w-full overflow-hidden rounded-md bg-gray-200'>
-            <div
-              className='h-full bg-blue-500 transition-all duration-500 ease-in-out'
-              style={{ width: `${msgPercentage}%` }}
-            ></div>
+      <DropdownItem
+        onClick={async () => {
+          await p2party.deleteMessage(
+            roomId,
+            message.merkleRootHex || undefined,
+            message.sha512Hex,
+          );
+          if (roomTag && message.transferId)
+            localStorage.removeItem(deliveryKey(roomTag, message.transferId));
+        }}
+      >
+        <TrashIcon />
+        <DropdownLabel>Delete</DropdownLabel>
+      </DropdownItem>
+
+      {/* The privacy machinery this app markets, per message: how many
+          uniform cells actually arrived, how many carried real bytes, and
+          how many resend rounds it took. Receiver-side counters are absent
+          on messages you sent. */}
+      {message.chunksReceivedTotal !== undefined && (
+        // col-span-full is load-bearing: the menu is a five-column grid, and
+        // without a span this footer sits in column one and stretches it to
+        // the width of "641 cells received · 641 real · 0 cover" -- which
+        // pushed every icon to the far left edge and every label to the far
+        // right, with a canyon between them.
+        <div className='col-span-full border-t-2 border-zinc-950/15 px-3.5 pt-2 pb-1 font-mono text-[11px] leading-relaxed text-zinc-500 sm:px-3 dark:border-white/15 dark:text-zinc-400'>
+          <div>
+            {message.chunksReceivedTotal} cells received ·{" "}
+            {message.chunksReceivedReal ?? 0} real ·{" "}
+            {message.chunksReceivedTotal - (message.chunksReceivedReal ?? 0)}{" "}
+            cover
           </div>
+          {(message.retransmits ?? 0) > 0 && (
+            <div>{message.retransmits} resend rounds</div>
+          )}
+          {/* OPFS is origin-private: the browser holds these bytes on disk
+              for this site alone, and there is no path outside the browser
+              to point anyone at. Saying where it is not is more useful than
+              implying a location that does not exist. */}
+          {isFile && (
+            <div>in private browser storage · Save as… to keep a copy</div>
+          )}
         </div>
       )}
-      */}
-    </>
-  );
-
-  return isFile ? (
-    <div className={edge}>{body}</div>
-  ) : (
-    <MessageBubble
-      tone={own ? "own" : "peer"}
-      className={edge}
-      subtitle={subtitle}
-    >
-      {body}
-    </MessageBubble>
+    </MessageBody>
   );
 };
 

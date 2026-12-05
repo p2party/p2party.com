@@ -26,7 +26,7 @@ import {
   pauseGrounds,
 } from "./dynamicGroupFailure";
 import { loadSessionWasmBinary } from "../protocol/wasm";
-import { roomCryptoEnabled } from "./inviteProblems";
+import { connectionProblemWords, roomCryptoEnabled } from "./inviteProblems";
 import { certificatePin } from "./volunteerTransport";
 import { GROUP_SESSION_POLICY } from "./groupMessagePolicy";
 import {
@@ -921,7 +921,7 @@ export async function createDynamicGroup(
     sponsor = undefined;
     changed();
   }
-  function prune(edge: DynamicGroupLink, why: string) {
+  function prune(edge: DynamicGroupLink) {
     const id =
       edge.peer?.identity ??
       [...edges].find(([, existing]) => existing === edge)?.[0];
@@ -969,7 +969,8 @@ export async function createDynamicGroup(
     ) {
       joinFailed = true;
       clearTimeout(admissionTimer);
-      error(why);
+      // The link's own reason is a transport's; the visitor reads this.
+      error(connectionProblemWords.dropped);
     }
     changed();
     void announceOptions();
@@ -3090,12 +3091,8 @@ export async function createDynamicGroup(
     clearTimeout(outboxTimer);
     outboxTimer = setTimeout(() => {
       outboxTimer = undefined;
-      void flushTexts().catch((e) =>
-        error(
-          e instanceof Error
-            ? e.message
-            : "The queued message could not be sent.",
-        ),
+      void flushTexts().catch(() =>
+        error("The queued message could not be sent."),
       );
     }, delay);
   }

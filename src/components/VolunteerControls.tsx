@@ -1,94 +1,47 @@
-import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { subscribeTimeline, timelineReport } from "../lib/connectionTimeline";
-import { InviteQr } from "./room/InviteQr";
-import type { FormEvent, ReactNode } from "react";
+import { useCopy } from "../hooks/useCopy";
+import type { FormEvent } from "react";
+
+/** Text to select and copy by hand, when the browser refused the clipboard. */
+export const SelectToCopy = ({ value }: { value: string }) => (
+  <label className='vol-field'>
+    Select and copy
+    <textarea
+      readOnly
+      value={value}
+      onFocus={(event) => event.target.select()}
+      spellCheck={false}
+    />
+  </label>
+);
 
 export function CopyPrivateCode({
   value,
   label,
-  qrLabel,
-  children,
 }: {
-  qrLabel?: string;
-  children?: ReactNode;
   value: string;
   label: string;
 }) {
-  const [showQr, setShowQr] = useState(false);
-  const qrId = useId();
-  const qrDialog = useRef<HTMLDialogElement>(null);
-  const [result, setResult] = useState<"idle" | "copied" | "manual">("idle");
+  const { result, copy } = useCopy();
   return (
     <div className='vol-copy'>
       <div className='vol-copy-actions'>
         <button
           type='button'
-          className={qrLabel ? "ex-button" : "vol-secondary"}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(value);
-              setResult("copied");
-            } catch {
-              setResult("manual");
-            }
-          }}
+          className='vol-secondary'
+          onClick={() => void copy(value)}
         >
           {label}
           {result === "copied" && <span aria-hidden='true'> ✓</span>}
         </button>
-        {qrLabel && (
-          <button
-            type='button'
-            className='vol-secondary'
-            aria-haspopup='dialog'
-            aria-controls={qrId}
-            onClick={() => {
-              setShowQr(true);
-              qrDialog.current?.showModal();
-            }}
-          >
-            Show QR code
-          </button>
-        )}
-        {children}
         {result === "copied" && (
           <span className='sr-only' role='status'>
             Copied
           </span>
         )}
       </div>
-      {qrLabel && (
-        <dialog
-          className='group-qr-dialog site-tokens'
-          ref={qrDialog}
-          id={qrId}
-          aria-label={qrLabel}
-          onCancel={(event) => event.stopPropagation()}
-          onClose={(event) => {
-            event.stopPropagation();
-            setShowQr(false);
-          }}
-        >
-          {showQr && <InviteQr url={value} label={qrLabel} />}
-          <p>Scan with a phone camera to join.</p>
-          <form method='dialog'>
-            <button type='submit' className='vol-secondary'>
-              Hide QR code
-            </button>
-          </form>
-        </dialog>
-      )}
-      {result === "manual" && (
-        <label className='vol-field'>
-          Select and copy
-          <textarea
-            readOnly
-            value={value}
-            onFocus={(event) => event.target.select()}
-            spellCheck={false}
-          />
-        </label>
-      )}
+      {result === "manual" && <SelectToCopy value={value} />}
     </div>
   );
 }
@@ -172,39 +125,5 @@ export function PastePrivateCode({
         </p>
       )}
     </form>
-  );
-}
-
-export function NetworkChoice({
-  enabled,
-  change,
-  selected,
-}: {
-  enabled: boolean;
-  change: (value: boolean) => void;
-  selected: import("../lib/roomLookup").LookupHint | null;
-}) {
-  const detail = useId();
-  return (
-    <div className='vol-options'>
-      <label className='vol-check'>
-        <input
-          type='checkbox'
-          checked={enabled}
-          aria-describedby={detail}
-          onChange={(event) => change(event.target.checked)}
-        />
-        Help this device connect across different networks
-      </label>
-      <p className='vol-note' id={detail}>
-        {selected ? (
-          <>
-            <bdi>{selected.name}</bdi>’s address lookup sees your IP.
-          </>
-        ) : (
-          "Address lookup is off; some networks may not connect."
-        )}
-      </p>
-    </div>
   );
 }

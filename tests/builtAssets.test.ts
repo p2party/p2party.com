@@ -5,7 +5,8 @@ import { gzipSync } from "node:zlib";
 
 import { builtSite, routeFile } from "./support/site";
 import { NOT_FOUND, ROUTES, WALLET_ROUTE } from "../scripts/siteRoutes.mjs";
-import { loaders, PAGE_MODULES, pagesForPath } from "../src/pages/registry";
+import { loaders, PAGE_MODULES } from "../src/pages/registry";
+import { pagesForPath } from "../src/pages/routeTable";
 import { ROUTE_CHUNKS_ID } from "../src/lib/routePrefetch";
 
 import type { PageKey } from "../src/pages/registry";

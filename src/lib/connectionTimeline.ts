@@ -15,6 +15,7 @@ const stages = [
   "session-ready",
   "admitted",
   "first-ack",
+  "failed",
 ] as const;
 export type Stage = (typeof stages)[number];
 export interface StageEvent {
@@ -42,6 +43,14 @@ function checkDetail(detail: Details) {
       (field === "localType" || field === "remoteType") &&
       typeof value === "string" &&
       candidateTypes.has(value)
+    )
+      continue;
+    // Why an attempt ended: which problem the page named, and the class of
+    // the error behind it. An error's own text is never recorded.
+    if (
+      (field === "problem" || field === "error") &&
+      typeof value === "string" &&
+      /^[A-Za-z][A-Za-z0-9-]{0,39}$/u.test(value)
     )
       continue;
     if (typeof value === "number" && Number.isSafeInteger(value)) {

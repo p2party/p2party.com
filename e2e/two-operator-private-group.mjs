@@ -133,10 +133,7 @@ async function disclosed(page, action) {
   assert.equal(await page.evaluate(() => window.__rtcBeforeConsent), 0);
 }
 async function received(page, message) {
-  await page
-    .getByRole("list", { name: "Group messages" })
-    .getByText(message)
-    .waitFor();
+  await page.getByRole("log").getByText(message).waitFor();
 }
 async function send(page, text) {
   await page.getByRole("textbox", { name: "Message", exact: true }).fill(text);
@@ -181,9 +178,12 @@ try {
   await disclosed(host, "Create room");
   assert.equal(a.calls.length, setupCalls);
   await button(host, "Create room").click();
+  // Create opens the room's page, with its invitation on it.
+  await host.waitForURL(app.origin + "/r/");
   await button(host, "Copy link").click();
   const link = await host.evaluate(() => window.__copiedInvite);
-  const target = app.origin + "/" + new URL(link).hash;
+  assert.equal(new URL(link).pathname, "/r/");
+  const target = app.origin + "/r/" + new URL(link).hash;
   await guest.goto(target);
   await button(guest, "Join").waitFor();
   await disclosed(guest, "Join");
@@ -225,7 +225,8 @@ try {
   );
   const returning = await b.newPage();
   const again = performance.now();
-  await returning.goto(target);
+  // A link made before the room page names the home page. It still joins.
+  await returning.goto(app.origin + "/" + new URL(link).hash);
   await roster(returning, 3);
   await send(returning, "Returning guest delivery");
   await received(host, "Returning guest delivery");
@@ -245,7 +246,7 @@ try {
   });
   await edited.goto(
     app.origin +
-      "/" +
+      "/r/" +
       hash.slice(0, dot + 1) +
       Buffer.from(JSON.stringify(fields)).toString("base64url"),
   );

@@ -266,25 +266,25 @@ try {
       .getByRole("button", { name: "Send message", exact: true })
       .click();
     await people[1 - index].page
-      .getByRole("list", { name: "Group messages" })
+      .getByRole("log")
       .getByText(message, { exact: false })
       .waitFor();
   }
   const file = randomBytes(140193),
     filename = "introduced.bin";
-  await left.page
-    .locator('section[aria-label="Group conversation"] input[type="file"]')
-    .setInputFiles({
-      name: filename,
-      buffer: file,
-      mimeType: "application/octet-stream",
-    });
+  await left.page.locator(".chat-composer input[type=file]").setInputFiles({
+    name: filename,
+    buffer: file,
+    mimeType: "application/octet-stream",
+  });
   assert.equal(
     await downloadHash(right.page, filename),
     createHash("sha512").update(file).digest("hex"),
   );
+  // The introduction opened the room on its own page.
+  for (const { page } of people) assert.equal(page.url(), origin + "/r/");
   // Joining a second room must not remove someone from the first.
-  // The room dialog keeps no volunteer button; its settings link opens it.
+  // The room keeps no volunteer button; its settings link opens it.
   await left.page.evaluate(() => {
     location.hash = "#volunteer-preferences";
   });
@@ -318,10 +318,7 @@ try {
   await left.page
     .getByRole("button", { name: "Send message", exact: true })
     .click();
-  await right.page
-    .getByRole("list", { name: "Group messages" })
-    .getByText(stillHere)
-    .waitFor();
+  await right.page.getByRole("log").getByText(stillHere).waitFor();
   const peers = await Promise.all(
     [host, left, right].map(({ page }) => page.evaluate(() => window.__rtc)),
   );

@@ -2,14 +2,9 @@ import {
   beginConnectionTimeline,
   openConnectionInvitation,
 } from "../lib/connectionTimeline";
-import { ConnectionReport } from "./VolunteerControls";
 import { operatorConsent, savedOperators } from "../lib/introductionOperators";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
-import { RoomAgreement } from "./alerts/ServerNotice";
-import {
-  useInvitationConsent,
-  useServerNotices,
-} from "../hooks/useServerNotice";
+import { useInvitationConsent, useServerNotices } from "./useServerNotice";
 import {
   hasServerConsent,
   currentInvitationGeneration,
@@ -17,26 +12,22 @@ import {
   rememberJoinedInvitation,
 } from "../lib/serverNotice";
 import {
+  INVITATION_EXPIRED,
   IntroductionError,
+  RoomRefusal,
+  retriesJoin,
   type ConnectionProblem,
 } from "../lib/inviteProblems";
-import type { VolunteerGroup } from "./PrivateGroupDialog";
-import { PrivateGroupSharing, RoomFactsLine } from "./PrivateGroupSharing";
+import { failureKind, roomFailure } from "../lib/roomFailure";
+import type { VolunteerGroup } from "../lib/peerRoom";
 import {
-  memo,
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useEffectEvent,
-  useId,
-  useImperativeHandle,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
-  type RefObject,
-  type ReactNode,
 } from "react";
 import {
   DEFAULT_STUN_URLS,
@@ -49,7 +40,6 @@ import {
   type BlindService,
 } from "../lib/roomConnection";
 import { displayFileName } from "../lib/roomAttachment";
-import { dailyAllowanceReset } from "../lib/hostedBlindChat";
 import {
   groupEntryLink,
   groupLookupBinding,
@@ -65,6 +55,7 @@ import {
 } from "../lib/groupIntroduction";
 import { GroupReload, type GroupHandoff } from "../lib/groupReload";
 import {
+  GROUP_HISTORY_LIMIT,
   PrivateGroupChatHistory,
   type GroupChatMessage,
 } from "../lib/privateGroupChatHistory";
@@ -79,7 +70,7 @@ import {
   rollingLookupBinding,
   rollingReplyText,
 } from "../lib/rollingGroupInvite";
-import { useRoomLookup } from "../hooks/useRoomLookup";
+import { useRoomLookup } from "./useRoomLookup";
 import { introductionLookupConsent } from "../lib/introductionLookup";
 import {
   automaticLookup,
@@ -98,18 +89,14 @@ import type {
   DynamicGroupInvite,
   DynamicGroupState,
 } from "../lib/dynamicGroupTransport";
-import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
-import PrivateGroupMessages, {
-  GROUP_HISTORY_LIMIT,
-} from "./PrivateGroupMessages";
 
-const IntroductionOptions = lazy(() => import("./BlindIntroductionSetup"));
+const PERMISSIONS_CHANGED =
+  "Your saved permissions changed. Open the invitation again to join.";
 
 type Session = Awaited<ReturnType<typeof createDynamicGroup>>;
-export type PrivateGroupLeaveRef = RefObject<(() => Promise<void>) | null>;
-const label = (member: DynamicGroupContact) =>
+/** A member's name, or a short tag of their key when they gave none. */
+export const memberLabel = (member: DynamicGroupContact) =>
   member.name || "Member " + member.identity.slice(-8);
-const clockTime = (time: number) => new Date(time).toLocaleTimeString();
 type ChatState = DynamicGroupState & {
   names: ReadonlyMap<string, string>;
   directIds: ReadonlySet<string>;
@@ -121,12 +108,12 @@ function rosterNames(
 ): Map<string, string> {
   const counts = new Map<string, number>();
   for (const member of members) {
-    const name = label(member);
+    const name = memberLabel(member);
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   const names = new Map<string, string>();
   for (const member of members) {
-    const name = label(member);
+    const name = memberLabel(member);
     names.set(
       member.identity,
       counts.get(name) === 1 ? name : name + " · " + member.identity.slice(-8),
@@ -136,38 +123,6 @@ function rosterNames(
 }
 const readableLabel = (identity: string, state: ChatState | null) =>
   state?.names.get(identity) ?? "Member " + identity.slice(-8);
-
-const GroupRoster = memo(function GroupRoster({
-  state,
-  ownId,
-}: {
-  state: ChatState;
-  ownId: string;
-}) {
-  return (
-    <ul
-      aria-label='Room members'
-      data-membership-epoch={state.epoch}
-      // Handoff readiness, for tests and tools; the room shows it only when
-      // hosting actually changes.
-      data-standby-ready={state.standbyReady ? "" : undefined}
-      data-successor={
-        state.standbyReady && state.standby
-          ? readableLabel(state.standby, state)
-          : undefined
-      }
-      className='grid gap-1'
-    >
-      {state.members.map((member) => (
-        <li key={member.identity}>
-          {readableLabel(member.identity, state)}
-          {member.identity === ownId ? " · You" : ""}
-          {member.identity === state.coordinator ? " · Host" : ""}
-        </li>
-      ))}
-    </ul>
-  );
-});
 
 function invitationBindings(
   entry: GroupEntry | undefined,
@@ -196,31 +151,48 @@ function invitationBindings(
   ];
 }
 
-export default function RollingPrivateGroup({
+export interface PeerRoomSessionOptions {
+  /** A hand-carried invitation to answer. */
+  offer?: DynamicGroupInvite;
+  /** A room link to join through an introduction. */
+  entry?: GroupEntry;
+  /** A room this tab had open before it reloaded. */
+  handoff?: GroupHandoff;
+  initialLookup?: RoomLookupSession;
+  volunteer?: VolunteerGroup;
+  /** The saved client: no introduction servers, invitations by hand. */
+  offline?: boolean;
+  /** Start without a setup step when nothing needs an answer. */
+  startOnOpen?: boolean;
+  /** The visitor left: the room is over for this tab. */
+  onClose: () => void;
+}
+
+/** A file on its way in or out, as the transcript shows it. */
+export type FileProgress = {
+  name: string;
+  size: number;
+  /** 0-100; null while an outgoing file is still being prepared. */
+  percent: number | null;
+  /** Who is sending it, for a file on its way in. */
+  sender?: string;
+};
+
+/**
+ * One room kept by its members, in this tab: its state and what the visitor
+ * can do in it. The hook owns the session from the first tap to Leave and
+ * draws nothing; components/PeerRoom turns it into the room page's view.
+ */
+export function usePeerRoomSession({
   offer,
   entry,
   handoff,
   initialLookup,
   volunteer,
-  namedRoom = false,
   offline = false,
   startOnOpen = false,
-  setActive,
-  leaveAction,
-  namedRoomAction,
-}: {
-  offer?: DynamicGroupInvite;
-  entry?: GroupEntry;
-  handoff?: GroupHandoff;
-  initialLookup?: RoomLookupSession;
-  volunteer?: VolunteerGroup;
-  namedRoom?: boolean;
-  offline?: boolean;
-  startOnOpen?: boolean;
-  setActive: (active: boolean) => void;
-  leaveAction: PrivateGroupLeaveRef;
-  namedRoomAction?: ReactNode;
-}) {
+  onClose,
+}: PeerRoomSessionOptions) {
   const [name, setName] = useState("");
   const [config, setConfig] = useState(() => {
     const discovery =
@@ -353,8 +325,6 @@ export default function RollingPrivateGroup({
   const restrictDirect = (isGuest || !!handoff) && inviterOnly;
   const confirmHostChange = !!entry?.authority && inviterOnly;
   const autoStart = startOnOpen && !confirmHostChange;
-  const choiceId = useId();
-  const [allowDirectOnce, setAllowDirectOnce] = useState(false);
   const needsDirectConsent = useSyncExternalStore(
     onRoomConnection,
     () => !offline && requiresDirectConsent(),
@@ -373,7 +343,10 @@ export default function RollingPrivateGroup({
   const [guestReply, setGuestReply] = useState("");
   const [expired, setExpired] = useState(false);
   const [log] = useState(() => new PrivateGroupChatHistory());
-  const [receiving, setReceiving] = useState<Record<string, string>>({});
+  const [receiving, setReceiving] = useState<Record<string, FileProgress>>({});
+  const outgoing = useRef<AbortController | null>(null);
+  const [sending, setSending] = useState<FileProgress | null>(null);
+  const [sendError, setSendError] = useState("");
   const [messageCount, setMessageCount] = useState(0);
   const [olderStart, setOlderStart] = useState<number | null>(null);
   const newestStart = Math.max(0, messageCount - GROUP_HISTORY_LIMIT);
@@ -385,13 +358,6 @@ export default function RollingPrivateGroup({
   );
   const session = useRef<Session | null>(null);
   const [heldVerifiedEdge, setHeldVerifiedEdge] = useState(false);
-  useImperativeHandle(
-    leaveAction,
-    () => async () => {
-      await session.current?.leave();
-    },
-    [],
-  );
   const version = useRef(0);
   const latest = useRef<ChatState | null>(null);
   const working = useRef(false);
@@ -411,6 +377,8 @@ export default function RollingPrivateGroup({
       handle?.close();
       if (handle || working.current) volunteer?.channel.close();
       resumingFile.current?.abort();
+      outgoing.current?.abort();
+      outgoing.current = null;
       vault.current?.close(keep);
       vault.current = undefined;
       latest.current = null;
@@ -436,7 +404,6 @@ export default function RollingPrivateGroup({
         lookup: networkHelp,
         lookupSession: sessionLookup.current,
         inviterOnly,
-        namedRoom,
         custom:
           config.service?.kind === "custom" ||
           config.service?.kind === "operators"
@@ -452,7 +419,6 @@ export default function RollingPrivateGroup({
     const leave = () => {
       stop(saveTab());
       setStopped(true);
-      setActive(false);
       setGuestReply("");
       setPending(null);
     };
@@ -467,11 +433,30 @@ export default function RollingPrivateGroup({
       window.removeEventListener("wheel", renew);
       stop();
     };
-  }, [stop, setActive]);
+  }, [stop]);
   const admitted = Boolean(own && snapshot?.names.has(own.identity));
-  useEffect(() => {
-    setActive(admitted && !stopped);
-  }, [admitted, stopped, setActive]);
+  /** In the room: leaving it tells the others first. */
+  const active = admitted && !stopped;
+  const [leaving, setLeaving] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const pendingLeave = useRef(false);
+  const leave = async () => {
+    if (pendingLeave.current) return;
+    pendingLeave.current = true;
+    if (active && !unconfirmed) {
+      setLeaving(true);
+      try {
+        await session.current?.leave();
+      } catch {
+        // The room has not confirmed it. A second press leaves regardless.
+        pendingLeave.current = false;
+        setLeaving(false);
+        setUnconfirmed(true);
+        return;
+      }
+    }
+    onClose();
+  };
   const expiresAt =
     pending?.expiresAt ?? (admitted ? undefined : offer?.expiresAt);
   useEffect(() => {
@@ -497,6 +482,7 @@ export default function RollingPrivateGroup({
       text,
       attachment,
       transferId,
+      time: Date.now(),
     });
     setMessageCount(id);
     return vault.current
@@ -557,16 +543,11 @@ export default function RollingPrivateGroup({
             } catch {
               /* A certified change finishes on the group channel. */
             }
+            const { problem, words } = roomFailure(cause);
             setInvitation(null);
             setStep("");
-            setProblem(
-              cause instanceof IntroductionError ? cause.problem : undefined,
-            );
-            setNotice(
-              cause instanceof Error
-                ? cause.message
-                : "The introduction could not be completed.",
-            );
+            setProblem(problem);
+            setNotice(words);
           }
         })
         .finally(() => {
@@ -727,7 +708,10 @@ export default function RollingPrivateGroup({
       }
     }
   };
-  const begin = async (explicitJoin = false) => {
+  /** One automatic second try per press: see retriesJoin. */
+  const retried = useRef(false);
+  const timeline = useRef<ReturnType<typeof beginConnectionTimeline>>(null);
+  const begin = async (explicitJoin = false, automatic = false) => {
     if (working.current || session.current || stopped) return;
     if (!lookup || lookup.error) return;
     if (
@@ -745,9 +729,13 @@ export default function RollingPrivateGroup({
         (!explicitJoin && savedInvitation.readStatus() !== "accepted"))
     )
       return;
-    const attempt = beginConnectionTimeline("members");
-    if (!offline && requiresDirectConsent() && !allowDirectOnce) {
-      setNotice("Allow direct connections for this room to continue.");
+    // A second try by itself continues the first one's report, so whoever
+    // reads it sees both.
+    const attempt =
+      (automatic && timeline.current) || beginConnectionTimeline("members");
+    timeline.current = attempt;
+    if (!offline && requiresDirectConsent()) {
+      setNotice("Allow direct connections to continue.");
       return;
     }
     if (
@@ -755,7 +743,7 @@ export default function RollingPrivateGroup({
       (entry && expiredGroupEntry(entry))
     ) {
       setExpired(true);
-      setStartFailure("This invitation expired. Ask the host for a new one.");
+      setStartFailure(INVITATION_EXPIRED);
       return;
     }
     if (
@@ -776,11 +764,14 @@ export default function RollingPrivateGroup({
       return;
     }
     working.current = true;
+    retried.current = automatic;
     setStarting(true);
     setStartFailure("");
     setProblem(undefined);
-    setNotice("");
+    setNotice(automatic ? "That didn’t connect. Trying once more…" : "");
     const token = ++version.current;
+    /** The guest's wait for the room, which a dropped link ends. */
+    let entering: AbortController | undefined;
     try {
       const approvalGeneration = await startInvitationGeneration();
       if (version.current !== token) return;
@@ -815,7 +806,7 @@ export default function RollingPrivateGroup({
           operatorConsent(pair) !== operatorConsent(operators) ||
           !introductionConsent.every(hasServerConsent)
         )
-          throw Error("This invitation changed. Ask for a new link.");
+          throw new RoomRefusal("This invitation changed. Ask for a new link.");
         if (!verifiedPair) {
           const check = new AbortController();
           operatorCheck.current = check;
@@ -872,9 +863,7 @@ export default function RollingPrivateGroup({
               !explicitJoin &&
               savedInvitation.readStatus() !== "accepted")
           )
-            throw Error(
-              "Your saved permissions changed. Open the invitation again to join.",
-            );
+            throw new RoomRefusal(PERMISSIONS_CHANGED);
           // A volunteer or a member recovery can succeed without an operator.
           // Verify that pair only when an actual hosted introduction starts.
           const checkedOperators =
@@ -890,9 +879,7 @@ export default function RollingPrivateGroup({
             currentInvitationGeneration() !== approvalGeneration ||
             (needsServerConsent && !consent.every(hasServerConsent))
           )
-            throw Error(
-              "Your saved permissions changed. Open the invitation again to join.",
-            );
+            throw new RoomRefusal(PERMISSIONS_CHANGED);
           sessionLookup.current = { policy: lookup.policy, afterIntroduction };
           if (!selectedLookup) return [];
           try {
@@ -921,9 +908,7 @@ export default function RollingPrivateGroup({
               version.current !== token ||
               currentInvitationGeneration() !== approvalGeneration
             )
-              throw Error(
-                "Your saved permissions changed. Open the invitation again to join.",
-              );
+              throw new RoomRefusal(PERMISSIONS_CHANGED);
             setNotice(
               "Couldn’t check the address lookup. Trying without it; some networks may not connect.",
             );
@@ -981,20 +966,21 @@ export default function RollingPrivateGroup({
           };
           latest.current = view;
           setSnapshot(view);
+          const outside = !view.names.has(
+            session.current?.contact.identity ?? "",
+          );
           if (next.phase === "closed") {
             clearHistory();
             setStopped(true);
-            setActive(false);
             setPending(null);
             setGuestReply("");
-          } else if (
-            offer &&
-            next.phase === "unavailable" &&
-            !view.names.has(session.current?.contact.identity ?? "")
-          ) {
-            setActive(false);
+          } else if (offer && next.phase === "unavailable" && outside)
             setGuestReply("");
-          } else if (next.phase === "ready") setGuestReply("");
+          else if (next.phase === "ready") setGuestReply("");
+          // The link to the room closed before the room confirmed this
+          // guest. Nothing else ends that wait, so end the attempt here.
+          if (next.phase === "unavailable" && outside)
+            entering?.abort(new IntroductionError("dropped"));
         },
         onMessage: ({ from, text, id }) => {
           if (version.current === token)
@@ -1020,14 +1006,14 @@ export default function RollingPrivateGroup({
             }
             return {
               ...previous,
-              [from]:
-                "Receiving " +
-                displayFileName(progress.filename) +
-                " from " +
-                readableLabel(from, latest.current) +
-                " · " +
-                Math.floor((100 * progress.savedSize) / progress.totalSize) +
-                "%",
+              [from]: {
+                name: displayFileName(progress.filename),
+                size: progress.totalSize,
+                percent: Math.floor(
+                  (100 * progress.savedSize) / progress.totalSize,
+                ),
+                sender: readableLabel(from, latest.current),
+              },
             };
           });
           return saved;
@@ -1046,9 +1032,7 @@ export default function RollingPrivateGroup({
         ((invited || operators) && !consent.every(hasServerConsent)) ||
         (entry && !explicitJoin && savedInvitation.readStatus() !== "accepted")
       )
-        throw Error(
-          "Your saved permissions changed. Open the invitation again to join.",
-        );
+        throw new RoomRefusal(PERMISSIONS_CHANGED);
       if (version.current !== token) return;
       setOwn(group.contact);
       if (restored) {
@@ -1066,13 +1050,9 @@ export default function RollingPrivateGroup({
                 mimeType: file.type,
               });
           })
-          .catch((cause) => {
+          .catch(() => {
             if (version.current === token)
-              setNotice(
-                cause instanceof Error
-                  ? cause.message
-                  : "Could not resume the file.",
-              );
+              setNotice("Could not resume the file.");
           })
           .finally(() => {
             if (version.current === token) {
@@ -1088,6 +1068,7 @@ export default function RollingPrivateGroup({
       } else if (entry) {
         const controller = new AbortController();
         introduction.current = controller;
+        entering = controller;
         await enterGroup({
           group,
           entry,
@@ -1116,6 +1097,7 @@ export default function RollingPrivateGroup({
             }
           },
         });
+        entering = undefined;
       } else if (volunteer && !offer) {
         setStep("Exchanging the invitation through the volunteer…");
         const card = await group.createInvite();
@@ -1139,26 +1121,32 @@ export default function RollingPrivateGroup({
       }
     } catch (error) {
       if (version.current === token) {
-        const failure =
-          dailyAllowanceReset(error) === undefined
-            ? error
-            : new IntroductionError("full", error);
+        // The page says which problem this is in its own words; the report
+        // keeps the kind of error behind it.
+        const { problem, words } = roomFailure(error);
+        attempt.record("failed", {
+          ...(problem && { problem }),
+          error: failureKind(error),
+        });
         stop();
         working.current = false;
-        setStarting(false);
         setOwn(null);
         setSnapshot(null);
         setCanRestore(false);
         setStep("");
-        setActive(false);
-        setProblem(
-          failure instanceof IntroductionError ? failure.problem : undefined,
-        );
-        setStartFailure(
-          failure instanceof Error
-            ? failure.message
-            : "The group could not be opened.",
-        );
+        if (
+          entry &&
+          !retried.current &&
+          retriesJoin(problem) &&
+          !expiredGroupEntry(entry)
+        ) {
+          // The same join, once more, before asking the visitor anything.
+          void begin(explicitJoin, true);
+          return;
+        }
+        setStarting(false);
+        setProblem(problem);
+        setStartFailure(words);
       }
     } finally {
       if (version.current === token) {
@@ -1254,599 +1242,286 @@ export default function RollingPrivateGroup({
       }
     }
   };
-  const members = snapshot?.members ?? [];
   const coordinator = snapshot?.coordinator;
+  const isHost = !!own && coordinator === own.identity;
   const reusableLink = !!invitation && reusableGroupEntry(invitation);
   const openTicket =
-    currentTicket && contactReady && currentTicket !== unusableTicket;
+    !!currentTicket && !!contactReady && currentTicket !== unusableTicket;
   const canSend = admitted && snapshot?.canSend === true;
   const joined = Boolean(
     admitted &&
     snapshot &&
     !["waiting", "joining", "closed"].includes(snapshot.phase),
   );
-  const staleInvite = !admitting && (expired || snapshot?.canInvite);
-  const needsPermission = needsDirectConsent && !allowDirectOnce;
-  const send = async (text: string) => {
-    const group = session.current;
-    if (!group || !own || !canSend) throw Error();
-    await group.send(text, (id) => {
-      if (session.current === group)
-        void append(own.identity, text, undefined, id);
-    });
+  const staleInvite = !admitting && (expired || !!snapshot?.canInvite);
+  const sendText = async (draft: string) => {
+    const group = session.current,
+      text = draft.trim();
+    if (!group || !own || !canSend || !text) return false;
+    if (new TextEncoder().encode(text).length > ROLLING_TEXT_BYTES) {
+      setSendError("This message is too long. Split it into shorter messages.");
+      return false;
+    }
+    setSendError("");
+    try {
+      await group.send(text, (id) => {
+        if (session.current === group)
+          void append(own.identity, text, undefined, id);
+      });
+      return true;
+    } catch {
+      setSendError("Delivery could not be confirmed. Check the connection.");
+      return false;
+    }
   };
-  const sendFile = async (
-    file: File,
-    signal: AbortSignal,
-    confirmed: (bytes: number) => void,
-  ) => {
+  const sendFiles = async (selected: FileList) => {
     const group = session.current;
-    if (!group || !canSend) throw Error("The room is reconnecting.");
-    await group.sendFile(file, signal, confirmed);
-    if (session.current === group)
-      append(group.contact.identity, "", { file, mimeType: file.type });
-  };
-  if (stopped)
-    return (
-      <section className='vol-card'>
-        <h3>This tab left the room</h3>
-        <p role='status'>{notice || "You left the room."}</p>
-      </section>
-    );
-  const namedAction =
-    (problem === "slow" ||
-      problem === "full" ||
-      (!!startFailure && !isGuest && !offline && !volunteer)) &&
-    namedRoomAction;
-  if (startFailure)
-    return (
-      <section className='vol-card'>
-        <h3>
-          {expired
-            ? "Invitation expired"
-            : isGuest
-              ? "Couldn’t join the room"
-              : "Couldn’t open the room"}
-        </h3>
-        <p role='alert'>{startFailure}</p>
-        <ConnectionReport />
-        {volunteer && (
-          <p>
-            Keep both tabs open. If these networks can’t connect directly, try
-            another network and ask the volunteer for a fresh invitation.
-          </p>
-        )}
-        {namedAction}
-        {!namedAction &&
-          problem !== "relay-unreachable" &&
-          entry &&
-          !expired &&
-          (reusableGroupEntry(entry) ||
-            (problem && !expiredGroupEntry(entry))) && (
-            <>
-              {reusableGroupEntry(entry) && <p>You can use this link again.</p>}
-              <button
-                type='button'
-                className='ex-button'
-                onClick={() => void begin(true)}
-              >
-                Try again
-              </button>
-            </>
-          )}
-      </section>
-    );
-  const sharing = (
-    <PrivateGroupSharing
-      config={config}
-      selectedLookup={selectedLookup}
-      afterIntroduction={afterIntroduction}
-      restrictDirect={restrictDirect}
-      volunteer={!!volunteer}
-      offline={offline}
-      paid={
-        config.service?.kind === "reserved" ||
-        entry?.service?.kind === "reserved"
+    if (!group || outgoing.current || !canSend) return;
+    const controller = new AbortController();
+    outgoing.current = controller;
+    setSendError("");
+    let name = "";
+    try {
+      for (const file of Array.from(selected)) {
+        controller.signal.throwIfAborted();
+        name = displayFileName(file.name);
+        if (!file.size) throw new RoomRefusal("Empty files cannot be sent.");
+        const size = file.size;
+        setSending({ name, size, percent: null });
+        await group.sendFile(file, controller.signal, (bytes) =>
+          setSending({
+            name,
+            size,
+            percent: Math.floor((100 * bytes) / size),
+          }),
+        );
+        if (session.current === group)
+          void append(group.contact.identity, "", {
+            file,
+            mimeType: file.type,
+          });
       }
-      id={choiceId}
-    />
-  );
-  if (!own && !starting && savedInvitation.checking)
-    return <p role='status'>Checking this invitation…</p>;
-  if (!own && !starting && lookup?.error)
-    return <p role='alert'>{lookup.error}</p>;
-  if (
-    !own &&
-    !starting &&
-    (invited || (volunteer && selectedLookup)) &&
-    (!acknowledged || needsInvitationTap) &&
-    !needsDirectConsent &&
-    !confirmHostChange
-  )
-    return (
-      <section className='vol-card group-setup'>
-        <div className='group-setup-scroll'>{sharing}</div>
-        <footer className='group-setup-footer'>
-          <RoomAgreement action='Join' offline={offline} />
-          <button
-            type='button'
-            className='ex-button'
-            aria-describedby={choiceId + "-data"}
-            disabled={!lookup}
-            onClick={() => void begin(true)}
-          >
-            Join
-          </button>
-        </footer>
-      </section>
-    );
-  if (
-    !own &&
-    !starting &&
-    (!autoStart ||
-      needsPermission ||
-      needsInvitationTap ||
-      (needsServerConsent && !acknowledged))
-  )
-    return (
-      <section className='vol-card group-setup'>
-        <div className='group-setup-scroll'>
-          {offer && (
-            <div className='group-setup-intro'>
-              {offer && (
-                <p>
-                  <strong>{label(offer.coordinator)}</strong> invited you.
-                  {volunteer ? (
-                    " The volunteer will forward your reply when you join."
-                  ) : (
-                    <>
-                      {" "}
-                      Join, then send them the reply before{" "}
-                      {clockTime(offer.expiresAt)}.
-                    </>
-                  )}
-                </p>
-              )}
-            </div>
-          )}
-          <div className='group-setup-content'>
-            {sharing}
-            <div className='group-setup-fields'>
-              {offer && expired ? (
-                <p role='status'>
-                  This invitation has expired. Ask your inviter for a fresh one.
-                </p>
-              ) : (
-                <>
-                  <label className='vol-field group-name'>
-                    <span>
-                      Your display name <small>(optional)</small>
-                    </span>
-                    <input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      maxLength={64}
-                      autoComplete='off'
-                      placeholder='Name shown to the room'
-                    />
-                  </label>
-                  {!offline &&
-                    !isGuest &&
-                    discovery === "blind" &&
-                    config.service?.kind !== "operators" &&
-                    config.service?.kind !== "custom" && (
-                      <div className='group-introduction'>
-                        {config.service?.kind === "reserved" && (
-                          <p>
-                            Your first link uses the introduction you reserved.
-                          </p>
-                        )}
-                        <Suspense fallback={null}>
-                          <IntroductionOptions
-                            key={config.service?.kind ?? "sponsored"}
-                            group
-                            onPrepared={chooseService}
-                            onStatus={setNotice}
-                          />
-                        </Suspense>
-                      </div>
-                    )}
-                  {offline && (
-                    <fieldset className='group-connection-options'>
-                      <legend>Settings</legend>
-                      {offer && (
-                        <label className='group-option'>
-                          <input
-                            type='checkbox'
-                            checked={inviterOnly}
-                            onChange={(e) =>
-                              setConfig({
-                                ...config,
-                                inviterOnly: e.target.checked,
-                              })
-                            }
-                          />
-                          <span>
-                            <strong>Connect only to my inviter</strong>
-                            <small>
-                              Fewer people see your IP. If your inviter leaves,
-                              you may need a new invitation.
-                            </small>
-                          </span>
-                        </label>
-                      )}
-                      {
-                        <label className='group-option'>
-                          <input
-                            type='checkbox'
-                            checked={networkHelp}
-                            disabled={signedLookup?.policy.mode === "never"}
-                            onChange={(e) =>
-                              setConfig({ ...config, lookup: e.target.checked })
-                            }
-                          />
-                          <span>
-                            <strong>Use an address lookup</strong>
-                            <small>
-                              Helps browsers connect across networks. The lookup
-                              server sees your IP.
-                            </small>
-                          </span>
-                        </label>
-                      }
-                    </fieldset>
-                  )}
-                  {needsDirectConsent && (
-                    <>
-                      <p className='vol-note'>
-                        This browser was set to use a relay only.
-                      </p>
-                      <label className='vol-check'>
-                        <input
-                          type='checkbox'
-                          checked={allowDirectOnce}
-                          onChange={(e) => setAllowDirectOnce(e.target.checked)}
-                        />
-                        Allow direct connections for this room (members see your
-                        IP)
-                      </label>
-                    </>
-                  )}
-                </>
-              )}
-              {notice && (
-                <p className='vol-error' role='alert'>
-                  {notice}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-        {!(offer && expired) && (
-          <footer className='group-setup-footer'>
-            {isGuest && <RoomAgreement action='Join' offline={offline} />}
-            <button
-              className='ex-button'
-              type='button'
-              disabled={needsPermission || !lookup}
-              aria-describedby={choiceId + "-data"}
-              onClick={() => void begin(true)}
-            >
-              {isGuest ? "Join" : "Create room"}
-            </button>
-          </footer>
-        )}
-      </section>
-    );
-  if (!joined && offer && (expired || snapshot?.phase === "unavailable"))
-    return (
-      <section className='vol-card'>
-        <h3>{expired ? "Invitation expired" : "Admission interrupted"}</h3>
-        <ConnectionReport />
-        <p role='status'>
-          {expired
-            ? "Ask the person who invited you for a fresh invitation and open it to join."
-            : "The connection closed before the room confirmed you. Ask the person who invited you for a new invitation."}
-        </p>
-      </section>
-    );
-  if (
-    !own ||
-    !joined ||
-    (starting && (volunteer || (entry && reusableGroupEntry(entry))))
-  )
-    return (
-      <section className='vol-card group-session'>
-        <h3>
-          {guestReply
-            ? "Send your reply"
-            : isGuest
-              ? "Joining the room"
-              : "Creating your room"}
-        </h3>
-        {guestReply ? (
-          <>
-            <p>
-              Copy the reply and send it back to{" "}
-              <strong>
-                {offer
-                  ? label(offer.coordinator)
-                  : "the person who invited you"}
-              </strong>
-              . Keep this tab open. The chat appears when they admit you.
-            </p>
-            <CopyPrivateCode value={guestReply} label='Copy reply' />
-          </>
-        ) : (
-          <p role='status'>
-            {step ||
-              (starting
-                ? isGuest
-                  ? "Connecting…"
-                  : "Making your link…"
-                : "Waiting for the room to confirm you…")}
-          </p>
-        )}
-        {notice && (
-          <p role='status' className='vol-feedback'>
-            {notice}
-          </p>
-        )}
-        {namedAction}
-      </section>
-    );
-  // Status shows only when something changed: an election or a handoff.
-  const hostChange =
-    snapshot!.phase === "electing" || !coordinator
-      ? "Choosing the next host automatically…"
-      : handoffHost === coordinator
-        ? "Hosting transferred automatically to "
-        : "";
-  return (
-    <section className='vol-card group-session group-session-live'>
-      <div className='group-room-controls'>
-        <div className='group-room-bar'>
-          <details className='group-room-disclosure' name={choiceId + "-panel"}>
-            <summary>
-              <h3>
-                {members.length} {members.length === 1 ? "member" : "members"}
-              </h3>
-            </summary>
-            <div className='group-room-popover'>
-              <GroupRoster state={snapshot!} ownId={own.identity} />
-              {members.length === 1 && coordinator === own.identity && (
-                <p className='vol-note'>
-                  Keep this tab open until someone joins.
-                </p>
-              )}
-              <p className='vol-note'>
-                {canRestore
-                  ? "Refreshing within 15 minutes keeps this tab’s chat."
-                  : "Leaving or refreshing clears this tab’s chat."}
-              </p>
-              <ConnectionReport copyOnly />
-            </div>
-          </details>
-        </div>
-        <div className='group-room-activity'>
-          {hostChange && (
-            <p
-              className='group-room-banner'
-              role='status'
-              aria-label='Group coordinator'
-            >
-              {hostChange}
-              {handoffHost === coordinator && coordinator && (
-                <strong>{readableLabel(coordinator, snapshot)}</strong>
-              )}
-            </p>
-          )}
-          {resumedBytes !== null && (
-            <p role='status'>
-              Resuming your attachment · {resumedBytes.toLocaleString()} bytes
-              confirmed.{" "}
-              <button
-                type='button'
-                className='vol-secondary'
-                onClick={() => resumingFile.current?.abort()}
-              >
-                Cancel transfer
-              </button>
-            </p>
-          )}
+    } catch (cause) {
+      if (outgoing.current === controller)
+        setSendError(
+          controller.signal.aborted
+            ? "Stopped sending " + name + "."
+            : name +
+                " · " +
+                (cause instanceof RoomRefusal
+                  ? cause.message
+                  : "Delivery could not be confirmed. Check the connection."),
+        );
+    } finally {
+      if (outgoing.current === controller) {
+        outgoing.current = null;
+        setSending(null);
+      }
+    }
+  };
 
-          {snapshot!.phase === "unavailable" && !snapshot!.reachable.length && (
-            <>
-              <p role='status'>
-                {!snapshot!.standbyReady
-                  ? snapshot!.reusableInvitation
-                    ? "You’ve lost your connection to the room. Keep this tab open to reconnect, or open the same link when a member is online."
-                    : "You’ve lost your only connection to the room. If no one reconnects, ask another member for a new invitation."
-                  : "Waiting to reconnect with the room. Your browser will try again automatically."}
-              </p>
-              <button
-                type='button'
-                className='vol-secondary'
-                onClick={() => session.current?.retryLinks()}
-              >
-                Retry connections
-              </button>
-            </>
-          )}
-          {openTicket &&
-            coordinator === own.identity &&
-            !invitation &&
-            !busy && (
-              <div className='vol-step'>
-                <p role='status'>
-                  An invitation is already open. Its guest can join using the
-                  link they received.
-                </p>
-                <button
-                  type='button'
-                  className='vol-secondary'
-                  onClick={() => void cancel()}
-                >
-                  Cancel invitation
-                </button>
-              </div>
-            )}
-          {!pending && busy && <p role='status'>Making your link…</p>}
-          {canIssueInvitation &&
-            !pending &&
-            !invitation &&
-            !openTicket &&
-            !busy &&
-            snapshot!.canInvite &&
-            coordinator === own.identity && (
-              <button
-                className='ex-button'
-                type='button'
-                disabled={busy}
-                onClick={() => void invite()}
-              >
-                {discovery === "blind" ? "Create a new link" : "Invite someone"}
-              </button>
-            )}
-          {invitation && (
-            <section
-              className='vol-step group-invitation'
-              aria-label='Room link'
-            >
-              {reusableLink ? (
-                <p>Anyone with this link can join until you revoke it.</p>
-              ) : (
-                <p>
-                  Share this link privately. The first person to open it can
-                  join. It expires at {clockTime(invitation.expires)}.
-                </p>
-              )}
-              <CopyPrivateCode
-                key={invitation.key}
-                qrLabel={reusableLink ? "QR code for the room link" : undefined}
-                value={groupEntryLink(invitation)}
-                label='Copy link'
-              >
-                <button
-                  type='button'
-                  className='vol-secondary'
-                  disabled={busy}
-                  onClick={() => void cancel()}
-                >
-                  {reusableLink ? "Revoke link" : "Cancel invitation"}
-                </button>
-              </CopyPrivateCode>
-              <RoomFactsLine config={config} />
-            </section>
-          )}
-          {invitation && step && (
-            // Below the link, so a guest arriving never moves what the host
-            // is copying or showing.
-            <p className='group-room-banner' role='status'>
-              {step}
-            </p>
-          )}
-          {namedAction}
-          {pending && (
-            <section className='vol-step'>
-              <h3>{staleInvite ? "Invitation closed" : "Invite one person"}</h3>
-              {staleInvite ? (
-                <p role='status'>
-                  {expired
-                    ? "This invitation expired before your guest was admitted."
-                    : "The room changed or the connection closed before your guest was admitted."}
-                </p>
-              ) : (
-                <>
-                  <p>
-                    Send the link privately to your guest. When they send back
-                    their reply, paste it below and choose Admit guest. The link
-                    expires at {clockTime(pending.expiresAt)}.
-                  </p>
-                  <CopyPrivateCode
-                    value={rollingInviteLink(pending)}
-                    label='Copy invitation'
-                  />
-                  <PastePrivateCode
-                    label='Guest reply'
-                    action='Admit guest'
-                    problem='Use the complete reply from the guest you invited. If the group changed or the invitation expired, create a fresh invitation.'
-                    accept={admit}
-                  />
-                </>
-              )}
-              {admitting ? (
-                <p role='status'>
-                  The group is confirming your guest’s membership…
-                </p>
-              ) : staleInvite && snapshot!.canInvite ? (
-                <button
-                  className='ex-button'
-                  type='button'
-                  disabled={busy}
-                  onClick={() => void invite()}
-                >
-                  Create fresh invitation
-                </button>
-              ) : (
-                <button
-                  className='vol-secondary'
-                  type='button'
-                  disabled={busy}
-                  onClick={() => void cancel()}
-                >
-                  {expired ? "Dismiss expired invitation" : "Cancel invitation"}
-                </button>
-              )}
-            </section>
-          )}
-          {notice && (
-            <p role='status' className='vol-feedback'>
-              {notice}
-            </p>
-          )}
-        </div>
-      </div>
-      <PrivateGroupMessages
-        messages={visibleMessages}
-        history={
-          messageCount > GROUP_HISTORY_LIMIT
-            ? {
-                start,
-                end,
-                total: messageCount,
-                earlier:
-                  start > 0
-                    ? () =>
-                        setOlderStart(Math.max(0, start - GROUP_HISTORY_LIMIT))
-                    : undefined,
-                newer:
-                  start + GROUP_HISTORY_LIMIT < newestStart
-                    ? () => setOlderStart(start + GROUP_HISTORY_LIMIT)
-                    : undefined,
-                latest:
-                  olderStart !== null ? () => setOlderStart(null) : undefined,
-              }
-            : undefined
-        }
-        send={send}
-        delivery={
-          new Map(
-            snapshot?.pendingTexts.map(({ id, waiting }) => [
-              id,
-              waiting.map((member) => readableLabel(member, snapshot)),
-            ]),
-          )
-        }
-        sendFile={sendFile}
-        receiving={Object.values(receiving)}
-        fileWaiting={snapshot?.fileWaiting.map((member) =>
-          readableLabel(member, snapshot),
-        )}
-        maxBytes={ROLLING_TEXT_BYTES}
-        canSend={canSend}
-        allowDraftWhileWaiting
-      />
-    </section>
-  );
+  // What the page shows first, in the order the room needs answers.
+  const phase = stopped
+    ? "left"
+    : startFailure
+      ? "failed"
+      : !own && !starting && savedInvitation.checking
+        ? "checking"
+        : !own && !starting && lookup?.error
+          ? "lookup-failed"
+          : !own &&
+              !starting &&
+              (!autoStart ||
+                needsDirectConsent ||
+                needsInvitationTap ||
+                (needsServerConsent && !acknowledged))
+            ? "setup"
+            : !joined && offer && (expired || snapshot?.phase === "unavailable")
+              ? "interrupted"
+              : !own ||
+                  !joined ||
+                  (starting &&
+                    (!!volunteer || (!!entry && reusableGroupEntry(entry))))
+                ? "opening"
+                : "live";
+  const everyoneGone =
+    snapshot?.phase === "unavailable" && !snapshot.reachable.length;
+
+  return {
+    phase,
+    isGuest,
+    offline,
+    offer,
+    viaVolunteer: !!volunteer,
+    /** A room this tab had open before it reloaded. */
+    restoring: !!handoff,
+
+    // Before the room: who would see what, and what the visitor chooses.
+    config,
+    selectedLookup,
+    afterIntroduction,
+    restrictDirect,
+    paid:
+      config.service?.kind === "reserved" ||
+      entry?.service?.kind === "reserved",
+    /** A guest who only has to agree: no name, no options. */
+    consentOnly:
+      (invited || (!!volunteer && !!selectedLookup)) &&
+      (!acknowledged || needsInvitationTap) &&
+      !needsDirectConsent &&
+      !confirmHostChange,
+    name,
+    setName,
+    /** The host may pay for or reserve this room's first introduction. */
+    choosesIntroduction:
+      !offline &&
+      !isGuest &&
+      discovery === "blind" &&
+      config.service?.kind !== "operators" &&
+      config.service?.kind !== "custom",
+    reservedIntroduction: config.service?.kind === "reserved",
+    chooseService,
+    setNotice,
+    inviterOnly,
+    setInviterOnly: (value: boolean) =>
+      setConfig((previous) => ({ ...previous, inviterOnly: value })),
+    addressLookup: networkHelp,
+    addressLookupFixed: signedLookup?.policy.mode === "never",
+    setAddressLookup: (value: boolean) =>
+      setConfig((previous) => ({ ...previous, lookup: value })),
+    needsDirectConsent,
+    canBegin: !needsDirectConsent && !!lookup,
+    lookupError: lookup?.error,
+    begin: () => void begin(true),
+
+    // While it opens, and when it does not.
+    starting,
+    step,
+    notice,
+    guestReply,
+    expired,
+    failure: startFailure,
+    problem,
+    /** The link admits more than one guest, so it can be opened again. */
+    entryReusable: !!entry && reusableGroupEntry(entry),
+    /** The same link can be tried again. */
+    canRetry:
+      !!entry &&
+      !expired &&
+      problem !== "relay-unreachable" &&
+      problem !== "full" &&
+      (reusableGroupEntry(entry) || (!!problem && !expiredGroupEntry(entry))),
+    /** A words-and-PIN room is worth offering in its place: the room server
+     * may reach someone an introduction could not. It cannot produce a
+     * person who is not there. */
+    offersNamedRoom:
+      !offline &&
+      (problem
+        ? problem !== "missing"
+        : !!startFailure && !isGuest && !volunteer),
+
+    // In the room.
+    active,
+    own,
+    isHost,
+    members: (snapshot?.members ?? []).map((member) => ({
+      id: member.identity,
+      name: readableLabel(member.identity, snapshot),
+      you: member.identity === own?.identity,
+      host: member.identity === coordinator,
+    })),
+    epoch: snapshot?.epoch ?? 0,
+    successor:
+      snapshot?.standbyReady && snapshot.standby
+        ? readableLabel(snapshot.standby, snapshot)
+        : undefined,
+    ownName: own ? readableLabel(own.identity, snapshot) : "",
+    /** Members a message would reach now. */
+    reachable: snapshot?.reachable.length ?? 0,
+    canRestore,
+    /** The room is choosing who hosts next. */
+    electing: !!snapshot && (snapshot.phase === "electing" || !coordinator),
+    /** The member hosting moved to, when it just did. */
+    newHost:
+      coordinator && handoffHost === coordinator
+        ? readableLabel(coordinator, snapshot)
+        : undefined,
+    /** Every link to the room is down. */
+    everyoneGone,
+    /** The room has agreed on who hosts next: that member can let this tab
+     * back in. */
+    handoffReady: !!snapshot?.standbyReady,
+    reusableRoom: !!snapshot?.reusableInvitation,
+    retryLinks: () => session.current?.retryLinks(),
+    resumedBytes,
+    cancelResume: () => resumingFile.current?.abort(),
+
+    // Inviting.
+    invitation,
+    reusableLink,
+    /** The host can make a link or an invitation now. */
+    canInvite:
+      canIssueInvitation &&
+      !pending &&
+      !invitation &&
+      !openTicket &&
+      !busy &&
+      !!snapshot?.canInvite &&
+      isHost,
+    linkInvitations: discovery === "blind",
+    /** A link this tab no longer holds is still open to its guest. */
+    openTicket: openTicket && isHost && !invitation && !busy,
+    busy,
+    invite: () => void invite(),
+    cancelInvitation: () => void cancel(),
+    pending,
+    staleInvite,
+    canReinvite: staleInvite && !!snapshot?.canInvite,
+    admitting,
+    admit,
+
+    // The conversation.
+    messages: visibleMessages,
+    messageTotal: messageCount,
+    history:
+      messageCount > GROUP_HISTORY_LIMIT
+        ? {
+            start,
+            end,
+            total: messageCount,
+            earlier:
+              start > 0
+                ? () => setOlderStart(Math.max(0, start - GROUP_HISTORY_LIMIT))
+                : undefined,
+            newer:
+              start + GROUP_HISTORY_LIMIT < newestStart
+                ? () => setOlderStart(start + GROUP_HISTORY_LIMIT)
+                : undefined,
+            latest: olderStart !== null ? () => setOlderStart(null) : undefined,
+          }
+        : undefined,
+    /** Members who have not confirmed each of this tab's texts. */
+    waitingFor: new Map(
+      snapshot?.pendingTexts.map(({ id, waiting }) => [
+        id,
+        waiting.map((member) => readableLabel(member, snapshot)),
+      ]),
+    ),
+    fileWaiting: (snapshot?.fileWaiting ?? []).map((member) =>
+      readableLabel(member, snapshot),
+    ),
+    receiving: Object.values(receiving),
+    sending,
+    cancelSending: () => outgoing.current?.abort(),
+    sendError,
+    canSend,
+    sendText,
+    sendFiles: (files: FileList) => void sendFiles(files),
+
+    leave: () => void leave(),
+    leaving,
+    unconfirmed: unconfirmed && active,
+  };
 }
+
+export type PeerRoomSession = ReturnType<typeof usePeerRoomSession>;

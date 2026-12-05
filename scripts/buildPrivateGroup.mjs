@@ -36,6 +36,8 @@ const result = await build({
   define: {
     __OFFLINE_GROUP__: "true",
     __NATIVE_BUILD__: "false",
+    // No artwork: the saved client requests nothing, images included.
+    __SITE_LOGO_URL__: '""',
     "process.env.NODE_ENV": '"production"',
   },
   plugins: [

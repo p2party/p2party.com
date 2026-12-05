@@ -8,7 +8,7 @@ import {
   type VolunteerOffer,
 } from "../lib/volunteerInvite";
 import { readRollingInvite } from "../lib/rollingGroupInvite";
-import type { VolunteerGroup } from "./PrivateGroupDialog";
+import type { VolunteerGroup } from "../lib/peerRoom";
 import type { createVolunteerEndpoint } from "../lib/volunteerTransport";
 import { requiresDirectConsent } from "../lib/roomConnection";
 import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";

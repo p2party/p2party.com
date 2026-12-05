@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import {
   DEFAULT_SIGNALING_URL,
   serverHost,
@@ -139,6 +139,57 @@ function DirectConsent() {
   );
 }
 
+type Choice = { checked: boolean; change: (value: boolean) => void };
+
+/**
+ * The two connection choices, each with its one phrasing. Settings keeps
+ * them as this browser's preferences; the saved client asks them per room.
+ */
+export function ConnectionChoices({
+  inviterOnly,
+  lookup,
+  children,
+}: {
+  /** Absent where there is no inviter to connect to. */
+  inviterOnly?: Choice;
+  /** `fixed`: the room's invitation already decided it. */
+  lookup: Choice & { fixed?: boolean };
+  children?: ReactNode;
+}) {
+  return (
+    <fieldset className='room-connection'>
+      <legend>Connection</legend>
+      {children}
+      {inviterOnly && (
+        <label>
+          <input
+            type='checkbox'
+            checked={inviterOnly.checked}
+            onChange={(event) => inviterOnly.change(event.target.checked)}
+          />
+          <span>
+            <b>Connect only to my inviter</b>
+            Other members reach you through them, so fewer people see your IP.
+          </span>
+        </label>
+      )}
+      <label>
+        <input
+          type='checkbox'
+          checked={lookup.checked}
+          disabled={lookup.fixed}
+          onChange={(event) => lookup.change(event.target.checked)}
+        />
+        <span>
+          <b>Use an address lookup</b>
+          Helps browsers connect across networks. The lookup server sees your
+          IP.
+        </span>
+      </label>
+    </fieldset>
+  );
+}
+
 /**
  * The connection choices, once, in Settings. Create and Join pass
  * consentOnly: they show nothing unless this browser must allow direct
@@ -166,32 +217,11 @@ export function RoomConnectionChoice({
   );
   if (consentOnly) return needsConsent ? <DirectConsent /> : null;
   return (
-    <fieldset className='room-connection'>
-      <legend>Connection</legend>
+    <ConnectionChoices
+      inviterOnly={{ checked: inviterOnly, change: selectInviterOnly }}
+      lookup={{ checked: lookup, change: selectAddressLookup }}
+    >
       {needsConsent && <DirectConsent />}
-      <label>
-        <input
-          type='checkbox'
-          checked={inviterOnly}
-          onChange={(event) => selectInviterOnly(event.target.checked)}
-        />
-        <span>
-          <b>Connect only to my inviter</b>
-          Other members reach you through them, so fewer people see your IP.
-        </span>
-      </label>
-      <label>
-        <input
-          type='checkbox'
-          checked={lookup}
-          onChange={(event) => selectAddressLookup(event.target.checked)}
-        />
-        <span>
-          <b>Use an address lookup</b>
-          Helps browsers connect across networks. The lookup server sees your
-          IP.
-        </span>
-      </label>
-    </fieldset>
+    </ConnectionChoices>
   );
 }

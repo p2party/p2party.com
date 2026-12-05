@@ -1,4 +1,4 @@
-import { pagesForPath, routeOf } from "../pages/registry";
+import { pagesForPath, routeOf } from "../pages/routeTable";
 
 /**
  * The `<meta name>` in which the prerenderer records the route a page's markup
