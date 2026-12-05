@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 6 · The room's cat stays still
+
+The cat behind a room's messages no longer moves or flickers when a line is added to the message box or a notice comes and goes. It now sits behind the whole room.
+
 ## December 5 · Post-quantum key exchange required on our servers
 
 Signaling server 0.12.1 makes our signaling server and both introduction stores accept only TLS 1.3 with the post-quantum hybrid key exchange X25519MLKEM768. A client that offers only classical X25519, or only TLS 1.2, is refused, so recorded traffic to our servers also depends on ML-KEM-768, a NIST post-quantum standard. We made the change in response to the NSA’s call for an immediate transition to post-quantum cryptography and two joint statements, of 2 and 5 December. [Why now](/blog/post-quantum-tls-on-our-servers/#why-now) Their certificates are now ECDSA P-384. Ed25519 was asked for, but Chromium, Firefox and WebKit each refused a site with an Ed25519 certificate. The certificates stay classical until Let’s Encrypt issues post-quantum ones. Current browsers, Bun and Node 24.8 or later built on OpenSSL 3.5 connect. Node 22 and older and tools on OpenSSL 3.0 cannot. TURN over TLS now accepts TLS 1.3 only, still with classical X25519. The website’s own TLS at Cloudflare has not changed. The signaling protocol is unchanged, so browsers needed no update. [Post-quantum TLS on our servers](/blog/post-quantum-tls-on-our-servers/)
