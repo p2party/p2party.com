@@ -14,6 +14,10 @@ Direction, not a schedule: nothing here is promised by a date. Anything not yet 
 
 **The room has a page of its own (5 December).** A room made with **Create a room** used to open in a dialog over the home page. It now opens on the room page that words-and-PIN rooms use, with the same header, menu, messages and composer. A room link opens that page. A join that fails is tried once more by itself, then offers **Try again**, and says what went wrong in one plain sentence. [Field note](/blog/a-phone-on-5g/)
 
+**A join that breaks at the last step returns to its seat (5 December).** A room used to add a guest in one step. If the connection dropped after the room had added the guest and before the guest learned it, a room of two could admit nobody again. An addition now only reserves a seat, and the guest takes it by proving it learned of the addition. A guest keeps one identity for one invitation, so a second try returns to that seat. A seat nobody takes counts toward no majority and is retired after 15 minutes. Room links made before this change are retired. Checked on local services with scripted browsers, not on a phone. [Field note](/blog/added-is-not-seated/)
+
+**The same files until Join (5 December).** Every visit to the room page now fetches the code of a room kept by its members, so until **Join** a room link asks this website for the same files as any other visit to that page, about 86 KB more with Brotli. After **Join** each kind of room fetches code the other does not, and the privacy policy now says so. Measured in Chromium and WebKit on local services. [Field note](/blog/what-the-files-tell-the-website/)
+
 Each result was measured on local services or in a lab, and the room page was checked on local services with scripted browsers. One phone has been tested on mobile data, on 5 December, before the room page changed: it joined a peer-hosted room in 5 of 8 attempts, in 14.6 to 26.5 seconds, and a words-and-PIN room in 4 of 4, in about 2 seconds or less. [Field note](/blog/a-phone-on-5g/)
 
 ## Now: one room

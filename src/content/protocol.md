@@ -6,7 +6,7 @@ The web client runs SDK **{{sdk.version}}** and signaling server **{{signaling.s
 
 ## Joining a room
 
-**By link.** Open a room link, or paste it under **Join a room**. It opens the room page and leaves the address bar at once, so the browser’s history does not keep it. The first time you open a link from a room you do not know, the page says who will see your address and waits for one tap on **Join**. Until you tap, it contacts no server. A room you have joined before opens without a tap. If the join fails, the page tries once more by itself, then says what went wrong in one sentence and offers **Try again**. A link made before 5 December names the home page and still works. [Peer-hosted rooms](#private-groups)
+**By link.** Open a room link, or paste it under **Join a room**. It opens the room page and leaves the address bar at once, so the browser’s history does not keep it. The first time you open a link from a room you do not know, the page says who will see your address and waits for one tap on **Join**. Until you tap, it contacts no server. A room you have joined before opens without a tap. If the join fails, the page tries once more by itself, then says what went wrong in one sentence and offers **Try again**. Every try, and a reload within 15 minutes, comes back as the same identity, so a room that had already added you gives you your own seat. [Peer-hosted rooms](#private-groups)
 
 **By words and a PIN.** A words-and-PIN room has a two-word name and four PIN words from a list of 2,048, with an optional fifth word that catches a mistyped PIN. Type the name and the PIN under **Join a room**. In the room, **Invite someone** and **Copy invite** give the whole invitation. A link or QR code fills in only the name, and your guest types the PIN.
 
@@ -34,7 +34,7 @@ This section describes words-and-PIN rooms. [Peer-hosted rooms](#private-groups)
 
 **Invite people.** Choose **Create a room**. The room’s page opens with its invitation: choose **Copy link** or **Show QR code**. Once someone has joined, the invitation is under **Invite to room** in the room’s menu. Anyone with the link can join until the room revokes it, including several people at once and people who arrive after the host has changed. **Revoke link** stops new admissions through it. Members keep talking and can make a new link.
 
-**The member list.** No server holds it. The room’s founding record certifies its message policy. The coordinator, the member who admits newcomers, grants each addition, and a majority of members certifies each change. A newcomer checks the signed history in small pieces. The client sets no member limit, but a larger room needs more links at the coordinator, and a message to everyone needs a receipt from each recipient. [Voting and failure cases](https://github.com/p2party/p2party.com/blob/master/docs/rolling-group-membership.md)
+**The member list.** No server holds it. The room’s founding record certifies its message policy. The coordinator, the member who admits newcomers, grants each addition, and a majority of members certifies each change. An addition only reserves a seat. The newcomer becomes a member when it proves it learned of the addition, by signing the room’s current record, and the members certify that proof. Until then it votes on nothing, counts toward no majority and receives no messages, so a newcomer whose connection drops at that moment is in nobody’s way: it returns to the same seat, and a seat nobody takes is retired after 15 minutes. A newcomer checks the signed history in small pieces. The client sets no member limit, but a larger room needs more links at the coordinator, and a message to everyone needs a receipt from each recipient. [Voting and failure cases](https://github.com/p2party/p2party.com/blob/master/docs/rolling-group-membership.md)
 
 **The first visit.** A newcomer’s browser and the coordinator meet through the introduction service: two signed stores, run by one operator unless the inviter chose two in **Settings → Advanced**. A secret in the link lets the two browsers recognise each other’s encrypted, padded introduction. The service sees both addresses and the time, and pairs the newcomer with the room. A free introduction asks the browser to solve a SHA-512 puzzle that grows harder as seats fill. When every seat is taken, the browser checks again within five seconds. [Blind rendezvous](#blind-rendezvous)
 
@@ -56,7 +56,7 @@ Members advertise prekeys to each other in signed batches: seven to a member on 
 
 **Your settings.** **Connect only to my inviter** keeps your links to your inviter. Other members reach you through them, and they forward envelopes they can open only if they are a recipient. **Use an address lookup** lets a STUN server tell your browser its public address, which helps across networks. Peer-hosted rooms carry no relay credentials, so every link in them is direct. Members who cannot link directly reach each other through the coordinator.
 
-Rooms created before SDK 0.22 are retired. An old link shows a notice before any room code runs or any network request is made.
+Rooms and links made before room format 6 (5 December 2026) are retired: its two-step admission changed what a membership certificate means. An old link shows a notice before any room code runs or any network request is made.
 
 ## How browsers agree on keys
 

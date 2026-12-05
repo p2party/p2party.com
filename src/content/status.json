@@ -18,6 +18,15 @@
     "evidenceLabel": "A phone on 5G"
   },
   {
+    "id": "seat-recovery",
+    "state": "live",
+    "topic": "rooms",
+    "title": "A broken join returns to its seat",
+    "description": "A guest keeps one identity for an invitation and takes its seat by proving it learned of it. A seat nobody takes blocks nothing and is retired after 15 minutes.",
+    "evidence": "/blog/added-is-not-seated/",
+    "evidenceLabel": "Added is not seated"
+  },
+  {
     "id": "transfer-resume",
     "state": "live",
     "topic": "rooms",

@@ -296,6 +296,28 @@
       "date": "2026-12-05",
       "author": "p2party",
       "commitAnchors": ["5da66c3", "1e71c33"]
+    },
+    {
+      "order": 24,
+      "slug": "added-is-not-seated",
+      "href": "/blog/added-is-not-seated",
+      "file": "24-added-is-not-seated.md",
+      "title": "Added is not seated",
+      "description": "A room cannot know that a guest heard it was let in. When the link dropped at that moment, a room of two could admit nobody again. Now an addition only reserves a seat, the guest takes it by proving it heard, and a second try comes back as the same identity.",
+      "date": "2026-12-05",
+      "author": "p2party",
+      "commitAnchors": ["e011535"]
+    },
+    {
+      "order": 25,
+      "slug": "what-the-files-tell-the-website",
+      "href": "/blog/what-the-files-tell-the-website",
+      "file": "25-what-the-files-tell-the-website.md",
+      "title": "What the files tell the website",
+      "description": "Opening a room link asks p2party.com for files. The room's secret stays after the hash, but the files themselves can say what kind of room you opened. We made them the same until Join, measured what happens after it, and changed the privacy policy to say only that.",
+      "date": "2026-12-05",
+      "author": "p2party",
+      "commitAnchors": ["bde1251", "80c21e6"]
     }
   ]
 }
