@@ -6,8 +6,8 @@
   },
   "roadmap": {
     "title": "Roadmap",
-    "description": "What you can use today, what the local timing and ledger tests measured, and what it will take to run an independently verified testnet.",
-    "updated": "2026-12-02"
+    "description": "What shipped in December, the one-room work under way now, and what comes after it, in order. Planned work is marked as planned.",
+    "updated": "2026-12-05"
   },
   "whitepaper": {
     "title": "P2PARTY whitepaper",

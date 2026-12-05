@@ -1,9 +1,9 @@
 import status from "../content/status.json";
 
 /**
- * What p2party can do, and in what state, from src/content/status.json. The
- * landing page, /roadmap/ and /developers/ render this one list; none of them
- * keeps its own.
+ * What p2party can do, and in what state, from src/content/status.json.
+ * /developers/ renders the rooms part of this one list, and no page keeps its
+ * own. The roadmap states its plans in prose and does not render the list.
  */
 export type CapabilityState = "live" | "tested-locally" | "planned";
 export type CapabilityTopic = "rooms" | "ledger" | "project";

@@ -21,4 +21,4 @@ In the whitepaper’s words: “Hazel began with 128 valueless units. That alloc
 
 ## What is undecided
 
-There is no mainnet. Its genesis, chain ID and endpoint have not been published. The whitepaper leaves mainnet supply, distribution, issuance, fee levels and validator selection open. Before any monetary launch, the roadmap lists defining what a holder’s privacy guarantee is, independent review, and publishing the proposed issuance and governance rules. [Mainnet status](/explorer/mainnet/) · [Roadmap](/roadmap/#next-milestones)
+There is no mainnet. Its genesis, chain ID and endpoint have not been published. The whitepaper leaves mainnet supply, distribution, issuance, fee levels and validator selection open. Before any monetary launch, the roadmap lists defining what a holder’s privacy guarantee is, independent review, and publishing the proposed issuance and governance rules. [Mainnet status](/explorer/mainnet/) · [Roadmap](/roadmap/#later)

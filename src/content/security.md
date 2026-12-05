@@ -17,7 +17,7 @@ You are welcome to test p2party’s security on rooms, identities and wallets yo
 
 ## Audit status
 
-No independent audit has been completed. The protocol, the SDK and the signaling server are published so that anyone can check them, and their own tests are described in each repository. That is not the same as a review by an independent security firm. [Roadmap](/roadmap/#next-milestones)
+No independent audit has been completed. The protocol, the SDK and the signaling server are published so that anyone can check them, and their own tests are described in each repository. That is not the same as a review by an independent security firm. [Roadmap](/roadmap/#later)
 
 ## What is protected
 

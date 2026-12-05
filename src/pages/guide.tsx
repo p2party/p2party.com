@@ -19,7 +19,6 @@ import type { GuidePage } from "./registry";
  * comes from data rather than from the guide's own text.
  */
 const parts: Record<string, ReactNode> = {
-  status: <CapabilityList />,
   "status-rooms": <CapabilityList topics={["rooms"]} />,
   "registry-check": <RegistryCheck />,
   example: <TwoBrowserExample />,

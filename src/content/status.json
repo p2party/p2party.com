@@ -113,8 +113,8 @@
     "topic": "ledger",
     "title": "A second copy of the ledger",
     "description": "A separate local database replayed the signed transfers from the same start and reached the same receipt history.",
-    "evidence": "/roadmap/#tested-locally",
-    "evidenceLabel": "Ledger verification"
+    "evidence": "/protocol/#the-public-testnet",
+    "evidenceLabel": "How a replica checks Hazel"
   },
   {
     "id": "relay-payments",
@@ -140,8 +140,8 @@
     "topic": "rooms",
     "title": "Measurements across real networks",
     "description": "Repeat the timing, cover-traffic and recovery tests with more browsers and real network delay.",
-    "evidence": "/roadmap/#next-milestones",
-    "evidenceLabel": "Milestone 1"
+    "evidence": "/roadmap/#now-one-room",
+    "evidenceLabel": "Verification in the one-room work"
   },
   {
     "id": "independent-replica",
@@ -149,8 +149,8 @@
     "topic": "ledger",
     "title": "A replica run by someone else",
     "description": "A second operator, with their own host and signing key, compares the ledger with the public validator.",
-    "evidence": "/roadmap/#next-milestones",
-    "evidenceLabel": "Milestone 2"
+    "evidence": "/roadmap/#later",
+    "evidenceLabel": "Hazel on the roadmap"
   },
   {
     "id": "wallet-proofs",
@@ -158,8 +158,8 @@
     "topic": "ledger",
     "title": "Proofs and paid routes in the public wallet",
     "description": "Show receipt proofs in the wallet and test paid relay routes across real networks.",
-    "evidence": "/roadmap/#next-milestones",
-    "evidenceLabel": "Milestone 3"
+    "evidence": "/roadmap/#later",
+    "evidenceLabel": "Hazel on the roadmap"
   },
   {
     "id": "native-apps",
@@ -167,8 +167,8 @@
     "topic": "rooms",
     "title": "Android and iOS apps",
     "description": "Test the native apps on physical devices and finish platform signing.",
-    "evidence": "/roadmap/#next-milestones",
-    "evidenceLabel": "Milestone 4"
+    "evidence": "/roadmap/#later",
+    "evidenceLabel": "Not yet placed in the order"
   },
   {
     "id": "independent-review",
@@ -176,8 +176,8 @@
     "topic": "project",
     "title": "An independent security review",
     "description": "No independent audit has been completed.",
-    "evidence": "/roadmap/#next-milestones",
-    "evidenceLabel": "Milestone 4"
+    "evidence": "/roadmap/#later",
+    "evidenceLabel": "Not yet placed in the order"
   },
   {
     "id": "https-origin",
@@ -185,8 +185,8 @@
     "topic": "project",
     "title": "HTTPS from the site's storage to your browser",
     "description": "Move the website's storage behind a certificate-checked HTTPS connection to the CDN.",
-    "evidence": "/roadmap/#next-milestones",
-    "evidenceLabel": "Milestone 5"
+    "evidence": "/roadmap/#later",
+    "evidenceLabel": "Not yet placed in the order"
   },
   {
     "id": "mainnet",

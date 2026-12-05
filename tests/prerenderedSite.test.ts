@@ -898,9 +898,9 @@ describe("guides read versions and states from one place", () => {
     });
   });
 
-  test("the roadmap lists every capability under its state", () => {
+  test("the developers guide lists every room capability under its state", () => {
     const document = parse(
-      site.read(routeFile("/roadmap")),
+      site.read(routeFile("/developers")),
     ) as unknown as Element;
     const listed = STATES.map((state) => {
       const section = elements(document).find(
@@ -913,7 +913,46 @@ describe("guides read versions and states from one place", () => {
         .map((element) => text(element).replace(/\.$/u, ""));
     });
     expect(listed).toEqual(
-      STATES.map((state) => capabilitiesIn(state).map(({ title }) => title)),
+      STATES.map((state) =>
+        capabilitiesIn(state, ["rooms"]).map(({ title }) => title),
+      ),
+    );
+  });
+
+  test("the roadmap reads shipped, now, next and later", () => {
+    const all = elements(
+      parse(site.read(routeFile("/roadmap"))) as unknown as Element,
+    );
+    const article = all.find((element) => element.tagName === "article")!;
+    const inArticle = elements(article);
+    expect(
+      inArticle
+        .filter((element) => element.tagName === "h2")
+        .map((element) => [attribute(element, "id"), text(element)]),
+    ).toEqual([
+      ["shipped-in-december", "Shipped in December"],
+      ["now-one-room", "Now: one room"],
+      ["next-milestones", "Next milestones"],
+      ["later", "Later"],
+    ]);
+    // Every December release links to the field note that reports it.
+    const notes = new Set(
+      inArticle
+        .filter((element) => element.tagName === "a")
+        .map((element) => attribute(element, "href")),
+    );
+    for (const slug of [
+      "fresh-post-quantum-key-every-message",
+      "the-forwarder-was-reading",
+      "faster-hqc-in-constant-time",
+      "one-room-fewer-words",
+      "how-many-people-one-server-holds",
+    ])
+      expect(notes).toContain(`/blog/${slug}/`);
+    // What is not built says so.
+    expect(visibleText("/roadmap")).toContain("Planned, not shipped.");
+    expect(visibleText("/roadmap")).toContain(
+      "Planned, in this order, after the one-room work:",
     );
   });
 
@@ -1486,6 +1525,33 @@ describe("/changelog/ lists releases with a live status line on top", () => {
       `signaling server ${releases.signaling.server}`,
     );
   });
+});
+
+test("every link into /protocol/ or /roadmap/ lands on an element", () => {
+  // Built pages, field notes included, and the sources that name these
+  // addresses outside a page: status lines, docs and browser tests.
+  const sources = ["src", "docs", "e2e"].flatMap((directory) =>
+    readdirSync(join(import.meta.dir, "..", directory), {
+      recursive: true,
+      encoding: "utf8",
+    })
+      .filter((file) => /\.(?:md|json|tsx?|mjs)$/u.test(file))
+      .map((file) =>
+        readFileSync(join(import.meta.dir, "..", directory, file), "utf8"),
+      ),
+  );
+  const linked = new Set<string>();
+  for (const words of [...site.html.values(), ...sources])
+    for (const [, page, id] of words.matchAll(
+      /(?:https:\/\/p2party\.com)?\/(protocol|roadmap)\/#([A-Za-z0-9_-]+)/gu,
+    ))
+      linked.add(`${page}#${id}`);
+  expect(linked.size).toBeGreaterThan(20);
+  const missing = [...linked].filter((target) => {
+    const [page, id] = target.split("#");
+    return !site.read(routeFile(`/${page}`)).includes(`id="${id}"`);
+  });
+  expect(missing).toEqual([]);
 });
 
 test("published guide links land on the matching headings", () => {

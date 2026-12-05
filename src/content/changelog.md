@@ -28,7 +28,7 @@ A volunteer can introduce two people into the same peer-hosted group used for me
 
 Open **Account** to create or restore your account with Ed25519, ML-DSA-65 or SLH-DSA-SHA2-192s. Keep the algorithm name with your recovery words. Your browser can authenticate a peer who chose a different algorithm. Private groups use fresh keys for each group, and hosted blind introductions still use a temporary Ed25519 credential. [How account signing works](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
 
-In a public-site test, peers using different post-quantum signatures exchanged messages and recovered a byte-identical file after refreshing. [What we measured](/roadmap/#available-on-the-public-service)
+In a public-site test, peers using different post-quantum signatures exchanged messages and recovered a byte-identical file after refreshing. [What we measured](/protocol/#retiring-cryptographic-algorithms)
 
 ## December 2 · Follow a vote through a delegation
 
