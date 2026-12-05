@@ -1,5 +1,5 @@
-// Every peer-hosted group before version 5 retired with no compatibility
-// reader. Opening one of their links on the website or in the saved client
+// Every peer-hosted room before the current format retired with no
+// compatibility reader. Opening one of their links on the website or in the saved client
 // shows the older-format notice and makes no network request beyond the
 // static page: no fetch to a service, no WebSocket and no peer connection.
 //
@@ -12,8 +12,8 @@ const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5379").origin;
 const offline = new URL("../dist/downloads/private-group.html", import.meta.url)
   .href;
 const retired = [
-  "#p2party-private-group-v4." + "A".repeat(64),
-  "#p2party-group-blind-v2." + "B".repeat(64),
+  "#p2party-private-group-v5." + "A".repeat(64),
+  "#p2party-group-blind-v3." + "B".repeat(64),
   "#p2party-private-group-v3.retired",
 ];
 const notice = "This invitation uses an older room format";

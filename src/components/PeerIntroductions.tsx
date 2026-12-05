@@ -45,10 +45,9 @@ export default function PeerIntroductions() {
   useEffect(() => {
     // Every home visit fetches both, so reviewing a volunteer's offer gives
     // the website the same asset requests as an ordinary visit, and Create
-    // opens at once. A room link does not look ordinary: its page is /r/,
-    // and it asks for the room's code, which a words-and-PIN visit there
-    // does not. The fragment never leaves the browser, and discovery waits
-    // for server consent.
+    // opens at once. The room page fetches the room's code on every visit
+    // too (ChatLayout). The fragment never leaves the browser, and discovery
+    // waits for server consent.
     if (pathname === "/") void Promise.allSettled([loadDialog(), loadGroup()]);
   }, [pathname]);
   useEffect(() => {
@@ -67,8 +66,17 @@ export default function PeerIntroductions() {
           const handoff = takeGroupHandoff(hash, traversed);
           if (handoff) {
             // A reload reopens the room where the visitor was. A link to a
-            // room this tab still holds reopens it on the room page.
-            openPeerRoom({ kind: "restore", handoff });
+            // room this tab still holds reopens it on the room page. A tab
+            // that was still joining joins again as the identity it had.
+            openPeerRoom(
+              "state" in handoff
+                ? { kind: "restore", handoff }
+                : {
+                    kind: "join",
+                    fragment: new URL(handoff.joining.link).hash,
+                    seat: handoff,
+                  },
+            );
             if (hash) void navigate(ROOM_PATH, { replace: true });
             return;
           }

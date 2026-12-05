@@ -43,18 +43,19 @@ test("a room link is read on the device as the room it invites to", () => {
   );
 });
 
-test("a link from before version 5 is recognised as retired, and nothing else is read", () => {
+test("a link in an earlier room format is recognised as retired, and nothing else is read", () => {
   for (const offline of [false, true])
-    expect(
-      readRoomInvitation(
-        "#p2party-private-group-v4." + "A".repeat(64),
-        offline,
-      ),
-    ).toEqual({ kind: "retired" });
+    for (const retired of [
+      "#p2party-private-group-v5." + "A".repeat(64),
+      "#p2party-group-blind-v3." + "B".repeat(64),
+    ])
+      expect(readRoomInvitation(retired, offline)).toEqual({
+        kind: "retired",
+      });
   for (const text of [
     "",
     "hello",
-    "https://example.org/#p2party-group-blind-v3.x",
+    "https://example.org/#p2party-group-blind-v4.x",
   ])
     expect(() => readRoomInvitation(text, false)).toThrow(
       "Paste the complete invitation.",
@@ -75,7 +76,7 @@ test("the tab holds one room, and only that room's session says what it shows", 
   showPeerRoom(first.id, { view: view("first") });
 
   // A second room replaces the first, whose late words are dropped.
-  openPeerRoom({ kind: "join", fragment: "#p2party-group-blind-v3.x" });
+  openPeerRoom({ kind: "join", fragment: "#p2party-group-blind-v4.x" });
   const second = peerRoomEntry().request!;
   expect(second.id).not.toBe(first.id);
   const held = peerRoomEntry();

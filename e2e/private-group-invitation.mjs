@@ -135,7 +135,7 @@ try {
   await host.waitForURL(origin + "/r/");
   const link = await copy(host, "Copy link");
   assert.equal(new URL(link).pathname, "/r/");
-  assert(new URL(link).hash.startsWith("#p2party-group-blind-v3."));
+  assert(new URL(link).hash.startsWith("#p2party-group-blind-v4."));
   assert.equal(await host.getByRole("dialog").count(), 0);
   const room = host.getByRole("main");
   const invitation = room.getByRole("region", {

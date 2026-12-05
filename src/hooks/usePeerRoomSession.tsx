@@ -53,7 +53,13 @@ import {
   introductionContact,
   type GroupEntry,
 } from "../lib/groupIntroduction";
-import { GroupReload, type GroupHandoff } from "../lib/groupReload";
+import {
+  GroupReload,
+  type GroupHandoff,
+  type SeatHandoff,
+} from "../lib/groupReload";
+import { freshRoomReload, roomReloadDeadline } from "../protocol/roomReload";
+import { ROLLING_VERSION } from "../lib/rollingGroupProtocol";
 import {
   GROUP_HISTORY_LIMIT,
   PrivateGroupChatHistory,
@@ -90,6 +96,8 @@ import type {
   DynamicGroupState,
 } from "../lib/dynamicGroupTransport";
 
+/** What the page says while a failed join tries once more by itself. */
+const SECOND_TRY = "That didn’t connect. Trying once more…";
 const PERMISSIONS_CHANGED =
   "Your saved permissions changed. Open the invitation again to join.";
 
@@ -158,6 +166,8 @@ export interface PeerRoomSessionOptions {
   entry?: GroupEntry;
   /** A room this tab had open before it reloaded. */
   handoff?: GroupHandoff;
+  /** The identity this tab began joining `entry` with, before it reloaded. */
+  kept?: SeatHandoff;
   initialLookup?: RoomLookupSession;
   volunteer?: VolunteerGroup;
   /** The saved client: no introduction servers, invitations by hand. */
@@ -187,6 +197,7 @@ export function usePeerRoomSession({
   offer,
   entry,
   handoff,
+  kept,
   initialLookup,
   volunteer,
   offline = false,
@@ -310,6 +321,16 @@ export function usePeerRoomSession({
     }));
   }, []);
   const vault = useRef<GroupReload | undefined>(undefined);
+  /**
+   * This tab joins the invitation as one identity from its first try on,
+   * kept in the vault. A second try, by itself or on Try again, and the tab
+   * after a reload return as that identity, with the name it gave: a room
+   * that had already added it gives it its own seat, where a new identity
+   * would be a second member. `until` is when the room stops holding a seat
+   * nobody took.
+   */
+  const seat = useRef<{ until: number; name?: string } | null>(null);
+  const keptClaimed = useRef(false);
   const [canRestore, setCanRestore] = useState(false);
   const resumingFile = useRef<AbortController | null>(null);
   const [resumedBytes, setResumedBytes] = useState<number | null>(null);
@@ -368,7 +389,7 @@ export function usePeerRoomSession({
     setReceiving({});
   }, [log]);
   const stop = useCallback(
-    (keep = false) => {
+    (keep = false, betweenTries = false) => {
       version.current++;
       operatorCheck.current?.abort();
       introduction.current?.abort();
@@ -379,8 +400,13 @@ export function usePeerRoomSession({
       resumingFile.current?.abort();
       outgoing.current?.abort();
       outgoing.current = null;
-      vault.current?.close(keep);
-      vault.current = undefined;
+      // Between two tries at one invitation the tab keeps its identity, and
+      // the vault that holds it for a reload.
+      if (!betweenTries) {
+        vault.current?.close(keep);
+        vault.current = undefined;
+        seat.current = null;
+      }
       latest.current = null;
       clearHistory();
     },
@@ -394,10 +420,20 @@ export function usePeerRoomSession({
     )
       return false;
     const state = session.current?.checkpoint();
+    // A member's room, or a join this tab has not seen through.
+    const joining: SeatHandoff["joining"] | undefined =
+      entry && seat.current
+        ? {
+            ...seat.current,
+            version: ROLLING_VERSION,
+            link: groupEntryLink(entry),
+          }
+        : undefined;
+    const saved = state ? { state } : joining && { joining };
     return !!(
-      state &&
+      saved &&
       vault.current?.handoff({
-        state,
+        ...saved,
         consentGeneration: sessionGeneration.current,
         discovery,
         recovery,
@@ -768,7 +804,7 @@ export function usePeerRoomSession({
     setStarting(true);
     setStartFailure("");
     setProblem(undefined);
-    setNotice(automatic ? "That didn’t connect. Trying once more…" : "");
+    setNotice(automatic ? SECOND_TRY : "");
     const token = ++version.current;
     /** The guest's wait for the room, which a dropped link ends. */
     let entering: AbortController | undefined;
@@ -791,6 +827,34 @@ export function usePeerRoomSession({
         for (const message of messages) log.append(message);
         setMessageCount(messages.length);
       }
+      if (entry && kept && !keptClaimed.current) {
+        keptClaimed.current = true;
+        const saved = await GroupReload.restore(kept).catch(() => undefined);
+        if (version.current !== token) {
+          saved?.vault.close();
+          return;
+        }
+        if (saved) {
+          vault.current = saved.vault;
+          const { until, name } = kept.joining;
+          seat.current = { until, ...(name && { name }) };
+        }
+      }
+      // A session wipes its identity when it closes, so each try reads the
+      // kept one from the vault, and gives the room the name it gave first.
+      const own =
+        seat.current && freshRoomReload(seat.current.until) && vault.current
+          ? await vault.current.own().catch(() => undefined)
+          : undefined;
+      if (version.current !== token) return;
+      // Past its time, or unreadable, the kept identity is of no use to the
+      // room: start anew.
+      if (seat.current && !own) {
+        vault.current?.close();
+        vault.current = undefined;
+        seat.current = null;
+      }
+      const joinName = own ? seat.current?.name : displayName;
       const groupId =
         handoff?.state.groupId ??
         offer?.groupId ??
@@ -833,11 +897,17 @@ export function usePeerRoomSession({
           await checkPair(pair, signal);
         },
         restored:
-          restored && handoff
-            ? { ...restored, state: handoff.state }
-            : undefined,
+          restored && handoff ? { ...restored, state: handoff.state } : own,
         storage: async (identity, cert) => {
-          if (vault.current) return vault.current;
+          if (entry)
+            seat.current ??= {
+              until: roomReloadDeadline(),
+              ...(joinName && { name: joinName }),
+            };
+          if (vault.current) {
+            setCanRestore(true);
+            return vault.current;
+          }
           if (offline) return;
           const store = await GroupReload.create(identity, cert).catch(
             () => undefined,
@@ -943,7 +1013,7 @@ export function usePeerRoomSession({
             }
           },
         }),
-        ...(displayName ? { name: displayName } : {}),
+        ...(joinName ? { name: joinName } : {}),
         onState: (next) => {
           if (version.current !== token) return;
           if (next.connected.length) setHeldVerifiedEdge(true);
@@ -1098,6 +1168,9 @@ export function usePeerRoomSession({
           },
         });
         entering = undefined;
+        // In the room: the second try has nothing left to say.
+        if (version.current === token)
+          setNotice((said) => (said === SECOND_TRY ? "" : said));
       } else if (volunteer && !offer) {
         setStep("Exchanging the invitation through the volunteer…");
         const card = await group.createInvite();
@@ -1128,7 +1201,7 @@ export function usePeerRoomSession({
           ...(problem && { problem }),
           error: failureKind(error),
         });
-        stop();
+        stop(false, !!entry);
         working.current = false;
         setOwn(null);
         setSnapshot(null);

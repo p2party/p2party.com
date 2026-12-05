@@ -91,7 +91,7 @@ describe("the certified group message policy", () => {
         "SHA-512",
         new TextEncoder().encode(
           JSON.stringify([
-            "p2party/rolling-membership/v5",
+            "p2party/rolling-membership/v6",
             "message-policy",
             "message-policy",
             GROUP_ENVELOPE_SUITE,
@@ -124,7 +124,7 @@ describe("the certified group message policy", () => {
           : new Promise<Uint8Array>((wake) => waiting[1 - out].push(wake)),
     });
     const pins = [new Uint8Array(32).fill(1), new Uint8Array(32).fill(2)];
-    const channelId = new TextEncoder().encode("p2party/incremental-group/v5");
+    const channelId = new TextEncoder().encode("p2party/incremental-group/v6");
     const [initiator, responder] = await Promise.all(
       [a, b].map((identity, i) =>
         createSession({

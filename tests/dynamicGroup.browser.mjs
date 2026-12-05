@@ -1,4 +1,4 @@
-// bun --no-env-file tests/dynamicGroup.browser.mjs [--members=8 | --hosted-only | --catch-up-only]
+// bun --no-env-file tests/dynamicGroup.browser.mjs [--members=8 | --hosted-only | --catch-up-only | --seats]
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { chromium, firefox } from "playwright";
@@ -352,6 +352,35 @@ async function reloadPeer(peer) {
     restore: true,
   });
   assert.equal(card.identity, peer.card.identity);
+}
+/** A guest whose join was cut comes back as its tab does after a reload:
+ * the same identity, knowing nothing of the room. */
+async function returnAsSelf(peer) {
+  await peer.p.evaluate(async () => {
+    const { ROLLING_VERSION } = await import("/group.js");
+    if (
+      !window.vault.handoff({
+        joining: {
+          version: ROLLING_VERSION,
+          link: "https://p2party.com/#fixture",
+          until: Date.now() + 60_000,
+        },
+        discovery: "exchange",
+        recovery: false,
+        lookup: false,
+        inviterOnly: false,
+      })
+    )
+      throw Error("The seat handoff was not saved.");
+    window.room.close();
+    window.vault.close(true);
+  });
+  await peer.p.reload();
+  const card = await peer.p.evaluate(peer.init, {
+    ...peer.args,
+    restore: true,
+  });
+  assert.deepEqual(card, peer.card);
 }
 const call = (who, method, ...args) =>
   who.p.evaluate(({ method, args }) => window.room[method](...args), {
@@ -1184,6 +1213,185 @@ async function missedCommit() {
     for (const peer of peers) await peer.context.close();
   }
 }
+/**
+ * A join that breaks between the room adding a guest and the guest learning
+ * it. The link is cut at each such point, in a room of two and of three:
+ *   add    the room has added the guest; the guest never hears of it
+ *   proof  the guest heard, and its proof never reaches the host
+ *   seat   the room has seated the guest; the guest never hears of it
+ * The guest then returns as the same identity and must be given its own
+ * seat, with the room open to others meanwhile.
+ */
+async function untakenSeat() {
+  const results = [];
+  const everyone = [];
+  /** `on`'s link to `target` closes instead of carrying one frame. */
+  const cut = (on, target, kind, proposal) =>
+    on.p.evaluate(
+      async ({ target, kind, proposal }) => {
+        const { DynamicGroupLink } = await import("/group.js");
+        const send = DynamicGroupLink.prototype.send;
+        window.cuts = 0;
+        DynamicGroupLink.prototype.send = function (frame) {
+          if (
+            !window.cuts &&
+            this.peer?.identity === target &&
+            frame.kind === kind &&
+            (frame.cert ?? frame).proposal.type === proposal
+          ) {
+            window.cuts++;
+            this.close("The test cut this link.");
+            return Promise.resolve();
+          }
+          return send.call(this, frame);
+        };
+      },
+      { target, kind, proposal },
+    );
+  const seats = (peer) =>
+    peer.p.evaluate(async () => {
+      const { verifyRollingChain } = await import("/group.js");
+      const view = await verifyRollingChain(window.room.checkpoint().chain);
+      return {
+        members: view.members.map((m) => m.identity),
+        arriving: (view.arriving ?? []).map((m) => m.identity),
+        canInvite: window.current.canInvite,
+        adds: window.room
+          .checkpoint()
+          .chain.certificates.filter((c) => c.proposal.type === "add")
+          .map((c) => c.proposal.grant.member.identity),
+      };
+    });
+  const room = async (size) => {
+    const id = crypto.randomUUID().replaceAll("-", "");
+    const members = [await newPeer(id, "Host", true)];
+    for (let i = 1; i < size - 1; i++) {
+      members.push(await newPeer(id, "Member " + i));
+      await invite(members[0], members[i]);
+      await ready(members);
+    }
+    everyone.push(...members);
+    return { id, members, host: members[0] };
+  };
+  const guestOf = async (id, name = "Guest") => {
+    const guest = await newPeer(
+      id,
+      name,
+      false,
+      true,
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    );
+    everyone.push(guest);
+    return guest;
+  };
+  /** The join that breaks. Resolves once the host has dealt with the break. */
+  const brokenJoin = async (host, guest, point) => {
+    if (point === "proof") await cut(guest, host.card.identity, "seat", "seat");
+    else await cut(host, guest.card.identity, "commit", point);
+    const offer = await call(host, "createInvite");
+    const reply = await call(guest, "answerInvite", offer, host.card);
+    await call(host, "acceptAnswer", reply, guest.card).catch(() => {});
+    assert.equal(
+      await (point === "proof" ? guest : host).p.evaluate(() => window.cuts),
+      1,
+      "The link was cut at " + point,
+    );
+    // The host is free again: to invite anyone, or, with the guest seated
+    // and gone, to wait for that member as for any other.
+    await host.p.waitForFunction(
+      (seated) =>
+        seated
+          ? window.current.phase === "unavailable" || window.current.canInvite
+          : window.current.canInvite,
+      point === "seat",
+    );
+  };
+  /** The guest's invitation back: by name when the room waits for it. */
+  const inviteBack = async (host, guest) => {
+    const waited = (await seats(host)).members.includes(guest.card.identity);
+    const offer = await call(
+      host,
+      "createInvite",
+      ...(waited ? [guest.card.identity] : []),
+    );
+    const reply = await call(guest, "answerInvite", offer, host.card);
+    await call(host, "acceptAnswer", reply, guest.card);
+  };
+  try {
+    for (const size of [2, 3])
+      for (const point of ["add", "proof", "seat"]) {
+        const { id, members, host } = await room(size);
+        const guest = await guestOf(id);
+        await brokenJoin(host, guest, point);
+        const broken = await seats(host);
+        if (point === "seat") {
+          // The guest proved it learned of its admission, so the seat is its
+          // own: a member like any other whose link dropped.
+          assert.deepEqual(broken.arriving, []);
+          assert.ok(broken.members.includes(guest.card.identity));
+        } else {
+          // Added and never seated: not a member, and in nobody's way.
+          assert.deepEqual(broken.arriving, [guest.card.identity]);
+          assert.equal(broken.members.length, size - 1);
+          assert.equal(broken.canInvite, true);
+        }
+        // The same identity returns and is given the seat it already has.
+        await returnAsSelf(guest);
+        await inviteBack(host, guest);
+        await ready([...members, guest]);
+        for (const peer of [...members, guest]) {
+          const now = await seats(peer);
+          assert.equal(now.members.length, size);
+          assert.deepEqual(now.arriving, []);
+          assert.deepEqual(
+            now.adds.filter((added) => added === guest.card.identity),
+            [guest.card.identity],
+            "One admission, one seat",
+          );
+        }
+        await chat([...members, guest], `seat-${size}-${point}/`);
+        results.push({ size, point, recovered: true });
+      }
+
+    // A seat nobody took does not keep a third person out of a room of two.
+    {
+      const { id, host } = await room(2);
+      const absent = await guestOf(id, "Never arrived");
+      await brokenJoin(host, absent, "add");
+      const third = await guestOf(id, "Third");
+      await invite(host, third);
+      await ready([host, third]);
+      assert.deepEqual((await seats(host)).arriving, [absent.card.identity]);
+      // Its owner can still take it, later, as a third member.
+      await returnAsSelf(absent);
+      await inviteBack(host, absent);
+      await ready([host, third, absent]);
+      results.push({ thirdAdmittedPastUntakenSeat: true });
+
+      // Someone who left and comes back is a new member: a new identity, a
+      // second admission, and the old seat stays retired.
+      await call(third, "leave");
+      await ready([host, absent]);
+      const back = await guestOf(id, "Third");
+      assert.notEqual(back.card.identity, third.card.identity);
+      await invite(host, back);
+      await ready([host, absent, back]);
+      const after = await seats(host);
+      assert.ok(after.members.includes(back.card.identity));
+      assert.ok(!after.members.includes(third.card.identity));
+      assert.ok(after.adds.includes(third.card.identity));
+      assert.ok(after.adds.includes(back.card.identity));
+      results.push({ returnedWithNewIdentityIsNewMember: true });
+    }
+    return results;
+  } finally {
+    for (const peer of everyone) await peer.context.close();
+  }
+}
 async function longHistory() {
   const id = crypto.randomUUID().replaceAll("-", ""),
     host = await newPeer(id, "Founder", true),
@@ -1839,14 +2047,16 @@ try {
                             ? dualLoss()
                             : process.argv.includes("--pair-leave")
                               ? pairLeave()
-                              : process.argv.includes("--catch-up-only")
-                                ? missedCommit()
-                                : process.argv.includes("--hosted-only")
-                                  ? (async () => ({
-                                      optOut: await hosted(),
-                                      blockedIce: await hosted(true),
-                                    }))()
-                                  : run();
+                              : process.argv.includes("--seats")
+                                ? untakenSeat()
+                                : process.argv.includes("--catch-up-only")
+                                  ? missedCommit()
+                                  : process.argv.includes("--hosted-only")
+                                    ? (async () => ({
+                                        optOut: await hosted(),
+                                        blockedIce: await hosted(true),
+                                      }))()
+                                    : run();
   const result = await Promise.race([
     scenarios,
     new Promise((_, reject) => {

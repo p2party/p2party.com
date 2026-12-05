@@ -410,7 +410,14 @@ export default function PeerRoom({
         key={pasted}
         id={id}
         onNamedRoom={onNamedRoom}
-        options={{ entry: invitation.entry, startOnOpen: true, onClose }}
+        options={{
+          entry: invitation.entry,
+          // The identity goes with the invitation the tab opened, never
+          // with another one pasted since.
+          kept: pasted ? undefined : request.seat,
+          startOnOpen: true,
+          onClose,
+        }}
       />
     );
   if (offline)

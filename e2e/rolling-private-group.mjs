@@ -32,7 +32,7 @@ const names = [
   "Bay",
   "Cedar",
 ];
-const channel = "p2party-incremental-group-v5";
+const channel = "p2party-incremental-group-v6";
 
 async function enterGroup(person, founder, offline) {
   const { page } = person;

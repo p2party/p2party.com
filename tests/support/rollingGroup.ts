@@ -10,8 +10,10 @@ import {
   createRollingSigner,
   createRollingVoter,
   proveRollingJoin,
+  proveRollingSeat,
   verifyRollingChain,
   type RollingChain,
+  type RollingProposal,
   type RollingView,
 } from "../../src/lib/rollingGroupMembership";
 
@@ -50,7 +52,30 @@ export async function register(
   guest: Device,
 ) {
   const host = devices.find((d) => d.card.identity === view.host)!;
-  const p = await admission(view, host, guest);
+  const added = await certify(
+    chain,
+    view,
+    devices,
+    await admission(view, host, guest),
+  );
+  // The room has added a newcomer; its proof that it learned so makes it a
+  // member. A paused member returns straight to the seat it took before.
+  return added.arriving
+    ? certify(
+        chain,
+        added,
+        devices,
+        await proveRollingSeat(added, guest.signer),
+      )
+    : added;
+}
+/** Every device votes for the change and the chain takes its certificate. */
+export async function certify(
+  chain: RollingChain,
+  view: RollingView,
+  devices: Device[],
+  p: RollingProposal,
+) {
   const votes = await Promise.all(devices.map((d) => d.voter.vote(view, p)));
   const cert = await certifyRollingChange(view, p, votes);
   chain.certificates.push(cert);

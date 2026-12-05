@@ -30,7 +30,7 @@ const server = Bun.serve({
 // the parent’s certified seat. Check two room claims coexisting in one tab.
 async function navigationClaims(page, origin) {
   const links = ["A", "B"].map(
-    (name) => "#p2party-group-blind-v3.fixture-" + name,
+    (name) => "#p2party-group-blind-v4.fixture-" + name,
   );
   for (const fragment of links) {
     await page.goto(origin + "/room-" + fragment.slice(-1));
@@ -54,7 +54,7 @@ async function navigationClaims(page, origin) {
       if (
         !vault.handoff({
           state: {
-            version: 5,
+            version: 6,
             introduction: { link: "https://p2party.com/" + fragment },
           },
           discovery: "blind",
@@ -85,7 +85,7 @@ async function navigationClaims(page, origin) {
     false,
   );
   await child.close();
-  await page.goto(origin + "/#p2party-group-blind-v3.unfamiliar");
+  await page.goto(origin + "/#p2party-group-blind-v4.unfamiliar");
   assert.equal(
     await page.evaluate(
       async () => !!(await import("/vault.js")).takeGroupHandoff(),
@@ -173,7 +173,7 @@ try {
             });
           if (
             !vault.handoff({
-              state: { version: 5 },
+              state: { version: 6 },
               discovery: "exchange",
               recovery: false,
               lookup: false,

@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 
 import type { DynamicGroupInvite } from "./dynamicGroupTransport";
-import type { GroupHandoff } from "./groupReload";
+import type { GroupHandoff, SeatHandoff } from "./groupReload";
 import type { RoomLookupSession } from "./roomLookup";
 import type { RoomPeople, RoomView } from "./roomView";
 import type { VolunteerExchange } from "./volunteerTransport";
@@ -24,7 +24,12 @@ export type PeerRoomRequest =
       configure?: boolean;
       initialLookup?: RoomLookupSession;
     }
-  | { kind: "join"; fragment: string }
+  | {
+      kind: "join";
+      fragment: string;
+      /** The identity this tab began joining with, before it reloaded. */
+      seat?: SeatHandoff;
+    }
   | { kind: "restore"; handoff: GroupHandoff }
   | { kind: "volunteer"; volunteer: VolunteerGroup };
 

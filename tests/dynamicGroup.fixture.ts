@@ -12,3 +12,4 @@ export {
 export { memberDigest } from "../src/lib/groupEnvelopeSession";
 export { verifyRollingChain } from "../src/lib/rollingGroupMembership";
 export { GroupReload, takeGroupHandoff } from "../src/lib/groupReload";
+export { ROLLING_VERSION } from "../src/lib/rollingGroupProtocol";

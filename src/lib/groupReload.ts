@@ -38,7 +38,7 @@ type SavedMessage = Omit<GroupChatMessage, "attachment"> & {
   attachment?: { file?: File; mimeType: string };
 };
 const filePartBytes = 256 * 1024;
-export type GroupHandoff = {
+type TabHandoff = {
   historyKey?: string;
   consentGeneration?: string;
   lookupSession?: import("./roomLookup").RoomLookupSession;
@@ -47,7 +47,6 @@ export type GroupHandoff = {
   key: string;
   path: string;
   expires: number;
-  state: GroupCheckpoint;
   custom?: Extract<
     import("./roomConnection").BlindService,
     { kind: "custom" | "operators" }
@@ -57,6 +56,30 @@ export type GroupHandoff = {
   lookup: boolean;
   inviterOnly: boolean;
 };
+/** A member's room, as its tab left it. */
+export type GroupHandoff = TabHandoff & { state: GroupCheckpoint };
+/**
+ * A join this tab had not seen through: the invitation, until when the room
+ * may still hold a seat for the identity kept with it, and the name that
+ * identity gave. The tab returns as that identity, so a room that had
+ * already added it gives it the same seat.
+ */
+export type SeatHandoff = TabHandoff & {
+  joining: {
+    version: typeof ROLLING_VERSION;
+    link: string;
+    until: number;
+    name?: string;
+  };
+};
+type SavedHandoff = GroupHandoff | SeatHandoff;
+/** What the vault adds to a handoff: where the identity is and its claim. */
+type VaultFields = "id" | "claim" | "key" | "path" | "expires";
+const formatOf = (h: Partial<GroupHandoff & SeatHandoff>) =>
+  h.state?.version ?? h.joining?.version;
+/** The invitation a saved tab came in by, in its certified form. */
+const linkOf = (h: Partial<GroupHandoff & SeatHandoff>) =>
+  h.state?.introduction?.link ?? h.joining?.link;
 let database: Promise<IDBDatabase> | undefined;
 const request = <T>(r: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
@@ -108,7 +131,7 @@ const done = (tx: IDBTransaction) =>
     tx.onabort = () =>
       reject(requestError ?? tx.error ?? Error("Browser storage unavailable."));
   });
-function liveHandoffs(): GroupHandoff[] {
+function liveHandoffs(): SavedHandoff[] {
   const raw = sessionStorage.getItem(handoffKey);
   if (!raw) return [];
   const saved = JSON.parse(raw);
@@ -119,10 +142,10 @@ function liveHandoffs(): GroupHandoff[] {
       freshRoomReload(h.expires) &&
       /^[0-9a-f]{64}$/.test(h.key) &&
       typeof h.claim === "string" &&
-      h.state?.version === ROLLING_VERSION,
+      formatOf(h) === ROLLING_VERSION,
   );
 }
-function keepHandoffs(entries: GroupHandoff[]) {
+function keepHandoffs(entries: SavedHandoff[]) {
   if (entries.length)
     sessionStorage.setItem(
       handoffKey,
@@ -133,7 +156,7 @@ function keepHandoffs(entries: GroupHandoff[]) {
 export function takeGroupHandoff(
   fragment = location.hash,
   traversed = false,
-): GroupHandoff | undefined {
+): SavedHandoff | undefined {
   try {
     const saved = liveHandoffs();
     const navigation = window.navigation;
@@ -145,7 +168,7 @@ export function takeGroupHandoff(
         // inherit the opener's same-origin navigation history entry key.
         return (
           fragment.startsWith("#" + BLIND_GROUP_INVITE_PREFIX) &&
-          h.state.introduction?.link === PUBLIC_ORIGIN + "/" + fragment &&
+          linkOf(h) === PUBLIC_ORIGIN + "/" + fragment &&
           !!h.historyKey &&
           navigation?.entries().some((entry) => entry.key === h.historyKey)
         );
@@ -214,7 +237,7 @@ export class GroupReload {
       plain.fill(0);
     }
   }
-  static async restore(h: GroupHandoff) {
+  static async restore(h: SavedHandoff) {
     if (!freshRoomReload(h.expires))
       throw Error("The time to return to this group expired.");
     const db = await open(),
@@ -228,15 +251,27 @@ export class GroupReload {
     row.claim = crypto.randomUUID();
     store.put(row);
     await completion;
-    const secret = unhex(h.key),
-      key = await crypto.subtle.importKey("raw", secret, "AES-GCM", false, [
-        "decrypt",
-      ]);
+    const vault = new GroupReload(db, row, unhex(h.key));
+    return { vault, ...(await vault.own()) };
+  }
+  /** The identity this vault holds, read again. A room session wipes its
+   * copy when it closes, so each new session takes one from here. */
+  async own(): Promise<{
+    identity: GroupIdentity;
+    certificate: RTCCertificate;
+  }> {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      this.secret,
+      "AES-GCM",
+      false,
+      ["decrypt"],
+    );
     const plain = new Uint8Array(
       await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: row.iv },
+        { name: "AES-GCM", iv: this.row.iv },
         key,
-        row.keys,
+        this.row.keys,
       ),
     );
     try {
@@ -283,11 +318,7 @@ export class GroupReload {
           x25519SecretKey: unhex(v.agreementSecret),
         };
       }
-      return {
-        vault: new GroupReload(db, row, secret),
-        identity,
-        certificate: row.certificate,
-      };
+      return { identity, certificate: this.row.certificate };
     } finally {
       plain.fill(0);
     }
@@ -300,11 +331,11 @@ export class GroupReload {
     tx.objectStore("vault").put(this.row);
   }
   handoff(
-    state: Omit<GroupHandoff, "id" | "claim" | "key" | "path" | "expires">,
+    state: Omit<GroupHandoff, VaultFields> | Omit<SeatHandoff, VaultFields>,
   ) {
     if (!freshRoomReload(this.row.expires)) return false;
     try {
-      const entry: GroupHandoff = {
+      const entry: SavedHandoff = {
         ...state,
         id: this.row.id,
         claim: this.row.claim,

@@ -69,6 +69,7 @@ import {
   grantRecord,
   grantFields,
   proofFields,
+  seatFields,
   proposalRecord,
   rollingProposalId,
   voteRecord,
@@ -207,6 +208,11 @@ function eligible(view: RollingView, member: RollingMember) {
           seat.fingerprint !== member.fingerprint ||
           seat.name !== member.name),
     ) ||
+    view.arriving?.some(
+      (seat) =>
+        seat.identity === member.identity ||
+        seat.fingerprint === member.fingerprint,
+    ) ||
     h.active.has(member.identity) ||
     h.pins.has(member.fingerprint) ||
     h.retired.has(member.identity) ||
@@ -277,6 +283,29 @@ export async function proveRollingJoin(
   );
   return { ...next(view), type: "add", grant, proof };
 }
+/** The seat of a member the room has added and not yet heard from. */
+const arrivingSeat = (view: RollingView, id: string) =>
+  view.arriving?.find((m) => m.identity === id);
+/**
+ * An added member proves it learned of its admission: it signs the room's
+ * head, which names it. The room certifies that proof as the member's seat.
+ * Until then the member is only arriving. A member that never learns it was
+ * added therefore blocks nothing, however small the room.
+ */
+export async function proveRollingSeat(
+  view: RollingView,
+  memberSigner: RollingSigner,
+): Promise<Extract<RollingProposal, { type: "seat" }>> {
+  const at = next(view);
+  if (!arrivingSeat(view, memberSigner.identity))
+    throw Error("Only a member the room has added can take its seat.");
+  currentJournal(memberSigner, view);
+  const seat = { ...at, type: "seat" as const, member: memberSigner.identity };
+  return {
+    ...seat,
+    proof: await memberSigner.sign(rollingBytes("take-seat", seatFields(seat))),
+  };
+}
 function departurePosition(view: RollingView) {
   const at = next(view);
   if (view.members.length < 2)
@@ -310,6 +339,11 @@ export function rollingDeparture(
   departed: string,
   retain = false,
 ): Extract<RollingProposal, { type: "remove" }> {
+  if (arrivingSeat(view, departed)) {
+    // Nobody took this seat, so there is nothing to keep for a return.
+    if (retain) throw Error("A seat nobody took cannot be kept.");
+    return { ...next(view), type: "remove", departed };
+  }
   const at = departurePosition(view);
   if (departed === view.host || !history(view).active.has(departed))
     throw Error("Removal requires a current non-coordinator member.");
@@ -345,6 +379,16 @@ async function checkProposal(view: RollingView, p: RollingProposal) {
   }
   if (p.type === "invitation") {
     rollingInvitation(view, p.ticket, p.reusable);
+    return;
+  }
+  if (p.type === "seat") {
+    if (!arrivingSeat(view, p.member))
+      throw Error("Only a member the room has added can take its seat.");
+    await verifyRollingSignature(
+      p.member,
+      rollingBytes("take-seat", seatFields(p)),
+      p.proof,
+    );
     return;
   }
   await checkGrant(view, p.grant);
@@ -578,7 +622,12 @@ export function createRollingVoter(signer: RollingSigner): RollingVoter {
       await checkProposal(view, p);
       canVote(view, signer.identity);
       const id = await rollingProposalId(p);
-      if (p.type === "handoff" || p.type === "remove") {
+      // Retiring a seat nobody took needs no observed disconnect: its member
+      // never proved it was here.
+      if (
+        (p.type === "handoff" || p.type === "remove") &&
+        !arrivingSeat(view, departing(view, p))
+      ) {
         const leaveId = departing(view, p);
         if (leaveId === signer.identity) {
           if (p.retain || options?.selfDeparture !== true)
@@ -672,6 +721,7 @@ export function createRollingVoter(signer: RollingSigner): RollingVoter {
 function advance(view: RollingView, p: RollingProposal, head: string) {
   const h = history(view);
   let paused = view.paused,
+    arriving = view.arriving,
     retired = h.retired,
     retiredPins = h.retiredPins,
     host = view.host,
@@ -686,10 +736,27 @@ function advance(view: RollingView, p: RollingProposal, head: string) {
     p.type === "invitation" ? p.reusable : view.reusableInvitation;
   const invitationParent =
     p.type === "invitation" ? p.parent : view.invitationParent;
+  const untaken =
+    p.type === "remove" ? arrivingSeat(view, p.departed) : undefined;
   if (p.type === "invitation") members = [...view.members];
   else if (p.type === "add") {
-    members = [...view.members, p.grant.member];
+    // A paused member took its seat before it went, and returns to it. A
+    // newcomer is added and not yet seated: see proveRollingSeat.
+    const returning = paused?.some(
+      (m) => m.identity === p.grant.member.identity,
+    );
+    members = returning ? [...view.members, p.grant.member] : [...view.members];
+    if (!returning) arriving = [...(arriving ?? []), p.grant.member];
     paused = paused?.filter((m) => m.identity !== p.grant.member.identity);
+  } else if (p.type === "seat") {
+    const taken = arrivingSeat(view, p.member)!;
+    members = [...view.members, taken];
+    arriving = arriving!.filter((m) => m !== taken);
+  } else if (untaken) {
+    members = [...view.members];
+    arriving = arriving!.filter((m) => m !== untaken);
+    retired = new Set(retired).add(untaken.identity);
+    retiredPins = new Set(retiredPins).add(untaken.fingerprint);
   } else {
     const leaving = departing(view, p),
       member = h.active.get(leaving)!;
@@ -709,6 +776,7 @@ function advance(view: RollingView, p: RollingProposal, head: string) {
       anchor: view.anchor,
       host,
       members,
+      ...(arriving?.length && { arriving }),
       ...(paused?.length && { paused }),
       ...((view.retainSeats ||
         ((p.type === "handoff" || p.type === "remove") && p.retain)) && {
@@ -786,7 +854,13 @@ export async function beginRollingCertificate(
       // A departing member's reserved vote counts only on the outgoing side.
       // Candidate acceptance counts only on the incoming side. A pair's host
       // delegation cannot replace the standby's exclusive vote on either side.
-      const departure = p.type === "handoff" || p.type === "remove";
+      // An arriving seat is on neither side: adding one, seating it and
+      // retiring one that nobody took leave the voting roster as it was,
+      // apart from the seat a proof fills.
+      const departure =
+        (p.type === "handoff" || p.type === "remove") &&
+        !arrivingSeat(view, departing(view, p));
+      const arrival = p.type === "add" || p.type === "seat";
       const departingVoted = departure && votes.has(departing(view, p));
       if (departure && view.retainSeats && !p.retain && !departingVoted)
         throw Error(
@@ -794,12 +868,12 @@ export async function beginRollingCertificate(
         );
       const outgoing = votes.size + (grant && !votes.has(view.host) ? 1 : 0);
       const incoming =
-        votes.size + (p.type === "add" ? 1 : 0) - (departingVoted ? 1 : 0);
+        votes.size + (arrival ? 1 : 0) - (departingVoted ? 1 : 0);
       if (
         outgoing < rollingMajority(view.members.length) ||
         incoming <
           rollingMajority(
-            view.members.length + (p.type === "add" ? 1 : departure ? -1 : 0),
+            view.members.length + (arrival ? 1 : departure ? -1 : 0),
           ) ||
         !votes.has(p.type === "handoff" ? p.successor : view.host)
       )

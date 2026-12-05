@@ -553,13 +553,12 @@ export async function listenForGuest(options: Meet) {
         options.onStep?.("");
       } catch (error) {
         signal.throwIfAborted();
-        // Never the error's own text: it may be a library's or a server's.
+        // Never the error's own text: it may be a library's or a server's,
+        // and the site's own sentences speak to the guest.
         const cause =
-          error instanceof IntroductionError || error instanceof RoomRefusal
-            ? error.message
-            : error instanceof Error && error.name === "TimeoutError"
-              ? "The introduction timed out before the guest joined."
-              : "The introduction stopped before the guest joined.";
+          error instanceof Error && error.name === "TimeoutError"
+            ? "The introduction timed out before the guest joined."
+            : "The introduction stopped before the guest joined.";
         options.onStep?.(
           `${cause} The same invitation is still open.`,
           error instanceof IntroductionError ? error.problem : undefined,
@@ -719,9 +718,8 @@ export async function meetGroup({
         : new IntroductionError(found ? "dropped" : "service", error);
     });
     onStep?.("Secure connection ready. The room is confirming you…");
-    const ticket = entry.authority
-      ? await introductionCommitment(introductionContact(entry))
-      : undefined;
+    const contact = entry.authority ? introductionContact(entry) : undefined;
+    const ticket = contact && (await introductionCommitment(contact));
     if (host) {
       // The certified outer invitation already supplied the room's lookup policy.
       const request = await group.createInvite(
@@ -769,7 +767,14 @@ export async function meetGroup({
         request,
         request.coordinator,
         ticket && entry.authority
-          ? { ticket, parent: entry.authority.parent }
+          ? {
+              ticket,
+              parent: entry.authority.parent,
+              // A room link is the room's whole contact, so its guest holds
+              // the way back from the start. A one-time invitation's contact
+              // also names the host's seat, which only members pass on.
+              ...(reusableGroupEntry(entry) && { contact }),
+            }
           : undefined,
         roomReturn || !!reconnect,
       );

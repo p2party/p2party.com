@@ -750,7 +750,7 @@ try {
         "dense-private-link-scan",
         async (page) => {
           for (const variant of [0, 1, 2]) {
-            let link = "https://p2party.com/#p2party-group-blind-v3.";
+            let link = "https://p2party.com/#p2party-group-blind-v4.";
             for (let block = 0; link.length < 659; block++)
               link += createHash("sha512")
                 .update(`room-qr/${variant}/${block}`)

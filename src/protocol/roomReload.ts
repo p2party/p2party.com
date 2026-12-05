@@ -1,13 +1,14 @@
 import { LOCAL_ROOM_ID, tagForLocalRoomId } from "./roomUiStorage";
 
 export const ROOM_RELOAD_MINUTES = 15;
-const lifetime = ROOM_RELOAD_MINUTES * 60_000;
+/** How long a tab can come back to its room as the identity it had. */
+export const ROOM_RELOAD_MS = ROOM_RELOAD_MINUTES * 60_000;
 const storageKey = "p2party.roomReload.v1";
 
 type Entry = { id: string; expires: number; credential: string };
 type Restored = { tag: string; expires: number; pin: Uint8Array };
 
-export const roomReloadDeadline = () => Date.now() + lifetime;
+export const roomReloadDeadline = () => Date.now() + ROOM_RELOAD_MS;
 export const freshRoomReload = (expires: number) =>
   Number.isSafeInteger(expires) &&
   expires > Date.now() &&

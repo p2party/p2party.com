@@ -7,6 +7,7 @@ import { HistorySuffix, historyPage } from "../src/lib/dynamicGroupHistory";
 import { GROUP_VOTES_PER_PAGE } from "../src/lib/dynamicGroupWire";
 import {
   admission,
+  certify,
   group,
   member,
   randomHex,
@@ -20,6 +21,7 @@ import {
   createRollingGenesis,
   createRollingVoter,
   proveRollingJoin,
+  proveRollingSeat,
   rollingHandoff,
   rollingInvitation,
   observeRollingView,
@@ -159,7 +161,9 @@ describe("room-scoped membership certificates", () => {
     ).rejects.toThrow("signature");
     const cert = await certifyRollingChange(view, p, [v]),
       joined = await applyRollingCertificate(view, cert);
-    expect(joined.members).toHaveLength(2);
+    // Added, and not a member until it proves it learned so.
+    expect(joined.members).toHaveLength(1);
+    expect(joined.arriving).toEqual([guest.card]);
     expect(
       await verifyRollingChain(
         { ...chain, certificates: [cert] },
@@ -476,8 +480,8 @@ describe("room-scoped membership certificates", () => {
       ).rejects.toThrow("time window");
       expect(
         (await verifyRollingChain({ ...chain, certificates: [c] }, view.anchor))
-          .members,
-      ).toHaveLength(2);
+          .arriving,
+      ).toHaveLength(1);
     } finally {
       setSystemTime();
     }
@@ -503,7 +507,9 @@ describe("room-scoped membership certificates", () => {
       current = await applyRollingCertificate(current, cert);
     }
     expect(view.members).toHaveLength(10);
-    expect(current.epoch).toBe(37);
+    // Nine joined at the start and fourteen came and went: an addition and
+    // a seat each, and a departure for the fourteen.
+    expect(current.epoch).toBe(2 * 9 + 3 * 14);
     expect(
       new TextEncoder().encode(JSON.stringify(chain)).length,
     ).toBeGreaterThan(48 * 1024);
@@ -561,7 +567,7 @@ describe("room-scoped membership certificates", () => {
     ).rejects.toThrow("signature");
     await reader.addVote(v);
     await expect(reader.addVote(v)).rejects.toThrow("duplicated");
-    expect((await reader.finish()).view.members).toHaveLength(2);
+    expect((await reader.finish()).view.arriving).toHaveLength(1);
     await expect(reader.addVote(v)).rejects.toThrow("before finishing");
     const abort = new AbortController(),
       interrupted = await beginRollingCertificate(
@@ -580,7 +586,12 @@ describe("room-scoped membership certificates", () => {
       GROUP_VOTES_PER_PAGE + 1,
     );
     const guest = await member("Joining across pages");
-    const next = await register(chain, view, devices, guest);
+    const next = await certify(
+      chain,
+      view,
+      devices,
+      await admission(view, host, guest),
+    );
     expect(next.host).toBe(host.card.identity);
     const suffix = new HistorySuffix(view, next.head, next.epoch);
     const first = historyPage(chain, suffix.request())!;
@@ -679,8 +690,8 @@ describe("room-scoped membership certificates", () => {
               lone,
               await certifyRollingChange(lone, add, [newVote]),
             )
-          ).members,
-        ).toHaveLength(2);
+          ).arriving,
+        ).toEqual([next.card]);
       },
     );
   test("only the sole standby can exercise the exact delegated pair handoff, even while the old host is alive", async () => {
@@ -763,10 +774,7 @@ describe("room-scoped membership certificates", () => {
           view,
           await certifyRollingChange(view, add, oldVotes),
         );
-        expect(expanded.members.length).toBe(3);
-        await expect(signRollingStandby(expanded, h.signer)).rejects.toThrow(
-          "two-person",
-        );
+        expect(expanded.arriving).toEqual([newMember.card]);
         await expect(verifyRollingStandby(expanded, grant)).rejects.toThrow(
           "epoch",
         );
@@ -971,4 +979,159 @@ test("a retained-seat room requires the departing identity's own vote for perman
   const after = await applyRollingCertificate(view, cert);
   expect(after.paused).toBeUndefined();
   await expect(authorizeRollingJoin(after, a.card, b.signer)).rejects.toThrow();
+});
+
+describe("a member the room added takes its seat", () => {
+  /** A room of `count` members that has added one more who has not learned it. */
+  async function withArrival(count: number, retainSeats = false) {
+    const room = await group(count, retainSeats),
+      guest = await member("Arriving");
+    const added = await certify(
+      room.chain,
+      room.view,
+      room.devices,
+      await admission(room.view, room.host, guest),
+    );
+    return { ...room, guest, added };
+  }
+
+  test("an added member is neither a voter nor a blocker until it proves it learned so", async () => {
+    const { host, guest, added, chain } = await withArrival(1);
+    expect(added.members).toEqual([host.card]);
+    expect(added.arriving).toEqual([guest.card]);
+    // It cannot vote, and the room does not wait for it: a room of one that
+    // added someone who never learned it still admits a third person alone.
+    const third = await member("Third"),
+      add = await admission(added, host, third);
+    await expect(guest.voter.vote(added, add)).rejects.toThrow("previous");
+    const grown = await certify(chain, added, [host], add);
+    expect(grown.members).toEqual([host.card]);
+    expect(grown.arriving).toEqual([guest.card, third.card]);
+    // Each takes its seat with its own proof over the head that names it.
+    const seated = await certify(
+      chain,
+      grown,
+      [host],
+      await proveRollingSeat(grown, third.signer),
+    );
+    expect(seated.members).toEqual([host.card, third.card]);
+    expect(seated.arriving).toEqual([guest.card]);
+    expect(await verifyRollingChain(chain, added.anchor)).toEqual(seated);
+  });
+
+  test("only the added member can take its seat, with a proof for the current head", async () => {
+    const { host, devices, guest, added, chain } = await withArrival(2);
+    const outsider = await member("Outsider");
+    await expect(proveRollingSeat(added, outsider.signer)).rejects.toThrow(
+      "take its seat",
+    );
+    await expect(proveRollingSeat(added, host.signer)).rejects.toThrow(
+      "take its seat",
+    );
+    const seat = await proveRollingSeat(added, guest.signer);
+    await expect(
+      verifyRollingProposal(added, {
+        ...seat,
+        member: outsider.card.identity,
+      }),
+    ).rejects.toThrow("take its seat");
+    await expect(
+      verifyRollingProposal(added, { ...seat, proof: "00".repeat(64) }),
+    ).rejects.toThrow("signature");
+    // The proof names one head. After any other change it proves nothing.
+    const moved = await certify(
+      chain,
+      added,
+      devices,
+      rollingInvitation(added, randomHex(64)),
+    );
+    await expect(verifyRollingProposal(moved, seat)).rejects.toThrow(
+      "current room epoch",
+    );
+    // The members certify it as any change: a majority and the coordinator.
+    const fresh = await proveRollingSeat(moved, guest.signer);
+    await expect(
+      certifyRollingChange(moved, fresh, [
+        await devices[1].voter.vote(moved, fresh),
+      ]),
+    ).rejects.toThrow("majorities");
+    const seated = await certify(chain, moved, devices, fresh);
+    expect(seated.members.map((m) => m.identity)).toContain(
+      guest.card.identity,
+    );
+    expect(seated.arriving).toBeUndefined();
+    // Seated, it votes, and it is counted.
+    const next = await member("Next"),
+      add = await admission(seated, host, next);
+    await expect(guest.voter.vote(seated, add)).resolves.toBeDefined();
+    await expect(
+      certifyRollingChange(seated, add, [await host.voter.vote(seated, add)]),
+    ).rejects.toThrow("majorities");
+  });
+
+  test("a seat nobody took is retired by the members alone and cannot be granted twice", async () => {
+    for (const retainSeats of [false, true]) {
+      const { host, guest, added, chain } = await withArrival(1, retainSeats);
+      // The seat is held: neither its identity nor its certificate can be
+      // added again while it waits.
+      await expect(
+        authorizeRollingJoin(added, guest.card, host.signer),
+      ).rejects.toThrow("fresh identity");
+      await expect(
+        authorizeRollingJoin(
+          added,
+          {
+            ...(await member("Same pin")).card,
+            fingerprint: guest.card.fingerprint,
+          },
+          host.signer,
+        ),
+      ).rejects.toThrow("fresh identity");
+      expect(() => rollingDeparture(added, guest.card.identity, true)).toThrow(
+        "cannot be kept",
+      );
+      expect(() => rollingHandoff(added, guest.card.identity)).toThrow();
+      // No observed disconnect and no Leave vote: its member never proved it
+      // was here, even in a room that keeps every seat.
+      const retire = rollingDeparture(added, guest.card.identity);
+      const alone = await certify(chain, added, [host], retire);
+      expect(alone.members).toEqual([host.card]);
+      expect(alone.arriving).toBeUndefined();
+      expect(alone.paused).toBeUndefined();
+      await expect(
+        authorizeRollingJoin(alone, guest.card, host.signer),
+      ).rejects.toThrow("fresh identity");
+      expect(await verifyRollingChain(chain, added.anchor)).toEqual(alone);
+    }
+  });
+
+  test("two members remain a pair while a third is arriving", async () => {
+    const { host, devices, guest, added, chain } = await withArrival(2);
+    await expect(signRollingStandby(added, host.signer)).resolves.toBeDefined();
+    const seated = await certify(
+      chain,
+      added,
+      devices,
+      await proveRollingSeat(added, guest.signer),
+    );
+    await expect(signRollingStandby(seated, host.signer)).rejects.toThrow(
+      "two-person",
+    );
+  });
+
+  test("an involuntary disconnect still keeps a seat its member took", async () => {
+    const {
+      view,
+      devices: [host, guest],
+    } = await group(2);
+    // The pair cannot retire or pause the other without it, as before.
+    const pause = rollingDeparture(view, guest.card.identity, true);
+    await expect(
+      certifyRollingChange(view, pause, [
+        await host.voter.vote(view, pause, {
+          disconnectedMember: guest.card.identity,
+        }),
+      ]),
+    ).rejects.toThrow("majorities");
+  });
 });

@@ -35,6 +35,7 @@ export type RollingGrant = Position & {
 export type RollingProposal = Position &
   (
     | { type: "add"; grant: RollingGrant; proof: string }
+    | { type: "seat"; member: string; proof: string }
     | { type: "invitation"; ticket: string | null; reusable?: true }
     | { type: "handoff"; successor: string; retain?: true }
     | { type: "remove"; departed: string; retain?: true }
@@ -71,6 +72,9 @@ export type RollingView = Readonly<{
   anchor: string;
   host: string;
   members: readonly RollingMember[];
+  /** Added, and yet to prove they learned it. They vote on nothing, count
+   * toward no quorum and receive no messages until the room seats them. */
+  arriving?: readonly RollingMember[];
   paused?: readonly RollingMember[];
   retainSeats?: true;
   invitation?: string;
@@ -204,6 +208,10 @@ export function grantFields(g: Omit<RollingGrant, "signature">) {
 export function proofFields(g: RollingGrant) {
   return [...grantFields(g), g.signature];
 }
+/** What an added member signs to take its seat: the head that names it. */
+export function seatFields(p: Position & { member: string }) {
+  return [...positionFields(p), p.member];
+}
 export function proposalRecord(value: unknown): RollingProposal {
   if (!value || typeof value !== "object" || !("type" in value))
     throw Error("Invalid membership proposal.");
@@ -214,6 +222,17 @@ export function proposalRecord(value: unknown): RollingProposal {
       ...position(raw),
       type: "add",
       grant: grantRecord(raw.grant),
+      proof: raw.proof,
+    };
+  }
+  if (value.type === "seat") {
+    const raw = exact(value, [...positionKeys, "type", "member", "proof"]);
+    if (!isGroupIdentity(raw.member) || !isSignature(raw.proof))
+      throw Error("Invalid seat proof.");
+    return {
+      ...position(raw),
+      type: "seat",
+      member: raw.member,
       proof: raw.proof,
     };
   }
@@ -283,13 +302,15 @@ export function rollingProposalId(value: RollingProposal) {
     ...(p.type === "invitation" && p.reusable ? ["reusable"] : []),
     ...(p.type === "add"
       ? [proofFields(p.grant), p.proof]
-      : [
-          p.type === "invitation"
-            ? p.ticket
-            : p.type === "handoff"
-              ? p.successor
-              : p.departed,
-        ]),
+      : p.type === "seat"
+        ? [p.member, p.proof]
+        : [
+            p.type === "invitation"
+              ? p.ticket
+              : p.type === "handoff"
+                ? p.successor
+                : p.departed,
+          ]),
   ]);
 }
 export function voteRecord(value: unknown): RollingVote {
