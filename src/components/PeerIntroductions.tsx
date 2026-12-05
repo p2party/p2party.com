@@ -1,11 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { loadGroup } from "../lib/openPrivateGroup";
-import {
-  GROUP_HANDOFF_KEY,
-  ROOM_PATH,
-  isPrivateGroupInviteFragment,
-} from "../lib/privateGroupInviteRoute";
+import { GROUP_HANDOFF_KEY, isPrivateGroupInviteFragment } from "p2party/room";
+import { ROOM_PATH } from "../lib/roomRoutes";
 import {
   closePeerRoom,
   openPeerRoom,
@@ -60,7 +57,7 @@ export default function PeerIntroductions() {
       const invited = isPrivateGroupInviteFragment(hash);
       try {
         if ((!hash || invited) && sessionStorage.getItem(GROUP_HANDOFF_KEY)) {
-          const { takeGroupHandoff } = await import("../lib/groupReload");
+          const { takeGroupHandoff } = await import("../lib/groupHandoff");
           if (!active || reading !== attempt || window.location.hash !== hash)
             return;
           const handoff = takeGroupHandoff(hash, traversed);

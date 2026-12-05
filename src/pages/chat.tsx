@@ -1,10 +1,7 @@
 "use client";
 
 import { ConnectionReport } from "../components/VolunteerControls";
-import {
-  namedRelayProblems,
-  subscribeTimeline,
-} from "../lib/connectionTimeline";
+import { namedRelayProblems, subscribeTimeline } from "p2party/room";
 
 import { NamedRoomInvitation } from "../components/room/NamedRoomInvitation";
 import { sharedRoomName } from "../protocol/roomUiKeys";

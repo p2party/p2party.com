@@ -1,4 +1,4 @@
-import { INVITE_ORIGIN } from "./inviteOrigin";
+import { INVITE_ORIGIN } from "./siteServers";
 import type { SpokenInvite } from "../protocol/namedRoom";
 
 const namePrefix = "#name-v3=";

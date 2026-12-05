@@ -149,62 +149,8 @@ export const inviteProblemMessage = (problem: InviteProblem): string => {
 };
 
 /**
- * Why two browsers did not connect, each in the one sentence the visitor
- * reads. These and a RoomRefusal's own words are all a room ever shows of a
- * failure: what a library or a server said goes to the connection report.
- */
-export const connectionProblemWords = {
-  missing:
-    "We couldn't find the other person. Check that they have the invitation open, then try again.",
-  slow: "This connection is too slow for a private introduction. Try another network.",
-  dropped: "The connection dropped before the room let you in.",
-  service:
-    "The introduction service could not be reached. Check your connection and try again.",
-  failed: "The room didn’t open. Try again.",
-  direct:
-    "Your two networks won't let these browsers connect directly. Try again with one of you on another network.",
-  "relay-busy":
-    "Your two networks won't let these browsers connect directly, and the relay is busy. Try again in a minute, or with one of you on another network (for example Wi-Fi instead of mobile data).",
-  "relay-unreachable":
-    "This network blocks the connection entirely. Try another network.",
-  full: "Private introductions are full right now.",
-} as const;
-
-export type ConnectionProblem = keyof typeof connectionProblemWords;
-
-export class IntroductionError extends Error {
-  constructor(
-    readonly problem: ConnectionProblem,
-    cause?: unknown,
-  ) {
-    super(connectionProblemWords[problem], { cause });
-  }
-}
-
-/**
  * Why a room will not open, in words written for the visitor: what happened
  * and what to do about it. The room shows these as they are. Any other error
- * is shown as one of the connection problems above.
+ * is shown in the SDK's words for its problem (describeProblem).
  */
 export class RoomRefusal extends Error {}
-
-/** An invitation past its time, said the same way wherever it is noticed. */
-export const INVITATION_EXPIRED =
-  "This invitation expired. Ask the host for a new one.";
-
-/**
- * Problems that running the same join again can cure: the link to the room
- * dropped, the introduction ran out of time or could not reach its service,
- * or something unnamed went wrong. The room page tries these once more by
- * itself before it asks the visitor. The others need the visitor first:
- * another network, the other person, or a place to open.
- */
-export const retriesJoin = (problem: ConnectionProblem | undefined) =>
-  problem === "dropped" ||
-  problem === "slow" ||
-  problem === "service" ||
-  problem === "failed";
-
-export function discoveryProblem(scanned: number, missed: number) {
-  return missed > (scanned + missed) / 5 ? "slow" : "missing";
-}

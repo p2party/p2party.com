@@ -5,10 +5,10 @@ import {
   hostedStores,
   offersPaidIntroductions,
   passPattern,
-  pilot,
   reserveHosted,
   type PaidRequest,
-} from "../lib/hostedBlindChat";
+} from "p2party/room";
+import { hostedPilot as pilot } from "../lib/siteServers";
 import { roomCryptoEnabled } from "../lib/inviteProblems";
 import profiles from "../../vendor/blind-rendezvous/profiles.json";
 import { loadSessionWasmBinary } from "../protocol/wasm";
@@ -101,7 +101,7 @@ export function HostedIntroduction({
         ]);
         const cadence = await sdk.inspectBrowserStores(
           wasm,
-          hostedStores,
+          hostedStores(),
           c.signal,
         );
         if (cadence !== pilot.windowMs)

@@ -1,8 +1,50 @@
 import {
   beginConnectionTimeline,
   openConnectionInvitation,
-} from "../lib/connectionTimeline";
-import { operatorConsent, savedOperators } from "../lib/introductionOperators";
+  operatorConsent,
+  savedOperators,
+  IntroductionError,
+  connectionProblemWords,
+  type ConnectionProblem,
+  groupEntryLink,
+  groupLookupBinding,
+  enterGroup,
+  privateGroupServers,
+  expiredGroupEntry,
+  reusableGroupEntry,
+  listenForGuest,
+  newGroupEntry,
+  protectGroupEntry,
+  introductionContact,
+  type GroupEntry,
+  GroupReload,
+  type GroupHandoff,
+  type SeatHandoff,
+  ROLLING_VERSION,
+  PrivateGroupChatHistory,
+  type GroupChatMessage,
+  ROLLING_TEXT_BYTES,
+  rollingDisplayName,
+  readRollingReply,
+  rollingInviteExpired,
+  rollingInviteLink,
+  rollingLookupBinding,
+  rollingReplyText,
+  introductionLookupConsent,
+  automaticLookup,
+  confirmRoomLookup,
+  confirmedIntroductionUrls,
+  roomLookupHints,
+  selectRoomLookup,
+  lookupConsent,
+  type RoomLookupSession,
+  verifyRoomLookup,
+  type DynamicGroupContact,
+  type DynamicGroupInvite,
+  type DynamicGroupState,
+  createDynamicGroup,
+  newDynamicGroupId,
+} from "p2party/room";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
 import { useInvitationConsent, useServerNotices } from "./useServerNotice";
 import {
@@ -11,14 +53,8 @@ import {
   startInvitationGeneration,
   rememberJoinedInvitation,
 } from "../lib/serverNotice";
-import {
-  INVITATION_EXPIRED,
-  IntroductionError,
-  RoomRefusal,
-  retriesJoin,
-  type ConnectionProblem,
-} from "../lib/inviteProblems";
-import { failureKind, roomFailure } from "../lib/roomFailure";
+import { RoomRefusal } from "../lib/inviteProblems";
+import { roomFailure } from "../lib/roomFailure";
 import type { VolunteerGroup } from "../lib/peerRoom";
 import {
   useCallback,
@@ -40,65 +76,15 @@ import {
   type BlindService,
 } from "../lib/roomConnection";
 import { displayFileName } from "../lib/roomAttachment";
-import {
-  groupEntryLink,
-  groupLookupBinding,
-  enterGroup,
-  privateGroupServers,
-  expiredGroupEntry,
-  reusableGroupEntry,
-  listenForGuest,
-  newGroupEntry,
-  protectGroupEntry,
-  introductionContact,
-  type GroupEntry,
-} from "../lib/groupIntroduction";
 import { shortPeerId } from "../lib/roomPeople";
-import {
-  GroupReload,
-  type GroupHandoff,
-  type SeatHandoff,
-} from "../lib/groupReload";
 import { freshRoomReload, roomReloadDeadline } from "../protocol/roomReload";
-import { ROLLING_VERSION } from "../lib/rollingGroupProtocol";
-import {
-  GROUP_HISTORY_LIMIT,
-  PrivateGroupChatHistory,
-  type GroupChatMessage,
-} from "../lib/privateGroupChatHistory";
-import {
-  ROLLING_TEXT_BYTES,
-  rollingDisplayName,
-} from "../lib/rollingGroupRecords";
-import {
-  readRollingReply,
-  rollingInviteExpired,
-  rollingInviteLink,
-  rollingLookupBinding,
-  rollingReplyText,
-} from "../lib/rollingGroupInvite";
 import { useRoomLookup } from "./useRoomLookup";
-import { introductionLookupConsent } from "../lib/introductionLookup";
-import {
-  automaticLookup,
-  confirmRoomLookup,
-  confirmedIntroductionUrls,
-  roomLookupHints,
-  selectRoomLookup,
-  lookupConsent,
-  type RoomLookupSession,
-} from "../lib/roomLookup";
-import { verifyRoomLookup } from "../lib/roomLookupAuthority";
 import type { ServerDescriptor } from "p2party/session";
-import type {
-  createDynamicGroup,
-  DynamicGroupContact,
-  DynamicGroupInvite,
-  DynamicGroupState,
-} from "../lib/dynamicGroupTransport";
 
 /** What the page says while a failed join tries once more by itself. */
 const SECOND_TRY = "That didn’t connect. Trying once more…";
+/** The transcript keeps this many messages on the page at once. */
+const GROUP_HISTORY_LIMIT = 100;
 const PERMISSIONS_CHANGED =
   "Your saved permissions changed. Open the invitation again to join.";
 
@@ -107,6 +93,12 @@ type Session = Awaited<ReturnType<typeof createDynamicGroup>>;
  * room's rows label someone who gave none. */
 export const memberLabel = (member: DynamicGroupContact) =>
   member.name || shortPeerId(member.identity);
+/**
+ * A message as this page shows it: the SDK's record, with who sent it and
+ * when this tab saw it. The SDK's history and reload store keep every field a
+ * page adds to a message.
+ */
+export type RoomMessage = GroupChatMessage & { from: string; time: number };
 type ChatState = DynamicGroupState & {
   names: ReadonlyMap<string, string>;
   directIds: ReadonlySet<string>;
@@ -385,9 +377,6 @@ export function usePeerRoomSession({
   );
   const session = useRef<Session | null>(null);
   const [heldVerifiedEdge, setHeldVerifiedEdge] = useState(false);
-  const [sentWire, setSentWire] = useState<ReadonlyMap<string, number>>(
-    () => new Map(),
-  );
   const version = useRef(0);
   const latest = useRef<ChatState | null>(null);
   const working = useRef(false);
@@ -433,7 +422,7 @@ export function usePeerRoomSession({
     const joining: SeatHandoff["joining"] | undefined =
       entry && seat.current
         ? {
-            ...seat.current,
+            until: seat.current.until,
             version: ROLLING_VERSION,
             link: groupEntryLink(entry),
           }
@@ -444,6 +433,7 @@ export function usePeerRoomSession({
       vault.current?.handoff({
         ...saved,
         consentGeneration: sessionGeneration.current,
+        namedRoom: false,
         discovery,
         recovery,
         lookup: networkHelp,
@@ -519,10 +509,9 @@ export function usePeerRoomSession({
     text: string,
     attachment?: GroupChatMessage["attachment"],
     transferId?: string,
-    wire?: number,
   ) => {
     if (transferId && log.hasFile(transferId)) return;
-    const id = log.append({
+    const message: Omit<RoomMessage, "id"> = {
       from: sender,
       sender: readableLabel(sender, latest.current),
       mine: sender === session.current?.contact.identity,
@@ -530,8 +519,8 @@ export function usePeerRoomSession({
       attachment,
       transferId,
       time: Date.now(),
-      wire,
-    });
+    };
+    const id = log.append(message);
     setMessageCount(id);
     return vault.current
       ?.append(log.window(id - 1, id)[0])
@@ -756,7 +745,7 @@ export function usePeerRoomSession({
       }
     }
   };
-  /** One automatic second try per press: see retriesJoin. */
+  /** One automatic second try per press, for a problem that can pass. */
   const retried = useRef(false);
   const timeline = useRef<ReturnType<typeof beginConnectionTimeline>>(null);
   const begin = async (explicitJoin = false, automatic = false) => {
@@ -791,7 +780,7 @@ export function usePeerRoomSession({
       (entry && expiredGroupEntry(entry))
     ) {
       setExpired(true);
-      setStartFailure(INVITATION_EXPIRED);
+      setStartFailure(connectionProblemWords.expired);
       return;
     }
     if (
@@ -824,8 +813,6 @@ export function usePeerRoomSession({
       const approvalGeneration = await startInvitationGeneration();
       if (version.current !== token) return;
       sessionGeneration.current = approvalGeneration;
-      const { createDynamicGroup, newDynamicGroupId } =
-        await import("../lib/dynamicGroupTransport");
       if (version.current !== token) return;
       const restored = handoff ? await GroupReload.restore(handoff) : undefined;
       if (version.current !== token) {
@@ -848,8 +835,7 @@ export function usePeerRoomSession({
         }
         if (saved) {
           vault.current = saved.vault;
-          const { until, name } = kept.joining;
-          seat.current = { until, ...(name && { name }) };
+          seat.current = { until: kept.joining.until };
         }
       }
       // A session wipes its identity when it closes, so each try reads the
@@ -1029,19 +1015,6 @@ export function usePeerRoomSession({
         onState: (next) => {
           if (version.current !== token) return;
           if (next.connected.length) setHeldVerifiedEdge(true);
-          // A text leaves the outbox once everyone has it; what it cost to
-          // send stays with its row.
-          setSentWire((known) => {
-            const sent = next.pendingTexts.filter(
-              ({ id, wire }) => wire && known.get(id) !== wire,
-            );
-            return sent.length
-              ? new Map([
-                  ...known,
-                  ...sent.map(({ id, wire }) => [id, wire!] as const),
-                ])
-              : known;
-          });
           const previous = latest.current;
           if (
             previous?.coordinator &&
@@ -1075,11 +1048,11 @@ export function usePeerRoomSession({
           // The link to the room closed before the room confirmed this
           // guest. Nothing else ends that wait, so end the attempt here.
           if (next.phase === "unavailable" && outside)
-            entering?.abort(new IntroductionError("dropped"));
+            entering?.abort(new IntroductionError("link"));
         },
-        onMessage: ({ from, text, id, wire }) => {
+        onMessage: ({ from, text, id }) => {
           if (version.current === token)
-            return append(from, text, undefined, id, wire);
+            return append(from, text, undefined, id);
         },
         onFile: (from, progress, transferId) => {
           if (version.current !== token) return;
@@ -1222,23 +1195,14 @@ export function usePeerRoomSession({
       if (version.current === token) {
         // The page says which problem this is in its own words; the report
         // keeps the kind of error behind it.
-        const { problem, words } = roomFailure(error);
-        attempt.record("failed", {
-          ...(problem && { problem }),
-          error: failureKind(error),
-        });
+        const { problem, words, retry } = roomFailure(error);
         stop(false, !!entry);
         working.current = false;
         setOwn(null);
         setSnapshot(null);
         setCanRestore(false);
         setStep("");
-        if (
-          entry &&
-          !retried.current &&
-          retriesJoin(problem) &&
-          !expiredGroupEntry(entry)
-        ) {
+        if (entry && !retried.current && retry && !expiredGroupEntry(entry)) {
           // The same join, once more, before asking the visitor anything.
           void begin(explicitJoin, true);
           return;
@@ -1584,7 +1548,7 @@ export function usePeerRoomSession({
     admit,
 
     // The conversation.
-    messages: visibleMessages,
+    messages: visibleMessages as readonly RoomMessage[],
     messageTotal: messageCount,
     history:
       messageCount > GROUP_HISTORY_LIMIT
@@ -1603,8 +1567,6 @@ export function usePeerRoomSession({
             latest: olderStart !== null ? () => setOlderStart(null) : undefined,
           }
         : undefined,
-    /** The sealed bytes this tab has sent for each of its texts. */
-    sentWire,
     /** Members who have not confirmed each of this tab's texts. */
     waitingFor: new Map(
       snapshot?.pendingTexts.map(({ id, waiting }) => [

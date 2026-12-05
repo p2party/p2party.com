@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { subscribeTimeline, timelineReport } from "../lib/connectionTimeline";
+import { subscribeTimeline, timelineReport } from "p2party/room";
 import { useCopy } from "../hooks/useCopy";
 import type { FormEvent } from "react";
 

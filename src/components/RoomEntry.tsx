@@ -8,8 +8,8 @@ import {
 } from "react";
 import { useNavigate } from "react-router";
 import { readCopiedRoomInvitation } from "../lib/namedRoomLink";
-import { BLIND_CHAT_PATH, isBlindInvite } from "../lib/blindChatRoute";
-import { peerInviteFragment } from "../lib/privateGroupInviteRoute";
+import { BLIND_CHAT_PATH, isBlindInvite } from "p2party/room";
+import { pastedInviteFragment } from "../lib/roomRoutes";
 import {
   useConfiguredSignalingServer,
   useServerNotice,
@@ -38,7 +38,7 @@ export function RoomEntry({ invitedName = "" }: { invitedName?: string }) {
   const name = typedName ?? invitedName;
   /** A link or a copied invitation opens or fills in the room it names. */
   const route = (text: string): boolean => {
-    const fragment = peerInviteFragment(text);
+    const fragment = pastedInviteFragment(text);
     if (fragment) {
       setError("");
       if (isBlindInvite(fragment)) void navigate(BLIND_CHAT_PATH + fragment);

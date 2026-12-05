@@ -5,9 +5,8 @@ import { PastePrivateCode, SelectToCopy } from "../VolunteerControls";
 import { RoomFactsLine } from "../PrivateGroupSharing";
 import { InviteQr } from "./InviteQr";
 import { RoomInvitation } from "./RoomInvitation";
-import { groupEntryLink } from "../../lib/groupIntroduction";
-import { roomLink } from "../../lib/privateGroupInviteRoute";
-import { rollingInviteLink } from "../../lib/rollingGroupInvite";
+import { groupEntryLink, rollingInviteLink } from "p2party/room";
+import { roomLink } from "../../lib/roomRoutes";
 
 import { useCopy } from "../../hooks/useCopy";
 

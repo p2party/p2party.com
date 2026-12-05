@@ -7,7 +7,7 @@ import {
 import { namedRoomLink, isRetiredNamedRoomLink } from "../lib/namedRoomLink";
 import type { SpokenInvite } from "./namedRoom";
 import p2party from "./sdk";
-import { INVITE_ORIGIN } from "../lib/inviteOrigin";
+import { INVITE_ORIGIN } from "../lib/siteServers";
 
 import {
   immediateRoomPolicy,

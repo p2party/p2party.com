@@ -1,14 +1,22 @@
 import {
   beginConnectionTimeline,
   openConnectionInvitation,
-} from "../lib/connectionTimeline";
+  hostedStores,
+  connectBlindPeer,
+  blindInviteLink,
+  makeBlindInvite,
+  readBlindInvite,
+  type BlindChatInvite,
+  isRetiredBlindInvite,
+  isBlindInvite,
+} from "p2party/room";
 import { ConnectionReport } from "./VolunteerControls";
 import profiles from "../../vendor/blind-rendezvous/profiles.json";
 import { RoomAgreement } from "./alerts/ServerNotice";
 import BlindIntroductionSetup, {
   ConnectionTerms,
 } from "./BlindIntroductionSetup";
-import { hostedStores, pilot } from "../lib/hostedBlindChat";
+import { hostedPilot as pilot } from "../lib/siteServers";
 import {
   useCallback,
   useEffect,
@@ -16,15 +24,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { connectBlindPeer } from "../lib/blindConnection";
 import type { BrowserPeer } from "../../vendor/blind-rendezvous/trial.mjs";
-import {
-  blindInviteLink,
-  makeBlindInvite,
-  readBlindInvite,
-  type BlindChatInvite,
-} from "../lib/blindChatInvite";
-import { isRetiredBlindInvite, isBlindInvite } from "../lib/blindChatRoute";
 import {
   requiresDirectConsent,
   type BlindService,
@@ -56,7 +56,7 @@ export default function BlindPeerChat() {
   const prepare = useCallback(
     (service: Exclude<BlindService, { kind: "operators" }>) => {
       const origins =
-        service.kind === "reserved" ? hostedStores : service.origins;
+        service.kind === "reserved" ? hostedStores() : service.origins;
       const windowMs =
         service.kind === "reserved" ? pilot.windowMs : service.windowMs;
       const next: BlindChatInvite = makeBlindInvite(

@@ -25,8 +25,8 @@ import { roomStatus, type RoomStatus } from "../lib/roomStatus";
 import {
   rollingInviteExpired,
   rollingInviteLink,
-} from "../lib/rollingGroupInvite";
-import { ROLLING_TEXT_BYTES } from "../lib/rollingGroupRecords";
+  ROLLING_TEXT_BYTES,
+} from "p2party/room";
 
 import type { ReactNode } from "react";
 import type { RoomView } from "../lib/roomView";
@@ -202,12 +202,6 @@ function useShown(id: number, room: PeerRoomSession, onNamedRoom?: () => void) {
               message.transferId
                 ? room.waitingFor.get(message.transferId)
                 : undefined
-            }
-            wire={
-              message.wire ??
-              (message.transferId
-                ? room.sentWire.get(message.transferId)
-                : undefined)
             }
           />
         ))}

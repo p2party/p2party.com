@@ -6,8 +6,7 @@ import { Button } from "../button";
 import { useConnectDialog } from "../../hooks/useConnectDialog";
 import { forgetRoomPin } from "../../protocol/roomAccess";
 import { handshakeRetry } from "../../protocol/handshakeFailures";
-import { connectionProblemWords } from "../../lib/inviteProblems";
-import type { RelayProblem } from "../../lib/connectionTimeline";
+import { connectionProblemWords, type RelayProblem } from "p2party/room";
 
 import type { PeerHandshakeStatus } from "../../protocol/v4";
 

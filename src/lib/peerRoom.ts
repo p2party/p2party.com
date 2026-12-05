@@ -1,10 +1,13 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 
-import type { DynamicGroupInvite } from "./dynamicGroupTransport";
-import type { GroupHandoff, SeatHandoff } from "./groupReload";
-import type { RoomLookupSession } from "./roomLookup";
+import type {
+  DynamicGroupInvite,
+  GroupHandoff,
+  SeatHandoff,
+  RoomLookupSession,
+  VolunteerExchange,
+} from "p2party/room";
 import type { RoomPeople, RoomView } from "./roomView";
-import type { VolunteerExchange } from "./volunteerTransport";
 
 /** Two people a volunteer is introducing, and the invitation one of them holds. */
 export interface VolunteerGroup {

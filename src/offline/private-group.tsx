@@ -1,3 +1,4 @@
+import "../lib/roomEnvironment";
 import { createRoot } from "react-dom/client";
 
 import PeerRoom from "../components/PeerRoom";
@@ -12,7 +13,7 @@ import {
   usePeerRoomEntry,
   usePeerRoomShown,
 } from "../lib/peerRoom";
-import { isPrivateGroupInviteFragment } from "../lib/privateGroupInviteRoute";
+import { isPrivateGroupInviteFragment } from "p2party/room";
 import { membersRoomMenu } from "../lib/roomMenu";
 
 // An invitation opened with this file is read once and leaves the address.

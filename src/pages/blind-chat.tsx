@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import BlindPeerChat from "../components/BlindPeerChat";
 import BlindRendezvousTrial from "../components/BlindRendezvousTrial";
-import { BLIND_CHAT_PATH } from "../lib/blindChatRoute";
+import { BLIND_CHAT_PATH } from "p2party/room";
 
 export default function BlindChatPage({ demo = false }: { demo?: boolean }) {
   const title = demo ? "Blind chat demo" : "Blind chat";

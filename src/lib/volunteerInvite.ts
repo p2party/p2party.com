@@ -4,8 +4,6 @@ import { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
 import {
   decodePrivateFields as decode,
   encodePrivateFields as encode,
-} from "./privateInviteFields";
-import {
   fingerprint,
   hex,
   limitBytes,
@@ -13,23 +11,21 @@ import {
   type VolunteerContact,
   type VolunteerDescription,
   type VolunteerRole,
-} from "./volunteerChannels";
-import {
   VOLUNTEER_DEFAULT_BYTES,
   VOLUNTEER_INTRO_MS,
   VOLUNTEER_MAX_SDP,
-} from "./volunteerLimits";
+} from "p2party/room";
 
 export {
   VOLUNTEER_DEFAULT_BYTES,
   VOLUNTEER_INTRO_MS,
   VOLUNTEER_MAX_BYTES,
-} from "./volunteerLimits";
+} from "p2party/room";
 export type {
   VolunteerContact,
   VolunteerDescription,
   VolunteerRole,
-} from "./volunteerChannels";
+} from "p2party/room";
 
 export const VOLUNTEER_READER_PATH = "/downloads/volunteer-invitation.html";
 const linkPrefix = PUBLIC_ORIGIN + "/#";

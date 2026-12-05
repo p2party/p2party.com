@@ -21,7 +21,7 @@ import RoomWordInput from "./room/RoomWordInput";
 import { RoomAgreement } from "./alerts/ServerNotice";
 import { CreateFacts, NamedFacts, RoomConnectionChoice } from "./RoomFacts";
 import { loadGroup } from "../lib/openPrivateGroup";
-import { ROOM_PATH } from "../lib/privateGroupInviteRoute";
+import { ROOM_PATH } from "../lib/roomRoutes";
 import type { RoomCreation } from "../lib/roomCreation";
 
 interface RoomSetupAlertProps {

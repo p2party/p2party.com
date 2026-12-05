@@ -3,6 +3,8 @@ import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot } from "react-dom/client";
 
 import "./index.css";
+// Before anything can open a room: what the SDK's room needs from this site.
+import "./lib/roomEnvironment";
 import App from "./App";
 import { resolvePages } from "./pages/registry";
 import { directoryAddress } from "./pages/routeTable";
@@ -13,7 +15,7 @@ import {
 } from "./lib/prerenderedRoute";
 import { scrubLegacyRoomUiKeysAtStartup } from "./protocol/roomUiStorage";
 import { discardUnrelatedRoomReload } from "./protocol/roomReload";
-import { legacyBlindChatPath } from "./lib/blindChatRoute";
+import { legacyBlindChatPath } from "./lib/blindChatPaths";
 import { NATIVE_BUILD } from "./lib/nativeShell";
 
 // Earlier builds named per-room UI flags in localStorage by the room

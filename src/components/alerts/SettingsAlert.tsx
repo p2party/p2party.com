@@ -222,7 +222,7 @@ const SettingsAlert: FC<SettingsAlertProps> = ({ isOpen, setIsOpen }) => {
                     plain
                     className='text-xs'
                     onClick={() => {
-                      setStunServerUrls(DEFAULT_STUN_URLS);
+                      setStunServerUrls([...DEFAULT_STUN_URLS]);
                       setNewStunUrl("");
                     }}
                   >

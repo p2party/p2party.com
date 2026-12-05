@@ -1,14 +1,15 @@
 import { resolveRoomLookup } from "../hooks/useRoomLookup";
-import { introductionLookupConsent } from "./introductionLookup";
 import {
+  introductionLookup,
+  introductionLookupConsent,
+  LOOKUP_DIRECTORY_KEY,
   operatorConsent,
   savedOperators,
   type OperatorPair,
-} from "./introductionOperators";
-import { previewPrivateGroup } from "./openPrivateGroup";
+  lookupConsent,
+} from "p2party/room";
 import { openPeerRoom } from "./peerRoom";
 import { roomConfiguration } from "./roomConnection";
-import { lookupConsent } from "./roomLookup";
 import { acceptServerTerms } from "./serverNotice";
 
 /** The address lookup a new room would use, and whose terms that involves. */
@@ -28,10 +29,37 @@ export async function previewRoomLookup(pair?: OperatorPair) {
   };
 }
 
+/**
+ * What a new room would disclose. A browser that has never chosen an address
+ * lookup, or cannot read its storage, still discloses its introduction
+ * operator, read on this device.
+ */
+async function previewNewRoom(pair?: OperatorPair) {
+  try {
+    if (localStorage.getItem(LOOKUP_DIRECTORY_KEY))
+      return await previewRoomLookup(pair);
+  } catch {
+    // Storage is blocked: fall through to the introduction alone.
+  }
+  const afterIntroduction = introductionLookup(
+    pair ? { kind: "operators", operators: pair } : undefined,
+  );
+  return {
+    session: {
+      policy: { mode: "auto" as const, hints: [] },
+      selected: undefined,
+      afterIntroduction,
+    },
+    consent: afterIntroduction
+      ? [introductionLookupConsent(afterIntroduction)]
+      : [],
+  };
+}
+
 /** What Create shows and does, loaded with the room it opens. */
 export async function prepareRoomCreation() {
   const operators = savedOperators()?.operators;
-  const preview = await previewPrivateGroup(operators);
+  const preview = await previewNewRoom(operators);
   return {
     introducers: operators?.map(({ name, origin, store }) => ({
       name,

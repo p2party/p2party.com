@@ -13,7 +13,7 @@ import {
   shareableLookups,
   type RoomLookupPolicy,
   type RoomLookupSession,
-} from "../lib/roomLookup";
+} from "p2party/room";
 
 export async function resolveRoomLookup(
   config: PrivateOptions,

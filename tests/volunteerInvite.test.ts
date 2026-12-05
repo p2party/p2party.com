@@ -20,8 +20,8 @@ import {
 import {
   peerInviteFragment,
   privateGroupInviteFragment,
-} from "../src/lib/privateGroupInviteRoute";
-import { VOLUNTEER_MAX_SDP } from "../src/lib/volunteerLimits";
+  VOLUNTEER_MAX_SDP,
+} from "p2party/room";
 
 const start = Date.UTC(2026, 11, 1, 10);
 const job = makeVolunteerJob(VOLUNTEER_DEFAULT_BYTES, start);

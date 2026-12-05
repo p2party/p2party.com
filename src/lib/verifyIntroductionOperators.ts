@@ -7,7 +7,8 @@ import {
   readOperators,
   type IntroductionOperator,
   type OperatorPair,
-} from "./introductionOperators";
+  cacheCheckedOperators,
+} from "p2party/room";
 
 type Proposed = Pick<IntroductionOperator, "origin" | "name">;
 function fromDescriptor(
@@ -52,7 +53,6 @@ export async function resolveOperators(
       return operatorFields(fromDescriptor(entry, index === 0));
     }),
   );
-  const { cacheCheckedOperators } = await import("./roomLookup");
   cacheCheckedOperators(entries);
   checked?.(entries);
   return pair;

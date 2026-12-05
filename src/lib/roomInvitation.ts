@@ -1,13 +1,12 @@
-import { readGroupEntry, type GroupEntry } from "./groupIntroduction";
 import {
+  readGroupEntry,
+  type GroupEntry,
   BLIND_GROUP_INVITE_PREFIX,
-  privateGroupInviteFragment,
-} from "./privateGroupInviteRoute";
-import {
   isRetiredRollingInvite,
   readRollingInvite,
-} from "./rollingGroupInvite";
-import type { DynamicGroupInvite } from "./dynamicGroupTransport";
+  type DynamicGroupInvite,
+} from "p2party/room";
+import { roomInviteFragment } from "./roomRoutes";
 
 /** What a pasted or opened invitation to a room kept by its members is. */
 export type RoomInvitation =
@@ -27,7 +26,7 @@ export function readRoomInvitation(
   value: string,
   offline: boolean,
 ): RoomInvitation {
-  const input = privateGroupInviteFragment(value);
+  const input = roomInviteFragment(value);
   if (!input) throw Error("Paste the complete invitation.");
   if (input.startsWith("#" + BLIND_GROUP_INVITE_PREFIX)) {
     if (offline) throw Error("Room links open on p2party.com.");

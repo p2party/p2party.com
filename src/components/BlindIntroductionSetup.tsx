@@ -8,12 +8,13 @@ import {
 import { useHydrated } from "../hooks/useHydrated";
 import { roomCryptoEnabled } from "../lib/inviteProblems";
 import { loadSessionWasmBinary } from "../protocol/wasm";
-import { hostedStores, pilot } from "../lib/hostedBlindChat";
 import {
+  hostedStores,
   blindChatMBPerMinute,
   blindStoreOrigins,
-} from "../lib/blindChatInvite";
-import { BLIND_DEMO_PATH } from "../lib/blindChatRoute";
+} from "p2party/room";
+import { hostedPilot as pilot } from "../lib/siteServers";
+import { BLIND_DEMO_PATH } from "../lib/blindChatPaths";
 import type { BlindService } from "../lib/roomConnection";
 import { HostedIntroduction } from "./HostedIntroduction";
 
@@ -140,7 +141,7 @@ export default function BlindIntroductionSetup({
       customPending={checking}
       conditions={
         <ConnectionTerms
-          origins={hostedStores}
+          origins={hostedStores()}
           windowMs={pilot.windowMs}
           hosted
         />

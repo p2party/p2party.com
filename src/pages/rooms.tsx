@@ -7,7 +7,7 @@ import { useRoom } from "../hooks/useRoom";
 import { useInvitedRoomName } from "../hooks/useInvitedRoomName";
 import RoomListItem, { RoomRow } from "../components/RoomItem";
 import { usePeerRoomShown } from "../lib/peerRoom";
-import { ROOM_PATH } from "../lib/privateGroupInviteRoute";
+import { ROOM_PATH } from "../lib/roomRoutes";
 import { RoomEntry } from "../components/RoomEntry";
 import RoomSetupAlert from "../components/RoomSetupAlert";
 import { scheduleLikelyRoutes } from "../lib/routePrefetch";

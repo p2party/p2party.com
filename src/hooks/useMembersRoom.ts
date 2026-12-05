@@ -2,10 +2,8 @@ import { useLocation } from "react-router";
 
 import { useHydrated } from "./useHydrated";
 import { usePeerRoomEntry, type PeerRoomRequest } from "../lib/peerRoom";
-import {
-  ROOM_PATH,
-  isPrivateGroupInviteFragment,
-} from "../lib/privateGroupInviteRoute";
+import { isPrivateGroupInviteFragment } from "p2party/room";
+import { ROOM_PATH } from "../lib/roomRoutes";
 
 /**
  * Whether the room page is showing a room kept by its members, and what

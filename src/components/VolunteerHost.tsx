@@ -9,10 +9,7 @@ import {
   VOLUNTEER_INTRO_MS,
   type VolunteerOffer,
 } from "../lib/volunteerInvite";
-import type {
-  createVolunteerRelay,
-  VolunteerRole,
-} from "../lib/volunteerTransport";
+import type { createVolunteerRelay, VolunteerRole } from "p2party/room";
 import { requiresDirectConsent } from "../lib/roomConnection";
 import { volunteeringAllowed } from "../lib/volunteerPreference";
 import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
@@ -65,8 +62,7 @@ export default function VolunteerHost() {
     setBytes(0);
     setFinished(false);
     try {
-      const { createVolunteerRelay } =
-        await import("../lib/volunteerTransport");
+      const { createVolunteerRelay } = await import("../lib/volunteerTransport");
       if (run !== generation.current || !volunteeringAllowed()) return;
       const job = makeVolunteerJob(maxBytes);
       const relay = createVolunteerRelay({

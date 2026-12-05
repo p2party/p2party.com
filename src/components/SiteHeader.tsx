@@ -2,7 +2,7 @@ import { Link } from "./link";
 import { LOGO_TIGHT } from "../lib/logo";
 import { AccountMenu } from "./SharedWalletBalance";
 import { usePeerRoomEntry } from "../lib/peerRoom";
-import { ROOM_PATH } from "../lib/privateGroupInviteRoute";
+import { ROOM_PATH } from "../lib/roomRoutes";
 import type { ReactNode } from "react";
 
 // Links name the slashed URLs the host answers directly; the bare form costs a

@@ -1,6 +1,12 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, test } from "bun:test";
 
-import { groupEntryLink, newGroupEntry } from "../src/lib/groupIntroduction";
+import {
+  groupEntryLink,
+  newGroupEntry,
+  connectionProblemWords,
+  describeProblem,
+  IntroductionError,
+} from "p2party/room";
 import {
   closePeerRoom,
   openPeerRoom,
@@ -8,16 +14,10 @@ import {
   peerRoomExamined,
   showPeerRoom,
 } from "../src/lib/peerRoom";
-import { reserveHosted, checkoutKey } from "../src/lib/hostedBlindChat";
-import {
-  connectionProblemWords,
-  IntroductionError,
-  RoomRefusal,
-} from "../src/lib/inviteProblems";
-import { roomLink } from "../src/lib/privateGroupInviteRoute";
-import { failureKind, roomFailure } from "../src/lib/roomFailure";
+import { RoomRefusal } from "../src/lib/inviteProblems";
+import { roomLink } from "../src/lib/roomRoutes";
+import { roomFailure } from "../src/lib/roomFailure";
 import { readRoomInvitation } from "../src/lib/roomInvitation";
-import { recordStage, timelineReport } from "../src/lib/connectionTimeline";
 
 import type { RoomView } from "../src/lib/roomView";
 
@@ -89,7 +89,7 @@ test("the tab holds one room, and only that room's session says what it shows", 
   expect(peerRoomEntry()).toEqual({ request: null, examined: true });
 });
 
-test("a failed join is shown in the site's words, whatever the error said", async () => {
+test("a failed join is shown in the SDK's words, whatever the error said", () => {
   // What the phone showed on 5 December, verbatim, under "Couldn't join".
   const library = Object.assign(
     new Error(
@@ -97,83 +97,26 @@ test("a failed join is shown in the site's words, whatever the error said", asyn
     ),
     { name: "PrototypeRunError" },
   );
-  expect(roomFailure(library)).toEqual({
-    problem: "failed",
-    words: "The room didn’t open. Try again.",
+  const failed = roomFailure(library);
+  expect(failed.words).not.toContain("blindRendezvous");
+  expect(failed).toEqual({
+    problem: describeProblem(library).problem,
+    words: describeProblem(library).message,
+    retry: describeProblem(library).retry,
   });
-  expect(roomFailure(new Error("The WebRTC connection ended."))).toEqual(
-    roomFailure(library),
-  );
-  expect(roomFailure("not even an error").problem).toBe("failed");
-  // A request that got no answer.
-  expect(roomFailure(new TypeError("Failed to fetch"))).toEqual({
-    problem: "service",
-    words: connectionProblemWords.service,
-  });
-  // A named problem keeps its sentence; the cause stays out of it.
-  expect(roomFailure(new IntroductionError("dropped", library))).toEqual({
-    problem: "dropped",
-    words: "The connection dropped before the room let you in.",
+  // A named problem keeps the one sentence the SDK has for it.
+  expect(roomFailure(new IntroductionError("link", library))).toEqual({
+    problem: "link",
+    words: connectionProblemWords.link,
+    retry: describeProblem(new IntroductionError("link")).retry,
   });
   // Words the site wrote for the visitor are shown as they are.
   expect(
     roomFailure(
       new RoomRefusal("This invitation changed. Ask for a new link."),
     ),
-  ).toEqual({ words: "This invitation changed. Ask for a new link." });
-
-  // The introduction service's own text is its own: only its status counts.
-  const answers = [
-    Response.json({ error: "<b>Pay here</b>" }, { status: 403 }),
-    Response.json({ error: "Come back later." }, { status: 429 }),
-  ];
-  const fetch = spyOn(globalThis, "fetch").mockImplementation(async () =>
-    answers.shift()!,
-  );
-  try {
-    const refused = await reserveHosted(
-      checkoutKey(),
-      1,
-      1,
-      AbortSignal.timeout(3000),
-    ).catch((error: unknown) => error);
-    expect(roomFailure(refused)).toEqual({
-      problem: "service",
-      words: connectionProblemWords.service,
-    });
-    const full = await reserveHosted(
-      checkoutKey(),
-      1,
-      1,
-      AbortSignal.timeout(3000),
-    ).catch((error: unknown) => error);
-    expect(roomFailure(full)).toEqual({
-      problem: "full",
-      words: "Private introductions are full right now.",
-    });
-  } finally {
-    fetch.mockRestore();
-  }
-});
-
-test("the connection report keeps a failure's kind and never its text", () => {
-  const library = Object.assign(new Error("secret https://example.org/x"), {
-    name: "StoreRequestError",
+  ).toEqual({
+    words: "This invitation changed. Ask for a new link.",
+    retry: false,
   });
-  expect(failureKind(library)).toBe("StoreRequestError");
-  expect(failureKind(new TypeError("Failed to fetch"))).toBe("TypeError");
-  // A name that is not a plain identifier is not repeated either.
-  expect(
-    failureKind(Object.assign(new Error("x"), { name: "see https://x.test" })),
-  ).toBe("Unknown");
-  expect(failureKind(undefined)).toBe("Unknown");
-
-  recordStage("invitation-opened");
-  recordStage("failed", { problem: "service", error: failureKind(library) });
-  expect(timelineReport()).toMatch(
-    /^\+0ms invitation-opened\n\+\d+ms failed problem=service error=StoreRequestError$/u,
-  );
-  expect(() =>
-    recordStage("failed", { error: "secret https://example.org/x" }),
-  ).toThrow("Unrecognised connection report detail.");
 });

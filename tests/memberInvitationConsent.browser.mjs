@@ -2,9 +2,12 @@
 import assert from "node:assert/strict";
 import { resolve, sep } from "node:path";
 import { chromium } from "playwright";
-import { newGroupEntry, groupEntryLink } from "../src/lib/groupIntroduction.ts";
-import { hostedStores } from "../src/lib/hostedBlindChat.ts";
-import { GROUP_HANDOFF_KEY } from "../src/lib/privateGroupInviteRoute.ts";
+import {
+  newGroupEntry,
+  groupEntryLink,
+  hostedStores,
+  GROUP_HANDOFF_KEY,
+} from "p2party/room";
 import { SERVER_NOTICE_KEY } from "../src/lib/serverNotice.ts";
 
 const dist = resolve("dist");

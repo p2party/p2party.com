@@ -1,6 +1,7 @@
 import { prerenderToNodeStream } from "react-dom/static";
 import { StaticRouter } from "react-router";
 
+import "./lib/roomEnvironment";
 import { AppRoutes } from "./routes";
 import { PAGE_MODULES, resolvePages } from "./pages/registry";
 import { pagesForPath } from "./pages/routeTable";

@@ -1,0 +1,47 @@
+{
+  "protocol": 8,
+  "instances": [
+    {
+      "origin": "https://signaling.p2party.com",
+      "operator": {
+        "key": "ed25519.EbUlK32BIeL1VGl_Qf2cu73_yVNpwEA8Mejr2F1b2FQ"
+      },
+      "roles": {
+        "signal": {
+          "url": "wss://signaling.p2party.com/ws"
+        },
+        "relay": {
+          "bytesPerSecond": 32000,
+          "grantSeconds": 900,
+          "grants": ["account"],
+          "url": "https://signaling.p2party.com/service/relay-grant",
+          "urls": [
+            "turn:turn.p2party.com:3478?transport=udp",
+            "turns:turn.p2party.com:443?transport=tcp"
+          ]
+        }
+      }
+    },
+    {
+      "origin": "https://validator-1.p2party.com",
+      "operator": {
+        "key": "ed25519.iePm5V7xdN5psdmYnmybD4xEaRu-D1yvxfoAsQ1ems4"
+      },
+      "roles": {
+        "lookup": {
+          "urls": ["stun:stun.p2party.com:3478"]
+        },
+        "relay": {
+          "bytesPerSecond": 32000,
+          "grantSeconds": 900,
+          "grants": ["account", "local-seat"],
+          "url": "https://validator-1.p2party.com/service/relay-grant",
+          "urls": [
+            "turn:turn.p2party.com:3478?transport=udp",
+            "turns:turn.p2party.com:443?transport=tcp"
+          ]
+        }
+      }
+    }
+  ]
+}

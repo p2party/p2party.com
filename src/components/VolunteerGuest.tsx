@@ -7,9 +7,8 @@ import {
   volunteerInviteStatus,
   type VolunteerOffer,
 } from "../lib/volunteerInvite";
-import { readRollingInvite } from "../lib/rollingGroupInvite";
+import { readRollingInvite, type createVolunteerEndpoint } from "p2party/room";
 import type { VolunteerGroup } from "../lib/peerRoom";
-import type { createVolunteerEndpoint } from "../lib/volunteerTransport";
 import { requiresDirectConsent } from "../lib/roomConnection";
 import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
 
@@ -88,8 +87,7 @@ export default function VolunteerGuest({
     setStep("preparing");
     setNotice("");
     try {
-      const { createVolunteerEndpoint } =
-        await import("../lib/volunteerTransport");
+      const { createVolunteerEndpoint } = await import("../lib/volunteerTransport");
       if (run !== generation.current) return;
       const peer = await createVolunteerEndpoint({
         role: offer.role,

@@ -3,7 +3,7 @@ import {
   savedOperators,
   saveOperators,
   type OperatorService,
-} from "../lib/introductionOperators";
+} from "p2party/room";
 import { resolveOperators } from "../lib/verifyIntroductionOperators";
 
 /** Settings → Advanced: who introduces visitors to the rooms you create. */

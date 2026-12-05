@@ -4,7 +4,7 @@ import {
   PrivateGroupSharing,
   RoomFactsLine,
 } from "../src/components/PrivateGroupSharing";
-import { introductionLookup } from "../src/lib/introductionLookup";
+import { introductionLookup } from "p2party/room";
 import {
   roomConfiguration,
   type PrivateOptions,

@@ -19,8 +19,8 @@ import {
 } from "../../lib/roomAttachment";
 
 import type { DeliverySummary } from "../../protocol/delivery";
-import type { GroupChatMessage } from "../../lib/privateGroupChatHistory";
-import type { FileProgress } from "../../hooks/usePeerRoomSession";
+import type { GroupChatMessage } from "p2party/room";
+import type { FileProgress, RoomMessage } from "../../hooks/usePeerRoomSession";
 
 /**
  * The transcript of a room kept by its members. Its messages live in this
@@ -118,16 +118,13 @@ const utf8 = new TextEncoder();
 export function PeerMessageRow({
   message,
   waiting,
-  wire = message.wire,
 }: {
-  message: GroupChatMessage;
+  message: RoomMessage;
   /** Members who have not confirmed a text this tab sent. */
   waiting?: readonly string[];
-  /** The sealed bytes the text cost on the wire, where this tab knows. */
-  wire?: number;
 }) {
   const { mine, from, sender, text, attachment, time, transferId } = message;
-  const size = sizeNote(utf8.encode(text).length, wire);
+  const size = sizeNote(utf8.encode(text).length);
   return (
     <MessageRow own={mine} peerId={from} sender={sender} time={time}>
       {attachment ? (

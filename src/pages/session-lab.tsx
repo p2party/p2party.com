@@ -9,7 +9,7 @@ import {
   type P2PartySession,
 } from "p2party/session";
 
-import { legacyBlindChatPath } from "../lib/blindChatRoute";
+import { legacyBlindChatPath } from "../lib/blindChatPaths";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 
 const makeLink = () => {

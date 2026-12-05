@@ -2,12 +2,12 @@ import {
   beginConnectionTimeline,
   connectionAttempt,
   openConnectionInvitation,
-} from "./connectionTimeline";
-import type { OperatorService } from "./introductionOperators";
+  type OperatorService,
+} from "p2party/room";
 
 /** The server a browser uses until Settings names another. */
 export const DEFAULT_SIGNALING_URL = "wss://signaling.p2party.com/ws";
-export { DEFAULT_STUN_URLS } from "./introductionLookup";
+export { DEFAULT_STUN_URLS } from "p2party/room";
 
 // The create dialog can join before navigation resolves its local /r alias.
 // Keep that one attempt across the handoff. The report receives no room key.

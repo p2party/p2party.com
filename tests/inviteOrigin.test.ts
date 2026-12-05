@@ -19,7 +19,7 @@ if (!("localStorage" in globalThis))
 const { default: p2party } = await import("p2party");
 const { absoluteRoomInviteUrl } = await import("../src/protocol/roomAccess");
 const { PUBLIC_ORIGIN, resolveInviteOrigin } =
-  await import("../src/lib/inviteOrigin");
+  await import("../src/lib/resolveInviteOrigin");
 const { immediateRoomPolicy } = await import("../src/protocol/v4");
 
 const roomUrl = p2party.normalizeRoomCapability(

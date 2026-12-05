@@ -41,7 +41,7 @@ import {
   type PolicyConflict,
 } from "../lib/inviteProblems";
 import { hasServerConsent } from "../lib/serverNotice";
-import { recordNamedEvent } from "../lib/connectionTimeline";
+import { recordNamedEvent } from "p2party/room";
 import { useConfiguredSignalingServer } from "./useServerNotice";
 
 import type { Message, Room, State } from "p2party";
@@ -76,7 +76,7 @@ export const useRoom = ({
     useConfiguredSignalingServer();
   const [storedStunServerUrls, setStunServerUrls] = useLocalStorage<string[]>(
     "stunServerUrls",
-    DEFAULT_STUN_URLS,
+    [...DEFAULT_STUN_URLS],
   );
   // Prerendering cannot know a browser's saved server preferences. Match its
   // default labels on the first hydration render, then reveal the already-read
@@ -205,7 +205,7 @@ export const useRoom = ({
         report.signal,
       );
       const rtcConfig = roomIceConfig(
-        addressLookupPreference() ? stunServerUrls : [],
+        addressLookupPreference() ? [...stunServerUrls] : [],
       );
       const policy =
         getTransientRoomPolicy(canonicalRoomUrl) ??

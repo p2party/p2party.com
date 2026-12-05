@@ -1,5 +1,4 @@
-import { isRollingDigest } from "./rollingGroupProtocol";
-import { LOOKUP_DIRECTORY_KEY } from "./privateGroupInviteRoute";
+import { isRollingDigest, LOOKUP_DIRECTORY_KEY } from "p2party/room";
 /** Explicit agreement to use a named room server on this device. Earlier
  * versions recorded only that a notice was displayed. */
 export const SERVER_NOTICE_KEY = "namedRoomServerConsent.v2";
