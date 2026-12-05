@@ -18,9 +18,9 @@ Each result was measured on local services or in a lab. None has yet been tested
 
 **Planned, not shipped.** This is the work in progress. [The plan, explained](/blog/one-room-fewer-words/#the-direction-one-room-with-an-optional-door)
 
-- **One kind of room, kept by its members.** Today’s peer-hosted room becomes the only room: a certified member list, seats that pause when a member’s link is seen to drop, envelopes sealed per recipient, recovery through members and a send window. The room moves from the website into the SDK.
-- **An optional words-and-PIN door, off by default.** One switch at Create turns it on. One member holds the door on a signaling server. A newcomer who types the words and PIN knocks there, and the members admit them. The server sees the door holder and the people who use that door, never the member list.
-- **Signaling protocol 8.** The server keeps only the door holder’s connection. The door’s state sits in database tables that skip the write-ahead log and backups. Today’s words-and-PIN rooms and peer-hosted groups retire, with no compatibility path.
+- **One kind of room, kept by its members.** Today’s peer-hosted room will become the only room: a certified member list, seats that pause when a member’s link is seen to drop, envelopes sealed per recipient, recovery through members and a send window. The room will move from the website into the SDK.
+- **An optional words-and-PIN door, off by default.** One switch at Create will turn it on. One member will hold the door on a signaling server. A newcomer who types the words and PIN will knock there, and the members will admit them. The server will see the door holder and the people who use that door, never the member list.
+- **Signaling protocol 8.** The server will keep only the door holder’s connection, and the door’s state will sit in database tables that skip the write-ahead log and backups. Today’s words-and-PIN rooms and peer-hosted groups will retire, with no compatibility path.
 - **One reader per ciphertext.** Every encrypted byte will be readable by exactly one recipient. Today a peer-hosted room seals a text’s body once and gives each recipient its own key to that body.
 - **Verification.** Check what each operator sees through each door. Then test two phones on different mobile networks and a laptop on home Wi-Fi.
 
@@ -28,8 +28,8 @@ Each result was measured on local services or in a lab. None has yet been tested
 
 Planned, in this order, after the one-room work:
 
-1. **Blind introductions and strict rooms.** Split what an introduction operator learns: an Oblivious HTTP forwarder would let one operator see the address and another the request, and a mailbox would admit newcomers with Privacy Pass tokens. A member could also run the door. An optional strict room would borrow from Tor: each link passes through two or three members or volunteers under layered encryption, with cover traffic, so peers and servers do not learn each other’s IP addresses.
-2. **Swarm file sending.** The sender gives each chunk to one recipient, encrypted for that recipient alone. That recipient checks the chunk against the sender’s signed root, then encrypts it again for the next member. Each byte leaves the sender about once, and every ciphertext still has one reader.
+1. **Blind introductions and strict rooms.** Split what an introduction operator learns: an Oblivious HTTP forwarder would let one operator see the address and another the request, and a mailbox would admit newcomers with Privacy Pass tokens. A member could also run the door. An optional strict room would borrow from Tor: each link would pass through two or three members or volunteers under layered encryption, with cover traffic, so peers and servers do not learn each other’s IP addresses.
+2. **Swarm file sending.** The sender would give each chunk to one recipient, encrypted for that recipient alone. That recipient would check the chunk against the sender’s signed root, then encrypt it again for the next member. Each byte would leave the sender about once, and every ciphertext would still have one reader.
 3. **Verifiable code delivery and deniable authentication.** Publish a signed, publicly logged list of every file the site serves, which the WEBCAT browser extension checks before any code runs. Inside a room, authenticate messages with keys only the members hold, so a saved transcript does not prove to outsiders who wrote it. [WEBCAT, Freedom of the Press Foundation](https://github.com/freedomofpress/webcat)
 
 ## Later
