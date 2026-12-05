@@ -1,15 +1,11 @@
-import {
-  connectionProblemWords,
-  type ConnectionProblem,
-  type DoorNotice,
-  type LinkStep,
-} from "p2party/room";
+import type { ConnectionProblem, DoorNotice, LinkStep } from "p2party/room";
+import { problemWords } from "./roomFailure";
 
 /**
  * What the room page's progress line says while someone comes in, by link or
  * by words and a PIN, and what the room says when its words change. One
- * phrasing each. The SDK words problems (describeProblem); these are the
- * steps and notices it leaves to the page.
+ * phrasing each. Problems are worded by problemWords (roomFailure.ts); these
+ * are the steps and notices the SDK leaves to the page.
  */
 
 /** How this browser is coming in. */
@@ -36,11 +32,11 @@ export function stepWords(
     case "confirming":
       return "The room is confirming you…";
     case "waiting":
-      return detail || connectionProblemWords["door-absent"];
+      return problemWords("door-absent");
     case "retrying":
       return (
+        (problem && problemWords(problem)) ||
         detail ||
-        (problem ? connectionProblemWords[problem] : "") ||
         "That didn’t connect. Trying again…"
       );
   }

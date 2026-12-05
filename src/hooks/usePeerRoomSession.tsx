@@ -351,6 +351,8 @@ export function usePeerRoomSession({
   const joinSeat = useRef<JoinSeat | null>(null);
   /** Which attempt's room speaks: a room an entry gave up on says nothing. */
   const roomAttempt = useRef(0);
+  /** An entry's attempts are in flight: their rooms open and close. */
+  const entering = useRef(false);
   const keptClaimed = useRef(false);
   const [canRestore, setCanRestore] = useState(false);
   const resumingFile = useRef<AbortController | null>(null);
@@ -1083,6 +1085,9 @@ export function usePeerRoomSession({
             const outside = !view.names.has(
               session.current?.contact.identity ?? "",
             );
+            // An entry closes the room of an attempt that failed and opens
+            // another, or reports the failure: neither means this tab left.
+            if (next.phase === "closed" && entering.current) return;
             if (next.phase === "closed") {
               clearHistory();
               setStopped(true);
@@ -1184,6 +1189,7 @@ export function usePeerRoomSession({
         introduction.current = controller;
         joinSeat.current ??=
           own && vault.current ? vault.current : memorySeat();
+        entering.current = true;
         const joined = await joinByLink({
           sdk: roomSdk,
           module: roomSdk,
@@ -1217,6 +1223,7 @@ export function usePeerRoomSession({
               },
             }),
         });
+        entering.current = false;
         if (version.current !== token) return;
         session.current = joined.group;
         setOwn(joined.group.contact);
@@ -1225,6 +1232,7 @@ export function usePeerRoomSession({
         const controller = new AbortController();
         introduction.current = controller;
         joinSeat.current ??= memorySeat();
+        entering.current = true;
         await enterThroughDoor({
           sdk: roomSdk,
           module: roomSdk,
@@ -1253,6 +1261,7 @@ export function usePeerRoomSession({
               setStep(stepWords("words", step, detail));
           },
         });
+        entering.current = false;
         // The room that admitted this browser is the one openRoom made for
         // that attempt, and holds the session already.
         if (version.current !== token) return;
@@ -1286,6 +1295,7 @@ export function usePeerRoomSession({
         await prepareInvite(group, token);
       }
     } catch (error) {
+      entering.current = false;
       if (version.current === token) {
         // The page says which problem this is in the SDK's one wording.
         const failure = roomFailure(error);
