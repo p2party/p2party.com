@@ -203,21 +203,29 @@ function useShown(id: number, room: PeerRoomSession, onNamedRoom?: () => void) {
                 ? room.waitingFor.get(message.transferId)
                 : undefined
             }
+            wire={
+              message.wire ??
+              (message.transferId
+                ? room.sentWire.get(message.transferId)
+                : undefined)
+            }
           />
         ))}
         {!paged &&
           room.receiving.map((file) => (
             <FileProgressRow
-              key={file.sender + "/" + file.name}
+              key={file.from + "/" + file.name}
               file={file}
               own={false}
-              sender={file.sender ?? ""}
+              peerId={file.from ?? ""}
+              sender={file.sender}
             />
           ))}
         {!paged && room.sending && (
           <FileProgressRow
             file={room.sending}
             own
+            peerId={room.own?.identity ?? ""}
             sender={room.ownName}
             waiting={room.fileWaiting}
             onCancel={room.cancelSending}

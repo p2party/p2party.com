@@ -4,6 +4,7 @@ import {
   ClipboardIcon,
 } from "@heroicons/react/20/solid";
 
+import { Avatar } from "../avatar";
 import { FileCard, MessageBubble } from "../custom/MessageBubble";
 import { Text } from "../text";
 import {
@@ -17,8 +18,17 @@ import {
   openPeerMessageUrl,
   peerMessageUrl,
 } from "../../protocol/peerMessageUrl";
+import { shortPeerId } from "../../lib/roomPeople";
 
 import type { ReactNode } from "react";
+
+/** A sender's mark: the last two characters of their identity. */
+export const SenderAvatar = ({ peerId }: { peerId: string }) => (
+  <Avatar
+    initials={peerId.slice(-2)}
+    className='w-7 shrink-0 rounded-full sm:w-9'
+  />
+);
 
 /**
  * One message in a room's transcript: who sent it, the bubble or file card,
@@ -27,15 +37,18 @@ import type { ReactNode } from "react";
  */
 export function MessageRow({
   own,
-  sender,
-  avatar,
+  peerId,
+  sender = shortPeerId(peerId),
+  avatar = <SenderAvatar peerId={peerId} />,
   time,
   children,
 }: {
   own: boolean;
-  /** The short label above the bubble. */
-  sender: string;
-  /** The sender's avatar, with its menu when the room has one. */
+  /** Who sent it. */
+  peerId: string;
+  /** The name they chose, in a room that has names. */
+  sender?: string;
+  /** Their avatar with its menu, in a room that has one. */
   avatar?: ReactNode;
   /** When the message was sent or arrived. Absent when the room kept none. */
   time?: number;
@@ -47,7 +60,7 @@ export function MessageRow({
         own ? "justify-end" : "justify-start"
       }`}
     >
-      {!own && avatar && <div className='shrink-0 self-center'>{avatar}</div>}
+      {!own && <div className='shrink-0 self-center'>{avatar}</div>}
 
       <div className='flex max-w-[85%] min-w-0 flex-col md:max-w-[75%]'>
         <span
@@ -73,7 +86,7 @@ export function MessageRow({
         )}
       </div>
 
-      {own && avatar && <div className='shrink-0 self-center'>{avatar}</div>}
+      {own && <div className='shrink-0 self-center'>{avatar}</div>}
     </div>
   );
 }

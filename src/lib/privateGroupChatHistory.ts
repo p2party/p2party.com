@@ -1,5 +1,8 @@
 export type GroupChatMessage = {
   id: number;
+  /** The sender's identity. */
+  from: string;
+  /** How the room names the sender: see memberLabel. */
   sender: string;
   mine: boolean;
   text: string;
@@ -7,6 +10,8 @@ export type GroupChatMessage = {
   transferId?: string;
   /** When this tab sent or received it. */
   time?: number;
+  /** The sealed bytes that brought a received text. */
+  wire?: number;
 };
 
 /** The transcript keeps this many messages on the page at once. */

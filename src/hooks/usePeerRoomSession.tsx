@@ -53,6 +53,7 @@ import {
   introductionContact,
   type GroupEntry,
 } from "../lib/groupIntroduction";
+import { shortPeerId } from "../lib/roomPeople";
 import {
   GroupReload,
   type GroupHandoff,
@@ -102,9 +103,10 @@ const PERMISSIONS_CHANGED =
   "Your saved permissions changed. Open the invitation again to join.";
 
 type Session = Awaited<ReturnType<typeof createDynamicGroup>>;
-/** A member's name, or a short tag of their key when they gave none. */
+/** The name a member chose, or the start of their identity, as every
+ * room's rows label someone who gave none. */
 export const memberLabel = (member: DynamicGroupContact) =>
-  member.name || "Member " + member.identity.slice(-8);
+  member.name || shortPeerId(member.identity);
 type ChatState = DynamicGroupState & {
   names: ReadonlyMap<string, string>;
   directIds: ReadonlySet<string>;
@@ -124,13 +126,15 @@ function rosterNames(
     const name = memberLabel(member);
     names.set(
       member.identity,
-      counts.get(name) === 1 ? name : name + " · " + member.identity.slice(-8),
+      counts.get(name) === 1
+        ? name
+        : name + " · " + shortPeerId(member.identity),
     );
   }
   return names;
 }
 const readableLabel = (identity: string, state: ChatState | null) =>
-  state?.names.get(identity) ?? "Member " + identity.slice(-8);
+  state?.names.get(identity) ?? shortPeerId(identity);
 
 function invitationBindings(
   entry: GroupEntry | undefined,
@@ -184,7 +188,9 @@ export type FileProgress = {
   size: number;
   /** 0-100; null while an outgoing file is still being prepared. */
   percent: number | null;
-  /** Who is sending it, for a file on its way in. */
+  /** Who is sending it, for a file on its way in, and how the room names
+   * them. */
+  from?: string;
   sender?: string;
 };
 
@@ -379,6 +385,9 @@ export function usePeerRoomSession({
   );
   const session = useRef<Session | null>(null);
   const [heldVerifiedEdge, setHeldVerifiedEdge] = useState(false);
+  const [sentWire, setSentWire] = useState<ReadonlyMap<string, number>>(
+    () => new Map(),
+  );
   const version = useRef(0);
   const latest = useRef<ChatState | null>(null);
   const working = useRef(false);
@@ -510,15 +519,18 @@ export function usePeerRoomSession({
     text: string,
     attachment?: GroupChatMessage["attachment"],
     transferId?: string,
+    wire?: number,
   ) => {
     if (transferId && log.hasFile(transferId)) return;
     const id = log.append({
+      from: sender,
       sender: readableLabel(sender, latest.current),
       mine: sender === session.current?.contact.identity,
       text,
       attachment,
       transferId,
       time: Date.now(),
+      wire,
     });
     setMessageCount(id);
     return vault.current
@@ -1017,6 +1029,19 @@ export function usePeerRoomSession({
         onState: (next) => {
           if (version.current !== token) return;
           if (next.connected.length) setHeldVerifiedEdge(true);
+          // A text leaves the outbox once everyone has it; what it cost to
+          // send stays with its row.
+          setSentWire((known) => {
+            const sent = next.pendingTexts.filter(
+              ({ id, wire }) => wire && known.get(id) !== wire,
+            );
+            return sent.length
+              ? new Map([
+                  ...known,
+                  ...sent.map(({ id, wire }) => [id, wire!] as const),
+                ])
+              : known;
+          });
           const previous = latest.current;
           if (
             previous?.coordinator &&
@@ -1052,9 +1077,9 @@ export function usePeerRoomSession({
           if (next.phase === "unavailable" && outside)
             entering?.abort(new IntroductionError("dropped"));
         },
-        onMessage: ({ from, text, id }) => {
+        onMessage: ({ from, text, id, wire }) => {
           if (version.current === token)
-            return append(from, text, undefined, id);
+            return append(from, text, undefined, id, wire);
         },
         onFile: (from, progress, transferId) => {
           if (version.current !== token) return;
@@ -1082,6 +1107,7 @@ export function usePeerRoomSession({
                 percent: Math.floor(
                   (100 * progress.savedSize) / progress.totalSize,
                 ),
+                from,
                 sender: readableLabel(from, latest.current),
               },
             };
@@ -1417,8 +1443,12 @@ export function usePeerRoomSession({
                     (!!volunteer || (!!entry && reusableGroupEntry(entry))))
                 ? "opening"
                 : "live";
+  // A tab that has just reloaded has lost nothing yet. It is reconnecting,
+  // as the header says, until a link has been live once.
   const everyoneGone =
-    snapshot?.phase === "unavailable" && !snapshot.reachable.length;
+    snapshot?.phase === "unavailable" &&
+    !snapshot.reachable.length &&
+    (!handoff || heldVerifiedEdge);
 
   return {
     phase,
@@ -1573,6 +1603,8 @@ export function usePeerRoomSession({
             latest: olderStart !== null ? () => setOlderStart(null) : undefined,
           }
         : undefined,
+    /** The sealed bytes this tab has sent for each of its texts. */
+    sentWire,
     /** Members who have not confirmed each of this tab's texts. */
     waitingFor: new Map(
       snapshot?.pendingTexts.map(({ id, waiting }) => [

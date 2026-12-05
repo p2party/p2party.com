@@ -1,6 +1,8 @@
 import { Link } from "./link";
 import { LOGO_TIGHT } from "../lib/logo";
 import { AccountMenu } from "./SharedWalletBalance";
+import { usePeerRoomEntry } from "../lib/peerRoom";
+import { ROOM_PATH } from "../lib/privateGroupInviteRoute";
 import type { ReactNode } from "react";
 
 // Links name the slashed URLs the host answers directly; the bare form costs a
@@ -21,7 +23,18 @@ export function SiteSections({
   onNavigate?: () => void;
 }) {
   const section = path === "/r" ? "/rooms" : path;
-  return SITE_SECTIONS.map(([label, href]) => (
+  // A room this tab has open stays open while the visitor reads other
+  // pages. From them, the rooms link leads back to it.
+  const { request } = usePeerRoomEntry();
+  const sections =
+    request && path !== "/r"
+      ? SITE_SECTIONS.map(([label, href]) =>
+          href === "/rooms/"
+            ? (["Your room", ROOM_PATH] as const)
+            : ([label, href] as const),
+        )
+      : SITE_SECTIONS;
+  return sections.map(([label, href]) => (
     <Link
       key={href}
       href={href}

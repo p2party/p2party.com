@@ -26,5 +26,8 @@ export const peopleHere = (reachable: number, connecting: number): string => {
 export const roomTitle = (reachable: number, connecting: number): string =>
   `Room · ${peopleHere(reachable, connecting)} · p2party`;
 
+/** How a room labels someone who gave no name: the start of their identity. */
+export const shortPeerId = (id: string) => id.slice(0, 8);
+
 /** The menus' heading for that count. */
 export const PEOPLE_HERE_LABEL = "People in this room";

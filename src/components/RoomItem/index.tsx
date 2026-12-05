@@ -1,13 +1,12 @@
 import { roomDisplayName } from "../../protocol/roomUiKeys";
 import { useState, useEffect, memo } from "react";
-// import { useNavigate } from "react-router-dom";
 import p2party from "../../protocol/sdk";
 
 import { Avatar } from "../avatar";
 import { Link } from "../link";
 import { formatBytes, displayFileName } from "../../lib/roomAttachment";
 
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 import { roomPreview, type LastMessageRead } from "../../lib/roomPreview";
 
 import type { RoomStats, UniqueRoom } from "p2party";
@@ -33,6 +32,70 @@ const timeSince = (date: Date): string => {
 
   return "just now";
 };
+
+/**
+ * One room in a list: its mark, its name, a line about it and, on wider
+ * screens, a few figures. Without an address it is a record, not a link.
+ */
+export function RoomRow({
+  href,
+  initials,
+  title,
+  badge,
+  subtitle,
+  meta,
+}: {
+  href?: string;
+  initials: string;
+  title: string;
+  badge?: string;
+  subtitle: ReactNode;
+  meta?: ReactNode;
+}) {
+  const body = (
+    <div className='flex items-center gap-3'>
+      <Avatar initials={initials} className='size-9 shrink-0' />
+
+      <div className='min-w-0 flex-1'>
+        <div className='flex items-center gap-2'>
+          <span className='truncate font-mono text-sm font-bold text-zinc-950 dark:text-white'>
+            {title}
+          </span>
+          {badge && (
+            <span className='shrink-0 border-2 border-zinc-400 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.1em] text-zinc-600 uppercase dark:border-zinc-600 dark:text-zinc-400'>
+              {badge}
+            </span>
+          )}
+        </div>
+        <p className='truncate text-sm text-zinc-600 dark:text-zinc-300'>
+          {subtitle}
+        </p>
+      </div>
+
+      {meta && (
+        <div className='hidden shrink-0 text-right font-mono text-[11px] text-zinc-500 sm:block dark:text-zinc-400'>
+          {meta}
+        </div>
+      )}
+    </div>
+  );
+  return (
+    <li>
+      {href ? (
+        <Link
+          href={href}
+          className='shadow-brutal-sm block border-2 border-zinc-950 bg-white p-3 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none dark:border-zinc-200 dark:bg-zinc-950'
+        >
+          {body}
+        </Link>
+      ) : (
+        <div className='block border-2 border-zinc-300 bg-zinc-50 p-3 opacity-70 dark:border-zinc-700 dark:bg-zinc-900'>
+          {body}
+        </div>
+      )}
+    </li>
+  );
+}
 
 const RoomListItem: FC<UniqueRoom & { inviteHref?: string }> = (room) => {
   // No redux subscription here: the row's data comes from the `room` prop, and
@@ -118,82 +181,45 @@ const RoomListItem: FC<UniqueRoom & { inviteHref?: string }> = (room) => {
     fileName: displayFileName,
   });
 
-  // A retired-protocol room has no reachable invite, so it is a record rather
-  // than a destination. Rendering it as a link that goes nowhere is worse than
-  // rendering it as text that says why.
-  const body = (
-    <div className='flex items-center gap-3'>
-      <Avatar
-        initials={
-          room.roomId.slice(0, 1) + room.roomId.slice(room.roomId.length - 1)
-        }
-        className='size-9 shrink-0'
-      />
-
-      <div className='min-w-0 flex-1'>
-        <div className='flex items-center gap-2'>
-          <span className='truncate font-mono text-sm font-bold text-zinc-950 dark:text-white'>
-            {roomDisplayName(room.roomUrl)}
-          </span>
-          {!inviteHref && (
-            <span className='shrink-0 border-2 border-zinc-400 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.1em] text-zinc-600 uppercase dark:border-zinc-600 dark:text-zinc-400'>
-              retired
-            </span>
-          )}
-        </div>
-        <p className='truncate text-sm text-zinc-600 dark:text-zinc-300'>
-          {preview}
-        </p>
-      </div>
-
-      <div className='hidden shrink-0 text-right font-mono text-[11px] text-zinc-500 sm:block dark:text-zinc-400'>
-        {stats ? (
-          <>
-            <div className='text-zinc-950 dark:text-white'>
-              {formatBytes(stats.bytesTotal)}
-            </div>
-            <div title='sent · received'>
-              &uarr;{formatBytes(stats.bytesSent)} &darr;
-              {formatBytes(stats.bytesReceived)}
-            </div>
-            <div>
-              {stats.messageCount} msg{stats.messageCount === 1 ? "" : "s"} ·{" "}
-              {stats.peerIds.length} peer
-              {stats.peerIds.length === 1 ? "" : "s"}
-            </div>
-          </>
-        ) : (
-          <div>
-            {room.messageCount} msg{room.messageCount === 1 ? "" : "s"}
-          </div>
-        )}
-        <div>{timeSince(new Date(room.updatedAt))}</div>
-      </div>
-    </div>
-  );
-
   return (
-    <li>
-      {inviteHref ? (
-        <Link
-          href={inviteHref}
-          className='shadow-brutal-sm block border-2 border-zinc-950 bg-white p-3 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none dark:border-zinc-200 dark:bg-zinc-950'
-        >
-          {body}
-        </Link>
-      ) : (
-        <div className='block border-2 border-zinc-300 bg-zinc-50 p-3 opacity-70 dark:border-zinc-700 dark:bg-zinc-900'>
-          {body}
-        </div>
-      )}
-    </li>
+    <RoomRow
+      // A retired-protocol room has no reachable invite, so it is a record
+      // rather than a destination. Rendering it as a link that goes nowhere
+      // is worse than rendering it as text that says why.
+      href={inviteHref}
+      initials={
+        room.roomId.slice(0, 1) + room.roomId.slice(room.roomId.length - 1)
+      }
+      title={roomDisplayName(room.roomUrl)}
+      badge={inviteHref ? undefined : "retired"}
+      subtitle={preview}
+      meta={
+        <>
+          {stats ? (
+            <>
+              <div className='text-zinc-950 dark:text-white'>
+                {formatBytes(stats.bytesTotal)}
+              </div>
+              <div title='sent · received'>
+                &uarr;{formatBytes(stats.bytesSent)} &darr;
+                {formatBytes(stats.bytesReceived)}
+              </div>
+              <div>
+                {stats.messageCount} msg{stats.messageCount === 1 ? "" : "s"} ·{" "}
+                {stats.peerIds.length} peer
+                {stats.peerIds.length === 1 ? "" : "s"}
+              </div>
+            </>
+          ) : (
+            <div>
+              {room.messageCount} msg{room.messageCount === 1 ? "" : "s"}
+            </div>
+          )}
+          <div>{timeSince(new Date(room.updatedAt))}</div>
+        </>
+      }
+    />
   );
-  // return (
-  //   >
-  //           ? lastMessage.msg.slice(0, 20) + "..."
-  //           : lastMessage.msgFilename.slice(0, 15) +
-  //             "..." +
-  //             lastMessage.msgExtension}
 };
 
 export default memo(RoomListItem);

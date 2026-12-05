@@ -8,6 +8,7 @@ import {
   formatBytes,
   formatBytesLike,
   displayFileName,
+  sizeNote,
 } from "../../lib/roomAttachment";
 import {
   readUnconfirmedDelivery,
@@ -30,32 +31,6 @@ export interface MessageItemProps {
   transfer?: TrackedTransfer;
   onCancelTransfer?: (transferId: string) => void;
 }
-
-// const formatBytes = (bytes: number): string => {
-//   const units = ["B", "KB", "MB", "GB", "TB"];
-//   let index = 0;
-//
-//   while (bytes >= 1024 && index < units.length - 1) {
-//     bytes /= 1024;
-//     index++;
-//   }
-//
-//   const formattedValue = index === 0 ? bytes.toFixed(0) : bytes.toFixed(2);
-//   return `${formattedValue} ${units[index]}`;
-// };
-
-// const formatBytes = (bytes: number): string => {
-//   const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
-//   if (bytes === 0) return '0 bytes';
-
-//   const i = Math.floor(Math.log(bytes) / Math.log(1024));
-//   let value = bytes / Math.pow(1024, i);
-
-//    // Round to 2 decimals and convert to string to remove trailing zeroes
-//   const result = parseFloat(value.toFixed(2)).toString();
-
-//   return `${result} ${units[i]}`;
-// }
 
 const MessageItem: FC<MessageItemProps> = ({
   message,
@@ -241,17 +216,6 @@ const MessageItem: FC<MessageItemProps> = ({
       ? Math.min(100, Math.floor((message.savedSize / message.totalSize) * 100))
       : 0;
 
-  // Cover is not an afterthought here, so the wire figure is stated rather
-  // than hidden: padding is why a 9-byte reply and a photo look alike, and it
-  // is paid for in bytes.
-  //
-  // Payload and wire figures sit together: 89 KB next to 128 KB on the wire is
-  // the comparison worth making, and it is the padding policy made legible.
-  const wireNote = (bytes: number) =>
-    bytes > 0 ? `${formatBytes(bytes)} on the wire` : undefined;
-  const withSize = (rest?: string) =>
-    [formatBytes(message.totalSize), rest].filter(Boolean).join(" · ");
-
   const summary = transfer
     ? summariseDelivery(transfer.status, transfer.result, transfer.error, {
         created: message.chunksCreated,
@@ -286,10 +250,10 @@ const MessageItem: FC<MessageItemProps> = ({
       ? formatBytes(message.totalSize)
       : inFlight
         ? `${formatBytesLike(ackedBytes, message.totalSize)} of ${formatBytes(message.totalSize)}`
-        : withSize(wireNote(wireBytes))
+        : sizeNote(message.totalSize, wireBytes)
     : receiving
       ? `${formatBytesLike(message.savedSize, message.totalSize)} of ${formatBytes(message.totalSize)}`
-      : withSize(wireNote(receivedWireBytes));
+      : sizeNote(message.totalSize, receivedWireBytes);
 
   // A file card already prints the percentage beside its size and draws the
   // bar, so the subtitle states the phase and drops the number rather than
@@ -333,7 +297,7 @@ const MessageItem: FC<MessageItemProps> = ({
   return (
     <MessageRow
       own={own}
-      sender={message.fromPeerId.slice(0, 8)}
+      peerId={message.fromPeerId}
       avatar={<MessageSenderDropdown message={message} />}
       time={message.timestamp}
     >

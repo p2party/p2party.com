@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { StopIcon } from "@heroicons/react/24/solid";
 
-import { Avatar } from "../avatar";
 import { DeliveryCaption } from "../custom/MessageBubble";
 import { DropdownItem } from "../dropdown";
 import {
@@ -15,6 +14,7 @@ import {
   formatBytes,
   openableMimeType,
   roomAudioType,
+  sizeNote,
   useRoomFileActions,
 } from "../../lib/roomAttachment";
 
@@ -27,17 +27,6 @@ import type { FileProgress } from "../../hooks/usePeerRoomSession";
  * tab's memory, so each row is drawn from the message itself; the row, the
  * bubble, the file card and the delivery caption are the room page's own.
  */
-
-/** A member's avatar: the first letters of their name's first two words. */
-const senderAvatar = (name: string) => (
-  <Avatar
-    initials={name
-      .split(/\s+/u, 2)
-      .map((word) => [...word][0] ?? "")
-      .join("")}
-    className='w-7 shrink-0 rounded-full sm:w-9'
-  />
-);
 
 const extensionOf = (name: string) =>
   name.includes(".") ? (name.split(".").pop() ?? "") : "";
@@ -123,23 +112,24 @@ function Attachment({
   );
 }
 
+const utf8 = new TextEncoder();
+
 /** One message of the room's history. */
 export function PeerMessageRow({
   message,
   waiting,
+  wire = message.wire,
 }: {
   message: GroupChatMessage;
   /** Members who have not confirmed a text this tab sent. */
   waiting?: readonly string[];
+  /** The sealed bytes the text cost on the wire, where this tab knows. */
+  wire?: number;
 }) {
-  const { mine, sender, text, attachment, time, transferId } = message;
+  const { mine, from, sender, text, attachment, time, transferId } = message;
+  const size = sizeNote(utf8.encode(text).length, wire);
   return (
-    <MessageRow
-      own={mine}
-      sender={sender}
-      avatar={senderAvatar(sender)}
-      time={time}
-    >
+    <MessageRow own={mine} peerId={from} sender={sender} time={time}>
       {attachment ? (
         <Attachment attachment={attachment} mine={mine} />
       ) : (
@@ -147,18 +137,23 @@ export function PeerMessageRow({
           own={mine}
           text={text}
           subtitle={
-            mine && transferId ? (
-              <DeliveryCaption
-                summary={waiting?.length ? waitingSummary(waiting) : DELIVERED}
-                surface='own'
-                align='left'
-                note={
-                  waiting?.length === 1
-                    ? "Waiting for " + waiting[0]
-                    : undefined
-                }
-              />
-            ) : undefined
+            // Ticks are the sender's claim; a received text states its size.
+            <DeliveryCaption
+              summary={
+                mine && transferId
+                  ? waiting?.length
+                    ? waitingSummary(waiting)
+                    : DELIVERED
+                  : undefined
+              }
+              surface={mine ? "own" : "peer"}
+              align={mine ? "left" : "right"}
+              note={
+                mine && waiting?.length === 1
+                  ? "Waiting for " + waiting[0] + " · " + size
+                  : size
+              }
+            />
           }
         >
           <TextMenuItems text={text} />
@@ -172,13 +167,16 @@ export function PeerMessageRow({
 export function FileProgressRow({
   file,
   own,
+  peerId,
   sender,
   waiting = [],
   onCancel,
 }: {
   file: FileProgress;
   own: boolean;
-  sender: string;
+  /** Who is sending it, and the name they chose. */
+  peerId: string;
+  sender?: string;
   /** Members who have not confirmed a file this tab is sending. */
   waiting?: readonly string[];
   onCancel?: () => void;
@@ -192,7 +190,7 @@ export function FileProgressRow({
     ticks: own ? (file.percent === null ? 1 : 2) : 0,
   };
   return (
-    <MessageRow own={own} sender={sender} avatar={senderAvatar(sender)}>
+    <MessageRow own={own} peerId={peerId} sender={sender}>
       <MessageBody
         own={own}
         file={{

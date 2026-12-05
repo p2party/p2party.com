@@ -6,7 +6,7 @@ import { useState, useEffect, memo } from "react";
 import { useSelector } from "react-redux";
 import p2party from "../../protocol/sdk";
 
-import { Avatar } from "../avatar";
+import { SenderAvatar } from "../room/MessageRow";
 import {
   Dropdown,
   DropdownButton,
@@ -135,13 +135,7 @@ const MessageSenderDropdown = ({ message }: MessageSenderDropdownProps) => {
           aria-label={`About ${displayName}`}
           title={`About ${displayName}`}
         >
-          <Avatar
-            initials={message.fromPeerId.slice(
-              message.fromPeerId.length - 2,
-              message.fromPeerId.length,
-            )}
-            className='w-7 shrink-0 rounded-full sm:w-9'
-          />
+          <SenderAvatar peerId={message.fromPeerId} />
         </DropdownButton>
 
         <DropdownMenu

@@ -411,8 +411,26 @@ try {
       );
     const originalHost = await hostEntry(guest);
     assert.ok(originalHost, "The roster names its host");
+    // A tab that has just reloaded has lost nothing yet: until a link is
+    // live it says only that it is reconnecting.
+    await returning.addInitScript(() => {
+      const lost =
+        /lost your (only )?connection to the room|Waiting to reconnect with the room/;
+      new MutationObserver(() => {
+        if (lost.test(document.body?.textContent ?? ""))
+          window.__lostShown = true;
+      }).observe(document, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    });
     await returning.reload();
     await say("The same member is back after refresh.");
+    assert.ok(
+      !(await returning.evaluate(() => window.__lostShown)),
+      "A reloaded member is told only that it is reconnecting",
+    );
     assert.ok(
       (await hostEntry(guest)) === originalHost,
       "A prompt refresh must keep the original coordinator and roster",

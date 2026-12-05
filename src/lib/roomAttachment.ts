@@ -152,6 +152,20 @@ export const formatBytes = (bytes: number): string => {
 };
 
 /**
+ * A message's size beside what it cost to send, where that is known. Cover
+ * is not an afterthought here, so the wire figure is stated rather than
+ * hidden: padding and per-recipient keys are why a 9-byte reply and a photo
+ * can look alike, and they are paid for in bytes.
+ */
+export const sizeNote = (bytes: number, wireBytes = 0): string =>
+  [
+    formatBytes(bytes),
+    wireBytes > 0 ? `${formatBytes(wireBytes)} on the wire` : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+/**
  * The same bytes, in whatever unit and precision `reference` chose.
  *
  * For a climbing "x of y" the two halves must be commensurable: left to itself

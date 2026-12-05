@@ -5,7 +5,9 @@ import { useState, useEffect } from "react";
 import { Button } from "../components/button";
 import { useRoom } from "../hooks/useRoom";
 import { useInvitedRoomName } from "../hooks/useInvitedRoomName";
-import RoomListItem from "../components/RoomItem";
+import RoomListItem, { RoomRow } from "../components/RoomItem";
+import { usePeerRoomShown } from "../lib/peerRoom";
+import { ROOM_PATH } from "../lib/privateGroupInviteRoute";
 import { RoomEntry } from "../components/RoomEntry";
 import RoomSetupAlert from "../components/RoomSetupAlert";
 import { scheduleLikelyRoutes } from "../lib/routePrefetch";
@@ -27,6 +29,7 @@ const RoomsPage = () => {
     Awaited<ReturnType<typeof savedRoomListEntry>>[] | null
   >(null);
   const [roomSetupOpen, setRoomSetupOpen] = useState(false);
+  const open = usePeerRoomShown();
 
   useEffect(() => {
     let cancelled = false;
@@ -71,6 +74,18 @@ const RoomsPage = () => {
             </Button>
           )}
         </header>
+        {!invitedName && open && (
+          // A room kept by its members lives in this tab, not in the saved
+          // list: while it is open, this is the way back to it.
+          <ul aria-label='Open in this tab' className='my-4 space-y-2'>
+            <RoomRow
+              href={ROOM_PATH}
+              initials='YR'
+              title={open.view.name ?? "Your room"}
+              subtitle={open.view.status?.text ?? "Open in this tab"}
+            />
+          </ul>
+        )}
         {!invitedName && rooms && rooms.length > 0 && (
           <ul
             aria-label='Saved rooms on this device'
