@@ -22,9 +22,12 @@ test("every vendored directory is loaded by the site's source", () => {
     .filter((file) => /\.(?:ts|tsx|css|json|md)$/u.test(file))
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
+  // The discovery module fetches the WASM its provenance names.
   if (
-    source.includes('from "../../vendor/blind-rendezvous/provenance.json"') &&
-    source.includes("discovery.wasmPath")
+    source.includes(
+      'import("../../vendor/blind-rendezvous/provenance.json")',
+    ) &&
+    source.includes("fetch(wasmPath, { integrity: wasmIntegrity })")
   )
     source += "\n" + discovery.wasmPath;
   const vendored = readdirSync(join(root, "public", "vendor"), {
