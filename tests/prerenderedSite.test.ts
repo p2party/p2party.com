@@ -950,6 +950,7 @@ describe("guides read versions and states from one place", () => {
       "a-phone-on-5g",
       "added-is-not-seated",
       "what-the-files-tell-the-website",
+      "post-quantum-tls-on-our-servers",
     ])
       expect(notes).toContain(`/blog/${slug}/`);
     // What is not built says so.

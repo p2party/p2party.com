@@ -18,7 +18,9 @@ Direction, not a schedule: nothing here is promised by a date. Anything not yet 
 
 **The same files until Join (5 December).** Every visit to the room page now fetches the code of a room kept by its members, so until **Join** a room link asks this website for the same files as any other visit to that page, about 86 KB more with Brotli. After **Join** each kind of room fetches code the other does not, and the privacy policy now says so. Measured in Chromium and WebKit on local services. [Field note](/blog/what-the-files-tell-the-website/)
 
-Each result was measured on local services or in a lab, and the room page was checked on local services with scripted browsers. One phone has been tested on mobile data, on 5 December, before the room page changed: it joined a peer-hosted room in 5 of 8 attempts, in 14.6 to 26.5 seconds, and a words-and-PIN room in 4 of 4, in about 2 seconds or less. [Field note](/blog/a-phone-on-5g/)
+**Post-quantum key exchange required on our servers (server 0.12.1, 5 December).** Our signaling server and introduction stores accept only TLS 1.3 with the X25519MLKEM768 hybrid, so recorded traffic also depends on ML-KEM-768, a NIST post-quantum standard. We made the change after the NSA urged an immediate transition to post-quantum cryptography and after two joint statements, of 2 and 5 December. Their certificates are ECDSA P-384, because Chromium, Firefox and WebKit each refused an Ed25519 certificate. Node 22 and older can no longer connect. Checked on the live servers after the deploy. [Field note](/blog/post-quantum-tls-on-our-servers/)
+
+Each room result was measured on local services or in a lab, and the room page was checked on local services with scripted browsers. One phone has been tested on mobile data, on 5 December, before the room page changed: it joined a peer-hosted room in 5 of 8 attempts, in 14.6 to 26.5 seconds, and a words-and-PIN room in 4 of 4, in about 2 seconds or less. [Field note](/blog/a-phone-on-5g/)
 
 ## Now: one room
 
@@ -38,6 +40,8 @@ Planned, in this order, after the one-room work:
 1. **Blind introductions and strict rooms.** Split what an introduction operator learns: an Oblivious HTTP forwarder would let one operator see the address and another the request, and a mailbox would admit newcomers with Privacy Pass tokens. A member could also run the door. An optional strict room would borrow from Tor: each link would pass through two or three members or volunteers under layered encryption, with cover traffic, so peers and servers do not learn each other’s IP addresses.
 2. **Swarm file sending.** The sender would give each chunk to one recipient, encrypted for that recipient alone. That recipient would check the chunk against the sender’s signed root, then encrypt it again for the next member. Each byte would leave the sender about once, and every ciphertext would still have one reader.
 3. **Verifiable code delivery and deniable authentication.** Publish a signed, publicly logged list of every file the site serves, which the WEBCAT browser extension checks before any code runs. Inside a room, authenticate messages with keys only the members hold, so a saved transcript does not prove to outsiders who wrote it. [WEBCAT, Freedom of the Press Foundation](https://github.com/freedomofpress/webcat)
+
+**Alongside them, for connections to our servers.** Planned, not shipped: post-quantum certificates once Let’s Encrypt issues them, which it aims to do from early February 2027; moving the relay host to Ubuntu 26.04, whose OpenSSL 3.5 lets TURN over TLS use the hybrid key exchange; and requiring TLS 1.3 at the website’s Cloudflare edge, a change that is written and not yet applied. [What stays classical](/blog/post-quantum-tls-on-our-servers/#what-stays-classical)
 
 ## Later
 

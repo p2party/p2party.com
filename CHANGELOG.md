@@ -1,5 +1,17 @@
 # Web client changelog
 
+## December 5 · Signaling server 0.12.1: TLS 1.3 and the post-quantum hybrid
+
+The site names signaling server 0.12.1 as the release it connects to (`releases.json`). That release, live since 5 December (23:50 to 00:20 EET), makes signaling.p2party.com, validator-1.p2party.com and validator-2.p2party.com accept TLS 1.3 only and one key exchange, X25519MLKEM768, with ECDSA P-384 certificates; turn.p2party.com:443 accepts TLS 1.3 only, with classical X25519 until its host has OpenSSL 3.5. The change responds to the NSA's call of 2 December for an immediate transition to post-quantum cryptography ([NSA](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/)), the joint statement on transition to post-quantum cryptography the same day ([statement](https://openai.com/index/joint-statement-post-quantum-cryptography/)) and Anthropic and OpenAI's statement of 5 December on recent advances in cryptography ([statement](https://www.anthropic.com/news/joint-statement-cryptography)). The signaling protocol is unchanged, and the site's own Cloudflare edge is unchanged: the Terraform setting that would require TLS 1.3 there is written in the server repository and not applied. [Release 0.12.1](https://github.com/p2party/p2party-server/releases/tag/v0.12.1)
+
+- **Protocol:** a new section, Connections to our servers, with what the hosts accept, what stays classical and which clients connect. The limits paragraph reads "since server 0.12.0".
+- **Security:** a threat-model row, "A quantum computer later: connections to our servers": recorded traffic is protected by the hybrid, server authentication is still classical, and TURN over TLS uses X25519.
+- **Run a p2party server:** the hosted TLS policy, a Caddy snippet that serves the same (`key_type p384`, `protocols tls1.3`, `curves x25519mlkem768`), which clients connect, and TURN over TLS. The setup example and the retention defaults name server 0.12.1; the server's 0.12.1 documents state the same defaults as 0.10.1.
+- **Developers:** from Node, use 24.8 or later built on OpenSSL 3.5, or Bun; Node 22 and older cannot reach the hosted servers or the Hazel endpoint.
+- **Roadmap and status:** shipped, the hybrid required on the hosted servers; planned, post-quantum certificates once Let's Encrypt issues them, the relay host on Ubuntu 26.04 and TLS 1.3 at the website's edge. A status line on the developers page links the field note.
+- **Privacy policy, section 9, Data Security:** browsers reach the signaling service and the stores with TLS 1.3 and the hybrid, under classical P-384 certificates; TURN over TLS uses X25519.
+- **Field note 26,** [Post-quantum TLS on our servers](https://p2party.com/blog/post-quantum-tls-on-our-servers/): why now, what was asked, the Ed25519 refusals measured in Chromium, Firefox, WebKit and curl, who is locked out, what stays classical and what is not verified.
+
 ## December 5 · A join that breaks at the last step returns to its seat
 
 **Breaking: room format 6.** Rooms and links made before this release are retired. Links now begin `#p2party-group-blind-v4.`; a `v3` link and a version 5 hand-carried invitation show the older-format notice, and a reload checkpoint from an earlier room does not restore. The site’s copy of the room changes; the SDK’s copy needs the same change before the site takes the room from it.

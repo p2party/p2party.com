@@ -40,7 +40,7 @@
     "state": "live",
     "topic": "rooms",
     "title": "Words-and-PIN rooms",
-    "description": "Type a two-word name and four PIN words under Join a room. Signaling v7 on server 0.12.0 introduces members; p2party’s server sees your IP and who joins.",
+    "description": "Type a two-word name and four PIN words under Join a room. Signaling v7 on server 0.12.1 introduces members; p2party’s server sees your IP and who joins.",
     "evidence": "/protocol/#joining-a-room",
     "evidenceLabel": "How words and a PIN work"
   },
@@ -133,6 +133,15 @@
     "description": "Server 0.12.0 runs three signaling processes on the hosted machine, up from one process and 1,700 connections. The hosted hardware is not load-tested.",
     "evidence": "/blog/how-many-people-one-server-holds/",
     "evidenceLabel": "How many people one server holds"
+  },
+  {
+    "id": "server-tls",
+    "state": "live",
+    "topic": "rooms",
+    "title": "Post-quantum key exchange with our servers",
+    "description": "Server 0.12.1: our signaling server and introduction stores accept only TLS 1.3 with the X25519MLKEM768 hybrid. Certificates stay classical.",
+    "evidence": "/blog/post-quantum-tls-on-our-servers/",
+    "evidenceLabel": "Post-quantum TLS on our servers"
   },
   {
     "id": "ledger-replica",
