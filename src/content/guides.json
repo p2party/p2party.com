@@ -22,12 +22,12 @@
   "security": {
     "title": "Security",
     "description": "How to report a vulnerability, what p2party protects and what it does not, and the state of independent review.",
-    "updated": "2026-12-02"
+    "updated": "2026-12-05"
   },
   "self-hosting": {
     "title": "Run a p2party server",
-    "description": "Choose server roles, see what each operator can observe, publish a signed directory entry and use your operator in a room.",
-    "updated": "2026-12-03"
+    "description": "Choose server roles, set TLS as our servers do, see what each operator can observe, publish a signed directory entry and use your operator in a room.",
+    "updated": "2026-12-05"
   },
   "wallet": {
     "title": "P2PARTY wallet",

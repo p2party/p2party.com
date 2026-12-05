@@ -1191,6 +1191,7 @@ describe("/security/ says how to report and what is protected", () => {
       "A compromised device or browser",
       "A quantum computer later: message content",
       "A quantum computer later: who you are talking to",
+      "A quantum computer later: connections to our servers",
       "The signaling operator",
       "The STUN operator",
       "A room member",

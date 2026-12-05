@@ -52,6 +52,8 @@ The SDK, the messages between browsers and the signaling service each have their
 
 SDK 0.20.0 used signaling v6 in the lab. Hosted named rooms moved from v5 to v7. Create a fresh invitation after updating.
 
+**Node and our servers.** Since server 0.12.1, our signaling server, our introduction stores and the Hazel endpoint at `signaling.p2party.com/rpc` accept only TLS 1.3 with the post-quantum hybrid key exchange X25519MLKEM768. From Node, use 24.8 or later built on OpenSSL 3.5, or run your code under Bun. `node -p process.versions.openssl` prints the OpenSSL version a build uses. Node 22 and older, and tools on OpenSSL 3.0 such as Ubuntu 24.04’s curl and Python, cannot connect. Current browsers can. [Connections to our servers](/protocol/#connections-to-our-servers)
+
 ## Room features and their status
 
 {{part:status-rooms}}

@@ -2,7 +2,7 @@ Run one p2party server and choose which connections it handles. A member-kept ro
 
 ## Start a server
 
-The following example uses server version 0.10.1 and the signaling role for named rooms. Use Bun 1.4.5 or newer, PostgreSQL 14 or newer, an HTTPS origin you control and a TLS front end that supports WebSocket upgrades. The source and release tags are in the [p2party server repository](https://github.com/p2party/p2party-server).
+The following example uses server version 0.12.1 and the signaling role for named rooms. Use Bun 1.4.5 or newer, PostgreSQL 14 or newer, an HTTPS origin you control and a TLS front end that supports WebSocket upgrades. The source and release tags are in the [p2party server repository](https://github.com/p2party/p2party-server).
 
 1. From the server checkout, install dependencies with `bun install --frozen-lockfile`.
 2. Copy `.env.example` to `.env`. Set the values below and give the server process a persistent, private state directory.
@@ -33,9 +33,37 @@ For `introduce`, set `RENDEZVOUS_ORIGINS` to two distinct HTTPS store origins yo
 
 For `lookup` or `relay`, the server starts and supervises coturn and writes its configuration. The relay uses the project's coturn build with a shared 32,000-byte-per-second limit for a grant's parallel allocations. Configure its advertised addresses with `COTURN_URLS`, a private server-side `COTURN_SECRET` and the certificate and key for any TURN-over-TLS address. The server source includes the package recipe and port settings. In a two-operator introduction, only the inviter’s operator can issue a relay grant for the guest’s seat. The private-room web client currently tries a direct connection.
 
+## TLS on our servers and yours
+
+Since server 0.12.1, our hosted signaling server and introduction stores accept TLS 1.3 only and one key exchange, the post-quantum hybrid X25519MLKEM768. A client that offers only classical X25519, or only TLS 1.2, is refused. Their certificates are ECDSA P-384 from Let’s Encrypt. P-384 and not Ed25519: Chromium, Firefox and WebKit each refused a site with an Ed25519 certificate, and Let’s Encrypt issues ECDSA P-256 and P-384 and RSA certificates only. [Field note](/blog/post-quantum-tls-on-our-servers/) · [Public TLS in the server’s deployment guide](https://github.com/p2party/p2party-server/blob/v0.12.1/deploy/README.md#public-tls)
+
+A server you run keeps whatever its own TLS front end allows. To serve the same policy with Caddy, which our hosts pin at 2.11.9, set the key type once and import one policy in each site:
+
+```caddyfile
+{
+	key_type p384
+}
+
+(strict_tls) {
+	tls {
+		protocols tls1.3
+		curves x25519mlkem768
+	}
+}
+
+rooms.example.org {
+	import strict_tls
+	reverse_proxy 127.0.0.1:5910
+}
+```
+
+Caddy keeps a certificate it already holds across a reload or restart and requests the new key type at its next renewal. Before you require the hybrid, check what your visitors and your own tools run. Current browsers, Bun, Node 24.8 or later built on OpenSSL 3.5, Go 1.24 or later, and curl on OpenSSL 3.5 or later offer it. Node 22 and older, tools on OpenSSL 3.0 such as Ubuntu 24.04’s curl and Python, and macOS’s own curl do not, and cannot connect. Our deployment’s health checks moved from Ansible’s `uri` to Bun for that reason. Listing `curves x25519mlkem768 x25519` instead also accepts classical X25519, still over TLS 1.3 only. The server’s `tools/check-public-tls.sh strict <host>` checks a site from a machine with OpenSSL 3.5: the chain, the key exchanges accepted and refused, TLS 1.2 refused and the certificate key. [Caddy, `tls` directive](https://caddyserver.com/docs/caddyfile/directives/tls) · [The check](https://github.com/p2party/p2party-server/blob/v0.12.1/tools/check-public-tls.sh)
+
+For TURN over TLS, the server writes `no-tlsv1_2` into coturn’s configuration, so the relay accepts TLS 1.3 only. It names no curve, so coturn uses OpenSSL’s default: on OpenSSL 3.0, which Ubuntu 24.04 ships, classical X25519; on OpenSSL 3.5, which Ubuntu 26.04 ships, the hybrid first and X25519 for clients without it. Our relay still runs Ubuntu 24.04. Whether browsers offer the hybrid to a TURN server has not been established, so the relay does not require it.
+
 ## What stays on disk
 
-These are the defaults in the server 0.10.1 source and its deployment templates. Check the version and configuration on your own instance. Database backups, migration snapshots and external log collectors follow your retention policy.
+These are the defaults in the server 0.12.1 source and its deployment templates. Check the version and configuration on your own instance. Database backups, migration snapshots and external log collectors follow your retention policy.
 
 | Record                  | Default retention                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

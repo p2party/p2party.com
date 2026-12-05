@@ -534,9 +534,12 @@ const PrivacyPage = () => {
             is inside it.
           </li>
           <li>
-            Browsers reach the signaling service and blind stores using TLS.
-            STUN itself is a stateless UDP protocol and is not encrypted; it
-            reflects your public address back to you and carries nothing else.
+            Browsers reach the signaling service and blind stores using TLS 1.3
+            with the post-quantum hybrid key exchange X25519MLKEM768, which
+            those servers require. Their certificates are classical ECDSA P-384.
+            TURN over TLS uses TLS 1.3 with classical X25519. STUN itself is a
+            stateless UDP protocol and is not encrypted; it reflects your public
+            address back to you and carries nothing else.
           </li>
           <li>
             A dishonest signaling operator could substitute identity keys as
