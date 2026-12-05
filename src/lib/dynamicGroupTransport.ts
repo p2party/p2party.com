@@ -4182,7 +4182,10 @@ export async function createDynamicGroup(
               (p) =>
                 p.identity === m.identity || p.fingerprint === m.fingerprint,
             )) ||
-        fingerprint(reply.description, "answer") !== m.fingerprint
+        fingerprint(reply.description, "answer") !== m.fingerprint ||
+        // A link to this identity is already being set up. A reply that
+        // names it must not replace that link before it proves the key.
+        (edges.has(m.identity) && edges.get(m.identity) !== active.edge)
       )
         throw new Error(
           "This reply does not match the outstanding invitation and trusted contact.",

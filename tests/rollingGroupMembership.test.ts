@@ -1090,6 +1090,13 @@ describe("a member the room added takes its seat", () => {
       expect(() => rollingDeparture(added, guest.card.identity, true)).toThrow(
         "cannot be kept",
       );
+      // Voters apply the same rule to a removal someone else built.
+      await expect(
+        verifyRollingProposal(added, {
+          ...rollingDeparture(added, guest.card.identity),
+          retain: true,
+        }),
+      ).rejects.toThrow("cannot be kept");
       expect(() => rollingHandoff(added, guest.card.identity)).toThrow();
       // No observed disconnect and no Leave vote: its member never proved it
       // was here, even in a room that keeps every seat.

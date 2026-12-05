@@ -374,7 +374,7 @@ async function checkProposal(view: RollingView, p: RollingProposal) {
     return;
   }
   if (p.type === "remove") {
-    rollingDeparture(view, p.departed);
+    rollingDeparture(view, p.departed, p.retain);
     return;
   }
   if (p.type === "invitation") {
