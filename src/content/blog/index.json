@@ -230,6 +230,61 @@
       "date": "2026-12-02",
       "author": "p2party",
       "commitAnchors": []
+    },
+    {
+      "order": 18,
+      "slug": "fresh-post-quantum-key-every-message",
+      "href": "/blog/fresh-post-quantum-key-every-message",
+      "file": "18-fresh-post-quantum-key-every-message.md",
+      "title": "A fresh post-quantum key for every message, without the wait",
+      "description": "Named rooms ran a three-step ML-KEM-1024 and HQC-5 exchange before every message. SDK 0.22.0 replaces it with small pools of single-use prekeys. Follow one short message and count its bytes.",
+      "date": "2026-12-05",
+      "author": "p2party",
+      "commitAnchors": ["9a1d403", "2def96f", "791aabe"]
+    },
+    {
+      "order": 19,
+      "slug": "the-forwarder-was-reading",
+      "href": "/blog/the-forwarder-was-reading",
+      "file": "19-the-forwarder-was-reading.md",
+      "title": "The forwarder was reading: end-to-end encryption for peer-hosted groups",
+      "description": "Peer-hosted groups were encrypted hop by hop, so a member forwarding a message decrypted it on the way. SDK 0.22.0 seals each message separately for every recipient. What changed, what the forwarder still sees, and where our site copy over-claimed.",
+      "date": "2026-12-05",
+      "author": "p2party",
+      "commitAnchors": ["9a1d403", "2def96f", "296e3dd"]
+    },
+    {
+      "order": 20,
+      "slug": "faster-hqc-in-constant-time",
+      "href": "/blog/faster-hqc-in-constant-time",
+      "file": "20-faster-hqc-in-constant-time.md",
+      "title": "Twenty-nine times faster HQC without giving up constant time",
+      "description": "HQC-5 in the browser spent its time multiplying polynomials one bit at a time. SDK 0.23.0 multiplies whole 64-bit words instead, with no secret-dependent branches or addresses. How the trick works, how we checked it, and the assumption it rests on.",
+      "date": "2026-12-05",
+      "author": "p2party",
+      "commitAnchors": ["791aabe", "b7951ca", "e3cd6c7"]
+    },
+    {
+      "order": 21,
+      "slug": "one-room-fewer-words",
+      "href": "/blog/one-room-fewer-words",
+      "file": "21-one-room-fewer-words.md",
+      "title": "One room, fewer words",
+      "description": "Create a room used to ask you to choose between two kinds of room in 167 words. Now it takes 39 and offers no choice. What each kind of room tells its server over a month, and the planned single room with an optional words-and-PIN door.",
+      "date": "2026-12-05",
+      "author": "p2party",
+      "commitAnchors": ["e3cd6c7", "9d48ced", "bcfb015"]
+    },
+    {
+      "order": 22,
+      "slug": "how-many-people-one-server-holds",
+      "href": "/blog/how-many-people-one-server-holds",
+      "file": "22-how-many-people-one-server-holds.md",
+      "title": "How many people one p2party server holds",
+      "description": "We suspected the in-memory map of WebSocket connections. It was not the limit. What did limit one signaling process, a forged Ed25519 login we refused to accept, and what p2party-server 0.12.0 changes.",
+      "date": "2026-12-05",
+      "author": "p2party",
+      "commitAnchors": ["933e2b1", "2bdc32a", "5d82faa", "d86e42f"]
     }
   ]
 }
