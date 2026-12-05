@@ -1,18 +1,24 @@
 {
   "sdk": {
-    "version": "0.23.0",
-    "date": "2026-12-04",
+    "version": "0.24.0-room.4",
+    "date": "2026-12-06",
     "messageProtocol": 4,
-    "release": "https://github.com/p2party/p2party-js/releases/tag/v0.23.0",
-    "tarball": "https://github.com/p2party/p2party-js/releases/download/v0.23.0/p2party-0.23.0.tgz",
-    "cdn": "https://cdn.p2party.com/@0.23.0/p2party.min.js",
-    "integrity": "sha512-BlFbazG3/eKP0hoaPwVwNQECPDy/OraET0qfEh6F6FaEZkTfLWaUaUCV35LBCiS9m8t/j1UYo0sgrwQ0h70mXw=="
+    "release": "https://github.com/p2party/p2party-js/releases/tag/v0.24.0-room.4",
+    "tarball": "https://github.com/p2party/p2party-js/releases/download/v0.24.0-room.4/p2party-0.24.0-room.4.tgz",
+    "cdn": "https://cdn.p2party.com/@0.24.0-room.4/p2party.min.js",
+    "integrity": "sha512-zF/Yxu94y5n3Y9YOpfivsmT9PmuGFiJETky2BLGCe8vw08rQ/rgQJWyuzNNDJg/vyX33ew+hynLBgXfp2kbfHw=="
   },
   "signaling": {
-    "protocol": 7,
-    "server": "0.12.1"
+    "protocol": 8,
+    "server": "0.13.0-pre"
   },
   "compatibility": [
+    {
+      "sdk": ["0.24.0-room.4", "0.24.0-room.4"],
+      "messageProtocol": 4,
+      "signalingProtocol": 8,
+      "server": ["0.13.0-pre", "0.13.0-pre"]
+    },
     {
       "sdk": ["0.23.0", "0.23.0"],
       "messageProtocol": 4,

@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+// ============================================================================
+// Vendor an SDK release: one command for every place the site pins it.
+//
+//   node scripts/vendorSdk.mjs /path/to/p2party-<version>.tgz
+//
+// The tarball must have its SHA-512 beside it, as `<tarball>.sha512` in the
+// `shasum -a 512` format, or passed as `--sha512 <hex>`. The script refuses a
+// tarball whose digest differs, then:
+//
+// - copies it to vendor/p2party-<version>.tgz and removes the previous one;
+// - points package.json and package-lock.json at it, with its integrity;
+// - copies its libcrypto.wasm to public/vendor/p2party-<version>/ and pins
+//   that path and digest in src/protocol/wasm.ts;
+// - pins the browser bundle's SHA-512 in src/content/releases.json and the
+//   /developers/ example, and records the new sizes.
+//
+// Run `npm ci` afterwards, then `npm run provenance:check` and the tests.
+// ============================================================================
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const at = (...parts) => path.join(root, ...parts);
+
+const args = process.argv.slice(2);
+const tarball = args.find((arg) => arg.endsWith(".tgz"));
+const digestFlag = args.indexOf("--sha512");
+if (!tarball) {
+  console.error(
+    "Usage: node scripts/vendorSdk.mjs <p2party-version.tgz> [--sha512 <hex>]",
+  );
+  process.exit(2);
+}
+
+const bytes = readFileSync(tarball);
+const sha512 = createHash("sha512").update(bytes).digest("hex");
+const expected =
+  digestFlag >= 0
+    ? args[digestFlag + 1]
+    : existsSync(`${tarball}.sha512`)
+      ? readFileSync(`${tarball}.sha512`, "utf8").trim().split(/\s+/u)[0]
+      : undefined;
+if (!expected)
+  throw new Error(
+    `No SHA-512 for ${tarball}: put it in ${tarball}.sha512 or pass --sha512`,
+  );
+if (expected.toLowerCase() !== sha512)
+  throw new Error(`${tarball} has SHA-512 ${sha512}, not ${expected}`);
+
+/** The regular files of a ustar stream, by name. */
+const untar = (tar) => {
+  const files = new Map();
+  for (let offset = 0; offset + 512 <= tar.length;) {
+    const header = tar.subarray(offset, offset + 512);
+    if (header.every((byte) => byte === 0)) break;
+    const field = (start, length) =>
+      header
+        .subarray(start, start + length)
+        .toString("latin1")
+        .replace(/\0.*$/su, "");
+    const size = Number.parseInt(field(124, 12).trim() || "0", 8);
+    const prefix = field(345, 155);
+    const name = (prefix ? `${prefix}/` : "") + field(0, 100);
+    const type = field(156, 1);
+    if (type === "0" || type === "")
+      files.set(name, tar.subarray(offset + 512, offset + 512 + size));
+    offset += 512 + Math.ceil(size / 512) * 512;
+  }
+  return files;
+};
+const files = untar(gunzipSync(bytes));
+const entry = (name) => {
+  const file = files.get(`package/${name}`);
+  if (!file) throw new Error(`The tarball has no ${name}`);
+  return file;
+};
+const manifest = JSON.parse(entry("package.json").toString("utf8"));
+const version = manifest.version;
+if (
+  manifest.name !== "p2party" ||
+  !/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/u.test(version)
+)
+  throw new Error("The tarball is not a p2party release");
+const wasm = entry("lib/libcrypto.wasm");
+const bundle = entry("lib/index.min.js");
+const sri = (data) =>
+  `sha512-${createHash("sha512").update(data).digest("base64")}`;
+
+// package.json and its lockfile.
+const packageJson = JSON.parse(readFileSync(at("package.json"), "utf8"));
+const previous = /^file:vendor\/p2party-(.+)\.tgz$/u.exec(
+  packageJson.dependencies.p2party,
+)?.[1];
+const dependency = `file:vendor/p2party-${version}.tgz`;
+copyFileSync(tarball, at("vendor", `p2party-${version}.tgz`));
+if (previous && previous !== version)
+  rmSync(at("vendor", `p2party-${previous}.tgz`), { force: true });
+packageJson.dependencies.p2party = dependency;
+writeFileSync(at("package.json"), `${JSON.stringify(packageJson, null, 2)}\n`);
+
+const lock = JSON.parse(readFileSync(at("package-lock.json"), "utf8"));
+lock.packages[""].dependencies.p2party = dependency;
+const locked = lock.packages["node_modules/p2party"];
+const lockedDependencies = JSON.stringify(locked.dependencies ?? {});
+if (lockedDependencies !== JSON.stringify(manifest.dependencies ?? {}))
+  throw new Error(
+    `p2party ${version} changes its dependencies; run npm install ${dependency} instead`,
+  );
+Object.assign(locked, {
+  version,
+  resolved: dependency,
+  integrity: sri(bytes),
+});
+writeFileSync(at("package-lock.json"), `${JSON.stringify(lock, null, 2)}\n`);
+
+// The self-hosted cryptography module and its pins.
+if (previous && previous !== version)
+  rmSync(at("public", "vendor", `p2party-${previous}`), {
+    recursive: true,
+    force: true,
+  });
+mkdirSync(at("public", "vendor", `p2party-${version}`), { recursive: true });
+writeFileSync(
+  at("public", "vendor", `p2party-${version}`, "libcrypto.wasm"),
+  wasm,
+);
+const wasmSource = at("src", "protocol", "wasm.ts");
+writeFileSync(
+  wasmSource,
+  readFileSync(wasmSource, "utf8")
+    .replace(
+      /export const SELF_HOSTED_WASM_PATH =\s*"[^"]+";/u,
+      `export const SELF_HOSTED_WASM_PATH =\n  "/vendor/p2party-${version}/libcrypto.wasm";`,
+    )
+    .replace(
+      /export const SELF_HOSTED_WASM_INTEGRITY =\s*"[^"]+";/u,
+      `export const SELF_HOSTED_WASM_INTEGRITY =\n  "${sri(wasm)}";`,
+    ),
+);
+
+// The browser bundle's version and digest wherever the site names them.
+const releasesPath = at("src", "content", "releases.json");
+const releases = JSON.parse(readFileSync(releasesPath, "utf8"));
+const before = releases.sdk.version;
+Object.assign(releases.sdk, {
+  version,
+  release: `https://github.com/p2party/p2party-js/releases/tag/v${version}`,
+  tarball: `https://github.com/p2party/p2party-js/releases/download/v${version}/p2party-${version}.tgz`,
+  cdn: `https://cdn.p2party.com/@${version}/p2party.min.js`,
+  integrity: sri(bundle),
+});
+const [current] = releases.compatibility;
+if (current.sdk[0] === before && current.sdk[1] === before)
+  current.sdk = [version, version];
+else current.sdk[1] = version;
+writeFileSync(releasesPath, `${JSON.stringify(releases, null, 2)}\n`);
+
+const example = at("src", "content", "developers", "two-browsers.html");
+writeFileSync(
+  example,
+  readFileSync(example, "utf8")
+    .replace(
+      /src="https:\/\/cdn\.p2party\.com\/@[^/]+\/p2party\.min\.js"/u,
+      `src="${releases.sdk.cdn}"`,
+    )
+    .replace(
+      /integrity="sha512-[^"]+"/u,
+      `integrity="${releases.sdk.integrity}"`,
+    ),
+);
+
+const { measureSdk } = await import("./sdkSizes.mjs");
+writeFileSync(
+  at("src", "content", "sdk-sizes.json"),
+  `${JSON.stringify(measureSdk(), null, 2)}\n`,
+);
+
+console.log(
+  [
+    `Vendored p2party ${version} (was ${previous ?? "none"}).`,
+    `  tarball SHA-512 ${sha512}`,
+    `  libcrypto.wasm ${sri(wasm)}`,
+    `  index.min.js   ${releases.sdk.integrity}`,
+    "Next: npm ci && npm run provenance:check && npm test",
+  ].join("\n"),
+);
