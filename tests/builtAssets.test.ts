@@ -183,8 +183,8 @@ describe("a cold room page asks for its scripts at once", () => {
    * that starts only after its parent has run, one more round trip each). The
    * entry's own lazy imports are the other routes, not this one's, with one
    * exception: once idle, a room page fetches the code of a room kept by its
-   * members, on every visit, so the files a visit asks for never say which
-   * kind of room it is for.
+   * members, on every visit, so until Join the files a visit asks for do not
+   * say whether a room link was opened.
    */
   const scripts = (route: string) => {
     const atOnce = statically([entry ?? "", ...routeModulesOf(route)]);
@@ -229,8 +229,8 @@ describe("a cold room page asks for its scripts at once", () => {
   // build, 18 and 20 and nothing after. Two of headroom on the first count.
   // Since 5 December 2026 both pages also fetch the peer room's code when
   // idle: 10 more scripts on /rooms and 8 on /r, about 94 and 86 KB with
-  // Brotli. That is the price of the website not learning which kind of
-  // room a visit is for, and it is most of what comes later.
+  // Brotli. That is the price of the website not learning, before Join,
+  // whether a visit opened a room link, and it is most of what comes later.
   const SCRIPT_BUDGET = { "/rooms": 34, "/r": 33 };
 
   test.each(Object.entries(SCRIPT_BUDGET))(

@@ -85,8 +85,9 @@ const ChatLayout: FC<PropsWithChildren> = () => {
   // A room page is where rooms are made and joined. Once it has settled,
   // fetch the cryptography module, so the first handshake does not wait for
   // it, and the code of a room kept by its members. Every visit fetches that
-  // code, whichever kind of room it is for, so the files asked of the
-  // website do not tell a room link from a words-and-PIN room.
+  // code, so until Join the files asked of the website do not tell whether
+  // a room link was opened. After Join each kind of room fetches code the
+  // other does not, as the privacy policy says.
   useEffect(() => {
     const prefetch = () => {
       prefetchCryptoModule();

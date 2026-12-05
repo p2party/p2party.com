@@ -19,7 +19,7 @@
 // Run through the hosted fixture, as e2e/blind-private-group.mjs is.
 import { hostedFixture } from "./hosted-loopback.mjs";
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 import {
   button,
@@ -212,11 +212,25 @@ async function room() {
 }
 
 /** Every visit to the room page fetches the room's code once it is idle, so
- * the files asked of the website do not say which kind of room it is. */
+ * until Join the files asked of the website do not say whether a room link
+ * was opened. In Chromium and in WebKit. */
 async function sameFiles() {
   const { host, link } = await room();
-  const asked = async (address, ready) => {
-    const page = await visitor();
+  const other = await webkit.launch();
+  // In WebKit the page only has to load: nothing connects before Join.
+  const plain = async () => {
+    const context = await other.newContext();
+    await context.route(
+      (url) =>
+        url.origin !== origin && ["http:", "https:"].includes(url.protocol),
+      (route) => route.abort(),
+    );
+    const page = await context.newPage();
+    page.setDefaultTimeout(85000);
+    return page;
+  };
+  const asked = async (address, ready, open = visitor) => {
+    const page = await open();
     const files = new Set();
     page.on("request", (request) => {
       const url = new URL(request.url());
@@ -228,20 +242,30 @@ async function sameFiles() {
     await page.context().close();
     return [...files].sort();
   };
-  const byLink = await asked(origin + link.pathname + link.hash, (page) =>
-    button(page, "Join").waitFor(),
-  );
-  assert.ok(
-    byLink.length > 10 && byLink.every((file) => file.startsWith(origin)),
-  );
-  for (const address of ["/r/", "/r/#local." + "0123456789abcdef".repeat(2)])
-    assert.deepEqual(
-      await asked(origin + address),
-      byLink,
-      "A room link asks the website for what " + address + " asks",
+  const byBrowser = {};
+  for (const [name, open] of [
+    ["chromium", visitor],
+    ["webkit", plain],
+  ]) {
+    const byLink = await asked(
+      origin + link.pathname + link.hash,
+      (page) => button(page, "Join").waitFor(),
+      open,
     );
+    assert.ok(
+      byLink.length > 10 && byLink.every((file) => file.startsWith(origin)),
+    );
+    for (const address of ["/r/", "/r/#local." + "0123456789abcdef".repeat(2)])
+      assert.deepEqual(
+        await asked(origin + address, undefined, open),
+        byLink,
+        name + ": a room link asks the website for what " + address + " asks",
+      );
+    byBrowser[name] = byLink.length;
+  }
+  await other.close();
   await host.context().close();
-  return { sameFilesForEveryRoomPageVisit: byLink.length };
+  return { sameFilesUntilJoin: byBrowser };
 }
 
 /** A join that fails recovers by itself, or says so plainly and offers

@@ -326,18 +326,24 @@ const PrivacyPage = () => {
           3.10 Peer-hosted groups
         </h3>
         <Para>
-          Members keep the signed group roster on their devices. Every visit to
-          the room page requests the same files from this website, whichever
-          kind of room it is for, and the part of a link after the hash stays in
-          the browser. The files a visit asks for do not tell the website
-          whether it is for a room link or a words-and-PIN room, or which room.
-          Each guest connects to the person managing invitations. Other members
-          can connect directly, including to prepare a successor. Direct peers
-          may see one another’s network addresses. A guest can restrict address
-          sharing to their inviter before joining. Each message and attachment
-          is sealed separately for every recipient, and a forwarding coordinator
-          can open only what is addressed to it. Every message is addressed to
-          all members when it is sent, so the coordinator, as a member, can read
+          Members keep the signed group roster on their devices. The part of a
+          room link after the hash stays in the browser, so this website does
+          not learn which room a link is for. Until you tap Join, opening a room
+          link requests the same files from this website as any other visit to
+          the room page. A words-and-PIN invitation opens a different page, and
+          after Join each kind of room fetches code the other does not. From the
+          files it serves, this website can therefore tell which kind of room a
+          visitor joined, though not which room. The servers each kind contacts
+          also differ: a words-and-PIN room connects to our signaling server
+          (section 3.1), and a room link to the stores of section 3.8, so each
+          of those knows which kind of room it serves. Each guest connects to
+          the person managing invitations. Other members can connect directly,
+          including to prepare a successor. Direct peers may see one another’s
+          network addresses. A guest can restrict address sharing to their
+          inviter before joining. Each message and attachment is sealed
+          separately for every recipient, and a forwarding coordinator can open
+          only what is addressed to it. Every message is addressed to all
+          members when it is sent, so the coordinator, as a member, can read
           group messages and attachments. It also sees who sends to whom, sizes
           and timing. Once admitted, a guest receives the signed roster history,
           including past members’ group keys and display names. The peer-hosted
