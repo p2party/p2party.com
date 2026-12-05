@@ -1,5 +1,21 @@
 # Web client changelog
 
+## December 5 · Navigation, roadmap and protocol brought up to date
+
+The navbar, the compact room header and the room drawer read Protocol, Roadmap, Blog and Rooms. Whitepaper and Explorer moved to the footer, and every link to the blog says Blog. The roadmap lists what shipped in December, the one-room work under way and what comes after it, in order, with planned work marked as planned. The protocol page describes the rooms that run on SDK 0.23.0 and signaling server 0.12.0, who sees what in the RoomFacts wording, what each server keeps and what is coming. Every anchor other pages link to is kept, and a test checks that each link into /protocol/ or /roadmap/ lands on an element. The site names signaling server 0.12.0 as the release it connects to. [Roadmap](https://p2party.com/roadmap/) · [Protocol](https://p2party.com/protocol/)
+
+## December 4 · One room interface
+
+**Create a room** makes a peer-hosted room in one step and shows its link, with 39 words on screen instead of 167. **Join a room** takes a link, or two words and a PIN. A guest who opens a link sees two lines about who sees what and one **Join this room** button. [One room, fewer words](https://p2party.com/blog/one-room-fewer-words/)
+
+## SDK 0.23.0 · Faster HQC-5 in constant time
+
+HQC-5 is about 20 times faster under Bun and 29 times faster in Chromium, with no branch or memory address that depends on secret data. Prekey encapsulations are precomputed when adverts arrive, and capsules open in a pool of up to four workers. Groups allow up to eight texts in flight to each recipient. Words-and-PIN rooms changed their wire format again. [Twenty-nine times faster HQC](https://p2party.com/blog/faster-hqc-in-constant-time/)
+
+## SDK 0.22.0 · A fresh key for every message, and envelopes for groups
+
+Each message in a words-and-PIN room takes a single-use ML-KEM-1024 and HQC-5 key for each recipient from a small pool. Peer-hosted groups seal every message for its recipients, so a forwarding member that is not a recipient cannot read it; until this release it decrypted group text. Groups created earlier were retired. [A fresh post-quantum key for every message](https://p2party.com/blog/fresh-post-quantum-key-every-message/) · [The forwarder was reading](https://p2party.com/blog/the-forwarder-was-reading/)
+
 ## December 4 · Named rooms use fresh keys for each message
 
 Create a new named room and send its new invitation. The new room requires both ML-KEM-1024 and HQC category 5 for every new message or file, separately for each recipient. Earlier named invitations are retired. If a direct connection fails, an ordinary room can use its operator’s capped relay for messages and files up to 1 MiB. Larger files resume automatically when the direct path returns. Rooms with a fixed sending schedule wait for a direct connection.

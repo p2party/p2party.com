@@ -17,7 +17,7 @@
   "developers": {
     "title": "Developers",
     "description": "Install the p2party SDK from its release archive or the CDN, run a two-browser example, and see which versions work together.",
-    "updated": "2026-11-30"
+    "updated": "2026-12-05"
   },
   "security": {
     "title": "Security",
@@ -45,7 +45,7 @@
   "changelog": {
     "title": "Changelog",
     "description": "What changed in each release of the p2party website, SDK and signaling server, newest first, with a line that checks from your browser whether the public services answer.",
-    "updated": "2026-12-02"
+    "updated": "2026-12-05"
   },
   "token": {
     "title": "P2PARTY on Hazel",

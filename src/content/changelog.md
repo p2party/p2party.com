@@ -4,6 +4,28 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 5 · Navigation, roadmap and protocol brought up to date
+
+The navbar now reads Protocol, Roadmap, Blog and Rooms. The whitepaper and the explorer, which belong to the Hazel ledger experiment, moved to the footer. The [roadmap](/roadmap/) lists what shipped in December, the one-room work under way and what comes after it, in order, with planned work marked as planned. The [protocol page](/protocol/) describes the rooms that run on SDK 0.23.0 and signaling server 0.12.0, what each server keeps and what is coming. [Who sees what](/protocol/#what-others-can-observe)
+
+## December 5 · One signaling host holds 6,000 connections
+
+Signaling server 0.12.0 runs three processes on the hosted machine, each allowed 2,000 connections, where one process took 1,700 before. Each process checks logins on one shared libsodium instance. Bun’s native Ed25519 verifier accepted a forged login that libsodium refuses, so libsodium stays. In a lab run, all 28,000 people in a reconnect storm got back in within 9.2 seconds. The hosted hardware has not been load-tested. The wire protocol is unchanged, so browsers needed no update. [How many people one server holds](/blog/how-many-people-one-server-holds/)
+
+## December 4 · One room interface
+
+**Create a room** makes a peer-hosted room in one step and shows its link, with 39 words on screen instead of 167. **Join a room** takes a link, or two words and a PIN. A guest who opens a link sees two lines about who sees what and one **Join this room** button. Settings keeps three choices, and the rest moved under **Advanced**. [One room, fewer words](/blog/one-room-fewer-words/)
+
+## December 4 · Faster HQC-5 in constant time
+
+SDK 0.23.0 makes HQC-5 about 20 times faster under Bun and 29 times faster in Chromium. Its new polynomial multiplication has no branch or memory address that depends on secret data. Browsers now encapsulate to a peer’s prekey as soon as it arrives and open capsules in a pool of up to four workers. In a three-member group on local services, one text now arrives in 25 to 60 ms. Words-and-PIN rooms changed their wire format again, so every member needs the update. [Twenty-nine times faster HQC](/blog/faster-hqc-in-constant-time/)
+
+## December 4 · A fresh key for every message, and envelopes for groups
+
+SDK 0.22.0 gives each message in a words-and-PIN room its own single-use ML-KEM-1024 and HQC-5 key for each recipient, taken from a small pool, so a message no longer waits for a three-step exchange. [A fresh post-quantum key for every message](/blog/fresh-post-quantum-key-every-message/)
+
+Peer-hosted groups gain end-to-end envelopes: each message is sealed for its recipients, so a member who forwards it cannot read it unless it is also a recipient. Before this release a forwarding member decrypted group text, although our privacy policy promised end-to-end encryption. The field note records the correction. Groups created earlier were retired. [The forwarder was reading](/blog/the-forwarder-was-reading/)
+
 ## December 4 · Named rooms use fresh keys for each message
 
 Create a new named room and send its new invitation. The new room requires both ML-KEM-1024 and HQC category 5 for every new message or file, separately for each recipient. Earlier named invitations are retired. If a direct connection fails, an ordinary room can use its operator’s capped relay for messages and files up to 1 MiB. Larger files resume automatically when the direct path returns. Rooms with a fixed sending schedule wait for a direct connection. [How rooms connect](/protocol/#joining-a-room)
