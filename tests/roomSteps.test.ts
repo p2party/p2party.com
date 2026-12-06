@@ -26,6 +26,8 @@ test("the page never names the mechanism of a way in", () => {
       stepWords("words", step),
     ]),
     ...problems.map((problem) => stepWords("link", "retrying", "", problem)),
+    // The SDK's message for a failed try is not shown.
+    stepWords("words", "retrying", "The door session was interrupted."),
     ...Object.values(wordsNoticeWords),
     ...problems.flatMap((problem) => [
       endWords(problem, "link"),

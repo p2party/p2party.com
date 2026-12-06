@@ -37,9 +37,10 @@ export function stepWords(
     case "waiting":
       return problemWords("door-absent");
     case "retrying":
+      // `detail` is then the SDK's own message for the failure, which may
+      // name the mechanism: the page says it in its words or not at all.
       return (
         (problem && problemWords(problem)) ||
-        detail ||
         "That didn’t connect. Trying again…"
       );
   }
