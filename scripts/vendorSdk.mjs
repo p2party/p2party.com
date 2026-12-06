@@ -9,7 +9,9 @@
 // tarball whose digest differs, then:
 //
 // - copies it to vendor/p2party-<version>.tgz and removes the previous one;
-// - points package.json and package-lock.json at it, with its integrity;
+// - points package.json and package-lock.json at it, with its integrity. A
+//   release whose own dependencies changed is installed with `npm install`,
+//   so the lockfile gains or drops what they bring;
 // - copies its libcrypto.wasm to public/vendor/p2party-<version>/ and pins
 //   that path and digest in src/protocol/wasm.ts;
 // - pins the browser bundle's SHA-512 in src/content/releases.json and
@@ -20,6 +22,7 @@
 // would. Run `npm ci` afterwards, then `npm run provenance:check` and the
 // tests.
 // ============================================================================
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
@@ -126,16 +129,20 @@ const lock = JSON.parse(readFileSync(at("package-lock.json"), "utf8"));
 lock.packages[""].dependencies.p2party = dependency;
 const locked = lock.packages["node_modules/p2party"];
 const lockedDependencies = JSON.stringify(locked.dependencies ?? {});
-if (lockedDependencies !== JSON.stringify(manifest.dependencies ?? {}))
-  throw new Error(
-    `p2party ${version} changes its dependencies; run npm install ${dependency} instead`,
-  );
-Object.assign(locked, {
-  version,
-  resolved: dependency,
-  integrity: sri(bytes),
-});
-await writeJson(at("package-lock.json"), lock);
+if (lockedDependencies === JSON.stringify(manifest.dependencies ?? {})) {
+  Object.assign(locked, {
+    version,
+    resolved: dependency,
+    integrity: sri(bytes),
+  });
+  await writeJson(at("package-lock.json"), lock);
+} else {
+  console.log(`p2party ${version} changes its dependencies: npm install`);
+  execFileSync("npm", ["install", dependency], {
+    cwd: root,
+    stdio: "inherit",
+  });
+}
 
 // The self-hosted cryptography module and its pins.
 if (previous && previous !== version)
