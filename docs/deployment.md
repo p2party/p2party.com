@@ -129,15 +129,15 @@ The WASM response should use `application/wasm`, gzip encoding, and immutable ca
 The HTML entrypoint should remain uncached so a newly deployed page can select
 the current content-addressed assets.
 
-**Rolling back after the cutover.** The SDK of this release (0.24.0-room.7
-and later) moves the browser's identity database to schema version 27 the
-first time a page of the site opens it, and deletes every store but the
-identity's. Sites built on earlier SDKs open it at version 26 or lower, which
-the browser refuses. So once a browser has opened the site built on room.7,
-an older site cannot open its identity database: the identity is unreadable
-there, not lost, until the site moves forward again. Weigh a rollback of the
-site after the cutover against that: everyone who opened the new site in the
-meantime would have no identity on the old one until the next deploy.
+**Rolling back after the cutover.** The SDK of this release, 0.24.0, moves
+the browser's identity database to schema version 27 the first time a page of
+the site opens it, and deletes every store but the identity's. Sites built on
+earlier SDKs open it at version 26 or lower, which the browser refuses. So once
+a browser has opened the site built on 0.24.0, an older site cannot open its
+identity database: the identity is unreadable there, not lost, until the site
+moves forward again. Weigh a rollback of the site after the cutover against
+that: everyone who opened the new site in the meantime would have no identity
+on the old one until the next deploy.
 
 Open a fresh browser profile and use a new invitation to check delivery between
 two test peers, one small file, reload recovery, and a second tab sharing one

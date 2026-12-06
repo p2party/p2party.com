@@ -458,8 +458,8 @@ try {
 
   await run("coordinator-reload", async () => {
     // In a room of two the coordinator reloads: it comes back as a member,
-    // the other member manages invitations from then on (SDK
-    // 0.24.0-room.8), and the same link still lets a newcomer in.
+    // the other member manages invitations from then on (SDK 0.24.0), and the
+    // same link still lets a newcomer in.
     const two = await create({ words: false });
     const { guest: other } = await joinByLink(two.link);
     await members(two.maker, 2);

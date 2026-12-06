@@ -18,9 +18,9 @@
 //   records the new sizes. (The /developers/ example imports p2party/room
 //   through a bundler, so it pins nothing.)
 //
-// Every JSON file it writes is laid out by prettier, as `npm run format`
-// would. Run `npm ci` afterwards, then `npm run provenance:check` and the
-// tests.
+// Every JSON file it writes, and src/protocol/wasm.ts, is laid out by
+// prettier, as `npm run format` would. Run `npm ci` afterwards, then
+// `npm run provenance:check` and the tests.
 // ============================================================================
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -39,15 +39,14 @@ import { format, resolveConfig } from "prettier";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...parts) => path.join(root, ...parts);
-/** JSON as the repository's formatter lays it out, so format:check passes. */
-const writeJson = async (file, value) =>
+/** Text as the repository's formatter lays it out, so format:check passes. */
+const writeFormatted = async (file, text) =>
   writeFileSync(
     file,
-    await format(JSON.stringify(value, null, 2), {
-      ...(await resolveConfig(file)),
-      filepath: file,
-    }),
+    await format(text, { ...(await resolveConfig(file)), filepath: file }),
   );
+const writeJson = (file, value) =>
+  writeFormatted(file, JSON.stringify(value, null, 2));
 
 const args = process.argv.slice(2);
 const tarball = args.find((arg) => arg.endsWith(".tgz"));
@@ -156,7 +155,7 @@ writeFileSync(
   wasm,
 );
 const wasmSource = at("src", "protocol", "wasm.ts");
-writeFileSync(
+await writeFormatted(
   wasmSource,
   readFileSync(wasmSource, "utf8")
     .replace(

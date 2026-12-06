@@ -303,15 +303,19 @@ and the generated file has no `<access>` element.
 
 ## Last verified on 2026-12-06
 
-- After the Capacitor 9 migration, with SDK 0.24.0-room.8 in a `build:native`
-  copy: `./gradlew assembleDebug --no-daemon` with JDK 21, Gradle 9.9.3 and AGP
-  9.5.3 built a 29,618,423-byte debug APK (204 tasks). The unsigned simulator
+- After the Capacitor 9 migration, with SDK 0.24.0 in a `build:native` copy:
+  `./gradlew assembleDebug --no-daemon` with JDK 21, Gradle 9.9.3 and AGP 9.5.3
+  built a 29,888,941-byte debug APK (204 tasks) with minimum API 29, target
+  API 37 and `ACCESS_LOCAL_NETWORK`. The unsigned simulator
   build of the workspace succeeded with Xcode 27.2 (iOS 27.2 SDK), the "Check
   bundled web client" phase passing. On a new iOS 27.0 simulator (iPhone 17)
   the app launched, stayed running and showed the home page from
   `capacitor://localhost`, with the status-bar band in the page's white and the
-  page below it. Neither app was run on a device, and Android was not run on
-  an emulator after the migration.
+  page below it. `e2e/native-csp-webkit.swift` on macOS WebKit under
+  `capacitor://localhost` opened the room dialog and finished the local crypto
+  proof with no violation or page error, so `setWasmSourceUrl` accepts the
+  app's origin. Neither app was run on a device, and Android was not run on an
+  emulator after the migration.
 
 ## Verified on 2026-11-27
 

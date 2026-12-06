@@ -1,5 +1,11 @@
 # Recorded validation history
 
+## December 6 · SDK 0.24.0 on the two-server stack
+
+`e2e/one-room-stack.sh` against p2party-server `25c906c` (`fix/door-review-server`), every scenario, in Chromium at 390 by 700 and 1366 by 800, from **Join**, or from the reload, until the composer was enabled: a link through the stores took 3,996 and 3,340 ms, a link with the stores blocked 2,340 and 2,307 ms, words and a PIN 1,092 and 1,097 ms, and a reload during a join by words, with everything the room sent held 4 seconds, 49,176 and 49,192 ms. When the coordinator of a room of two reloaded, its page showed the handover and neither page said "Reconnecting…" 7,150 and 7,132 ms after the reload; a third browser then joined by the same link in 3,325 ms at both sizes. The developers example said hello in 1,287 ms. The release's JavaScript differs from 0.24.0-room.8's only in the version string.
+
+On a `build:native` copy, the Android debug APK and the unsigned iOS simulator build succeeded after the move to Capacitor 9, and the app showed its home page on an iOS 27.0 simulator. `e2e/native-csp-webkit.swift`, macOS WebKit under `capacitor://localhost`, opened the room dialog and finished the local crypto proof with no violation or page error.
+
 ## December 6 · SDK 0.24.0-room.8 on the two-server stack
 
 `e2e/one-room-stack.sh` against p2party-server `25c906c` (`fix/door-review-server`), every scenario, in Chromium at 390 by 700 and 1366 by 800, from **Join**, or from the reload, until the composer was enabled: a link through the stores took 3,844 and 4,576 ms, a link with the stores blocked 2,332 and 2,328 ms, words and a PIN 1,098 and 1,108 ms, and a reload during a join by words, with everything the room sent held 4 seconds, 49,160 and 49,059 ms. The developers example said hello in 1,350 ms. The SDK's own five joins through the stores, with this site's build, took 3,691 ms on average and contacted the backup way in none (0.24.0-room.7: 6,971 ms, 5 of 6; p2party-js `docs/one-room.md`).

@@ -40,7 +40,7 @@ The two browsers keep the room’s member list. Our signaling server relays only
 
 `configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. Our signaling server and the operator key it signs with come from the signed server directory this site ships with. `e2e/developers-example.mjs` builds the file with Vite and runs it in two Chromium browsers, against local servers in `e2e/one-room-stack.sh`. [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/room-api.md)
 
-Rooms are in `p2party/room`. The SDK’s main entry, `p2party`, keeps only the account identity, its recovery phrase, the purges and their errors, and opens no connection. Since 0.24.0-room.7 it no longer has the signaling, WebRTC and named-room functions, which spoke signaling protocol 7. The SDK runs its message-key work and, since 0.24.0-room.8, the admission work of a free introduction in Web Workers made from `blob:` URLs, so a page with a Content-Security-Policy must allow `worker-src blob:`, as this site’s does.
+Rooms are in `p2party/room`. The SDK’s main entry, `p2party`, keeps only the account identity, its recovery phrase, the purges and their errors, and opens no connection. Since 0.24.0 it no longer has the signaling, WebRTC and named-room functions, which spoke signaling protocol 7. The SDK runs its message-key work and, since 0.24.0, the admission work of a free introduction in Web Workers made from `blob:` URLs, so a page with a Content-Security-Policy must allow `worker-src blob:`, as this site’s does.
 
 {{part:example}}
 
