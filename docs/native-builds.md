@@ -22,6 +22,10 @@ set up in the repository.
   `capacitor-cordova-android-plugins` project. `MainActivity` calls
   `EdgeToEdge.enable`, and release builds shrink with R8 (`minifyEnabled true`),
   as Capacitor 9's template does; no release APK has been built with R8 yet.
+  The template also leaves `targetSdkVersion` out of `defaultConfig`, so AGP
+  would default the target to the compile SDK; `app/build.gradle` sets
+  `targetSdk = rootProject.ext.targetSdkVersion`, so `variables.gradle` is the
+  one place both levels are set.
   The minimum OS is Android 10 (API 29). The web client requires Android
   System WebView 158 or newer, which updates independently of Android.
   [Android Gradle Plugin compatibility](https://developer.android.com/build/releases/agp-9-5-0-release-notes)

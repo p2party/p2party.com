@@ -347,17 +347,32 @@ describe("native build hygiene", () => {
     );
     expect(minSdk).toBeGreaterThanOrEqual(required);
   });
+
+  test("the Android target SDK is set explicitly, at the compile SDK or later", () => {
+    // Capacitor 9's template leaves the target out, and AGP then defaults it
+    // to compileSdk. Setting it keeps variables.gradle's value the one that
+    // counts, so the target cannot move silently with the compile SDK.
+    expect(read("../android/app/build.gradle")).toMatch(
+      /defaultConfig \{[^}]*\n\s*targetSdk = rootProject\.ext\.targetSdkVersion\n/,
+    );
+    const variables = read("../android/variables.gradle");
+    const level = (name: string) =>
+      Number(new RegExp(`^\\s*${name} = (\\d+)$`, "m").exec(variables)?.[1]);
+    expect(level("compileSdkVersion")).toBeGreaterThan(0);
+    expect(level("targetSdkVersion")).toBeGreaterThanOrEqual(
+      level("compileSdkVersion"),
+    );
+  });
 });
 
 // Apps built with the iOS 27 SDK must adopt the scene-based life cycle or they
 // fail to launch ("Application failed to launch: UIScene life cycle is
 // required for apps built with this SDK" on the iOS 27.0 simulator). The shape
-// is Capacitor 8.6.3's iOS template: a scene manifest, a SceneDelegate that
-// hosts CAPBridgeViewController and forwards URL opens and user activities
-// (universal links) to SceneDelegateProxy, and an AppDelegate that names it.
+// is Capacitor 9's iOS template: a SwiftUI App owns the one scene and its
+// window, hosts CAPBridgeViewController through CapacitorView and hands URL
+// opens and user activities (universal links) to SceneDelegateProxy; the UIKit
+// delegates only fill the gaps SwiftUI leaves.
 describe("iOS scene life cycle", () => {
-  // Capacitor 9's template: a SwiftUI App owns the one scene and its window,
-  // and the UIKit delegates only fill the gaps SwiftUI leaves.
   test("Info.plist declares one scene and no storyboard", () => {
     const plist = read("../ios/App/App/Info.plist");
     const manifest =
