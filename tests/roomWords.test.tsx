@@ -33,6 +33,33 @@ const shown = (session: PeerRoomSession) => {
   };
 };
 
+describe("the words section, folded", () => {
+  test("it starts closed, one line that says whether the words work", () => {
+    const { html } = shown(room(false, true));
+    expect(html).toStartWith('<details class="room-words"><summary>');
+    expect(html).not.toContain("<details open");
+    const summary = /<summary>(.*?)<\/summary>/u.exec(html)![1];
+    expect(summary.replace(/<[^>]+>/gu, "")).toBe("Words and PIN On");
+  });
+
+  test("the line names each state", () => {
+    const line = (words: Partial<PeerRoomSession["words"]>) => {
+      const session = room(true, words.on ?? false);
+      Object.assign(session.words, words);
+      return /<summary>(.*?)<\/summary>/u
+        .exec(shown(session).html)![1]
+        .replace(/<[^>]+>/gu, "");
+    };
+    expect(line({ on: false })).toBe("Words and PIN Off");
+    expect(line({ on: true, pending: true })).toBe(
+      "Words and PIN Waiting for members",
+    );
+    expect(line({ on: true, stale: true })).toBe(
+      "Words and PIN Stopped working",
+    );
+  });
+});
+
 describe("the words switch, for every member", () => {
   test("the person managing invitations can turn it on, and is told who is seen", () => {
     const { disabled, text } = shown(room(true, false));

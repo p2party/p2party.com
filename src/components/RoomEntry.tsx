@@ -6,6 +6,7 @@ import {
   type FormEvent,
 } from "react";
 import { useNavigate } from "react-router";
+import { useHydrated } from "../hooks/useHydrated";
 import {
   BLIND_CHAT_PATH,
   isBlindInvite,
@@ -32,6 +33,9 @@ export function RoomEntry() {
   const [error, setError] = useState("");
   const pinInput = useRef<HTMLInputElement>(null);
   const open = usePeerRoomShown();
+  // The page is pre-rendered: a press before the script runs would submit
+  // the form natively, reload the page and lose what was typed.
+  const hydrated = useHydrated();
   /** What the form opens once the visitor agrees to leave their room. */
   const [next, setNext] = useState<{ go: () => void } | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -163,7 +167,7 @@ export function RoomEntry() {
             </button>
           </div>
         ) : (
-          <button className='ex-button' type='submit'>
+          <button className='ex-button' type='submit' disabled={!hydrated}>
             Join room
           </button>
         )}

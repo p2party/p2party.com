@@ -1,5 +1,10 @@
 # Web client changelog
 
+## December 6 · Words and PIN fold away; Join room waits for the page
+
+- **The words section folds.** `RoomWords` is a `<details>` that starts closed. Its summary is one line, "Words and PIN" and the state: On, Off, Waiting for members, or Stopped working. Opening it shows the words and PIN first, then the switch and its line of who is seen: above the messages it shares the room status region's height budget (`max-h-[25%]`), and in the first version the PIN fell below that region's fold. It aligns with the room's notices there (`.room-status > .room-words`). The browser keeps it open or closed. It was about 136 px tall on a 390 by 700 screen, above the messages. The owner asked for it after the phone test. The summary shares the site's existing summary style. Tests: `tests/roomWords.test.tsx` (it starts closed; the line names each state). `e2e/one-room.mjs` opens it before reading the words (`wordsSection`).
+- **Join room waits for hydration** (`useHydrated`, as the other pre-rendered forms do). A press before the script ran submitted the form natively, reloaded `/rooms/?` and lost the words. The production test hit it twice in six desktop runs, and once in three on the iPhone. A disabled submit button also blocks the Enter key's implicit submission. Test: `tests/roomEntry.test.tsx`.
+
 ## December 6 · One room
 
 **Breaking.** There is one kind of room, kept by its members, and the words-and-PIN rooms our signaling server kept (signaling protocol 7) are retired with no compatibility path. Needs SDK 0.24.0 (`p2party/room`) and p2party-server 0.13.0 with signaling protocol 8. Not deployed: it waits for a run on a phone on mobile data, and for the signed server directory to list a signaling server under the key of the operator that runs the introduction stores, without which the link's backup way finds no server. [Field note 27](https://p2party.com/blog/one-room-and-the-ways-into-it/)

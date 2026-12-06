@@ -289,6 +289,15 @@ function assertPlain(lines) {
   assert.deepEqual(internal, [], "The page showed internal text");
 }
 
+/** The room's words section, opened: it starts folded to one line. */
+async function wordsSection(page) {
+  const section = page.locator("details.room-words").first();
+  await within(page, section.waitFor());
+  if (!(await section.evaluate((details) => details.open)))
+    await section.locator("summary").click();
+  return page.getByRole("group", { name: "Words and PIN" }).first();
+}
+
 /** Create a room from the home page, the switch as asked. */
 async function create({ words }) {
   const maker = await visitor();
@@ -306,7 +315,7 @@ async function create({ words }) {
   const link = new URL(await copy(maker, "Copy link"));
   let name, pin;
   if (words) {
-    const panel = maker.getByRole("group", { name: "Words and PIN" }).first();
+    const panel = await wordsSection(maker);
     await within(
       maker,
       panel.getByLabel("Room words", { exact: true }).waitFor(),
@@ -457,7 +466,7 @@ try {
   await run("switch-off", async () => {
     // A member who did not turn the words on turns them off: anyone may.
     const member = wordsMember ?? (await joinByWords(name, pin)).guest;
-    const words = member.getByRole("group", { name: "Words and PIN" }).first();
+    const words = await wordsSection(member);
     const toggle = words.getByRole("checkbox", {
       name: /join with words and a PIN/u,
     });

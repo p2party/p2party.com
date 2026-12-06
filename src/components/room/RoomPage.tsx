@@ -243,7 +243,7 @@ const RoomPage = ({ view }: { view: RoomView }) => {
         <div
           role='region'
           aria-label='Room status'
-          className='max-h-[25%] shrink-0 overflow-y-auto overscroll-contain empty:hidden'
+          className='room-status max-h-[25%] shrink-0 overflow-y-auto overscroll-contain empty:hidden'
         >
           {view.notices}
         </div>
