@@ -44,11 +44,11 @@ test("a hosted invite says, in three lines at most, who can match the guest to t
   expect(said[1]).toContain("a VPN may not hide it");
   for (const line of said)
     expect(line).not.toMatch(
-      /STUN|stun:|operator|coordinator|peer-hosted|Hazel/iu,
+      /STUN|stun:|operator|coordinator|peer-hosted|testnet/iu,
     );
   expect(
     lines(sharing(roomConfiguration("blind"), { paid: true })).join(" "),
-  ).toContain("Hazel payment is public");
+  ).toContain("testnet payment is public");
 });
 
 test("inviter-only and lookup-off name who still sees the address", () => {

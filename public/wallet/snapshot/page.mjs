@@ -18,7 +18,7 @@ document.addEventListener("click", (event) => {
 async function refresh() {
   retry.hidden = true;
   download.hidden = true;
-  status.textContent = "Checking Hazel…";
+  status.textContent = "Checking the testnet…";
   try {
     const message = await readPublicSnapshot();
     if (download.hasAttribute("href")) URL.revokeObjectURL(download.href);

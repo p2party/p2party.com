@@ -182,7 +182,7 @@ const HomePage = () => {
           </div>
         </section>
         <section aria-labelledby='home-economy'>
-          <h2 id='home-economy'>Hazel, a ledger experiment</h2>
+          <h2 id='home-economy'>The testnet, a ledger experiment</h2>
           <div>
             <p>
               A separate experiment in paying for network help. Its test units
@@ -208,8 +208,11 @@ const HomePage = () => {
               <a href={documentHref("/whitepaper/")}>
                 Read the economic design
               </a>{" "}
-              · <a href={documentHref("/explorer/testnet/")}>Explore Hazel</a> ·{" "}
-              <a href={documentHref("/wallet/")}>Open wallet</a>
+              ·{" "}
+              <a href={documentHref("/explorer/testnet/")}>
+                Explore the testnet
+              </a>{" "}
+              · <a href={documentHref("/wallet/")}>Open wallet</a>
             </p>
           </div>
         </section>

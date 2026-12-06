@@ -596,7 +596,9 @@ export function startWalletPage() {
         "/explorer/testnet/?receipt=" + record.moveId;
       show("submitted-receipt", true);
       show("submit-signed", false);
-      status("Accepted on Hazel. Check your balance for the updated unit.");
+      status(
+        "Accepted on the testnet. Check your balance for the updated unit.",
+      );
       await balance.refresh();
     }),
   );

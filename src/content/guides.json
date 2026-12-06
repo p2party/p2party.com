@@ -1,7 +1,7 @@
 {
   "protocol": {
     "title": "Protocol",
-    "description": "How rooms connect and encrypt today, who sees what, what the servers keep and what is coming. Then Hazel, the separate ledger experiment.",
+    "description": "How rooms connect and encrypt today, who sees what, what the servers keep and what is coming. Then the testnet, the separate ledger experiment.",
     "updated": "2026-12-06"
   },
   "roadmap": {
@@ -12,12 +12,12 @@
   "whitepaper": {
     "title": "P2PARTY whitepaper",
     "description": "How a payer can buy a route through several relays, how validators agree on transfer order, and what a wallet can prove. A draft for review before mainnet.",
-    "updated": "2026-11-30"
+    "updated": "2026-12-06"
   },
   "developers": {
     "title": "Developers",
     "description": "Install the p2party SDK from its release archive or the CDN, run a two-browser example, and see which versions work together.",
-    "updated": "2026-12-05"
+    "updated": "2026-12-06"
   },
   "security": {
     "title": "Security",
@@ -31,11 +31,11 @@
   },
   "wallet": {
     "title": "P2PARTY wallet",
-    "description": "Restore your P2PARTY wallet with its backup file and recovery code, or create your first wallet for Hazel. The test units have no monetary value."
+    "description": "Restore your P2PARTY wallet with its backup file and recovery code, or create your first wallet for the testnet. The test units have no monetary value."
   },
   "wallet/help": {
     "title": "Wallet help",
-    "description": "Move a P2PARTY wallet between browsers, check for an offline payment, or look up a public receive request on Hazel."
+    "description": "Move a P2PARTY wallet between browsers, check for an offline payment, or look up a public receive request on the testnet."
   },
   "about": {
     "title": "About",
@@ -48,8 +48,8 @@
     "updated": "2026-12-06"
   },
   "token": {
-    "title": "P2PARTY on Hazel",
+    "title": "P2PARTY on the testnet",
     "description": "What the P2PARTY test unit is, that it has no value and no claim on any later network, what you can and cannot do with it today, and what is undecided.",
-    "updated": "2026-11-29"
+    "updated": "2026-12-06"
   }
 }

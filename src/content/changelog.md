@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 6 · The ledger experiment is called the testnet
+
+We no longer call the ledger experiment Hazel. The site, the wallet and the explorer now call it the testnet. Nothing else about it changes: its history, wallet backups and payment requests work as before, and links to its sections still land in the same places. A few wallet error messages still use the old name. [Explore the testnet](/explorer/testnet/)
+
 ## December 6 · The words fold away
 
 In a room, the words and PIN now fold into one line that says whether they work: on, off, waiting for members, or stopped working. Tap it to see the words, the PIN and the switch; the messages keep the height. **Join room** now waits until the page is ready, so a press as the page opens no longer reloads it and loses what was typed. [What one computer could not show us](/blog/what-one-computer-could-not-show-us/)

@@ -1,6 +1,6 @@
 # P2PARTY browser wallet
 
-**Refresh a balance.** The network worker downloads the pinned starting file and checks the public chain identity concurrently. For each page it fetches two groups of up to four receipts in parallel, checks their hashes and applies ownership changes in height order. The signer independently verifies every authorization and acknowledges the page before more history is fetched. In three pairs of a 32-receipt broker fixture with 25 ms added per RPC round trip, median completion went from 263 ms to 159 ms. This measures the public history reader. Signing and finality have separate timings. [Open the Hazel wallet](https://p2party.com/wallet/) · [Catch-up tests](../tests/walletCatchup.test.mjs)
+**Refresh a balance.** The network worker downloads the pinned starting file and checks the public chain identity concurrently. For each page it fetches two groups of up to four receipts in parallel, checks their hashes and applies ownership changes in height order. The signer independently verifies every authorization and acknowledges the page before more history is fetched. In three pairs of a 32-receipt broker fixture with 25 ms added per RPC round trip, median completion went from 263 ms to 159 ms. This measures the public history reader. Signing and finality have separate timings. [Open the testnet wallet](https://p2party.com/wallet/) · [Catch-up tests](../tests/walletCatchup.test.mjs)
 
 This first-party wallet is served at `/wallet/`. Its archive format, native signature verification, checkpoint replay and browser forms come from the [portable wallet at 073aa16](https://github.com/p2party/p2party-server/tree/073aa16f0051bbb3e542833657e097a4640b17c6/clients/evm/portable-wallet). The original Apache 2.0 license is included here. The site adapts navigation, public-history synchronization and optional balance display. Changes to the upstream cryptographic protocol and fixtures should be reviewed alongside this copy.
 
@@ -12,12 +12,12 @@ The signing document loads no general application scripts. Its content security 
 
 The hosted wallet renders its actions and shared Account balance with a small integrity-pinned launcher. Choosing a wallet action loads the pinned signing implementation once. The hosted document permits the exact hashes of both scripts. The downloadable wallet embeds the complete signer and opens offline.
 
-## Hazel network upgrade
+## The testnet upgrade at height 4
 
-An existing wallet backup works through Hazel’s height-4 activation. When a holder next chooses to pay, the normal payment authenticates the stored commitment and the recipient in one record. Previously issued receive requests work across the boundary, and a recipient can verify an offline payment after restoring. [Protocol and references](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
+An existing wallet backup works through the testnet’s height-4 activation. When a holder next chooses to pay, the normal payment authenticates the stored commitment and the recipient in one record. Previously issued receive requests work across the boundary, and a recipient can verify an offline payment after restoring. [Protocol and references](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
 
 The backup uses Web Crypto AES-GCM. ML-DSA uses Web Crypto when supported. Other supported signing operations use libdemos and OpenSSL compiled to WebAssembly in the offline download. [Corresponding source and build instructions](https://github.com/p2party/p2party-server/tree/master/clients/evm/native)
 
-The signing algorithm menu can read Hazel’s current receive and spend suites using an empty-parameter public RPC call. It shows the height it checked. Hosted and offline signing both enforce the wallet release policy. Restoring a backup still recognizes historical keys. [Suite retirement and migration](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
+The signing algorithm menu can read the testnet’s current receive and spend suites using an empty-parameter public RPC call. It shows the height it checked. Hosted and offline signing both enforce the wallet release policy. Restoring a backup still recognizes historical keys. [Suite retirement and migration](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
 
 The wallet build generates the public worker’s network pins and key and signature widths from the installed ledger client. The worker independently parses and verifies public receipts. Both code paths consume the same suite IDs and field sizes.

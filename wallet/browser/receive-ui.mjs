@@ -41,7 +41,7 @@ export function installReceiveUI({
       observe();
       const names = receivingSuites().map(suiteName).join(", ") || "none";
       el("suite-observation").textContent =
-        "Receiving at Hazel height " +
+        "Receiving at testnet height " +
         BigInt(result.forHeight) +
         ": " +
         names +

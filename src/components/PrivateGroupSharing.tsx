@@ -98,7 +98,7 @@ export function PrivateGroupSharing({
         )}
         {paid && introduced && (
           <li>
-            Your Hazel payment is public and can be matched to this booking.
+            Your testnet payment is public and can be matched to this booking.
           </li>
         )}
       </ul>

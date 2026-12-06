@@ -6,7 +6,7 @@
   },
   "testnet": {
     "path": "/explorer/testnet",
-    "title": "Hazel explorer",
+    "title": "Testnet explorer",
     "description": "Read the current height and look up P2PARTY native transfer receipts by height or move ID."
   },
   "mainnet": {

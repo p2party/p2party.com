@@ -53,7 +53,7 @@ Rooms are in `p2party/room`. The SDK’s main entry, `p2party`, keeps only the a
 
 ## Check a ledger v2 payment locally
 
-The Linux x86-64 worker preview and the server's `ledger:v2:verify` command let you reproduce a signed payment offline. Download the worker, verify its archive and executable checksums, then supply the trusted rules digest and a public move fixture. The example returns the same move and output IDs as the reference implementation. Public wallets continue to use Hazel. [Linux preview and checksums](https://github.com/p2party/libdemos/releases/tag/ledger-worker-v2-preview.1) · [Command and example input](https://github.com/p2party/p2party-server/tree/45ea17132a38f01a73840388c4265e08f0d62caf/src/ledger/v2)
+The Linux x86-64 worker preview and the server's `ledger:v2:verify` command let you reproduce a signed payment offline. Download the worker, verify its archive and executable checksums, then supply the trusted rules digest and a public move fixture. The example returns the same move and output IDs as the reference implementation. Public wallets continue to use the testnet. [Linux preview and checksums](https://github.com/p2party/libdemos/releases/tag/ledger-worker-v2-preview.1) · [Command and example input](https://github.com/p2party/p2party-server/tree/45ea17132a38f01a73840388c4265e08f0d62caf/src/ledger/v2)
 
 ## Versions
 
@@ -63,7 +63,7 @@ The SDK, the messages between browsers and the signaling service each have their
 
 SDK 0.24 rooms use signaling protocol 8, which signaling server 0.13.0 speaks on every connection. The words-and-PIN rooms of protocol 7 are retired, and so are rooms and links made before room format 6. Create a fresh room after updating.
 
-**Node and our servers.** Since server 0.12.1, our signaling server, our introduction stores and the Hazel endpoint at `signaling.p2party.com/rpc` accept only TLS 1.3 with the post-quantum hybrid key exchange X25519MLKEM768. From Node, use 24.8 or later built on OpenSSL 3.5, or run your code under Bun. `node -p process.versions.openssl` prints the OpenSSL version a build uses. Node 22 and older, and tools on OpenSSL 3.0 such as Ubuntu 24.04’s curl and Python, cannot connect. Current browsers can. [Connections to our servers](/protocol/#connections-to-our-servers)
+**Node and our servers.** Since server 0.12.1, our signaling server, our introduction stores and the testnet endpoint at `signaling.p2party.com/rpc` accept only TLS 1.3 with the post-quantum hybrid key exchange X25519MLKEM768. From Node, use 24.8 or later built on OpenSSL 3.5, or run your code under Bun. `node -p process.versions.openssl` prints the OpenSSL version a build uses. Node 22 and older, and tools on OpenSSL 3.0 such as Ubuntu 24.04’s curl and Python, cannot connect. Current browsers can. [Connections to our servers](/protocol/#connections-to-our-servers)
 
 ## Room features and their status
 
@@ -79,11 +79,11 @@ Measured from the {{sdk.version}} release archive this site is built with. A pag
 
 The SDK is released under the [Apache License 2.0](https://github.com/p2party/p2party-js/blob/master/LICENSE.md).
 
-## Sign a Hazel payment
+## Sign a testnet payment
 
 The ledger client supports native balances and signed transfers over ethers or viem. A wallet can derive both receive commitments from the key and nonce in its encrypted backup. Call `demos_getProtocol` for both activation heights, the canonical genesis fingerprint and native rules digest. Submit the signed record with `demos_sendRawTransfer`, then check its receipt by ID. [Installable client](/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz) · [Client source and build script](/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1-source.tar.gz) · [Wire format and measurements](https://github.com/p2party/p2party-server/blob/master/src/ledger/v2/TESTNET1.md)
 
-The client also exports `verifyLogInclusion` from `@p2party/ledger-client/receipt`. This 6,969-byte WebAssembly verifier checks a native move ID against a log root your application has already authenticated. Wallets following the four-validator protocol can verify up to sixteen individual proofs under one certificate. Public Hazel wallets still verify the single operator’s complete signed history. [Compiled verifier and developer example](https://github.com/p2party/p2party-server/blob/8a4acc3c4afedadc06673c8cb1f83d65e8715182/clients/evm/README.md)
+The client also exports `verifyLogInclusion` from `@p2party/ledger-client/receipt`. This 6,969-byte WebAssembly verifier checks a native move ID against a log root your application has already authenticated. Wallets following the four-validator protocol can verify up to sixteen individual proofs under one certificate. Wallets on the public testnet still verify the single operator’s complete signed history. [Compiled verifier and developer example](https://github.com/p2party/p2party-server/blob/8a4acc3c4afedadc06673c8cb1f83d65e8715182/clients/evm/README.md)
 
 The wallet exports version-2 requests and can still pay an unused version-1 request. Call `signPaymentV2` for the original unspent input. This works for a newly restored wallet and for the operator granting a genesis unit. Retrying the same signed bytes returns the original receipt. [Package checksum](/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz.sha512) · [Node, ethers and viem examples](https://github.com/p2party/p2party-server/blob/564a9b8382627c3e198df937ea4b071e3a2add96/clients/evm/README.md#upgrade-or-spend-a-unit)
 

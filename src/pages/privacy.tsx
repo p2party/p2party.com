@@ -218,7 +218,7 @@ const PrivacyPage = () => {
           3.7 Testnet wallet, explorer and status checks
         </h3>
         <Para>
-          The Hazel wallet&rsquo;s &ldquo;Check for payments&rdquo;, the
+          The testnet wallet&rsquo;s &ldquo;Check for payments&rdquo;, the
           explorer, the balance lookup on the wallet help page and the status
           line on the changelog send requests from your browser to
           signaling.p2party.com, the host that runs the signaling service and
@@ -441,10 +441,10 @@ const PrivacyPage = () => {
           </li>
           <li>
             <strong>Optional public testnet:</strong> if you submit a native
-            transfer to P2Party Hazel, its signed transfer and receipt become
-            part of the public ledger history. Anyone can read and copy those
-            records. Leaving a room or purging a device has no effect on that
-            history. Chatting and exchanging files do not require a wallet.
+            transfer to the P2Party testnet, its signed transfer and receipt
+            become part of the public ledger history. Anyone can read and copy
+            those records. Leaving a room or purging a device has no effect on
+            that history. Chatting and exchanging files do not require a wallet.
           </li>
           <li>
             <strong>STUN data:</strong> not stored at all (stateless protocol).

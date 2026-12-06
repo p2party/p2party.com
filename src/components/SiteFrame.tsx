@@ -5,8 +5,8 @@ import { SiteHeader } from "./SiteHeader";
 import { usePageHead } from "../hooks/usePageHead";
 
 // Pages a visitor looks for at the foot of a site: how to build with it,
-// what changed, who runs it and how to report a problem, and Hazel, the
-// separate ledger experiment.
+// what changed, who runs it and how to report a problem, and the testnet,
+// the separate ledger experiment.
 const more = [
   ["Changelog", "/changelog/"],
   ["Developers", "/developers/"],

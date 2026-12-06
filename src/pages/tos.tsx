@@ -47,8 +47,8 @@ const TOSPage = () => {
           end-to-end encrypted and never stored by or accessible to our servers.
         </Para>
         <Para>
-          The Service also offers P2Party Hazel, a public test ledger, and a
-          wallet for it. Its P2PARTY units have no monetary value and give no
+          The Service also offers the P2Party testnet, a public test ledger, and
+          a wallet for it. Its P2PARTY units have no monetary value and give no
           entitlement to units on any future network, and transfers you submit
           become part of its public history.
         </Para>

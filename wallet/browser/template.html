@@ -9,7 +9,7 @@
     <title>P2PARTY wallet · p2party</title>
     <meta
       name="description"
-      content="Create or restore your P2PARTY wallet and check Hazel payments on this device."
+      content="Create or restore your P2PARTY wallet and check testnet payments on this device."
     />
     <link rel="canonical" href="https://p2party.com/wallet/" />
     <link rel="icon" href="__WALLET_ICON__" />
@@ -74,7 +74,7 @@
           Close
         </button>
       </div>
-      <p class="hint">P2Party Hazel · No monetary value</p>
+      <p class="hint">P2Party testnet · No monetary value</p>
       <div class="balance-amount">
         <span>Reported available</span
         ><strong id="balance-amount">Locked</strong>
@@ -108,7 +108,7 @@
         <details id="balance-offline">
           <summary>Import a snapshot offline</summary>
           <form id="balance-form" autocomplete="off">
-            <label for="balance-file">Hazel snapshot (.json)</label>
+            <label for="balance-file">Testnet snapshot (.json)</label>
             <input
               id="balance-file"
               type="file"
@@ -142,7 +142,7 @@
     </dialog>
     <main id="main" tabindex="-1">
       <div class="intro">
-        <p class="chain-label">Hazel · No monetary value</p>
+        <p class="chain-label">Testnet · No monetary value</p>
         <h1 id="title" tabindex="-1">P2PARTY wallet</h1>
         <p id="intro">
           Create a wallet to receive your first test payment, or open one you
@@ -429,7 +429,7 @@
             <label for="receive-suite">Signing suite for the new request</label>
             <select id="receive-suite"></select>
             <button type="button" id="check-suites" hidden>
-              Check accepted algorithms on Hazel
+              Check accepted algorithms on the testnet
             </button>
             <p id="suite-observation" role="status"></p>
           </details>
@@ -531,8 +531,8 @@
           <div id="signed-panel" hidden>
             <h3 tabindex="-1" id="signed-heading">Payment signed</h3>
             <p>
-              Send the signed record to the Hazel validator, or download it for
-              another device. Your signing key stays in this wallet.
+              Send the signed record to the testnet validator, or download it
+              for another device. Your signing key stays in this wallet.
             </p>
             <p>
               On a connected device, submit the file’s signed wire with ethers
@@ -546,7 +546,7 @@
             </p>
             <div class="actions">
               <button id="submit-signed" type="button" hidden>
-                Submit to Hazel</button
+                Submit to the testnet</button
               ><button id="download" class="secondary" type="button">
                 Download signed record
               </button>

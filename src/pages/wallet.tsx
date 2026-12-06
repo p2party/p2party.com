@@ -16,8 +16,8 @@ export function WalletGuide({ children }: { children: ReactNode }) {
       <header className='site-reading-header wallet-heading'>
         <h1 className='site-title'>Wallet help</h1>
         <p>
-          Recover a wallet, check a payment or look up a public request on
-          Hazel. Its units have no monetary value.{" "}
+          Recover a wallet, check a payment or look up a public request on the
+          testnet. Its units have no monetary value.{" "}
           <Link
             href='/token/'
             className='text-orange-700 underline underline-offset-4 dark:text-orange-400'
@@ -54,9 +54,9 @@ export function WalletGuide({ children }: { children: ReactNode }) {
           <a href={documentHref("/wallet/#balance")}>Check your balance</a>
         </p>
         <p>
-          If both wallets were offline when the payer signed, check that Hazel
-          recorded the payment to your request before counting it. A signature
-          on its own leaves time for another spend of the same unit.{" "}
+          If both wallets were offline when the payer signed, check that the
+          testnet recorded the payment to your request before counting it. A
+          signature on its own leaves time for another spend of the same unit.{" "}
           <a href={documentHref("/protocol/#walkthrough-handoff")}>
             See how offline payments work
           </a>

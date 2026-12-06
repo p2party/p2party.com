@@ -22,7 +22,9 @@ if (
   pilot.genesisFileSha512 !==
     "0x" + createHash("sha512").update(genesisFile).digest("hex")
 )
-  throw Error("The hosted checkout, wallet or published Hazel genesis differ.");
+  throw Error(
+    "The hosted checkout, wallet or published testnet genesis differ.",
+  );
 const packageJson = JSON.parse(
   readFileSync(path.join(projectRoot, "package.json"), "utf8"),
 );

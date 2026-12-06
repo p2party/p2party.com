@@ -25,26 +25,26 @@ On phones, the menu beside the logo holds the people in the room, its invitation
 
 **Measuring the release.** Run `APP_URL=https://p2party.com node e2e/page-loads.mjs` to measure decoded JavaScript in fresh mobile Chromium contexts. The landing page loads the room application when a visitor approaches a room action. The hosted wallet loads its signer when a wallet action requires it. To measure a sponsored introduction, start the loopback website and TLS gateway fixture, set `APP_URL` and `BLIND_HOSTED_LOOPBACK_PORT` to their local ports above 5000, and run `BLIND_JOIN_DELAY_MS=5000 node e2e/hosted-blind-chat.mjs`. The two browsers exchange messages through a locally booked introduction. The test reports authentication time, delivery time and store requests. To reproduce the late-write regression locally, set `P2PARTY_SDK_CHECKOUT` to the SDK checkout and run `BLIND_STORE_RTT_MS=84 node e2e/blind-peer-chat.mjs` against a built preview. [Wallet build and offline copy](wallet/README.md)
 
-**Signed payments.** A wallet verified a median 521.53 independently signed payments/s on four local validators with 2,048 payments offered at 1,000/s. Public Hazel has one operator. [Matched workload and receipt latency](https://github.com/p2party/p2party-server/blob/9889a5b6db7a341d067243845f1c017e6f302f0d/tools/ordering/payment-capacity.md)
+**Signed payments.** A wallet verified a median 521.53 independently signed payments/s on four local validators with 2,048 payments offered at 1,000/s. The public testnet has one operator. [Matched workload and receipt latency](https://github.com/p2party/p2party-server/blob/9889a5b6db7a341d067243845f1c017e6f302f0d/tools/ordering/payment-capacity.md)
 
 **Research-stage software.** The project has not completed an independent
 security audit. The introduction stores and the signaling server see who comes
 in through them, and when; Sybil resistance is not a shipped guarantee.
 Read the [security policy](SECURITY.md) before relying on it for sensitive use.
 
-The protocol guide records a funded development ledger paying 1,024 recipient keys in one signed transaction. It includes local validator and replay timings and explains the public Hazel supply limit. [Payouts and measurements](https://p2party.com/protocol/#paying-a-thousand-recipients)
+The protocol guide records a funded development ledger paying 1,024 recipient keys in one signed transaction. It includes local validator and replay timings and explains the public testnet’s supply limit. [Payouts and measurements](https://p2party.com/protocol/#paying-a-thousand-recipients)
 
-The web client uses SDK **0.24.0** and signaling protocol **8**; the versions it runs are in [src/content/releases.json](src/content/releases.json). Hazel switches its payment rules at height 4 while preserving the old genesis, balances and signed receipts. A wallet can spend an existing unit and pay an older request in one transaction. [Wallet and network rules](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
+The web client uses SDK **0.24.0** and signaling protocol **8**; the versions it runs are in [src/content/releases.json](src/content/releases.json). The testnet switches its payment rules at height 4 while preserving the old genesis, balances and signed receipts. A wallet can spend an existing unit and pay an older request in one transaction. [Wallet and network rules](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
 
 The wallet derives both generations of commitments from the existing backup, verifies public receipts locally and checks the node’s pinned rules before submitting a payment. The explorer reads all supported formats. [Protocol references and wallet walkthrough](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#how-an-offline-wallet-crosses-an-upgrade) · [Measured costs](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 
 The browser re-establishes missing peer connections and keeps live session keys
-in memory. P2Party Hazel remains operated
+in memory. The P2Party testnet remains operated
 by one public validator. A second validator has been exercised on separate local
 PostgreSQL databases. Replicas can compare a trusted genesis fingerprint with the public JSON-RPC method `demos_getGenesisHash` before replaying transfers. [Protocol guide](src/content/protocol.md#the-public-testnet) · [Room recovery notes](src/content/blog/10-room-history-and-purge.md) ·
 [Changelog](CHANGELOG.md) · [Signaling health](https://signaling.p2party.com/health)
 
-Choose **Account → Open wallet** to create a Hazel wallet or restore one on another browser with its encrypted backup and separate recovery code. Create and Restore run in place at **p2party.com/wallet/**. The wallet loads its own signing code, separate from the room application. Its **Receive** screen creates a public request. After an offline payment, **Balance** checks history and shows what can be spent at the verified height. **Account** displays an amount only when the wallet holder has explicitly shared it with that tab. **Restore account** uses your 24 recovery words, signing algorithm and any passphrase you set. [Wallet](https://p2party.com/wallet/) · [Testnet explorer](https://p2party.com/explorer/testnet/) · [Mainnet status](https://p2party.com/explorer/mainnet/)
+Choose **Account → Open wallet** to create a testnet wallet or restore one on another browser with its encrypted backup and separate recovery code. Create and Restore run in place at **p2party.com/wallet/**. The wallet loads its own signing code, separate from the room application. Its **Receive** screen creates a public request. After an offline payment, **Balance** checks history and shows what can be spent at the verified height. **Account** displays an amount only when the wallet holder has explicitly shared it with that tab. **Restore account** uses your 24 recovery words, signing algorithm and any passphrase you set. [Wallet](https://p2party.com/wallet/) · [Testnet explorer](https://p2party.com/explorer/testnet/) · [Mainnet status](https://p2party.com/explorer/mainnet/)
 
 The [interactive walkthrough](https://p2party.com/protocol#walkthrough) illustrates encrypted rooms, the public ledger, the commitment tree from Figure 1, offline receipt discovery and the local stake-weighted consensus experiment.
 
@@ -58,7 +58,7 @@ Two field notes cover the [November discrete-log and structured-LWE results](htt
 
 A recipient can create one fresh request for one whole test unit, confirm the updated encrypted wallet backup, and share just the public request or QR. The payer can submit while the recipient’s device is offline. After restoring the updated kit, **Sync with validator** checks public history and matches the request locally at a reported height. An unavailable or stale result leaves the payment unconfirmed. [Receive P2PARTY](https://p2party.com/wallet/#receive) · [Wallet guide](https://p2party.com/wallet/help/)
 
-The [public balance refresh](https://p2party.com/wallet/snapshot/) reads a pinned Hazel prefix and fetches later public receipt heights in fixed batches. Every visitor requests the same data for a given chain head. The signer verifies the native transfer suffix and matches its own commitments locally. The public site can show an amount and height voluntarily shared with this tab. It receives no list of wallet addresses.
+The [public balance refresh](https://p2party.com/wallet/snapshot/) reads a pinned prefix of the testnet’s history and fetches later public receipt heights in fixed batches. Every visitor requests the same data for a given chain head. The signer verifies the native transfer suffix and matches its own commitments locally. The public site can show an amount and height voluntarily shared with this tab. It receives no list of wallet addresses.
 
 The release checkpoint was reproduced from the published genesis and public RPC using the native C verifier. To prepare a new checkpoint, run `python3 scripts/wallet-checkpoint.py --native-verifier /path/to/demos-ledger-verify --output /path/to/candidate.json`, check the candidate against a second verified replay, and release the same reviewed prefix and pins to the signer and the public broker together. The current wallet reads up to 32 receipts per page from the common checkpoint to a fixed public head. It acknowledges each verified page before the broker fetches the next one. Both ends of the selected range are rechecked before the new balance is accepted. Older wallets can still use the single-response endpoint, with its 256-transfer and 8 MiB limits. This single-operator testnet still depends on the reporting validator for timely, complete history.
 
@@ -88,7 +88,7 @@ in the separate library repository.
 | [p2party-js](https://github.com/p2party/p2party-js)         | Handshake, ratchet, WebRTC mesh, transfers, and local storage     |
 | [p2party-server](https://github.com/p2party/p2party-server) | Signaling service, using Bun and PostgreSQL                       |
 
-P2Party Hazel is live at the JSON-RPC endpoint on the signaling host.
+The P2Party testnet is live at the JSON-RPC endpoint on the signaling host.
 Its genesis defines 128 units without monetary value and one validator orders
 native post-quantum transfers. Using rooms requires neither a wallet nor a test unit.
 The first grant funded one unit. Ethers spent it with ML-DSA-65 at height 2
@@ -141,7 +141,7 @@ The hosted blind chat pilot connects a pair of browsers through two stores run b
 
 The release manifest identifies the SDK bundled with the browser. Its WebAssembly combines libsodium 1.0.22-stable and mlkem-native 2.1.0, compiled with Emscripten 7.0.1. The native ML-KEM implementation supports parameter sets 512, 768 and 1024. [Bundled release](src/content/releases.json) · [SDK build provenance](https://github.com/p2party/p2party-js/blob/v0.24.0/src/cryptography/libcrypto.provenance.json)
 
-The signaling server verifies tagged ML-DSA-65 and SLH-DSA-SHA2-192s login proofs with its native verifier, and Ed25519 login challenges through `@ondemos/core` 0.2.11. That JavaScript package embeds a WebAssembly build of libdemos with libsodium 1.0.22. SwiftPM 0.2.4 pins the same native source for Swift clients. Hazel spending uses ML-DSA-65 or SLH-DSA-SHA2-192s with its native ledger verifier. [Signaling source](https://github.com/p2party/p2party-server/tree/master/src/utils) · [Binding release](https://github.com/p2party/libdemos-ts/releases/tag/v0.2.11) · [Native C source](https://github.com/p2party/libdemos/tree/6f985d65e2f7bac33e919cc6c15e5248a181113d) · [Swift package](https://github.com/p2party/libdemos-swift/tree/v0.2.4)
+The signaling server verifies tagged ML-DSA-65 and SLH-DSA-SHA2-192s login proofs with its native verifier, and Ed25519 login challenges through `@ondemos/core` 0.2.11. That JavaScript package embeds a WebAssembly build of libdemos with libsodium 1.0.22. SwiftPM 0.2.4 pins the same native source for Swift clients. Spending on the testnet uses ML-DSA-65 or SLH-DSA-SHA2-192s with its native ledger verifier. [Signaling source](https://github.com/p2party/p2party-server/tree/master/src/utils) · [Binding release](https://github.com/p2party/libdemos-ts/releases/tag/v0.2.11) · [Native C source](https://github.com/p2party/libdemos/tree/6f985d65e2f7bac33e919cc6c15e5248a181113d) · [Swift package](https://github.com/p2party/libdemos-swift/tree/v0.2.4)
 
 ## SDK artifacts
 
@@ -295,4 +295,4 @@ Peer-hosted groups and one-to-one blind chat share the SDK’s WASM-backed MLKEM
 
 The Firefox-host, Chromium-guest regression opens the same link a visitor copies from the homepage. It checks two-way delivery after a temporary gateway outage and a lost successful reservation response. With the local site and TLS store fixture running, set `APP_URL` and `BLIND_HOSTED_LOOPBACK_PORT`, then run `node e2e/private-group-invitation.mjs`. Set `BLIND_GUEST_CLOCK_SKEW_MS=5000` and `BLIND_GUEST_START_DELAY_MS=19000` to repeat the test with a fast phone clock and a late guest. The fixture checks the downloaded file against the sender’s SHA-256 digest.
 
-Room admission and new wallet operations read [the release policy](src/content/crypto-policy.json). Wallet backup decoding remains independent of retirement, and the Hazel validator determines which payments it accepts at each height. [Protocol, limitations and references](https://p2party.com/protocol/#retiring-cryptographic-algorithms)
+Room admission and new wallet operations read [the release policy](src/content/crypto-policy.json). Wallet backup decoding remains independent of retirement, and the testnet validator determines which payments it accepts at each height. [Protocol, limitations and references](https://p2party.com/protocol/#retiring-cryptographic-algorithms)

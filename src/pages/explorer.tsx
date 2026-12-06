@@ -33,10 +33,10 @@ function NetworkDirectory() {
           <i className='ex-dot' /> Public testnet
         </span>
         <h2>
-          Hazel <span aria-hidden='true'>↗</span>
+          Testnet <span aria-hidden='true'>↗</span>
         </h2>
         <p>
-          Look up native transfers and follow receipts on either Hazel
+          Look up native transfers and follow receipts on either testnet
           validator. Test units have no monetary value.
         </p>
         <span className='ex-action'>
@@ -76,11 +76,11 @@ function Mainnet() {
         RPC endpoint have yet to be published.
       </p>
       <p>
-        You can already explore native transfers on Hazel using valueless test
-        units.
+        You can already explore native transfers on the testnet using valueless
+        test units.
       </p>
       <Link className='ex-button' href='/explorer/testnet/'>
-        Explore Hazel <span aria-hidden='true'>→</span>
+        Explore the testnet <span aria-hidden='true'>→</span>
       </Link>
       <p>
         <Link className='ex-text-button' href='/whitepaper/'>
@@ -517,7 +517,7 @@ export default function Explorer({ page }: { page: Page }) {
             {page !== "overview" && (
               <>
                 <span aria-hidden='true'>/</span>
-                {page === "testnet" ? "Hazel" : "Mainnet"}
+                {page === "testnet" ? "Testnet" : "Mainnet"}
               </>
             )}
           </p>
@@ -525,14 +525,14 @@ export default function Explorer({ page }: { page: Page }) {
             {page === "overview"
               ? "Ledger explorer"
               : page === "testnet"
-                ? "Hazel"
+                ? "Testnet"
                 : "Mainnet"}
           </h1>
           <p className='site-intro'>
             {page === "overview"
               ? "Explore the P2PARTY networks and follow native transfers from one unit to the next."
               : page === "testnet"
-                ? "Read native P2PARTY transfers from the selected Hazel validator. Testnet units have no monetary value."
+                ? "Read native P2PARTY transfers from the selected testnet validator. Its units have no monetary value."
                 : "Launch status and public network data for P2PARTY."}{" "}
             <Link
               href='/token/'
@@ -554,7 +554,7 @@ export default function Explorer({ page }: { page: Page }) {
             {k === "overview"
               ? "Networks"
               : k === "testnet"
-                ? "Hazel"
+                ? "Testnet"
                 : "Mainnet"}
           </Link>
         ))}
@@ -562,7 +562,7 @@ export default function Explorer({ page }: { page: Page }) {
       {page === "overview" ? (
         <>
           <NetworkDirectory />
-          <ReceiptSearch query='' label='Find a Hazel receipt' />
+          <ReceiptSearch query='' label='Find a testnet receipt' />
         </>
       ) : page === "testnet" ? (
         <Testnet />

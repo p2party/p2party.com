@@ -16,7 +16,7 @@ To spend an older unit, choose **Send P2PARTY**, paste the recipient’s public 
 
 ## Choosing a spending suite
 
-Hazel supports ML-DSA-65 and SLH-DSA-SHA2-192s. The wallet uses the suite recorded for each receive request. ML-DSA-65 produces smaller signatures. SLH-DSA-SHA2-192s uses hash-based signatures. [How the two signing families work](/blog/ai-math-and-p2party-keys/)
+The testnet supports ML-DSA-65 and SLH-DSA-SHA2-192s. The wallet uses the suite recorded for each receive request. ML-DSA-65 produces smaller signatures. SLH-DSA-SHA2-192s uses hash-based signatures. [How the two signing families work](/blog/ai-math-and-p2party-keys/)
 
 ## Use the desktop companion
 

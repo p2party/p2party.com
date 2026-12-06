@@ -69,5 +69,5 @@ writeFileSync(
 console.log(
   "Restored the encrypted operator backup and exported " +
     count +
-    " public Hazel receiving requests.",
+    " public testnet receiving requests.",
 );

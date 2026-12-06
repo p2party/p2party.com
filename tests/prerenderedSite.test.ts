@@ -803,7 +803,8 @@ describe("the landing page says what p2party is before anything else", () => {
           elements(targetDoc).some(
             (item) =>
               item.tagName === "h1" &&
-              text(item) === (path === "/blind-chat/" ? "Blind chat" : "Hazel"),
+              text(item) ===
+                (path === "/blind-chat/" ? "Blind chat" : "Testnet"),
           ),
         ).toBe(true);
         continue;
@@ -814,7 +815,7 @@ describe("the landing page says what p2party is before anything else", () => {
     }
   });
 
-  test("the research and audit status precede the room features, voting and Hazel", () => {
+  test("the research and audit status precede the room features, voting and the testnet", () => {
     const groups = inMain.filter(
       (element) =>
         element.tagName === "section" &&
@@ -1583,6 +1584,7 @@ test("published guide links land on the matching headings", () => {
   for (const [route, id] of [
     ["/wallet/help", "upgrading-an-existing-unit"],
     ["/protocol", "testnet-1-upgrade-at-height-4"],
+    ["/protocol", "what-hazel-still-needs"],
     ["/protocol", "private-groups"],
     [
       "/blog/can-browsers-help-peers-reconnect",
@@ -1606,7 +1608,7 @@ describe("/token/ says what P2PARTY is and is not", () => {
 
   test("no value and no claim, in the whitepaper's words", () => {
     const words =
-      "Hazel began with 128 valueless units. That allocation is a test fixture and gives no entitlement to future mainnet units.";
+      "The testnet began with 128 valueless units. That allocation is a test fixture and gives no entitlement to future mainnet units.";
     expect(whitepaper).toContain(words);
     expect(body).toContain(words);
   });
@@ -1795,7 +1797,7 @@ describe("the room pages are part of the same site", () => {
   );
 });
 
-describe("the navbar names the blog; the footer holds the Hazel pages", () => {
+describe("the navbar names the blog; the footer holds the testnet pages", () => {
   const navLinks = (route: string, label: string) => {
     const nav = elements(
       parse(site.read(routeFile(route))) as unknown as Element,

@@ -23,10 +23,11 @@ export async function convertLegacy(privateDer, nonce, expected) {
       signer = importSigner(privateDer, suite);
       break;
     } catch {
-      /* Try the other Hazel suite. */
+      /* Try the other testnet suite. */
     }
   }
-  if (!signer) throw Error("This file is not a supported Hazel spending key.");
+  if (!signer)
+    throw Error("This file is not a supported testnet spending key.");
   const key = crypto.getRandomValues(new Uint8Array(32));
   try {
     const { commitment, suite } = receiveOwner(signer, nonce);

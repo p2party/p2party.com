@@ -3,8 +3,9 @@
 const publishedIds: Readonly<Record<string, string>> = {
   "Peer-hosted rooms": "private-groups",
   "Who sees what": "what-others-can-observe",
-  "Hazel upgrade at height 4": "testnet-1-upgrade-at-height-4",
-  "Sign a Hazel payment": "sign-an-upgraded-testnet-1-payment",
+  "Testnet upgrade at height 4": "testnet-1-upgrade-at-height-4",
+  "What the testnet still needs": "what-hazel-still-needs",
+  "Sign a testnet payment": "sign-an-upgraded-testnet-1-payment",
   "Using your wallet after a network upgrade": "upgrading-an-existing-unit",
 };
 

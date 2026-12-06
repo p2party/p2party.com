@@ -75,7 +75,7 @@
     "id": "testnet",
     "state": "live",
     "topic": "ledger",
-    "title": "P2PARTY Hazel",
+    "title": "P2PARTY testnet",
     "description": "Two validators keep separate copies of the test ledger under one operator. Its 128 units are for testing.",
     "evidence": "/explorer/testnet/",
     "evidenceLabel": "Browse the receipts"
@@ -85,7 +85,7 @@
     "state": "live",
     "topic": "ledger",
     "title": "Browser wallet",
-    "description": "Create a Hazel wallet, back it up, restore it in another browser and check for payments.",
+    "description": "Create a testnet wallet, back it up, restore it in another browser and check for payments.",
     "evidence": "/wallet/help/",
     "evidenceLabel": "Wallet help"
   },
@@ -132,7 +132,7 @@
     "title": "A second copy of the ledger",
     "description": "A separate local database replayed the signed transfers from the same start and reached the same receipt history.",
     "evidence": "/protocol/#the-public-testnet",
-    "evidenceLabel": "How a replica checks Hazel"
+    "evidenceLabel": "How a replica checks the testnet"
   },
   {
     "id": "relay-payments",
@@ -148,7 +148,7 @@
     "state": "tested-locally",
     "topic": "ledger",
     "title": "Several validators agreeing",
-    "description": "Four validators on one M2 Max delivered 521.53 wallet-verified payments/s with 1,000 offered each second. Public Hazel has one operator.",
+    "description": "Four validators on one M2 Max delivered 521.53 wallet-verified payments/s with 1,000 offered each second. The public testnet has one operator.",
     "evidence": "/protocol/#how-many-payments-can-the-network-settle",
     "evidenceLabel": "Throughput and receipt latency"
   },
@@ -177,7 +177,7 @@
     "title": "A replica run by someone else",
     "description": "A second operator, with their own host and signing key, compares the ledger with the public validator.",
     "evidence": "/roadmap/#later",
-    "evidenceLabel": "Hazel on the roadmap"
+    "evidenceLabel": "The testnet on the roadmap"
   },
   {
     "id": "wallet-proofs",
@@ -186,7 +186,7 @@
     "title": "Proofs and paid routes in the public wallet",
     "description": "Show receipt proofs in the wallet and test paid relay routes across real networks.",
     "evidence": "/roadmap/#later",
-    "evidenceLabel": "Hazel on the roadmap"
+    "evidenceLabel": "The testnet on the roadmap"
   },
   {
     "id": "native-apps",

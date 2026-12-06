@@ -190,7 +190,7 @@ try {
         assert.equal(await current.getAttribute("href"), pathname);
       }
       if (pathname === "/whitepaper/") {
-        // The Hazel pages sit in the footer, not the navbar.
+        // The testnet pages sit in the footer, not the navbar.
         const current = page
           .getByRole("navigation", { name: "More from p2party", exact: true })
           .locator('a[aria-current="page"]');

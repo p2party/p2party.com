@@ -27,7 +27,7 @@ export async function walletRpc(action, fetcher = fetch) {
       result?.chainId !== testnet1Protocol.chainId ||
       result.genesisHash !== testnet1Protocol.genesisHash
     )
-      throw Error("Wrong Hazel network");
+      throw Error("This validator serves a different network.");
     return result;
   }
   const probe = action?.type === "status" && Object.keys(action).length === 1;
