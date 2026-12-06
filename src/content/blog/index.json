@@ -373,6 +373,17 @@
       "date": "2026-12-06",
       "author": "p2party",
       "commitAnchors": ["39fbe34", "0927b60", "57725eb", "f832bbc"]
+    },
+    {
+      "order": 31,
+      "slug": "what-one-computer-could-not-show-us",
+      "href": "/blog/what-one-computer-could-not-show-us",
+      "file": "31-what-one-computer-could-not-show-us.md",
+      "title": "What one computer could not show us",
+      "description": "The one room went live on 6 December. Every automated test passed, including on the live site. A phone on 5G then joined by link every time and by words and a PIN never: those browsers asked no address lookup. Why two browsers on one computer could not see it, and the fix that waited for consent.",
+      "date": "2026-12-06",
+      "author": "p2party",
+      "commitAnchors": ["bdc7138", "b77a36f", "c43c91c", "0762b25"]
     }
   ]
 }
