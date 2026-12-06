@@ -65,9 +65,12 @@ serve PORT="$sigport" SIGNALING_HOST="127.0.0.1:$sigport" \
   P2PARTY_ORIGIN=https://signaling.p2party.com P2PARTY_STATE_DIR="$work/signal" \
   >"$work/signal.log" 2>&1 &
 pids+=($!)
+# The second server signs the operator name production's validator-1 signs,
+# which a browser matches against the lookup it agreed to; the signaling
+# server signs its host name, as production's does.
 serve PORT="$introport" P2PARTY_ROLES=introduce \
   P2PARTY_ORIGIN=https://validator-1.p2party.com P2PARTY_STATE_DIR="$work/introduce" \
-  P2PARTY_LOOKUP_URLS=stun:stun.p2party.com:3478 \
+  P2PARTY_OPERATOR_NAME=p2party P2PARTY_LOOKUP_URLS=stun:stun.p2party.com:3478 \
   RENDEZVOUS_ORIGINS=https://validator-1.p2party.com,https://validator-2.p2party.com \
   RENDEZVOUS_STORE_PORTS="$stores" RENDEZVOUS_RECEIVERS="" \
   >"$work/introduce.log" 2>&1 &

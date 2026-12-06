@@ -9,8 +9,8 @@
 // The maker creates the room with the words-and-PIN switch on. Guests come
 // in by the link through the stores, by the link with the stores blocked
 // (the link's own backup way, nothing asked), and by the words and the PIN;
-// on those two doors, every room link of the guest and of the maker names
-// the door operator's lookup server.
+// on those two doors, the room link between the guest and the maker names
+// the door operator's lookup server on both pages.
 // Text and a file go both ways, a reload returns to the same seat, a reload
 // in the middle of a join by words comes back as the same identity, the
 // coordinator of a room of two who reloads comes back as a member while the
@@ -254,13 +254,17 @@ async function sendFile(from, to, name, bytes) {
 /** How many peer connections the page has made. */
 const peerCount = (page) => page.evaluate(() => window.__peers.length);
 /**
- * Every room link that opened on the page since its `from`th peer
- * connection names the door operator's lookup server: the browser reached
- * that operator for the room, and the page's Join agreed to its lookup.
- * (A link's first try, while it looks at its own candidates, names none.)
+ * The room link through the door names the door operator's lookup server:
+ * the browser reached that operator for the room, and the page's Join
+ * agreed to its lookup. It is the first room link that opened on the page
+ * since its `from`th peer connection: the guest's to the coordinator, or
+ * the coordinator's to the guest. (A link's first try, while it looks at
+ * its own candidates, names none and never opens. A later link to another
+ * member is a repair, which tries first without any lookup and with it on
+ * the retry; it is not checked here.)
  */
 async function assertOperatorLookup(page, from, who) {
-  const links = await page.evaluate(
+  const [link] = await page.evaluate(
     (from) =>
       window.__peers
         .slice(from)
@@ -268,11 +272,10 @@ async function assertOperatorLookup(page, from, who) {
         .map(({ ice }) => ice),
     from,
   );
-  assert.ok(links.length > 0, `${who}: a room link opened`);
-  assert.deepEqual(
-    links.filter((ice) => !ice.includes(LOOKUP)),
-    [],
-    `${who}: every room link names the operator's lookup ${LOOKUP}`,
+  assert.ok(link, `${who}: a room link opened`);
+  assert.ok(
+    link.includes(LOOKUP),
+    `${who}: the room link through the door names ${LOOKUP}, not ${JSON.stringify(link)}`,
   );
 }
 
