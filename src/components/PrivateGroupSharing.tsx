@@ -34,8 +34,8 @@ export function RoomFactsLine({ config }: { config: PrivateOptions }) {
   const names = introducers(config);
   return (
     <p className='room-facts-line'>
-      <IntroducersSee names={names} /> your IP when someone joins; members see
-      each other’s IP.
+      <IntroducersSee names={names} /> your IP while your room’s link works;
+      members see each other’s IP.
     </p>
   );
 }

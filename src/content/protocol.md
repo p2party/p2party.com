@@ -91,7 +91,7 @@ Open **Account** to create or restore your account with **Ed25519**, **ML-DSA-65
 
 The room screens state these facts in one wording, and this page repeats it:
 
-- **Creating a room.** p2party’s server sees your IP when someone joins. Messages and files are end-to-end encrypted; members see each other’s IP.
+- **Creating a room.** p2party’s server sees your IP while your room’s link works. Messages and files are end-to-end encrypted; members see each other’s IP.
 - **Joining by link.** Members see your IP and messages. p2party’s server sees your IP and whose room you join; a VPN may not hide it.
 - **Words and a PIN.** Our server can see who uses those words to come in. When you join with words and a PIN, our server sees your IP.
 - **Connect only to my inviter.** Your inviter sees your IP; members see your messages. Other members reach you through them, so fewer people see your IP.

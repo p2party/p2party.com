@@ -120,9 +120,9 @@ test("chosen stores and operators are named by the invitation, not by us", () =>
     "Alpha (https://alpha.example) and Beta (https://beta.example) see your IP and whose room you join",
   );
   expect(renderToStaticMarkup(<RoomFactsLine config={pair} />)).toContain(
-    "see your IP when someone joins; members see each other’s IP.",
+    "see your IP while your room’s link works; members see each other’s IP.",
   );
   expect(
     renderToStaticMarkup(<RoomFactsLine config={roomConfiguration("blind")} />),
-  ).toContain("p2party’s server sees your IP when someone joins");
+  ).toContain("p2party’s server sees your IP while your room’s link works");
 });

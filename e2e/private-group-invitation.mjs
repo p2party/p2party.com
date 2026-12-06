@@ -146,7 +146,7 @@ try {
   // The host sees who learns what once, as one line beside the link.
   assert.match(
     await invitation.locator(".room-facts-line").innerText(),
-    /sees your IP when someone joins; members see each other’s IP\.$/u,
+    /sees your IP while your room’s link works; members see each other’s IP\.$/u,
   );
   for (const width of [320, 390, 768, 1100]) {
     await host.setViewportSize({ width, height: 844 });

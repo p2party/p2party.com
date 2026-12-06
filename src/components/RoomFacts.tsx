@@ -76,7 +76,10 @@ export function CreateFacts({
   return (
     <div className='room-facts'>
       <p>
-        <IntroducersSee names={introducers} /> your IP when someone joins.
+        {/* The coordinator keeps the link's backup way open at our server
+            for as long as the link works, not only while someone joins. */}
+        <IntroducersSee names={introducers} /> your IP while your room’s link
+        works.
         {lookupName && (
           <>
             {" "}
