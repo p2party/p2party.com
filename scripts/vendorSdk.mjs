@@ -16,7 +16,9 @@
 //   records the new sizes. (The /developers/ example imports p2party/room
 //   through a bundler, so it pins nothing.)
 //
-// Run `npm ci` afterwards, then `npm run provenance:check` and the tests.
+// Every JSON file it writes is laid out by prettier, as `npm run format`
+// would. Run `npm ci` afterwards, then `npm run provenance:check` and the
+// tests.
 // ============================================================================
 import { createHash } from "node:crypto";
 import {
@@ -30,9 +32,19 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { format, resolveConfig } from "prettier";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...parts) => path.join(root, ...parts);
+/** JSON as the repository's formatter lays it out, so format:check passes. */
+const writeJson = async (file, value) =>
+  writeFileSync(
+    file,
+    await format(JSON.stringify(value, null, 2), {
+      ...(await resolveConfig(file)),
+      filepath: file,
+    }),
+  );
 
 const args = process.argv.slice(2);
 const tarball = args.find((arg) => arg.endsWith(".tgz"));
@@ -108,7 +120,7 @@ copyFileSync(tarball, at("vendor", `p2party-${version}.tgz`));
 if (previous && previous !== version)
   rmSync(at("vendor", `p2party-${previous}.tgz`), { force: true });
 packageJson.dependencies.p2party = dependency;
-writeFileSync(at("package.json"), `${JSON.stringify(packageJson, null, 2)}\n`);
+await writeJson(at("package.json"), packageJson);
 
 const lock = JSON.parse(readFileSync(at("package-lock.json"), "utf8"));
 lock.packages[""].dependencies.p2party = dependency;
@@ -123,7 +135,7 @@ Object.assign(locked, {
   resolved: dependency,
   integrity: sri(bytes),
 });
-writeFileSync(at("package-lock.json"), `${JSON.stringify(lock, null, 2)}\n`);
+await writeJson(at("package-lock.json"), lock);
 
 // The self-hosted cryptography module and its pins.
 if (previous && previous !== version)
@@ -165,13 +177,10 @@ const [current] = releases.compatibility;
 if (current.sdk[0] === before && current.sdk[1] === before)
   current.sdk = [version, version];
 else current.sdk[1] = version;
-writeFileSync(releasesPath, `${JSON.stringify(releases, null, 2)}\n`);
+await writeJson(releasesPath, releases);
 
 const { measureSdk } = await import("./sdkSizes.mjs");
-writeFileSync(
-  at("src", "content", "sdk-sizes.json"),
-  `${JSON.stringify(measureSdk(), null, 2)}\n`,
-);
+await writeJson(at("src", "content", "sdk-sizes.json"), measureSdk());
 
 console.log(
   [

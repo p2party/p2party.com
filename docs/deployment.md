@@ -103,14 +103,24 @@ curl -fsS -D - https://p2party.com/robots.txt
 curl -fsS -D - https://p2party.com/sitemap.xml
 ```
 
-For the SDK 0.15.2 rollout, upgrade signaling first. Verify its health response
-before releasing the frontend. After the frontend deploys, compare the served
-WASM with the copy approved in the release checkout:
+For the one-room release (SDK 0.24.0, signaling server 0.13.0 with protocol
+8), in this order:
+
+1. Tag and push the SDK release `v0.24.0`, publish its GitHub release with
+   the tarball, and vendor that tarball with `node scripts/vendorSdk.mjs`:
+   the site's pages link to files at that tag.
+2. Have signaling sign its descriptor with the key of the operator that runs
+   the introduction stores, deploy server 0.13.0, and check its health.
+3. Regenerate the bundled directory with
+   `node scripts/serverDirectory.mjs --write` and commit it.
+   `npm run upload` refuses to deploy until `--check` passes.
+4. Deploy the site, then compare the served WASM with the copy approved in
+   the release checkout:
 
 ```bash
-curl -fsS https://signaling.p2party.com/health | jq -e '.status == "ok" and .version == "0.2.4" and .protocolVersion == 5'
+curl -fsS https://signaling.p2party.com/health | jq -e '.status == "ok" and .version == "0.13.0" and .protocolVersion == 8'
 npm run provenance:check
-curl -fsS --compressed https://p2party.com/vendor/p2party-0.15.2/libcrypto.wasm | cmp - public/vendor/p2party-0.15.2/libcrypto.wasm
+curl -fsS --compressed https://p2party.com/vendor/p2party-0.24.0/libcrypto.wasm | cmp - public/vendor/p2party-0.24.0/libcrypto.wasm
 ```
 
 The WASM response should use `application/wasm`, gzip encoding, and immutable caching.
