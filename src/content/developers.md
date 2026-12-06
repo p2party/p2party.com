@@ -22,20 +22,31 @@ The release page also lists the archive’s SHA-512 checksum, so you can check a
 
 The `integrity` value is a hash of this release’s file. The browser refuses to run the script if the bytes it receives are different. The script then fetches its cryptography module from the same versioned address and checks it against a hash built into the script. [How the CDN files are checked](https://github.com/p2party/p2party-js#no-build-step-a-script-tag-and-the-cdn)
 
+The CDN script carries the SDK’s main module, not `p2party/room`. A room needs the release archive and a bundler.
+
 {{part:registry-check}}
 
 ## Send a message between two browsers
 
-The file below is the whole example. Create a room in the first browser. In a second browser enter its two-word name and four PIN words and choose **Join**. Each browser then shows the other’s “hello”.
+The file below is the whole example. It uses `p2party/room`, the room this site runs, which ships in the release archive only, so a bundler builds it. With Vite, in an empty folder:
 
-For an existing integration, replace `generateRoomInvite()`, `generateRandomRoomUrl()` or `generateRoomCapability()` with `await p2party.createNamedRoom()`. Give the creator its `name` and `words`. Guests call `deriveNamedRoom(name, words)` and use `joinNamedRoom` to connect. Guests can enter their name and words on the [Rooms page](/rooms/).
+```sh
+npm install {{sdk.tarball}} https://p2party.com/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz vite
+```
 
-Our automated check opens this exact file in two separate headless Chromium browsers, against a signaling server running on the same machine, and passes when each browser receives the other’s message. The signaling server introduces browsers to each other; it does not carry their messages. Without `?server=`, the example uses ours. [The check](https://github.com/p2party/p2party.com/blob/master/e2e/developers-example.mjs)
+Save the file as `index.html` in that folder and run `npx vite`. Open the page in two browsers. Choose **Create room** in the first: it shows the room’s generated words and PIN. Type them in the second and choose **Join**. Each browser then shows the other’s “hello”.
+
+The two browsers keep the room’s member list. Our signaling server relays only the first exchange of the browser that joins, sealed between the two browsers; then they connect directly, and no server carries a message. The example uses no address lookup, so the two browsers must reach each other directly, for example on one machine or one network. To use your own operator, add `?server=` with its HTTPS origin and `&key=` with the operator key of its signed entry.
+
+`configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. No automated check runs this file yet; the room’s browser tests are in the SDK. [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0-room.5/docs/room-api.md)
+
+The SDK’s named-room functions, `createNamedRoom`, `deriveNamedRoom` and `joinNamedRoom`, use signaling protocol 7, which signaling server 0.13.0 no longer speaks. Use `p2party/room` instead.
 
 {{part:example}}
 
 ## Documentation
 
+- [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0-room.5/docs/room-api.md): `p2party/room`, the room this site uses: configuration, joining by link, words and a PIN, and what a page shows. Its design and wire format are in [one-room.md](https://github.com/p2party/p2party-js/blob/v0.24.0-room.5/docs/one-room.md).
 - [Getting started](https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md): the SDK’s browser tutorial, from joining a room to sending, cancelling and reading messages.
 - API reference: the SDK has no separate reference document yet. Each function is documented where it is declared, starting from [src/index.ts](https://github.com/p2party/p2party-js/blob/master/src/index.ts). The cryptography-only API, without WebRTC or browser storage, is described in the [store-free session API](https://github.com/p2party/p2party-js/blob/master/docs/session-api.md).
 - [Security boundary](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md): what the protocol protects, what observers still learn, and what is not yet a guarantee.
@@ -50,7 +61,7 @@ The SDK, the messages between browsers and the signaling service each have their
 
 {{part:versions}}
 
-SDK 0.20.0 used signaling v6 in the lab. Hosted named rooms moved from v5 to v7. Create a fresh invitation after updating.
+SDK 0.24 rooms use signaling protocol 8, which signaling server 0.13.0 speaks on every connection. The words-and-PIN rooms of protocol 7 are retired, and so are rooms and links made before room format 6. Create a fresh room after updating.
 
 **Node and our servers.** Since server 0.12.1, our signaling server, our introduction stores and the Hazel endpoint at `signaling.p2party.com/rpc` accept only TLS 1.3 with the post-quantum hybrid key exchange X25519MLKEM768. From Node, use 24.8 or later built on OpenSSL 3.5, or run your code under Bun. `node -p process.versions.openssl` prints the OpenSSL version a build uses. Node 22 and older, and tools on OpenSSL 3.0 such as Ubuntu 24.04’s curl and Python, cannot connect. Current browsers can. [Connections to our servers](/protocol/#connections-to-our-servers)
 

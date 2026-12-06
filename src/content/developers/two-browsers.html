@@ -1,45 +1,100 @@
 <!doctype html>
 <meta charset="utf-8" />
 <title>p2party in two browsers</title>
-<script
-  src="https://cdn.p2party.com/@0.24.0-room.4/p2party.min.js"
-  integrity="sha512-zF/Yxu94y5n3Y9YOpfivsmT9PmuGFiJETky2BLGCe8vw08rQ/rgQJWyuzNNDJg/vyX33ew+hynLBgXfp2kbfHw=="
-  crossorigin="anonymous"
-></script>
 <button id="create">Create room</button>
 <form id="join">
-  <label>Room name <input id="roomName" required /></label>
+  <label>Room words <input id="roomName" required /></label>
   <label
-    >Four-word PIN
-    <input id="words" type="password" required autocomplete="off" /></label
-  ><button>Join</button>
+    >PIN <input id="pin" type="password" required autocomplete="off"
+  /></label>
+  <button>Join</button>
 </form>
 <p id="invitation"></p>
 <output id="received"></output>
 <script type="module">
+  import {
+    configureRoom,
+    createDynamicGroup,
+    enterThroughDoor,
+    newDynamicGroupId,
+  } from "p2party/room";
+  import * as session from "p2party/session";
+  import wasm from "p2party/libcrypto.wasm?url";
+
+  configureRoom({
+    loadWasmBinary: () =>
+      fetch(wasm).then((response) => response.arrayBuffer()),
+    contactSignatureProvider: () => import("@p2party/ledger-client/crypto"),
+  });
+
+  // The signaling server that holds the room's words: ours, or yours with
+  // ?server=https://rooms.example.org&key=<the operator key it signs with>.
+  const query = new URLSearchParams(location.search);
+  const origin = query.get("server") ?? "https://signaling.p2party.com";
+  const operator = {
+    key:
+      query.get("key") ?? "ed25519.EbUlK32BIeL1VGl_Qf2cu73_yVNpwEA8Mejr2F1b2FQ",
+  };
+  const signal = { url: origin.replace(/^https:/, "wss:") + "/ws" };
+  const instances = [{ origin, operator, roles: { signal } }];
+  const door = { instances: async () => instances };
+
   const byId = (id) => document.getElementById(id);
-  const server =
-    new URLSearchParams(location.search).get("server") ?? undefined;
-  async function meet(credentials) {
-    const room = await p2party.joinNamedRoom(credentials, server);
-    p2party.onMessage(room.id, ({ message }) =>
-      byId("received").append(message),
-    );
-    await p2party.waitForPeers(room.id);
-    await p2party.sendMessage("hello", "main", room.id).done;
-  }
+  let room;
+  let latest;
+  let greeted = false;
+  const greet = () => {
+    if (greeted || !room || !latest?.canSend || latest.members.length < 2)
+      return;
+    greeted = true;
+    void room.send("hello");
+  };
+  const options = {
+    useStun: false,
+    recovery: false,
+    onMessage: ({ text }) => byId("received").append(text + " "),
+    onState: (state) => {
+      latest = state;
+      const { name, words } = state.door ?? {};
+      if (name && words) byId("invitation").textContent = name + " / " + words;
+      greet();
+    },
+  };
+
   byId("create").onclick = async () => {
-    const invite = await p2party.createNamedRoom();
-    byId("invitation").textContent = invite.name + " / " + invite.words;
-    await meet(invite);
+    room = await createDynamicGroup({
+      ...options,
+      groupId: newDynamicGroupId(),
+      founder: true,
+      door: { ...door, open: true },
+    });
+    greet();
   };
   byId("join").onsubmit = async (event) => {
     event.preventDefault();
-    const credentials = await p2party.deriveNamedRoom(
-      byId("roomName").value,
-      byId("words").value,
-    );
-    byId("words").value = "";
-    await meet(credentials);
+    const name = byId("roomName").value;
+    const pin = byId("pin").value;
+    byId("pin").value = "";
+    await enterThroughDoor({
+      sdk: session,
+      module: session,
+      name,
+      pin,
+      instances,
+      signal: new AbortController().signal,
+      group: async (invite, origin, keys, restored) => {
+        room = await createDynamicGroup({
+          ...options,
+          groupId: invite.groupId,
+          restored,
+          door: {
+            ...door,
+            entered: { origin, name, words: pin, keys, holdDoor: false },
+          },
+        });
+        return room;
+      },
+    });
+    greet();
   };
 </script>

@@ -1060,13 +1060,17 @@ describe("/developers/ shows what works today", () => {
     expect(cdn).toContain(`integrity="${releases.sdk.integrity}"`);
   });
 
-  test("the example on the page is the file the check runs", () => {
+  test("the example on the page is the file, and it uses the one room", () => {
     expect(codeBlocks).toContain(example.trimEnd());
-    expect(example).toContain("p2party.createNamedRoom()");
-    expect(example).toContain("p2party.deriveNamedRoom(");
-    expect(example).not.toContain("generateRoomInvite");
-    expect(example).toContain(`src="${releases.sdk.cdn}"`);
-    expect(example).toContain(`integrity="${releases.sdk.integrity}"`);
+    expect(example).toContain('from "p2party/room"');
+    expect(example).toContain("createDynamicGroup(");
+    expect(example).toContain("enterThroughDoor(");
+    // The CDN bundle carries no p2party/room, and protocol 8 retired the
+    // named rooms it does carry.
+    expect(example).not.toMatch(/NamedRoom|cdn\.p2party\.com/u);
+    expect(codeBlocks).toContain(
+      `npm install ${releases.sdk.tarball} https://p2party.com/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz vite\n`,
+    );
   });
 
   test("the registry warning names no version it has not read", () => {
