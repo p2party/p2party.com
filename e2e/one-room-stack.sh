@@ -6,12 +6,24 @@
 #
 # P2PARTY_SERVER_ARCHIVE is a copy of p2party-server (git archive of the
 # branch under test, its node_modules linked, `prisma generate` run). This
-# script starts a throwaway PostgreSQL, migrates it, runs the server with the
-# signal and introduce roles and a fresh DOOR_TAG_SECRET, builds the site to
-# name that server (VITE_SERVER_DIRECTORY, VITE_INVITE_ORIGIN), serves it,
-# and runs e2e/one-room.mjs in Chromium and WebKit at 390x700 and 1366x800.
-# Nothing it starts outlives it. Rebuild the site afterwards (npm run build):
-# the stack's build names loopback servers.
+# script starts a throwaway PostgreSQL, migrates it, and runs two servers in
+# the shape production takes at the cutover: one operator key signs both, as
+# it will sign signaling.p2party.com and validator-1.p2party.com. The first
+# has the signal role and a fresh DOOR_TAG_SECRET; the second runs the two
+# introduction stores and publishes the operator's address lookup. Each signs
+# its own descriptor, and `scripts/serverDirectory.mjs --local` verifies both
+# and makes the build's directory from them, as `--write` does for
+# production, and fails if a room link would find no backup way in. The site
+# is built to name that directory (VITE_SERVER_DIRECTORY, VITE_INVITE_ORIGIN),
+# served, and e2e/one-room.mjs runs in Chromium and WebKit at 390x700 and
+# 1366x800. Nothing it starts outlives it. Rebuild the site afterwards (npm
+# run build): the stack's build names loopback servers.
+#
+# What differs from production: both servers listen on loopback without TLS,
+# so the directory's signal URL is ws: where the operator signed wss:; they
+# share one PostgreSQL; neither publishes a relay, so an arrival by the
+# server stays direct; and the browsers reach the stores through
+# e2e/one-room.mjs, which sends their requests to the second server.
 set -euo pipefail
 site="$(cd "$(dirname "$0")/.." && pwd)"
 server="${P2PARTY_SERVER_ARCHIVE:?Set the server copy path}"
@@ -36,25 +48,39 @@ db="postgresql://p2partylab@127.0.0.1:$pgport/postgres?sslmode=disable"
 (cd "$server" && DATABASE_URL="$db" bun --no-env-file node_modules/prisma/build/index.js migrate deploy --schema prisma/schema.prisma >"$work/migrate.log" 2>&1)
 
 sigport=${SIGPORT:-$(free_port)}
+introport=$(free_port)
 stores="$(free_port),$(free_port)"
-mkdir -p "$work/state"
-(cd "$server" && env -i PATH="$PATH" HOME="$HOME" \
-  DATABASE_URL="$db" PORT="$sigport" SIGNALING_BIND_HOST=127.0.0.1 \
-  SIGNALING_HOST="127.0.0.1:$sigport" DOOR_TAG_SECRET="$(openssl rand -hex 32)" \
-  P2PARTY_ROLES=signal,introduce P2PARTY_STATE_DIR="$work/state" \
+mkdir -p "$work/signal" "$work/introduce"
+node -e 'process.stdout.write(require("node:crypto").generateKeyPairSync("ed25519").privateKey.export({ format: "pem", type: "pkcs8" }))' >"$work/operator.pem"
+chmod 600 "$work/operator.pem"
+# Run in the background, it becomes the server, so `kill` reaches it.
+serve() {
+  cd "$server" && exec env -i PATH="$PATH" HOME="$HOME" DATABASE_URL="$db" \
+    SIGNALING_BIND_HOST=127.0.0.1 P2PARTY_OPERATOR_KEY_FILE="$work/operator.pem" \
+    "$@" bun --no-env-file src/index.ts
+}
+serve PORT="$sigport" SIGNALING_HOST="127.0.0.1:$sigport" \
+  DOOR_TAG_SECRET="$(openssl rand -hex 32)" P2PARTY_ROLES=signal \
+  P2PARTY_ORIGIN=https://signaling.p2party.com P2PARTY_STATE_DIR="$work/signal" \
+  >"$work/signal.log" 2>&1 &
+pids+=($!)
+serve PORT="$introport" P2PARTY_ROLES=introduce \
+  P2PARTY_ORIGIN=https://validator-1.p2party.com P2PARTY_STATE_DIR="$work/introduce" \
+  P2PARTY_LOOKUP_URLS=stun:stun.p2party.com:3478 \
+  RENDEZVOUS_ORIGINS=https://validator-1.p2party.com,https://validator-2.p2party.com \
   RENDEZVOUS_STORE_PORTS="$stores" RENDEZVOUS_RECEIVERS="" \
-  bun --no-env-file src/index.ts >"$work/server.log" 2>&1) &
+  >"$work/introduce.log" 2>&1 &
 pids+=($!)
 for _ in $(seq 1 150); do
-  curl -sf -o /dev/null -H "host: validator-1.p2party.com" "http://127.0.0.1:$sigport/service/terms" && break
+  curl -sf -o /dev/null -H "host: validator-1.p2party.com" "http://127.0.0.1:$introport/service/terms" &&
+    curl -sf -o /dev/null "http://127.0.0.1:$sigport/.well-known/p2party-server.json" && break
   sleep 0.2
 done
+directory=$(cd "$site" && node scripts/serverDirectory.mjs --local \
+  "https://signaling.p2party.com=http://127.0.0.1:$sigport" \
+  "https://validator-1.p2party.com=http://127.0.0.1:$introport")
 
-# One operator runs the stores and the signal role, as the hosted service
-# will: a link's backup way is looked for at the stores' operator.
 webport=${WEBPORT:-$(free_port)}
-key="ed25519.$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
-directory=$(printf '{"instances":[{"origin":"https://validator-1.p2party.com","operator":{"key":"%s"},"roles":{"signal":{"url":"ws://127.0.0.1:%s/ws"}}}]}' "$key" "$sigport")
 # The stack's build is copied out of dist/ (E2E_DIST), so a later build of
 # the site does not change what is served. SKIP_BUILD=1 reuses that copy,
 # made by an earlier run with the same ports.
@@ -70,10 +96,10 @@ for _ in $(seq 1 50); do curl -sf -o /dev/null "http://127.0.0.1:$webport/" && b
 status=0
 for browser in ${BROWSERS:-chromium webkit}; do
   for viewport in ${VIEWPORTS:-390x700 1366x800}; do
-    APP_URL="http://127.0.0.1:$webport" STACK_URL="http://127.0.0.1:$sigport" \
+    APP_URL="http://127.0.0.1:$webport" STACK_URL="http://127.0.0.1:$introport" \
       BROWSER="$browser" VIEWPORT="$viewport" \
       node "$site/e2e/one-room.mjs" || status=1
   done
 done
-if [[ $status != 0 ]]; then tail -40 "$work/server.log"; fi
+if [[ $status != 0 ]]; then tail -40 "$work/signal.log" "$work/introduce.log"; fi
 exit $status

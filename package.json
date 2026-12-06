@@ -32,7 +32,7 @@
     "provenance:check": "node scripts/verifyLocalDependency.mjs",
     "e2e:netlab": "bash e2e/netlab/run.sh",
     "e2e:native-csp": "npm run build:native && node e2e/native-csp.mjs",
-    "upload": "npm run build && node --env-file=.env scripts/uploadAllToS3.mjs",
+    "upload": "node scripts/serverDirectory.mjs --check && npm run build && node --env-file=.env scripts/uploadAllToS3.mjs",
     "preview": "vite preview",
     "prerender": "node scripts/prerender.mjs",
     "render:diagrams": "node scripts/renderDiagrams.mjs",

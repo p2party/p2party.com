@@ -1,8 +1,13 @@
 # Deployment
 
-`npm run upload` builds the site, validates the association files, and uploads
-`dist/` to the configured S3-compatible bucket. It uploads binary bodies without
-text conversion, sends content-addressed assets before `index.html`, and exits
+`npm run upload` first runs `node scripts/serverDirectory.mjs --check`, which
+stops the deploy when the bundled server directory differs from what the
+operators sign, when a signaling server does not speak the SDK's protocol, or
+when no signaling server is listed under the key of the operator that runs the
+hosted introduction stores: a room link would then have no backup way in. It
+then builds the site, validates the association files, and uploads `dist/` to
+the configured S3-compatible bucket. It uploads binary bodies without text
+conversion, sends content-addressed assets before `index.html`, and exits
 non-zero on the first failed request.
 
 Remote pruning is disabled by default. `AWS_S3_PRUNE=true` removes stale
