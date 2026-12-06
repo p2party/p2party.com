@@ -1,25 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { readSigningIdentityId } from "p2party/contact-verifier";
 
 import p2party from "../protocol/sdk";
 import { getIdentityBackupStatus } from "../protocol/identityBackup";
 import { removeAppFileCopies } from "../protocol/nativeFiles";
 import { purgeFailed, purgeSucceeded } from "../protocol/purgeOutcome";
+import { closePeerRoom } from "../lib/peerRoom";
 import {
   forgetJoinedInvitations,
   forgetServerNotices,
 } from "../lib/serverNotice";
 
-import type {
-  MembershipReceipt,
-  PurgeOutcome,
-  PurgeTarget,
-} from "../protocol/purgeOutcome";
+import type { PurgeOutcome, PurgeTarget } from "../protocol/purgeOutcome";
 
 /** The library's two purges, as settlePurge calls them. */
 export interface PurgeSteps {
-  purgeIdentity: () => Promise<void | MembershipReceipt>;
-  purge: () => Promise<void | MembershipReceipt>;
+  purgeIdentity: () => Promise<void>;
+  purge: () => Promise<void>;
 }
 
 /**
@@ -35,9 +33,7 @@ export interface PurgeSteps {
  *
  * A failure of that step is a local deletion that did not happen, so it is
  * reported, never swallowed. When the library's step failed too, both are
- * reported together under one error carrying `errors` -- which also voids the
- * narrow "only the server's unlink is unconfirmed" report, as it must, since
- * that report promises every local step finished.
+ * reported together under one error carrying `errors`.
  *
  * `uiStorage` is a function because reading `window.localStorage` itself
  * throws where the browser refuses storage to the page.
@@ -53,18 +49,10 @@ export const settlePurge = async (
   removeFileCopies: () => Promise<void>,
 ): Promise<PurgeOutcome> => {
   const failures: unknown[] = [];
-  let receipt: MembershipReceipt | void;
 
   try {
-    receipt =
-      target === "identity" ? await steps.purgeIdentity() : await steps.purge();
+    await (target === "identity" ? steps.purgeIdentity() : steps.purge());
   } catch (cause) {
-    // A storage error can wrap the SDK settlement as its native Error.cause.
-    const settled = cause as {
-      membershipResult?: MembershipReceipt;
-      cause?: { membershipResult?: MembershipReceipt };
-    } | null;
-    receipt = settled?.membershipResult ?? settled?.cause?.membershipResult;
     failures.push(cause);
   }
 
@@ -81,8 +69,7 @@ export const settlePurge = async (
     failures.push(cause);
   }
 
-  if (failures.length === 0)
-    return purgeSucceeded(target, receipt || undefined);
+  if (failures.length === 0) return purgeSucceeded(target);
   return purgeFailed(
     target,
     failures.length === 1
@@ -90,7 +77,6 @@ export const settlePurge = async (
       : Object.assign(new Error("More than one purge step failed."), {
           errors: failures,
         }),
-    receipt || undefined,
   );
 };
 
@@ -112,9 +98,12 @@ export interface PurgeAction {
  * The menus used to hand the purges straight to onClick. React discards the
  * promise a handler returns, this app installs no unhandledrejection listener
  * and has no error boundary, so a purge that only half settled reported
- * nothing at all -- and it failed silent in the dangerous direction, because
- * the identity reset and the signaling disconnect happen before the durable
- * deletions are awaited.
+ * nothing at all.
+ *
+ * Purging everything deletes the rooms' files, and a room still open keeps
+ * writing them, so this page's room is closed first. `flushSync` makes React
+ * unmount it now, and the room closes in that unmount's cleanup, before the
+ * purge starts.
  */
 export const usePurge = (): PurgeAction => {
   const [pending, setPending] = useState<PurgeTarget | null>(null);
@@ -147,6 +136,7 @@ export const usePurge = (): PurgeAction => {
     inFlight.current = true;
     setOutcome(null);
     setPending(target);
+    if (target === "everything") flushSync(closePeerRoom);
 
     void (async () => {
       try {

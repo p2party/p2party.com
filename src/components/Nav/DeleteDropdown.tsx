@@ -18,10 +18,7 @@ import { TrashIcon } from "@heroicons/react/20/solid";
  *
  * The rows used to hand the purges straight to onClick, which discarded the
  * promise each returned. With no unhandledrejection listener and no error
- * boundary in this app, a purge that only half settled reported nothing --
- * while the screen reported success anyway, because the identity reset lands
- * before the durable deletions are awaited, so the row that was clicked
- * vanishes either way.
+ * boundary in this app, a purge that only half settled reported nothing.
  *
  * `usePurge` runs them and keeps the outcome; PurgeAlert says what happened.
  * The state lives here rather than in the chrome because the work outlives the

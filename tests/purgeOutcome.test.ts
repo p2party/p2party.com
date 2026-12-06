@@ -10,19 +10,16 @@ import {
  * What a purge is allowed to claim.
  *
  * Both purges are fail-closed settlements, so a rejection means "every step
- * was attempted and some did not stick", never "nothing happened". The screen
- * cannot tell the difference: the identity reset lands before the durable
- * deletions are awaited, so the app renders as purged either way. Every sentence here therefore has to survive being read
- * next to a screen that already looks successful.
+ * was attempted and some did not stick", never "nothing happened".
  */
 
 describe("purge outcomes", () => {
-  test("a failed identity purge contradicts the screen", () => {
+  test("a failed identity purge says what may be left", () => {
     const outcome = purgeFailed("identity", new Error("idb write failed"));
 
     expect(outcome.tone).toBe("bad");
     expect(outcome.retryable).toBe(true);
-    expect(outcome.detail[0]).toContain("looks purged");
+    expect(outcome.detail[0]).toContain("at least one did not finish");
     expect(outcome.detail[1]).toContain(
       "may still be in this device's storage",
     );
@@ -31,8 +28,8 @@ describe("purge outcomes", () => {
   });
 
   test("causes survive the shapes the library actually rejects with", () => {
-    // The database worker rejects with String(error); RTK Query flattens a
-    // queryFn throw into a plain object; the rest are real Errors.
+    // The database worker rejects with String(error); an error copied out of
+    // a worker can be a plain object; the rest are real Errors.
     const lines = purgeCauses(
       new AggregateError(
         [
@@ -88,33 +85,4 @@ describe("purge outcomes", () => {
     );
     expect(purgeSucceeded("everything").causes).toEqual([]);
   });
-});
-
-test("identity and full purges name the unacknowledged rooms and an incomplete inventory", () => {
-  for (const target of ["identity", "everything"] as const) {
-    const outcome = purgeSucceeded(target, {
-      unacknowledgedRoomIds: ["room-a", "room-b"],
-      roomInventoryComplete: false,
-    });
-    expect(outcome.tone).toBe("warn");
-    expect(outcome.detail.join(" ")).toContain("room-a, room-b");
-    expect(outcome.detail.join(" ")).toContain(
-      "Additional memberships may remain",
-    );
-    expect(
-      purgeSucceeded(target, {
-        unacknowledgedRoomIds: [],
-        roomInventoryComplete: true,
-      }).detail.join(" "),
-    ).toContain("acknowledged every requested leave");
-    expect(
-      purgeFailed(target, new Error("local storage unavailable"), {
-        unacknowledgedRoomIds: ["room-b"],
-        roomInventoryComplete: true,
-      }).detail.join(" "),
-    ).toContain("room-b");
-    expect(purgeSucceeded(target).detail.join(" ")).toContain(
-      "Some room memberships may remain",
-    );
-  }
 });

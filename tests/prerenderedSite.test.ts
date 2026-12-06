@@ -1145,7 +1145,8 @@ describe("/developers/ shows what works today", () => {
       .map((element) => attribute(element, "href"));
     for (const href of [
       "https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md",
-      "https://github.com/p2party/p2party-js/blob/master/src/index.ts",
+      "https://github.com/p2party/p2party-js/blob/v0.24.0/src/index.ts",
+      "https://github.com/p2party/p2party-js/blob/v0.24.0/src/room.ts",
       "https://github.com/p2party/p2party-js/blob/master/LICENSE.md",
       releases.sdk.release,
     ])

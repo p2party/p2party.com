@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import {
+  AdmissionEnded,
   connectionProblemWords,
   roomStepWords,
   DoorAbsent,
   type ConnectionProblem,
 } from "p2party/room";
-import { endWords, roomFailure } from "../src/lib/roomFailure";
+import { endWords, roomFailure, roomProblem } from "../src/lib/roomFailure";
 import { stepWords, wordsNoticeWords } from "../src/lib/roomSteps";
 
 const problems = Object.keys(connectionProblemWords) as ConnectionProblem[];
@@ -60,6 +61,23 @@ test("a words join that nobody answered, a mistyped PIN included, says to check 
   expect(roomFailure(new DoorAbsent(), "link").words).toStartWith(
     "Nobody let you in.",
   );
+});
+
+test("an admission that ended says why, never the general failure", () => {
+  for (const problem of ["link", "retired", "introduction-ended"] as const) {
+    const ended = new AdmissionEnded(problem);
+    expect(roomFailure(ended, "link")).toMatchObject({
+      problem,
+      words: endWords(problem, "link"),
+    });
+    expect(roomProblem(ended)).toEqual({
+      problem,
+      words: connectionProblemWords[problem],
+    });
+    expect(roomFailure(ended).words).not.toBe(connectionProblemWords.failed);
+  }
+  // The room removed this tab: trying again cannot help.
+  expect(roomFailure(new AdmissionEnded("retired")).retry).toBe(false);
 });
 
 test("a step shows the SDK's own words as they are", () => {

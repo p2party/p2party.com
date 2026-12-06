@@ -14,10 +14,10 @@ export type PurgeTarget = "identity" | "everything";
 
 /**
  * A message caption's vocabulary minus "pending", because a purge has no
- * in-flight caption to write: `good` settled, `warn` deleted locally with the
- * server left unaware, `bad` did not finish. The semantic, not a colour.
+ * in-flight caption to write: `good` settled, `bad` did not finish. The
+ * semantic, not a colour.
  */
-export type PurgeTone = "good" | "warn" | "bad";
+export type PurgeTone = "good" | "bad";
 
 export interface PurgeOutcome {
   target: PurgeTarget;
@@ -45,11 +45,11 @@ export const PURGE_WORKING: Record<PurgeTarget, string> = {
 /**
  * One line for one failed step.
  *
- * Sub-errors are not Errors. The database worker rejects with `String(error)`,
- * a plain string, and RTK Query flattens anything a queryFn throws through
- * miniSerializeError into `{ name, message, stack, code }` -- so below the top
- * level neither `instanceof Error` nor a nested `errors` array is reliable, and
- * this reads the only field all three shapes agree on.
+ * Sub-errors are not always Errors: the database worker rejects with
+ * `String(error)`, a plain string, and an error copied out of a worker can
+ * arrive as a plain `{ name, message }` object. So below the top level
+ * `instanceof Error` is not reliable, and this reads the message wherever
+ * there is one.
  */
 export const describeCause = (cause: unknown): string => {
   if (typeof cause === "string" && cause.length > 0) return cause;
@@ -79,11 +79,11 @@ export const purgeCauses = (error: unknown, depth = 0): string[] => {
  */
 const SUCCESS_DETAIL: Record<PurgeTarget, string[]> = {
   identity: [
-    "The account signing key, the X25519 key it signs and the record of how it was derived were deleted from this device, and signaling is disconnected.",
-    "Local rooms, messages and your address book were not touched. Nothing reconnects on its own: open the room again to come back.",
+    "The account signing key and the record of how it was made were deleted from this device.",
+    "Rooms and messages were not touched.",
   ],
   everything: [
-    "The account keys, every room, every message and the local database were deleted, and signaling is disconnected.",
+    "The account, the rooms this device kept, received files and the local database were deleted. A room open on this page was closed first.",
   ],
 };
 
@@ -92,67 +92,22 @@ const SUCCESS_LABEL: Record<PurgeTarget, string> = {
   everything: "Everything purged",
 };
 
-/** Older vendored SDKs resolve without a membership receipt. */
-export interface MembershipReceipt {
-  unacknowledgedRoomIds: readonly string[];
-  roomInventoryComplete: boolean;
-}
-
-const remoteDetails = (receipt?: MembershipReceipt): string[] => {
-  if (!receipt)
-    return [
-      "The SDK did not report server acknowledgements. Some room memberships may remain on the signaling server.",
-    ];
-  const details: string[] = [];
-  if (receipt.unacknowledgedRoomIds.length)
-    details.push(
-      "The server may still list this account in rooms " +
-        receipt.unacknowledgedRoomIds.join(", ") +
-        ".",
-    );
-  if (!receipt.roomInventoryComplete)
-    details.push(
-      "The saved-room list could not be fully checked. Additional memberships may remain on the signaling server.",
-    );
-  if (!details.length)
-    details.push(
-      "The server acknowledged every requested leave for the rooms known to this device.",
-    );
-  return details;
-};
-
-export const purgeSucceeded = (
-  target: PurgeTarget,
-  receipt?: MembershipReceipt,
-): PurgeOutcome => {
-  const partial =
-    receipt !== undefined &&
-    (receipt.unacknowledgedRoomIds.length > 0 ||
-      !receipt.roomInventoryComplete);
-  return {
-    target,
-    tone: partial ? "warn" : "good",
-    label: partial
-      ? "Purged on this device. Some room leaves are unconfirmed."
-      : SUCCESS_LABEL[target],
-    detail: [...SUCCESS_DETAIL[target], ...remoteDetails(receipt)],
-    causes: [],
-    retryable: false,
-  };
-};
+export const purgeSucceeded = (target: PurgeTarget): PurgeOutcome => ({
+  target,
+  tone: "good",
+  label: SUCCESS_LABEL[target],
+  detail: SUCCESS_DETAIL[target],
+  causes: [],
+  retryable: false,
+});
 
 /**
- * A rejected purge.
- *
- * The dangerous case is the identity one: the identity is reset and signaling
- * disconnected before the durable deletions are awaited, so on failure the app
- * already renders as identity-free while the key may still be on disk. The
- * message therefore has to contradict the screen.
+ * A rejected purge: every step ran, and at least one did not stick. The
+ * message says what may still be on the device.
  */
 export const purgeFailed = (
   target: PurgeTarget,
   error: unknown,
-  receipt?: MembershipReceipt,
 ): PurgeOutcome => {
   // The same step can fail in two rooms with the same words; say it once.
   const causes = [...new Set(purgeCauses(error))];
@@ -165,12 +120,11 @@ export const purgeFailed = (
         ? "Account removal did not finish"
         : "Purge did not finish",
     detail: [
-      "This app has already dropped the account and disconnected signaling, so the screen looks purged.",
+      "Every step was tried, and at least one did not finish.",
       target === "identity"
-        ? "That is not the same as deleted: at least one step failed, so the account signing key may still be in this device's storage."
-        : "That is not the same as deleted: at least one step failed, so the account signing key, rooms or messages may still be in this device's storage.",
-      "Trying again re-runs every step from the start.",
-      ...remoteDetails(receipt),
+        ? "The account signing key may still be in this device's storage."
+        : "The account, rooms, received files or messages may still be in this device's storage.",
+      "Trying again runs every step from the start.",
     ],
     causes,
     retryable: true,

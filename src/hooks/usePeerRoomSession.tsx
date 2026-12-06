@@ -441,7 +441,6 @@ export function usePeerRoomSession({
       vault.current?.handoff({
         ...saved,
         consentGeneration: sessionGeneration.current,
-        namedRoom: false,
         discovery,
         recovery,
         lookup: networkHelp,

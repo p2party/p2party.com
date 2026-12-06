@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import releases from "../src/content/releases.json";
+import { GZIP_TOLERANCE } from "../scripts/sdkSizes.mjs";
 import sdkSizes from "../src/content/sdk-sizes.json";
 
 const root = join(import.meta.dir, "..");
@@ -91,17 +92,16 @@ describe("scripts/sdkSizes.mjs measures the vendored archive", () => {
     ).toBe(1);
   });
 
-  test("compressed sizes may differ by a few hundred bytes between zlib builds", () => {
-    expect(run(["--check"], shifted("gzip", 300))).toEqual({
-      status: 0,
-      stderr: "",
-    });
-    expect(run(["--check"], shifted("gzip", -600))).toEqual({
-      status: 0,
-      stderr: "",
-    });
-    // A difference the rounding could show is a failure.
-    expect(run(["--check"], shifted("gzip", 20_000)).status).toBe(1);
+  test("compressed sizes may differ by up to 2% between zlib builds", () => {
+    // In proportion to the file, so the test holds for a bundle of any size.
+    const within = Math.floor(sdkSizes.files[0].gzip * GZIP_TOLERANCE);
+    expect(GZIP_TOLERANCE).toBe(0.02);
+    for (const by of [within, -within])
+      expect(run(["--check"], shifted("gzip", by))).toEqual({
+        status: 0,
+        stderr: "",
+      });
+    expect(run(["--check"], shifted("gzip", within + 1)).status).toBe(1);
   });
 
   test.each([

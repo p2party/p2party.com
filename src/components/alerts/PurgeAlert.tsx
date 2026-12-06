@@ -20,9 +20,8 @@ interface PurgeAlertProps {
  * It paints only: the classification is in protocol/purgeOutcome, the run is in
  * hooks/usePurge. It is mounted as a sibling of the menu that starts the work,
  * never inside it -- a Headless UI menu unmounts its panel as it closes and
- * would take this with it -- and it has to exist at all because the rows that
- * start these purges disappear the moment they run: the identity reset empties
- * the account's public key whether or not the deletion behind it succeeded.
+ * would take this with it -- because the work outlives the click that
+ * started it.
  */
 const PurgeAlert: FC<PurgeAlertProps> = ({
   pending,
@@ -49,10 +48,6 @@ const PurgeAlert: FC<PurgeAlertProps> = ({
         {pending !== null && (
           <>
             <Text>{PURGE_WORKING[pending]}</Text>
-            <Text className='mt-2'>
-              Waiting up to three seconds for room leaves, then disconnecting
-              and removing local data.
-            </Text>
           </>
         )}
 
@@ -62,15 +57,6 @@ const PurgeAlert: FC<PurgeAlertProps> = ({
               <p
                 role='status'
                 className='text-sm font-medium text-zinc-950 dark:text-white'
-              >
-                {outcome.label}
-              </p>
-            )}
-
-            {outcome.tone === "warn" && (
-              <p
-                role='alert'
-                className='border-2 border-orange-500 bg-orange-50/70 p-3 text-sm text-zinc-950 dark:bg-orange-950/25 dark:text-zinc-100'
               >
                 {outcome.label}
               </p>

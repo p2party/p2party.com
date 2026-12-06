@@ -40,15 +40,15 @@ The two browsers keep the room’s member list. Our signaling server relays only
 
 `configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. Our signaling server and the operator key it signs with come from the signed server directory this site ships with. `e2e/developers-example.mjs` builds the file with Vite and runs it in two Chromium browsers, against local servers in `e2e/one-room-stack.sh`. [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/room-api.md)
 
-The SDK’s named-room functions, `createNamedRoom`, `deriveNamedRoom` and `joinNamedRoom`, use signaling protocol 7, which signaling server 0.13.0 no longer speaks. Use `p2party/room` instead.
+Rooms are in `p2party/room`. The SDK’s main entry, `p2party`, keeps only the account identity, its recovery phrase, the purges and their errors, and opens no connection. Since 0.24.0-room.7 it no longer has the signaling, WebRTC and named-room functions, which spoke signaling protocol 7.
 
 {{part:example}}
 
 ## Documentation
 
 - [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/room-api.md): `p2party/room`, the room this site uses: configuration, joining by link, words and a PIN, and what a page shows. Its design and wire format are in [one-room.md](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/one-room.md).
-- [Getting started](https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md): the SDK’s browser tutorial, from joining a room to sending, cancelling and reading messages.
-- API reference: the SDK has no separate reference document yet. Each function is documented where it is declared, starting from [src/index.ts](https://github.com/p2party/p2party-js/blob/master/src/index.ts). The cryptography-only API, without WebRTC or browser storage, is described in the [store-free session API](https://github.com/p2party/p2party-js/blob/master/docs/session-api.md).
+- [Getting started](https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md): the SDK’s entry points, backing up and restoring an identity, and purging what the SDK stores.
+- API reference: the SDK has no separate reference document yet. Each function is documented where it is declared, starting from [src/index.ts](https://github.com/p2party/p2party-js/blob/v0.24.0/src/index.ts) for the identity and purges and [src/room.ts](https://github.com/p2party/p2party-js/blob/v0.24.0/src/room.ts) for rooms. The cryptography-only API, without WebRTC or browser storage, is described in the [store-free session API](https://github.com/p2party/p2party-js/blob/master/docs/session-api.md).
 - [Security boundary](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md): what the protocol protects, what observers still learn, and what is not yet a guarantee.
 
 ## Check a ledger v2 payment locally
