@@ -128,12 +128,14 @@ const PrivacyPage = () => {
           addresses and the timing and volume of the encrypted traffic, never
           its content. The room keeps the relay only while the link uses it, and
           a grant lasts at most 15 minutes. Every other link must be direct: if
-          its connection appears to run through a relay, or its path cannot be
-          explained, the room closes it. One case is not yet caught: someone who
-          came in through the server can name a relay’s address as their own,
-          and a member who came in privately would then reach them through that
-          relay, whose operator sees that member’s address, unless the operator
-          publishes its relay addresses.
+          the browser sees a relay at either end, or an address that an operator
+          publishes as its relay’s, the room closes it. A member who has not
+          contacted that operator for the room never asks it for a relay or an
+          address lookup. Members it links to directly still learn its address,
+          and a malicious one could run its own end of the link through a relay
+          to show that address to the relay’s operator. The browser cannot see
+          that. A later safeguard is planned on the relay server itself,
+          limiting what each grant can reach.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
