@@ -63,7 +63,7 @@ import {
   rememberJoinedInvitation,
 } from "../lib/serverNotice";
 import { RoomRefusal } from "../lib/inviteProblems";
-import { roomFailure } from "../lib/roomFailure";
+import { problemWords, roomFailure, roomProblem } from "../lib/roomFailure";
 import type { VolunteerGroup } from "../lib/peerRoom";
 import {
   useCallback,
@@ -89,7 +89,6 @@ import { shortPeerId } from "../lib/roomPeople";
 import { useRoomLookup } from "./useRoomLookup";
 import type { ServerDescriptor } from "p2party/session";
 
-/** What the page says while a failed join tries once more by itself. */
 /**
  * How long an entry by link or by words keeps trying by itself before the
  * page offers Try again: long enough for the private introduction, the
@@ -607,7 +606,7 @@ export function usePeerRoomSession({
             } catch {
               /* A certified change finishes on the group channel. */
             }
-            const { problem, words } = roomFailure(cause);
+            const { problem, words } = roomProblem(cause);
             setInvitation(null);
             setStep("");
             setProblem(problem);
@@ -1133,8 +1132,8 @@ export function usePeerRoomSession({
             });
             return saved;
           },
-          onError: (message) => {
-            if (speaks()) setNotice(message);
+          onError: (_text, problem) => {
+            if (speaks()) setNotice(problemWords(problem));
           },
         });
         if (!speaks()) {
@@ -1297,8 +1296,11 @@ export function usePeerRoomSession({
     } catch (error) {
       entering.current = false;
       if (version.current === token) {
-        // The page says which problem this is in the SDK's one wording.
-        const failure = roomFailure(error);
+        // The attempt has ended: the page says so, and what to do now.
+        const failure = roomFailure(
+          error,
+          entry ? "link" : door ? "words" : undefined,
+        );
         stop(false, !!(entry || door));
         working.current = false;
         setOwn(null);
