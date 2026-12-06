@@ -12,8 +12,9 @@
 // - points package.json and package-lock.json at it, with its integrity;
 // - copies its libcrypto.wasm to public/vendor/p2party-<version>/ and pins
 //   that path and digest in src/protocol/wasm.ts;
-// - pins the browser bundle's SHA-512 in src/content/releases.json and the
-//   /developers/ example, and records the new sizes.
+// - pins the browser bundle's SHA-512 in src/content/releases.json and
+//   records the new sizes. (The /developers/ example imports p2party/room
+//   through a bundler, so it pins nothing.)
 //
 // Run `npm ci` afterwards, then `npm run provenance:check` and the tests.
 // ============================================================================
@@ -165,20 +166,6 @@ if (current.sdk[0] === before && current.sdk[1] === before)
   current.sdk = [version, version];
 else current.sdk[1] = version;
 writeFileSync(releasesPath, `${JSON.stringify(releases, null, 2)}\n`);
-
-const example = at("src", "content", "developers", "two-browsers.html");
-writeFileSync(
-  example,
-  readFileSync(example, "utf8")
-    .replace(
-      /src="https:\/\/cdn\.p2party\.com\/@[^/]+\/p2party\.min\.js"/u,
-      `src="${releases.sdk.cdn}"`,
-    )
-    .replace(
-      /integrity="sha512-[^"]+"/u,
-      `integrity="${releases.sdk.integrity}"`,
-    ),
-);
 
 const { measureSdk } = await import("./sdkSizes.mjs");
 writeFileSync(
