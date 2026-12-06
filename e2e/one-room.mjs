@@ -8,7 +8,9 @@
 //
 // The maker creates the room with the words-and-PIN switch on. Guests come
 // in by the link through the stores, by the link with the stores blocked
-// (the link's own backup way, nothing asked), and by the words and the PIN.
+// (the link's own backup way, nothing asked), and by the words and the PIN;
+// on those two doors, every room link of the guest and of the maker names
+// the door operator's lookup server.
 // Text and a file go both ways, a reload returns to the same seat, a reload
 // in the middle of a join by words comes back as the same identity, the
 // coordinator of a room of two who reloads comes back as a member while the
@@ -40,6 +42,9 @@ const STORES = [
   "https://validator-1.p2party.com",
   "https://validator-2.p2party.com",
 ];
+// The operator's lookup server, as e2e/one-room-stack.sh has the second
+// server publish it.
+const LOOKUP = "stun:stun.p2party.com:3478";
 if (shots) mkdirSync(shots, { recursive: true });
 
 const browser = await engine.launch(
@@ -90,6 +95,32 @@ async function visitor({ stores = true, hold = 0 } = {}) {
     },
   );
   await context.addInitScript(() => {
+    // Every peer connection the page makes: the ICE servers it names, and
+    // whether a room link's channel opened on it.
+    window.__peers = [];
+    const RTC = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends RTC {
+      constructor(config, ...rest) {
+        super(config, ...rest);
+        const peer = {
+          ice: (config?.iceServers ?? []).flatMap(({ urls }) => [urls].flat()),
+          room: false,
+        };
+        window.__peers.push(peer);
+        const watch = (channel) => {
+          if (!channel.label.startsWith("p2party-incremental-group-v")) return;
+          if (channel.readyState === "open") peer.room = true;
+          channel.addEventListener("open", () => void (peer.room = true));
+        };
+        this.addEventListener("datachannel", ({ channel }) => watch(channel));
+        const create = this.createDataChannel.bind(this);
+        this.createDataChannel = (...args) => {
+          const channel = create(...args);
+          watch(channel);
+          return channel;
+        };
+      }
+    };
     window.__clip = "";
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -220,6 +251,31 @@ async function sendFile(from, to, name, bytes) {
   });
   await within(to, to.getByRole("log").getByText(name).first().waitFor());
 }
+/** How many peer connections the page has made. */
+const peerCount = (page) => page.evaluate(() => window.__peers.length);
+/**
+ * Every room link that opened on the page since its `from`th peer
+ * connection names the door operator's lookup server: the browser reached
+ * that operator for the room, and the page's Join agreed to its lookup.
+ * (A link's first try, while it looks at its own candidates, names none.)
+ */
+async function assertOperatorLookup(page, from, who) {
+  const links = await page.evaluate(
+    (from) =>
+      window.__peers
+        .slice(from)
+        .filter(({ room }) => room)
+        .map(({ ice }) => ice),
+    from,
+  );
+  assert.ok(links.length > 0, `${who}: a room link opened`);
+  assert.deepEqual(
+    links.filter((ice) => !ice.includes(LOOKUP)),
+    [],
+    `${who}: every room link names the operator's lookup ${LOOKUP}`,
+  );
+}
+
 /** Nothing of a library's or a server's own words reached the page. */
 function assertPlain(lines) {
   const internal = lines.filter((line) =>
@@ -326,19 +382,25 @@ try {
   });
 
   await run("link-door", async () => {
+    const makerFrom = await peerCount(maker);
     const { guest, ms } = await joinByLink(link, { stores: false });
     timings.push({ path: "link with the stores blocked", ms });
     await say(guest, maker, "hello through the backup way");
+    await assertOperatorLookup(guest, 0, "The guest");
+    await assertOperatorLookup(maker, makerFrom, "The maker");
     assertPlain(await shown(guest));
   });
 
   /** A member who came in by the words and did not turn them on. */
   let wordsMember;
   await run("words", async () => {
+    const makerFrom = await peerCount(maker);
     const { guest, ms } = await joinByWords(name, pin);
     wordsMember = guest;
     timings.push({ path: "words and PIN", ms });
     await say(guest, maker, "hello by the words");
+    await assertOperatorLookup(guest, 0, "The guest");
+    await assertOperatorLookup(maker, makerFrom, "The maker");
     await shot(guest, "in-room-words");
     assertPlain(await shown(guest));
   });
