@@ -50,6 +50,8 @@ export type PeerRoomRequest =
       seat?: SeatHandoff;
     }
   | { kind: "restore"; handoff: GroupHandoff }
+  /** The tab reloaded out of a room of an earlier release. */
+  | { kind: "retired" }
   | { kind: "volunteer"; volunteer: VolunteerGroup }
   | {
       kind: "door";

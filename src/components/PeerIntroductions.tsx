@@ -1,8 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { loadGroup } from "../lib/openPrivateGroup";
-import { GROUP_HANDOFF_KEY, isPrivateGroupInviteFragment } from "p2party/room";
-import { ROOM_PATH, retiredRoomLink } from "../lib/roomRoutes";
+import {
+  forgetRetiredHandoffs,
+  GROUP_HANDOFF_KEY,
+  isPrivateGroupInviteFragment,
+  isRetiredRoomLink,
+} from "p2party/room";
+import { ROOM_PATH } from "../lib/roomRoutes";
 import {
   closePeerRoom,
   isWordsSeat,
@@ -59,6 +64,12 @@ export default function PeerIntroductions() {
       const attempt = ++reading;
       const { hash } = window.location;
       const invited = isPrivateGroupInviteFragment(hash);
+      // A reload out of a room of an earlier release: its record cannot be
+      // restored, and the room page says why.
+      if (!hash && !peerRoomEntry().request && forgetRetiredHandoffs()) {
+        openPeerRoom({ kind: "retired" });
+        return;
+      }
       try {
         if ((!hash || invited) && sessionStorage.getItem(GROUP_HANDOFF_KEY)) {
           const { takeGroupHandoff } = await import("../lib/groupHandoff");
@@ -95,7 +106,7 @@ export default function PeerIntroductions() {
           openPeerRoom({ kind: "create", configure: true });
           void navigate(ROOM_PATH + hash, { replace: true });
         }
-      } else if (invited || retiredRoomLink(hash)) {
+      } else if (invited || isRetiredRoomLink(hash)) {
         // The link is a secret: it leaves the address before anything else,
         // and the room page reads it from memory, once. A words-and-PIN
         // room's link is read there too, and says it is retired.

@@ -15,7 +15,8 @@
 // mistyped PIN ends in plain words with Try again, a member who did not
 // turn the words on turns them off and the words then find nothing, joining
 // by words from a room asks first and leaves it properly, and a named room's
-// old link shows the retired notice. Each Join is timed to the moment the
+// old link, a link of the release before and a tab reloaded out of an old
+// room show the retired notice. Each Join is timed to the moment the
 // page is in the room.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -344,7 +345,7 @@ try {
     await within(
       guest,
       guest
-        .getByText(/Finding the room…|Checking the PIN…|confirming you…/u)
+        .getByText(/Finding the room|Checking the PIN…|confirming you…/u)
         .first()
         .waitFor(),
     );
@@ -445,13 +446,50 @@ try {
   });
 
   await run("retired", async () => {
+    // A words-and-PIN room's link, and a room link of the release before.
     const old = await visitor();
-    await old.goto(origin + "/r/#v5." + "A".repeat(43));
-    await within(
-      old,
-      old.getByText("This invitation uses an older room format").waitFor(),
-    );
+    for (const fragment of [
+      "#v5." + "A".repeat(43),
+      "#p2party-group-blind-v4." + "B".repeat(64),
+    ]) {
+      await old.goto(origin + "/r/" + fragment);
+      await within(
+        old,
+        old.getByText("This invitation uses an older room format").waitFor(),
+      );
+    }
     await shot(old, "retired");
+  });
+
+  await run("retired-reload", async () => {
+    // A tab that reloads out of a room of the release before is told, and
+    // asks no server.
+    const tab = await visitor();
+    await tab.goto(origin + "/about/");
+    await tab.evaluate(() =>
+      sessionStorage.setItem("p2party.groupReload.v3", "{}"),
+    );
+    const elsewhere = [];
+    tab.on("request", (request) => {
+      if (new URL(request.url()).origin !== origin)
+        elsewhere.push(request.url());
+    });
+    await tab.goto(origin + "/r/");
+    await within(
+      tab,
+      tab
+        .getByText("The room this tab had open uses an older room format")
+        .waitFor(),
+    );
+    assert.equal(
+      await tab.evaluate(() =>
+        sessionStorage.getItem("p2party.groupReload.v3"),
+      ),
+      null,
+      "The old record is removed",
+    );
+    assert.deepEqual(elsewhere, [], "No server is asked");
+    await shot(tab, "retired-reload");
   });
 
   await run("retired-saved-rooms", async () => {

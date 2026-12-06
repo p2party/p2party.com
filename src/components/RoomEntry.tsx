@@ -6,13 +6,13 @@ import {
   type FormEvent,
 } from "react";
 import { useNavigate } from "react-router";
-import { BLIND_CHAT_PATH, isBlindInvite } from "p2party/room";
-import { openPeerRoom, usePeerRoomShown } from "../lib/peerRoom";
 import {
-  pastedInviteFragment,
-  retiredRoomLink,
-  ROOM_PATH,
-} from "../lib/roomRoutes";
+  BLIND_CHAT_PATH,
+  isBlindInvite,
+  isRetiredRoomLink,
+} from "p2party/room";
+import { openPeerRoom, usePeerRoomShown } from "../lib/peerRoom";
+import { pastedInviteFragment, ROOM_PATH } from "../lib/roomRoutes";
 import { roomWords } from "../lib/roomWordCompletion";
 import { RoomAgreement } from "./alerts/ServerNotice";
 import RoomWordInput from "./room/RoomWordInput";
@@ -64,7 +64,7 @@ export function RoomEntry() {
       });
       return true;
     }
-    if (!retiredRoomLink(text)) return false;
+    if (!isRetiredRoomLink(text)) return false;
     // The room page says the link is retired.
     go(() => {
       openPeerRoom({ kind: "join", fragment: text });

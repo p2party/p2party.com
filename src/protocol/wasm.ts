@@ -13,7 +13,7 @@
  * lockfile version and fails the build if they diverge.
  */
 export const SELF_HOSTED_WASM_PATH =
-  "/vendor/p2party-0.24.0-room.5/libcrypto.wasm";
+  "/vendor/p2party-0.24.0-room.6/libcrypto.wasm";
 
 /**
  * The SHA-512 the vendored SDK pins for that module, and the init it passes to

@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import {
   connectionProblemWords,
+  roomStepWords,
   DoorAbsent,
   type ConnectionProblem,
 } from "p2party/room";
-import { endWords, problemWords, roomFailure } from "../src/lib/roomFailure";
+import { endWords, roomFailure } from "../src/lib/roomFailure";
 import { stepWords, wordsNoticeWords } from "../src/lib/roomSteps";
 
 const problems = Object.keys(connectionProblemWords) as ConnectionProblem[];
@@ -20,14 +21,12 @@ const steps = [
 
 test("the page never names the mechanism of a way in", () => {
   const said = [
-    ...problems.map(problemWords),
+    ...problems.map((problem) => connectionProblemWords[problem]),
     ...steps.flatMap((step) => [
       stepWords("link", step),
       stepWords("words", step),
     ]),
     ...problems.map((problem) => stepWords("link", "retrying", "", problem)),
-    // The SDK's message for a failed try is not shown.
-    stepWords("words", "retrying", "The door session was interrupted."),
     ...Object.values(wordsNoticeWords),
     ...problems.flatMap((problem) => [
       endWords(problem, "link"),
@@ -61,4 +60,10 @@ test("a words join that nobody answered, a mistyped PIN included, says to check 
   expect(roomFailure(new DoorAbsent(), "link").words).toStartWith(
     "Nobody let you in.",
   );
+});
+
+test("a step shows the SDK's own words as they are", () => {
+  for (const words of Object.values(roomStepWords))
+    expect(stepWords("words", "retrying", words)).toBe(words);
+  expect(stepWords("link", "finding")).toBe(roomStepWords.finding);
 });

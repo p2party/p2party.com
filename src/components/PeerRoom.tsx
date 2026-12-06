@@ -343,6 +343,18 @@ export default function PeerRoom({
     }
   }, [pasted, opened, offline]);
 
+  if (request.kind === "retired")
+    return (
+      <Notice
+        id={id}
+        title='The room this tab had open uses an older room format'
+      >
+        <RoomPanelText>
+          It can no longer be opened. Ask someone in it to start a new room and
+          invite you.
+        </RoomPanelText>
+      </Notice>
+    );
   if (request.kind !== "join")
     return (
       <Session

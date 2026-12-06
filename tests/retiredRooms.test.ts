@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
+import { forgetRetiredHandoffs, GROUP_HANDOFF_KEY } from "p2party/room";
 import { dirname, join, relative, resolve } from "node:path";
 
 import {
@@ -57,19 +58,22 @@ const KEPT = {
 describe("what words-and-PIN rooms stored is removed", () => {
   test("every retired key goes, and nothing else", () => {
     const local = memoryStorage({ ...RETIRED, ...KEPT });
-    const tab = memoryStorage({
-      "p2party.roomReload.v1": "{}",
-      "p2party.groupReload.v3": "{}",
-    });
-    forgetRetiredRooms(
-      () => local.storage,
-      () => tab.storage,
-    );
+    forgetRetiredRooms(() => local.storage);
     expect(Object.fromEntries(local.rows)).toEqual({
       ...KEPT,
       [RETIRED_SAVED_ROOMS]: "1",
     });
-    expect([...tab.rows.keys()]).toEqual(["p2party.groupReload.v3"]);
+  });
+
+  test("a tab's reload records from earlier rooms are the SDK's", () => {
+    const tab = memoryStorage({
+      "p2party.roomReload.v1": "{}",
+      "p2party.groupReload.v3": "{}",
+      [GROUP_HANDOFF_KEY]: "{}",
+    });
+    expect(forgetRetiredHandoffs(() => tab.storage)).toBe(true);
+    expect([...tab.rows.keys()]).toEqual([GROUP_HANDOFF_KEY]);
+    expect(forgetRetiredHandoffs(() => tab.storage)).toBe(false);
   });
 
   test("saved rooms leave a mark until the Rooms page has said so", () => {
@@ -88,10 +92,7 @@ describe("what words-and-PIN rooms stored is removed", () => {
         { "savedRoomCount.v2": "2" },
       ]) {
         const local = memoryStorage(saved);
-        forgetRetiredRooms(
-          () => local.storage,
-          () => memoryStorage().storage,
-        );
+        forgetRetiredRooms(() => local.storage);
         expect(retiredSavedRooms(() => local.storage)).toBe(true);
         dismissRetiredSavedRooms(() => local.storage);
         expect(retiredSavedRooms(() => local.storage)).toBe(false);
@@ -101,10 +102,7 @@ describe("what words-and-PIN rooms stored is removed", () => {
         roomAddresses: "{}",
         "savedRoomCount.v2": "0",
       });
-      forgetRetiredRooms(
-        () => none.storage,
-        () => memoryStorage().storage,
-      );
+      forgetRetiredRooms(() => none.storage);
       expect(retiredSavedRooms(() => none.storage)).toBe(false);
       expect(listened).toEqual([RETIRED_SAVED_ROOMS, RETIRED_SAVED_ROOMS]);
     } finally {
@@ -117,16 +115,11 @@ describe("what words-and-PIN rooms stored is removed", () => {
     const insecure = () => {
       throw new DOMException("The operation is insecure.", "SecurityError");
     };
-    expect(() => forgetRetiredRooms(insecure, insecure)).not.toThrow();
+    expect(() => forgetRetiredRooms(insecure)).not.toThrow();
     for (const method of ["key", "removeItem"] as const) {
       const local = memoryStorage(RETIRED);
       local.storage[method] = insecure;
-      expect(() =>
-        forgetRetiredRooms(
-          () => local.storage,
-          () => local.storage,
-        ),
-      ).not.toThrow();
+      expect(() => forgetRetiredRooms(() => local.storage)).not.toThrow();
     }
   });
 

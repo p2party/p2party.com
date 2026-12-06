@@ -16,7 +16,7 @@
 // the origin, the operator key and the signal, lookup and relay roles.
 // Without origins it refreshes the origins already in the file. --check loads
 // them again and fails if the file differs from what the operators sign now,
-// if a signal instance does not speak PROTOCOL yet, or if a link on the hosted
+// if a signal instance does not speak the SDK's door protocol yet, or if a link on the hosted
 // stores would find no signaling server of the stores' operator: such a link
 // has no backup way in. Run it before every deploy.
 //
@@ -29,11 +29,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { configureRoom, linkDoorInstances } from "p2party/room";
-import { loadDirectory, readServerDescriptor } from "p2party/session";
+import {
+  DOOR_PROTOCOL_VERSION as PROTOCOL,
+  loadDirectory,
+  readServerDescriptor,
+} from "p2party/session";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 
-/** The signaling protocol the bundled SDK speaks at a door. */
-const PROTOCOL = 8;
 const FILE = new URL("../src/content/server-directory.json", import.meta.url);
 const DESCRIPTOR = "/.well-known/p2party-server.json";
 

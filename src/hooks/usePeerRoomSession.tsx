@@ -64,7 +64,7 @@ import {
   rememberJoinedInvitation,
 } from "../lib/serverNotice";
 import { RoomRefusal } from "../lib/inviteProblems";
-import { problemWords, roomFailure, roomProblem } from "../lib/roomFailure";
+import { roomFailure, roomProblem } from "../lib/roomFailure";
 import type { VolunteerGroup } from "../lib/peerRoom";
 import {
   useCallback,
@@ -379,7 +379,8 @@ export function usePeerRoomSession({
     [log, start, end],
   );
   const session = useRef<Session | null>(null);
-  const [heldVerifiedEdge, setHeldVerifiedEdge] = useState(false);
+  /** A link to another member has been live since this page opened. */
+  const [linkedOnce, setLinkedOnce] = useState(false);
   const version = useRef(0);
   const latest = useRef<ChatState | null>(null);
   const working = useRef(false);
@@ -609,11 +610,9 @@ export function usePeerRoomSession({
     contactReady = snapshot?.invitationReady;
   const isCoordinator = !!own && own.identity === snapshot?.coordinator;
   const admissionQuorum = snapshot?.admissionQuorum;
+  // A member coming back is seated only once the SDK has proven its key.
   const canAnswerReturn =
-    recovery &&
-    !snapshot?.checkingReturnHead &&
-    snapshot?.reusableInvitation &&
-    (!handoff || heldVerifiedEdge);
+    recovery && !snapshot?.checkingReturnHead && snapshot?.reusableInvitation;
   useEffect(() => {
     const group = session.current,
       ticket = currentTicket;
@@ -1044,7 +1043,7 @@ export function usePeerRoomSession({
           ...(joinName ? { name: joinName } : {}),
           onState: (next) => {
             if (!speaks()) return;
-            if (next.connected.length) setHeldVerifiedEdge(true);
+            if (next.connected.length) setLinkedOnce(true);
             const previous = latest.current;
             if (
               previous?.coordinator &&
@@ -1116,7 +1115,7 @@ export function usePeerRoomSession({
             return saved;
           },
           onError: (_text, problem) => {
-            if (speaks()) setNotice(problemWords(problem));
+            if (speaks()) setNotice(connectionProblemWords[problem]);
           },
         });
         if (!speaks()) {
@@ -1535,7 +1534,7 @@ export function usePeerRoomSession({
   const everyoneGone =
     snapshot?.phase === "unavailable" &&
     !snapshot.reachable.length &&
-    (!handoff || heldVerifiedEdge);
+    (!handoff || linkedOnce);
 
   return {
     /** Joining by words and a PIN: its state, and who may change it. */

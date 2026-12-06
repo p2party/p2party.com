@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import {
+  BLIND_GROUP_INVITE_PREFIX,
   groupEntryLink,
   newGroupEntry,
   describeProblem,
@@ -48,6 +49,8 @@ test("a link in an earlier room format is recognised as retired, and nothing els
     for (const retired of [
       "#p2party-private-group-v5." + "A".repeat(64),
       "#p2party-group-blind-v3." + "B".repeat(64),
+      "#p2party-group-blind-v4." + "B".repeat(64),
+      "https://p2party.com/r/#p2party-group-blind-v4." + "B".repeat(64),
     ])
       expect(readRoomInvitation(retired, offline)).toEqual({
         kind: "retired",
@@ -55,7 +58,7 @@ test("a link in an earlier room format is recognised as retired, and nothing els
   for (const text of [
     "",
     "hello",
-    "https://example.org/#p2party-group-blind-v4.x",
+    "https://example.org/#" + BLIND_GROUP_INVITE_PREFIX + "x",
   ])
     expect(() => readRoomInvitation(text, false)).toThrow(
       "Paste the complete invitation.",
@@ -105,7 +108,10 @@ test("the tab holds one room, and only that room's session says what it shows", 
   showPeerRoom(first.id, { view: view("first") });
 
   // A second room replaces the first, whose late words are dropped.
-  openPeerRoom({ kind: "join", fragment: "#p2party-group-blind-v4.x" });
+  openPeerRoom({
+    kind: "join",
+    fragment: "#" + BLIND_GROUP_INVITE_PREFIX + "x",
+  });
   const second = peerRoomEntry().request!;
   expect(second.id).not.toBe(first.id);
   const held = peerRoomEntry();

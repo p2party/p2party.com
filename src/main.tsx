@@ -20,10 +20,7 @@ import { NATIVE_BUILD } from "./lib/nativeShell";
 // Words-and-PIN rooms are retired. What they kept in this browser's storage
 // goes now, on every route and before anything renders, so a visit that
 // never opens a room still removes it.
-forgetRetiredRooms(
-  () => window.localStorage,
-  () => window.sessionStorage,
-);
+forgetRetiredRooms(() => window.localStorage);
 
 // On Android and iOS, opened attachments and saved room QR codes are copies in
 // the cache folder, and earlier builds left copies in the app's documents.

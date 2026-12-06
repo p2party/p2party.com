@@ -2,11 +2,11 @@ import {
   readGroupEntry,
   type GroupEntry,
   BLIND_GROUP_INVITE_PREFIX,
-  isRetiredRollingInvite,
+  isRetiredRoomLink,
   readRollingInvite,
   type DynamicGroupInvite,
 } from "p2party/room";
-import { retiredRoomLink, roomInviteFragment } from "./roomRoutes";
+import { roomInviteFragment } from "./roomRoutes";
 
 /** What a pasted or opened invitation to a room kept by its members is. */
 export type RoomInvitation =
@@ -26,13 +26,14 @@ export function readRoomInvitation(
   value: string,
   offline: boolean,
 ): RoomInvitation {
-  if (retiredRoomLink(value)) return { kind: "retired" };
+  // Every earlier room's link or code, and the words-and-PIN rooms' (the
+  // SDK keeps the one list).
+  if (isRetiredRoomLink(value)) return { kind: "retired" };
   const input = roomInviteFragment(value);
   if (!input) throw Error("Paste the complete invitation.");
   if (input.startsWith("#" + BLIND_GROUP_INVITE_PREFIX)) {
     if (offline) throw Error("Room links open on p2party.com.");
     return { kind: "link", entry: readGroupEntry(input) };
   }
-  if (isRetiredRollingInvite(input)) return { kind: "retired" };
   return { kind: "by-hand", offer: readRollingInvite(input) };
 }

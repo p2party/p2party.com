@@ -40,7 +40,7 @@ Every room is peer-hosted: its members keep it.
 
 **Your settings.** **Connect only to my inviter** keeps your links to your inviter. Other members reach you through them, and they cannot open what they carry for you. **Use an address lookup** lets a STUN server tell your browser its public address, which helps across networks. A member keeps the operators of the room’s doors out of its address lookups unless it came in through that operator. Only a link made through a door may use a relay. Every other link must be direct: if its connection runs through a relay, or the browser cannot explain its path, the room closes it and links again, or that member’s messages go through the coordinator, still sealed end to end. So members are not always linked directly to each other. [R1](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/one-room.md#r1-for-every-member-and-every-link)
 
-Rooms and links made before room format 6 (5 December 2026) are retired: its two-step admission changed what a membership certificate means. An old link shows a notice before any room code runs or any network request is made.
+Rooms and links made before this release are retired, those of room format 6 (5 December 2026) included. An old link shows a notice before any room code runs or any network request is made, and a tab reloaded out of an old room says so without contacting any server.
 
 ## Sending and recovering a message
 

@@ -4,7 +4,8 @@
  * them on every route, before anything renders. The rooms' own records stay
  * in the SDK's database until Purge All Data. A browser that had saved such
  * rooms keeps one mark that it did, until the Rooms page has said they are
- * retired.
+ * retired. A tab's reload records from earlier rooms are the SDK's to
+ * recognise (forgetRetiredHandoffs, read where the tab reopens a room).
  *
  * This module imports nothing: the entry carries it on every page.
  */
@@ -36,9 +37,6 @@ const RETIRED_KEYS: ReadonlySet<string> = new Set([
   "signalingServersAcknowledged",
 ]);
 
-/** A tab's PIN, kept across a reload. */
-const RETIRED_TAB_KEY = "p2party.roomReload.v1";
-
 /** Set while the Rooms page has yet to say that saved rooms are retired; the
  * page's event when it has. */
 export const RETIRED_SAVED_ROOMS = "p2party.retiredSavedRooms.v1";
@@ -68,10 +66,7 @@ function heldSavedRooms(storage: Storage): boolean {
  * the browser refuses storage to the page, and it never throws: such a page
  * has nothing stored to remove.
  */
-export function forgetRetiredRooms(
-  local: () => Storage,
-  tab: () => Storage,
-): void {
+export function forgetRetiredRooms(local: () => Storage): void {
   try {
     const storage = local();
     const saved = heldSavedRooms(storage);
@@ -84,11 +79,6 @@ export function forgetRetiredRooms(
     if (saved) storage.setItem(RETIRED_SAVED_ROOMS, "1");
   } catch {
     // Storage is unavailable to this page.
-  }
-  try {
-    tab().removeItem(RETIRED_TAB_KEY);
-  } catch {
-    // Private browsing can disable tab storage.
   }
 }
 

@@ -1,48 +1,49 @@
-import type { ConnectionProblem, DoorNotice, LinkStep } from "p2party/room";
-import { problemWords } from "./roomFailure";
+import {
+  connectionProblemWords,
+  roomStepWords,
+  type ConnectionProblem,
+  type DoorNotice,
+  type LinkStep,
+} from "p2party/room";
 
 /**
  * What the room page's progress line says while someone comes in, by link or
- * by words and a PIN, and what the room says when its words change. One
- * phrasing each. Problems are worded by problemWords (roomFailure.ts); these
- * are the steps and notices the SDK leaves to the page.
+ * by words and a PIN, and what the room says when its words change. The SDK
+ * words the steps in one table (roomStepWords) and passes its words with a
+ * step as `detail`; the page shows them as they are, and words only what the
+ * SDK leaves to it.
  */
 
 /** How this browser is coming in. */
 export type EntryWay = "link" | "words";
 
-/**
- * A step of an entry, in the page's words. `detail` is the SDK's own plain
- * wording for the private introduction, a wait or a retry, and is shown as
- * it is.
- */
+/** A step of an entry, in the SDK's words where it has them. */
 export function stepWords(
   way: EntryWay,
-  // "direct": the operator gave no relay for this attempt, which stays direct.
+  // "direct": the attempt runs without a relay.
   step: LinkStep | "direct",
   detail?: string,
   problem?: ConnectionProblem,
 ): string {
+  if (detail) return detail;
   switch (step) {
-    case "introducing":
-      return detail || "Connecting privately…";
     case "finding":
-      return way === "words" ? "Finding the room…" : "Trying another way in…";
+      return roomStepWords.finding;
+    case "confirming":
+      return roomStepWords.confirming;
+    case "waiting":
+      return roomStepWords.absent;
+    case "direct":
+      return roomStepWords["no-relay"];
+    case "retrying":
+      return problem
+        ? connectionProblemWords[problem]
+        : "That didn’t connect. Trying again…";
+    // The SDK has no words for these.
+    case "introducing":
+      return "Connecting privately…";
     case "checking":
       return way === "words" ? "Checking the PIN…" : "Checking the link…";
-    case "confirming":
-      return "The room is confirming you…";
-    case "direct":
-      return "Connecting directly…";
-    case "waiting":
-      return problemWords("door-absent");
-    case "retrying":
-      // `detail` is then the SDK's own message for the failure, which may
-      // name the mechanism: the page says it in its words or not at all.
-      return (
-        (problem && problemWords(problem)) ||
-        "That didn’t connect. Trying again…"
-      );
   }
 }
 

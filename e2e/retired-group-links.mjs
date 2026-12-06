@@ -15,6 +15,7 @@ const offline = new URL("../dist/downloads/private-group.html", import.meta.url)
 const retired = [
   "#p2party-private-group-v5." + "A".repeat(64),
   "#p2party-group-blind-v3." + "B".repeat(64),
+  "#p2party-group-blind-v4." + "B".repeat(64),
   "#p2party-private-group-v3.retired",
 ];
 // A words-and-PIN room's link and its local address, which only the website
