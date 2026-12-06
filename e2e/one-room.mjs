@@ -10,7 +10,9 @@
 // in by the link through the stores, by the link with the stores blocked
 // (the link's own backup way, nothing asked), and by the words and the PIN.
 // Text and a file go both ways, a reload returns to the same seat, a reload
-// in the middle of a join by words comes back as the same identity, a guest
+// in the middle of a join by words comes back as the same identity, the
+// coordinator of a room of two who reloads comes back as a member while the
+// link still lets a newcomer in, a guest
 // whose link is cut as it is added or seated comes in without a tap, a
 // mistyped PIN ends in plain words with Try again, a member who did not
 // turn the words on turns them off and the words then find nothing, joining
@@ -452,6 +454,48 @@ try {
     await member.guest.reload();
     await inRoom(member.guest);
     await say(member.guest, other.maker, "still in the next room");
+  });
+
+  await run("coordinator-reload", async () => {
+    // In a room of two the coordinator reloads: it comes back as a member,
+    // the other member manages invitations from then on (SDK
+    // 0.24.0-room.8), and the same link still lets a newcomer in.
+    const two = await create({ words: false });
+    const { guest: other } = await joinByLink(two.link);
+    await members(two.maker, 2);
+    await say(other, two.maker, "before the reload");
+    const started = Date.now();
+    await two.maker.reload();
+    // The composer takes a draft while the page reconnects. The room is back
+    // once the page has learned of the handover and neither page says
+    // "Reconnecting…".
+    await inRoom(two.maker);
+    await within(
+      two.maker,
+      two.maker
+        .getByText(/^Hosting transferred automatically to/u)
+        .waitFor({ timeout: 90_000 }),
+    );
+    for (const page of [two.maker, other])
+      await within(
+        page,
+        page
+          .getByText("Reconnecting…", { exact: true })
+          .first()
+          .waitFor({ state: "hidden", timeout: 90_000 }),
+      );
+    timings.push({
+      path: "coordinator of two, reload",
+      ms: Date.now() - started,
+    });
+    await say(two.maker, other, "back after a reload");
+    await say(other, two.maker, "welcome back");
+    const { guest: third, ms } = await joinByLink(two.link);
+    timings.push({ path: "link after the coordinator reloaded", ms });
+    await members(other, 3);
+    await say(third, other, "in after the handover");
+    await shot(two.maker, "coordinator-reload");
+    assertPlain(await shown(two.maker));
   });
 
   await run("retired", async () => {

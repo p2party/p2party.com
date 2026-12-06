@@ -1,11 +1,11 @@
 {
-  "version": "0.24.0-room.7",
-  "archive": 631055,
+  "version": "0.24.0-room.8",
+  "archive": 636113,
   "files": [
     {
       "path": "lib/index.min.js",
-      "bytes": 54943,
-      "gzip": 20039
+      "bytes": 55563,
+      "gzip": 20325
     },
     {
       "path": "lib/libcrypto.wasm",
