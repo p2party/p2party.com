@@ -529,6 +529,66 @@ try {
     await saved.getByRole("heading", { name: "Your rooms" }).waitFor();
     assert.equal(await notice.count(), 0, "It says so once");
   });
+
+  await run("purge", async () => {
+    // Purging everything closes the page's room first, then leaves nothing
+    // of it in the browser: a reload does not bring it back.
+    const { maker: purger } = await create({ words: false });
+    // Alone in it, the room's message box is there, not yet enabled.
+    const composer = purger.getByRole("textbox", { name: "Message" });
+    await within(purger, composer.waitFor());
+    const manage = purger.locator("summary", {
+      hasText: "Manage on this device",
+    });
+    if (!(await manage.isVisible()))
+      await purger
+        .getByRole("button", { name: "Open room menu" })
+        .filter({ visible: true })
+        .click();
+    await manage.filter({ visible: true }).click();
+    await purger
+      .getByRole("button", { name: /Account or everything/u })
+      .filter({ visible: true })
+      .click();
+    await purger.getByRole("menuitem", { name: "Purge All Data" }).click();
+    const report = purger.getByRole("dialog").getByRole("status");
+    await within(purger, report.getByText("Everything purged").waitFor());
+    await shot(purger, "purged");
+    assert.equal(await composer.count(), 0, "The room is closed");
+    // What the browser still keeps: files, this tab's records, and the
+    // records in every database (the account menu reopens the SDK's, empty).
+    const left = await purger.evaluate(async () => {
+      const files = [];
+      for await (const name of (await navigator.storage.getDirectory()).keys())
+        files.push(name);
+      const records = [];
+      for (const { name } of await indexedDB.databases()) {
+        const db = await new Promise((resolve, reject) => {
+          const open = indexedDB.open(name);
+          open.onsuccess = () => resolve(open.result);
+          open.onerror = () => reject(open.error);
+        });
+        for (const store of db.objectStoreNames) {
+          const count = await new Promise((resolve, reject) => {
+            const request = db.transaction(store).objectStore(store).count();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          if (count) records.push(`${name}/${store}: ${count}`);
+        }
+        db.close();
+      }
+      return { files, records, tab: Object.keys(sessionStorage) };
+    });
+    assert.deepEqual(left, { files: [], records: [], tab: [] });
+    await purger.reload();
+    await purger.waitForTimeout(3000);
+    assert.equal(
+      await composer.count(),
+      0,
+      "A reload does not reopen the room",
+    );
+  });
 } finally {
   if (timings.length) {
     console.log(JSON.stringify({ tag, timings }));

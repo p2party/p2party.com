@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { resolve, sep } from "node:path";
 import { chromium } from "playwright";
+// The room as the site configures it, with this build's hosted stores.
+import "../src/lib/roomEnvironment.ts";
 import {
   newGroupEntry,
   groupEntryLink,
@@ -68,8 +70,10 @@ try {
         input instanceof Request ? input.url : input,
         location.href,
       );
-      window.fixture.fetches++;
+      // The site's own files are fetched on every visit, by design; only
+      // another server would learn of the invitation.
       if (url.origin === location.origin) return fetchResource(input, init);
+      window.fixture.fetches++;
       if (url.pathname === "/service/reserve") window.fixture.bookings++;
       return Promise.resolve(
         Response.json({ error: "Local test ended" }, { status: 401 }),
@@ -88,8 +92,11 @@ try {
   const join = page.getByRole("button", { name: "Join", exact: true });
   await page.goto(url);
   await join.waitFor();
-  for (const store of hostedStores)
-    await page.getByText(new URL(store).host, { exact: true }).waitFor();
+  // The card says who sees what before anything is asked of a server.
+  await page
+    .getByText(/p2party’s server sees your IP/u)
+    .first()
+    .waitFor();
   assert.deepEqual(await page.evaluate(() => window.fixture), {
     fetches: 0,
     peerConnections: 0,
@@ -124,7 +131,7 @@ try {
 
   card.service = {
     kind: "custom",
-    origins: [hostedStores[0], "https://second.invalid"],
+    origins: [hostedStores()[0], "https://second.invalid"],
     windowMs: 500,
   };
   await page.goto("about:blank");
@@ -152,7 +159,6 @@ try {
           recovery: true,
           lookup: true,
           inviterOnly: false,
-          namedRoom: false,
         }),
       );
     },
