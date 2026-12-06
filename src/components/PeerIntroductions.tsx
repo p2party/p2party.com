@@ -10,7 +10,7 @@ import {
   peerRoomExamined,
   peerRoomEntry,
   usePeerRoomEntry,
-  usePeerRoomShown,
+  usePeerRoomShowing,
 } from "../lib/peerRoom";
 import {
   isVolunteerInviteFragment,
@@ -39,7 +39,7 @@ export default function PeerIntroductions() {
   const navigate = useNavigate();
   const onRoomPage = isRoomPage(pathname);
   const { request } = usePeerRoomEntry();
-  const shown = usePeerRoomShown();
+  const showing = usePeerRoomShowing();
   const [volunteering, setVolunteering] = useState<{
     fragment?: string;
   } | null>(null);
@@ -141,7 +141,7 @@ export default function PeerIntroductions() {
   }, [key, navigate]);
   return (
     <>
-      {request?.kind === "join" && !onRoomPage && !shown && (
+      {request?.kind === "join" && !onRoomPage && !showing && (
         // An earlier link names the home page. Say what is happening while
         // the room page's code arrives, instead of showing the home page.
         // Once the room shows, the visitor may read other pages over it.

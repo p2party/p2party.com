@@ -134,10 +134,20 @@ export const peerRoomEntry = () => entry;
 export const usePeerRoomEntry = () =>
   useSyncExternalStore(subscribe, peerRoomEntry, () => IDLE);
 
-/** What the open room shows now, for the room page and its menu. */
+/** What the open room shows now, for the room page and its menu. It changes
+ * at every render of the room: a component that renders the room must not
+ * read it, or each render of one starts the next. */
 export const usePeerRoomShown = () =>
   useSyncExternalStore(
     subscribe,
     () => shown,
     () => null,
+  );
+
+/** Whether the open room shows anything yet, for components above it. */
+export const usePeerRoomShowing = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => shown !== null,
+    () => false,
   );
