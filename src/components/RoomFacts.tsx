@@ -92,33 +92,64 @@ export function CreateFacts({
   );
 }
 
-/** What turning on words and a PIN discloses, in one phrasing. */
-export const WORDS_FACT = "Our server can see who uses those words to come in.";
+/**
+ * What turning on words and a PIN discloses, in one phrasing (the owner's,
+ * plan 08): the member who turns them on keeps them available at our server.
+ */
+export const WORDS_FACT =
+  "Our server will see you and anyone who joins that way.";
+
+/** What words and a PIN that are on disclose, to a member who did not turn
+ * them on. */
+const WORDS_ON_FACT =
+  "Our server sees the person managing invitations and anyone who joins that way. Anyone here can turn it off.";
+
+/** Why a member who does not manage invitations cannot turn them on. */
+const WORDS_OFF_REASON = "Only the person managing invitations can turn it on.";
+
+/** Where the words are held when the room's link uses servers the person
+ * chose: words and a PIN always use ours. */
+const WORDS_HELD = "The words are held at our signaling server.";
 
 /** What coming in by words and a PIN discloses, in one phrasing. */
 export const WORDS_ARRIVAL_FACT =
   "When you join with words and a PIN, our server sees your IP.";
 
 /**
- * Joining by words and a PIN: off unless the person managing invitations
- * turns it on, at Create or later beside the room's link.
+ * Joining by words and a PIN, at Create and beside the room's link. Off by
+ * default. Only the person managing invitations may turn it on, because they
+ * then keep the words available at our server; anyone in the room may turn
+ * it off (the SDK enforces both).
  */
 export function WordsChoice({
   checked,
   change,
   disabled = false,
-}: Choice & { disabled?: boolean }) {
+  manager = true,
+  chosenServers = false,
+}: Choice & {
+  disabled?: boolean;
+  /** This person manages invitations, so turning it on is theirs to do. */
+  manager?: boolean;
+  /** The room's link uses servers this person chose in Settings. */
+  chosenServers?: boolean;
+}) {
+  const allowed = manager || checked;
   return (
     <label className='room-words-choice'>
       <input
         type='checkbox'
         checked={checked}
-        disabled={disabled}
+        disabled={disabled || !allowed}
         onChange={(event) => change(event.target.checked)}
       />
       <span>
         <b>Let people join with words and a PIN</b>
-        {WORDS_FACT}
+        {!allowed
+          ? WORDS_OFF_REASON
+          : manager
+            ? WORDS_FACT + (chosenServers ? " " + WORDS_HELD : "")
+            : WORDS_ON_FACT}
       </span>
     </label>
   );

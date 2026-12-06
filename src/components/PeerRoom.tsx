@@ -138,7 +138,8 @@ function Notices({
           sees when you send and how much, never what.
         </RoomNotice>
       )}
-      {!room.isHost && room.words.on && <RoomWords room={room} />}
+      {/* The person managing invitations has the switch beside the link. */}
+      {!room.isHost && room.canUseWords && <RoomWords room={room} />}
       {room.notice && <RoomNotice>{room.notice}</RoomNotice>}
       {room.sendError && <RoomNotice tone='bad'>{room.sendError}</RoomNotice>}
     </>

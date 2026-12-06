@@ -65,7 +65,11 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
           introducers={creation?.introducers}
           lookupName={creation?.lookupName}
         />
-        <WordsChoice checked={words} change={setWords} />
+        <WordsChoice
+          checked={words}
+          change={setWords}
+          chosenServers={!!creation?.introducers}
+        />
         <RoomConnectionChoice consentOnly />
         {error && (
           <p

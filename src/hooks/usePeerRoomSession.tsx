@@ -1555,6 +1555,9 @@ export function usePeerRoomSession({
     operatorRelay: snapshot?.operatorRelay,
     /** Words and a PIN can be offered: this site knows a server to hold them. */
     canUseWords: !offline,
+    /** The room's link uses servers chosen in Settings; words use ours. */
+    chosenServers:
+      config.service?.kind === "operators" || config.service?.kind === "custom",
     /** How this visit comes in: by a link, or by words and a PIN. */
     enteringByWords: !!door,
     phase,

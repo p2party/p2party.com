@@ -3,29 +3,23 @@ import { WordsChoice } from "../RoomFacts";
 import type { PeerRoomSession } from "../../hooks/usePeerRoomSession";
 
 /**
- * Joining by words and a PIN, beside the room's link: the switch for the
- * person managing invitations, who keeps the words available while they are
- * here, and the words while they work. Everyone else sees whether it is on.
+ * Joining by words and a PIN, for every member: the switch, and the words
+ * while they work. The person managing invitations can turn it on and keeps
+ * the words available while they are here; anyone else can turn it off while
+ * it is on, and otherwise sees why they cannot turn it on.
  */
 export function RoomWords({ room }: { room: PeerRoomSession }) {
   const { words } = room;
   return (
     <fieldset className='room-words'>
       <legend className='sr-only'>Words and PIN</legend>
-      {room.isHost ? (
-        <WordsChoice
-          checked={words.on}
-          disabled={words.busy || words.pending}
-          change={(on) => void words.set(on)}
-        />
-      ) : (
-        <p>
-          {words.on
-            ? "People can join with this room’s words and PIN."
-            : "Joining with words and a PIN is off."}{" "}
-          Only the person managing invitations can turn it on.
-        </p>
-      )}
+      <WordsChoice
+        checked={words.on}
+        disabled={words.busy || words.pending}
+        manager={room.isHost}
+        chosenServers={room.chosenServers}
+        change={(on) => void words.set(on)}
+      />
       {words.pending && <p role='status'>Waiting for members to confirm…</p>}
       {words.stale && (
         <p role='status'>These words stopped working when a member left.</p>
