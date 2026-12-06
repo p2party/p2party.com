@@ -5,10 +5,12 @@ import { GROUP_HANDOFF_KEY, isPrivateGroupInviteFragment } from "p2party/room";
 import { ROOM_PATH, retiredRoomLink } from "../lib/roomRoutes";
 import {
   closePeerRoom,
+  isWordsSeat,
   openPeerRoom,
   peerRoomExamined,
   peerRoomEntry,
   usePeerRoomEntry,
+  usePeerRoomShown,
 } from "../lib/peerRoom";
 import {
   isVolunteerInviteFragment,
@@ -37,6 +39,7 @@ export default function PeerIntroductions() {
   const navigate = useNavigate();
   const onRoomPage = isRoomPage(pathname);
   const { request } = usePeerRoomEntry();
+  const shown = usePeerRoomShown();
   const [volunteering, setVolunteering] = useState<{
     fragment?: string;
   } | null>(null);
@@ -65,15 +68,18 @@ export default function PeerIntroductions() {
           if (handoff) {
             // A reload reopens the room where the visitor was. A link to a
             // room this tab still holds reopens it on the room page. A tab
-            // that was still joining joins again as the identity it had.
+            // that was still joining, by a link or by words, joins again as
+            // the identity it had.
             openPeerRoom(
               "state" in handoff
                 ? { kind: "restore", handoff }
-                : {
-                    kind: "join",
-                    fragment: new URL(handoff.joining.link).hash,
-                    seat: handoff,
-                  },
+                : isWordsSeat(handoff)
+                  ? { kind: "door", ...handoff.words, seat: handoff }
+                  : {
+                      kind: "join",
+                      fragment: new URL(handoff.joining.link).hash,
+                      seat: handoff,
+                    },
             );
             if (hash) void navigate(ROOM_PATH, { replace: true });
             return;
@@ -135,9 +141,10 @@ export default function PeerIntroductions() {
   }, [key, navigate]);
   return (
     <>
-      {request?.kind === "join" && !onRoomPage && (
+      {request?.kind === "join" && !onRoomPage && !shown && (
         // An earlier link names the home page. Say what is happening while
         // the room page's code arrives, instead of showing the home page.
+        // Once the room shows, the visitor may read other pages over it.
         <p
           role='status'
           className='fixed inset-0 z-[90] grid place-items-center bg-white text-lg font-semibold text-zinc-950 dark:bg-black dark:text-white'

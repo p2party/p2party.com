@@ -174,7 +174,8 @@ export interface PeerRoomSessionOptions {
   entry?: GroupEntry;
   /** A room this tab had open before it reloaded. */
   handoff?: GroupHandoff;
-  /** The identity this tab began joining `entry` with, before it reloaded. */
+  /** The identity this tab began joining `entry` or `door` with, before it
+   * reloaded. */
   kept?: SeatHandoff;
   initialLookup?: RoomLookupSession;
   volunteer?: VolunteerGroup;
@@ -444,16 +445,19 @@ export function usePeerRoomSession({
     )
       return false;
     const state = session.current?.checkpoint();
-    // A member's room, or a join this tab has not seen through.
+    // A member's room, or a join this tab has not seen through: by a link,
+    // or by words, which go in the record in place of a link (WordsSeat).
     const joining: SeatHandoff["joining"] | undefined =
-      entry && seat.current
+      (entry || door) && seat.current
         ? {
             until: seat.current.until,
             version: ROLLING_VERSION,
-            link: groupEntryLink(entry),
+            link: entry ? groupEntryLink(entry) : "",
           }
         : undefined;
-    const saved = state ? { state } : joining && { joining };
+    const saved = state
+      ? { state }
+      : joining && { joining, ...(!entry && door && { words: door }) };
     return !!(
       saved &&
       vault.current?.handoff({
@@ -501,8 +505,9 @@ export function usePeerRoomSession({
   const [leaving, setLeaving] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const pendingLeave = useRef(false);
-  const leave = async () => {
-    if (pendingLeave.current) return;
+  /** Leave, telling the others first. True once this tab has left. */
+  const leave = async (): Promise<boolean> => {
+    if (pendingLeave.current) return false;
     pendingLeave.current = true;
     if (active && !unconfirmed) {
       setLeaving(true);
@@ -513,10 +518,11 @@ export function usePeerRoomSession({
         pendingLeave.current = false;
         setLeaving(false);
         setUnconfirmed(true);
-        return;
+        return false;
       }
     }
     onClose();
+    return true;
   };
   const expiresAt =
     pending?.expiresAt ?? (admitted ? undefined : offer?.expiresAt);
@@ -845,7 +851,7 @@ export function usePeerRoomSession({
         for (const message of messages) log.append(message);
         setMessageCount(messages.length);
       }
-      if (entry && kept && !keptClaimed.current) {
+      if ((entry || door) && kept && !keptClaimed.current) {
         keptClaimed.current = true;
         const saved = await GroupReload.restore(kept).catch(() => undefined);
         if (version.current !== token) {
@@ -941,7 +947,7 @@ export function usePeerRoomSession({
               ? { ...restored, state: handoff.state }
               : identity,
           storage: async (identity, cert) => {
-            if (entry)
+            if (entry || door)
               seat.current ??= {
                 until: roomReloadDeadline(),
                 ...(joinName && { name: joinName }),
@@ -1230,7 +1236,23 @@ export function usePeerRoomSession({
       } else if (door) {
         const controller = new AbortController();
         introduction.current = controller;
-        joinSeat.current ??= memorySeat();
+        // The words find the room before it is made, so the identity goes
+        // to the reload store at once: a reload at any step of the join
+        // comes back as it (saveTab).
+        if (!vault.current && !offline) {
+          const first = await memorySeat().own();
+          vault.current = await GroupReload.create(
+            first.identity,
+            first.certificate,
+          ).catch(() => undefined);
+          if (version.current !== token) return;
+        }
+        if (vault.current)
+          seat.current ??= {
+            until: roomReloadDeadline(),
+            ...(joinName && { name: joinName }),
+          };
+        joinSeat.current ??= vault.current ?? memorySeat();
         entering.current = true;
         await enterThroughDoor({
           sdk: roomSdk,
@@ -1727,7 +1749,7 @@ export function usePeerRoomSession({
     sendText,
     sendFiles: (files: FileList) => void sendFiles(files),
 
-    leave: () => void leave(),
+    leave,
     leaving,
     unconfirmed: unconfirmed && active,
   };

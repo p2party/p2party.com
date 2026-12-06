@@ -9,6 +9,20 @@ import type {
 } from "p2party/room";
 import type { RoomPeople, RoomView } from "./roomView";
 
+/**
+ * A join by words and a PIN this tab had not seen through, kept for a
+ * reload: the SDK's record of a join (`SeatHandoff`, whose `joining.link`
+ * is empty here), with the words in place of a link. Tab storage holds it,
+ * as it holds a link join's link.
+ */
+export type WordsSeat = SeatHandoff & { words: { name: string; pin: string } };
+
+/** Whether a kept join is one by words and a PIN. */
+export const isWordsSeat = (seat: SeatHandoff): seat is WordsSeat => {
+  const { words } = seat as Partial<WordsSeat>;
+  return typeof words?.name === "string" && typeof words.pin === "string";
+};
+
 /** Two people a volunteer is introducing, and the invitation one of them holds. */
 export interface VolunteerGroup {
   channel: VolunteerExchange;
@@ -43,6 +57,8 @@ export type PeerRoomRequest =
       name: string;
       /** Its four PIN words, one space apart. */
       pin: string;
+      /** The identity this tab began joining with, before it reloaded. */
+      seat?: WordsSeat;
     };
 
 /** What an open room shows: the page's view, and what its menu lists. */
@@ -52,6 +68,12 @@ export interface PeerRoomShown {
   people?: RoomPeople;
   /** The invitation panel, for the menu's Invite to room. */
   invitation?: ReactNode;
+  /**
+   * While the visitor is in the room: leave it, telling the others first.
+   * Resolves true once this tab has left; false if the room has not
+   * confirmed it yet, and then a second call leaves regardless.
+   */
+  leave?: () => Promise<boolean>;
 }
 
 interface PeerRoomEntry {

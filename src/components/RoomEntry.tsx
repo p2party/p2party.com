@@ -7,7 +7,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router";
 import { BLIND_CHAT_PATH, isBlindInvite } from "p2party/room";
-import { openPeerRoom } from "../lib/peerRoom";
+import { openPeerRoom, usePeerRoomShown } from "../lib/peerRoom";
 import {
   pastedInviteFragment,
   retiredRoomLink,
@@ -20,7 +20,9 @@ import { RoomConnectionChoice, WORDS_ARRIVAL_FACT } from "./RoomFacts";
 
 /**
  * Join a room: paste its link, or type its two words and its four PIN words.
- * The words open the room page, which looks for the room.
+ * The words open the room page, which looks for the room. A tab holds one
+ * room: if the visitor is in one, the form asks first, then leaves it
+ * properly, telling the others, before it opens the next.
  */
 export function RoomEntry() {
   const id = useId(),
@@ -29,19 +31,45 @@ export function RoomEntry() {
     [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const pinInput = useRef<HTMLInputElement>(null);
+  const open = usePeerRoomShown();
+  /** What the form opens once the visitor agrees to leave their room. */
+  const [next, setNext] = useState<{ go: () => void } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const go = (opening: () => void) => {
+    if (open?.leave) setNext({ go: opening });
+    else opening();
+  };
+  const leaveAndGo = async () => {
+    if (!next) return;
+    setLeaving(true);
+    const left = (await open?.leave?.()) ?? true;
+    setLeaving(false);
+    if (!left) {
+      setUnconfirmed(true);
+      return;
+    }
+    setNext(null);
+    setUnconfirmed(false);
+    next.go();
+  };
   /** A link or a copied invitation opens what it names. */
   const route = (text: string): boolean => {
     const fragment = pastedInviteFragment(text);
     if (fragment) {
       setError("");
-      if (isBlindInvite(fragment)) void navigate(BLIND_CHAT_PATH + fragment);
-      else window.location.hash = fragment;
+      go(() => {
+        if (isBlindInvite(fragment)) void navigate(BLIND_CHAT_PATH + fragment);
+        else window.location.hash = fragment;
+      });
       return true;
     }
     if (!retiredRoomLink(text)) return false;
     // The room page says the link is retired.
-    openPeerRoom({ kind: "join", fragment: text });
-    void navigate(ROOM_PATH);
+    go(() => {
+      openPeerRoom({ kind: "join", fragment: text });
+      void navigate(ROOM_PATH);
+    });
     return true;
   };
   const paste = (event: ClipboardEvent<HTMLInputElement>) => {
@@ -62,12 +90,14 @@ export function RoomEntry() {
       pinInput.current?.focus();
       return;
     }
-    openPeerRoom({
-      kind: "door",
-      name: nameWords.join(" "),
-      pin: pinWords.join(" "),
+    go(() => {
+      openPeerRoom({
+        kind: "door",
+        name: nameWords.join(" "),
+        pin: pinWords.join(" "),
+      });
+      void navigate(ROOM_PATH);
     });
-    void navigate(ROOM_PATH);
   };
   return (
     <section className='room-entry' aria-label='Enter a room'>
@@ -101,9 +131,42 @@ export function RoomEntry() {
         <RoomConnectionChoice consentOnly />
         {error && <p role='alert'>{error}</p>}
         <RoomAgreement />
-        <button className='ex-button' type='submit'>
-          Join room
-        </button>
+        {next ? (
+          <div role='alertdialog' aria-label='Leave your room?'>
+            <p>
+              {unconfirmed
+                ? "The room hasn’t confirmed that you left. You can leave anyway."
+                : "You’re in a room in this tab. Joining another leaves it, and the others are told."}
+            </p>
+            <button
+              className='ex-button'
+              type='button'
+              disabled={leaving}
+              onClick={() => void leaveAndGo()}
+            >
+              {leaving
+                ? "Leaving…"
+                : unconfirmed
+                  ? "Leave anyway and join"
+                  : "Leave and join"}
+            </button>{" "}
+            <button
+              className='room-advanced'
+              type='button'
+              disabled={leaving}
+              onClick={() => {
+                setNext(null);
+                setUnconfirmed(false);
+              }}
+            >
+              Stay in my room
+            </button>
+          </div>
+        ) : (
+          <button className='ex-button' type='submit'>
+            Join room
+          </button>
+        )}
       </form>
     </section>
   );

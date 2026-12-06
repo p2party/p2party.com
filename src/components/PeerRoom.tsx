@@ -170,7 +170,7 @@ function useShown(id: number, room: PeerRoomSession) {
         : "Your room",
     tabTitle: room.active ? roomTitle(room.reachable) : IDLE_TITLE,
     status: statusOf(room),
-    leave: room.leave,
+    leave: () => void room.leave(),
     leaving: room.leaving,
     notices: <Notices room={room} inviting={inviting} />,
     panels:
@@ -262,6 +262,7 @@ function useShown(id: number, room: PeerRoomSession) {
       : undefined,
     invitation:
       live && room.isHost ? <PeerInvitation room={room} inDialog /> : undefined,
+    leave: room.active ? room.leave : undefined,
   };
 }
 
@@ -356,7 +357,10 @@ export default function PeerRoom({
             : request.kind === "restore"
               ? { handoff: request.handoff }
               : request.kind === "door"
-                ? { door: { name: request.name, pin: request.pin } }
+                ? {
+                    door: { name: request.name, pin: request.pin },
+                    kept: request.seat,
+                  }
                 : {
                     volunteer: request.volunteer,
                     offer: request.volunteer.offer,
