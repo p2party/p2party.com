@@ -18,7 +18,8 @@ export type EntryWay = "link" | "words";
  */
 export function stepWords(
   way: EntryWay,
-  step: LinkStep,
+  // "direct": the operator gave no relay for this attempt, which stays direct.
+  step: LinkStep | "direct",
   detail?: string,
   problem?: ConnectionProblem,
 ): string {
@@ -31,6 +32,8 @@ export function stepWords(
       return way === "words" ? "Checking the PIN…" : "Checking the link…";
     case "confirming":
       return "The room is confirming you…";
+    case "direct":
+      return "Connecting directly…";
     case "waiting":
       return problemWords("door-absent");
     case "retrying":

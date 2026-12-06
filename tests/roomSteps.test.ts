@@ -11,6 +11,7 @@ const steps = [
   "confirming",
   "waiting",
   "retrying",
+  "direct",
 ] as const;
 
 test("the page never names the mechanism of a way in", () => {

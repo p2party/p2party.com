@@ -1,12 +1,12 @@
 {
   "sdk": {
-    "version": "0.24.0-room.4",
+    "version": "0.24.0-room.5",
     "date": "2026-12-06",
     "messageProtocol": 4,
-    "release": "https://github.com/p2party/p2party-js/releases/tag/v0.24.0-room.4",
-    "tarball": "https://github.com/p2party/p2party-js/releases/download/v0.24.0-room.4/p2party-0.24.0-room.4.tgz",
-    "cdn": "https://cdn.p2party.com/@0.24.0-room.4/p2party.min.js",
-    "integrity": "sha512-zF/Yxu94y5n3Y9YOpfivsmT9PmuGFiJETky2BLGCe8vw08rQ/rgQJWyuzNNDJg/vyX33ew+hynLBgXfp2kbfHw=="
+    "release": "https://github.com/p2party/p2party-js/releases/tag/v0.24.0-room.5",
+    "tarball": "https://github.com/p2party/p2party-js/releases/download/v0.24.0-room.5/p2party-0.24.0-room.5.tgz",
+    "cdn": "https://cdn.p2party.com/@0.24.0-room.5/p2party.min.js",
+    "integrity": "sha512-1M5jHbrXbESnfC3Xt3ddgrh4tvFVLGheifoX1YJJ4R4xb75ODxEZn+6AWpfTcNkMxNsRFf/dfUFxFBQS2+QLKQ=="
   },
   "signaling": {
     "protocol": 8,
@@ -14,34 +14,64 @@
   },
   "compatibility": [
     {
-      "sdk": ["0.24.0-room.4", "0.24.0-room.4"],
+      "sdk": [
+        "0.24.0-room.5",
+        "0.24.0-room.5"
+      ],
       "messageProtocol": 4,
       "signalingProtocol": 8,
-      "server": ["0.13.0-pre", "0.13.0-pre"]
+      "server": [
+        "0.13.0-pre",
+        "0.13.0-pre"
+      ]
     },
     {
-      "sdk": ["0.23.0", "0.23.0"],
+      "sdk": [
+        "0.23.0",
+        "0.23.0"
+      ],
       "messageProtocol": 4,
       "signalingProtocol": 7,
-      "server": ["0.11.0", "0.12.1"]
+      "server": [
+        "0.11.0",
+        "0.12.1"
+      ]
     },
     {
-      "sdk": ["0.18.0", "0.18.6"],
+      "sdk": [
+        "0.18.0",
+        "0.18.6"
+      ],
       "messageProtocol": 4,
       "signalingProtocol": 5,
-      "server": ["0.9.0", "0.10.1"]
+      "server": [
+        "0.9.0",
+        "0.10.1"
+      ]
     },
     {
-      "sdk": ["0.15.0", "0.17.2"],
+      "sdk": [
+        "0.15.0",
+        "0.17.2"
+      ],
       "messageProtocol": 4,
       "signalingProtocol": 5,
-      "server": ["0.2.0", "0.8.2"]
+      "server": [
+        "0.2.0",
+        "0.8.2"
+      ]
     },
     {
-      "sdk": ["0.14.10", "0.14.10"],
+      "sdk": [
+        "0.14.10",
+        "0.14.10"
+      ],
       "messageProtocol": 4,
       "signalingProtocol": 4,
-      "server": ["0.1.3", "0.1.4"]
+      "server": [
+        "0.1.3",
+        "0.1.4"
+      ]
     }
   ]
 }
