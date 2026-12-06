@@ -1,0 +1,350 @@
+// What a room asks before it contacts a server, in Chromium against the site
+// built from the working tree (support/site.ts): a room link, a different
+// room with known servers, a failed admission, a changed server, a reload of
+// each kind the room page keeps, and a purge in one of two tabs. The pages
+// talk to no server: every fetch beyond the site answers 401 and every
+// WebSocket closes, and each page counts what it asked for.
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { resolve, sep } from "node:path";
+import { chromium } from "playwright";
+import {
+  newGroupEntry,
+  groupEntryLink,
+  hostedStores,
+  GROUP_HANDOFF_KEY,
+} from "p2party/room";
+import { SERVER_NOTICE_KEY } from "../src/lib/serverNotice.ts";
+import { ROOM_PATH } from "../src/lib/roomRoutes.ts";
+import { builtSite } from "./support/site.ts";
+
+const site = builtSite();
+const dist = site.dist;
+/** What a page counts when it asked nothing of anyone. */
+const QUIET = { fetches: 0, peerConnections: 0, bookings: 0, sockets: 0 };
+const BROWSER_MS = 60_000;
+const CLEARED = /^Room permissions were cleared\. /u;
+
+let server, browser, context, origin;
+beforeAll(async () => {
+  const consentPage = await Bun.build({
+    entrypoints: [resolve(import.meta.dir, "support/consentPage.ts")],
+    target: "browser",
+  });
+  if (!consentPage.success)
+    throw new AggregateError(consentPage.logs, "consentPage.ts did not build");
+  server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 58487,
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/consent-fixture.mjs")
+        return new Response(consentPage.outputs[0], {
+          headers: { "Content-Type": "text/javascript" },
+        });
+      const path = resolve(
+        dist,
+        "." + pathname + (pathname.endsWith("/") ? "index.html" : ""),
+      );
+      if (!path.startsWith(dist + sep))
+        return new Response(null, { status: 404 });
+      const file = Bun.file(path);
+      return (await file.exists())
+        ? new Response(file)
+        : new Response(null, { status: 404 });
+    },
+  });
+  origin = server.url.origin;
+  browser = await chromium.launch({
+    args: [
+      "--disable-background-networking",
+      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+    ],
+  });
+  context = await browser.newContext({ serviceWorkers: "block" });
+  await context.route("**/*", (route) =>
+    new URL(route.request().url()).origin === origin
+      ? route.continue()
+      : route.abort(),
+  );
+  await context.routeWebSocket(/.*/, (ws) => ws.close());
+  await context.addInitScript(() => {
+    window.fixture = {
+      fetches: 0,
+      peerConnections: 0,
+      bookings: 0,
+      sockets: 0,
+    };
+    const fetchResource = window.fetch;
+    window.fetch = (input, init) => {
+      const url = new URL(
+        input instanceof Request ? input.url : input,
+        location.href,
+      );
+      // The site's own files are fetched on every visit, by design; only
+      // another server would learn of the invitation.
+      if (url.origin === location.origin) return fetchResource(input, init);
+      window.fixture.fetches++;
+      if (url.pathname === "/service/reserve") window.fixture.bookings++;
+      return Promise.resolve(
+        Response.json({ error: "Local test ended" }, { status: 401 }),
+      );
+    };
+    window.RTCPeerConnection = class extends RTCPeerConnection {
+      constructor(config) {
+        super({ ...config, iceServers: [], iceTransportPolicy: "relay" });
+        window.fixture.peerConnections++;
+      }
+    };
+    window.WebSocket = class extends WebSocket {
+      constructor(...args) {
+        window.fixture.sockets++;
+        super(...args);
+      }
+    };
+  });
+});
+afterAll(async () => {
+  await browser?.close();
+  server?.stop(true);
+  site.remove();
+});
+
+const contacts = (page) => page.evaluate(() => window.fixture);
+const joinButton = (page) =>
+  page.getByRole("button", { name: "Join", exact: true });
+const roomLink = (card) => origin + "/" + new URL(groupEntryLink(card)).hash;
+const card = newGroupEntry("a".repeat(32), "c".repeat(64), true);
+
+/** Load the consent fixture into a page of the site. */
+const withFixture = (page) =>
+  page.evaluate(async () => {
+    window.consentFixture = await import("/consent-fixture.mjs");
+  });
+
+/**
+ * Leave the record a tab keeps when it goes, under the permissions it holds
+ * now (see support/consentPage.ts), on the room page where a room lives.
+ */
+async function keep(page, kept) {
+  await page.goto(origin + ROOM_PATH);
+  await withFixture(page);
+  await page.evaluate(async (kept) => {
+    const c = window.consentFixture;
+    await c.keepForReload(kept, await c.startInvitationGeneration());
+  }, kept);
+}
+
+/** Purge the identity, as Settings does: the server permissions stay, the
+ * rooms joined under them are forgotten (usePurge.tsx). */
+const purgeIdentity = (page) =>
+  page.evaluate(() =>
+    window.consentFixture.forgetJoinedInvitations(() => localStorage),
+  );
+
+/**
+ * Reload, and wait until the page has read the record it was left. What it
+ * shows next, the room's card or why it cannot return, a room page without
+ * the record never shows: it asks for an invitation.
+ */
+async function reload(page) {
+  await page.reload();
+  await page.waitForFunction(
+    (key) => sessionStorage.getItem(key) === null,
+    GROUP_HANDOFF_KEY,
+  );
+}
+
+test(
+  "a room link contacts nobody before Join, nor after a failed admission or with a changed server",
+  async () => {
+    const page = await context.newPage();
+    const join = joinButton(page);
+    await page.goto(roomLink(card));
+    await join.waitFor();
+    // The card says who sees what before anything is asked of a server.
+    await page
+      .getByText(/p2party’s server sees your IP/u)
+      .first()
+      .waitFor();
+    expect(await contacts(page)).toEqual(QUIET);
+    await join.click();
+    await page.waitForFunction(() => window.fixture.bookings === 1);
+    const noContactUntilJoin = async (target) => {
+      await page.goto("about:blank");
+      await page.goto(target);
+      await page.waitForFunction(
+        () =>
+          window.fixture.bookings > 0 ||
+          [...document.querySelectorAll("button")].some(
+            (b) => b.textContent.trim() === "Join",
+          ),
+      );
+      expect(await contacts(page)).toEqual(QUIET);
+      await join.waitFor();
+    };
+    // This profile approved the introduction servers on the preceding tap,
+    // but its rejected reservation never installed a membership certificate.
+    await noContactUntilJoin(
+      roomLink(newGroupEntry("b".repeat(32), "d".repeat(64), true)),
+    );
+    await noContactUntilJoin(roomLink(card));
+    const changed = {
+      ...card,
+      service: {
+        kind: "custom",
+        origins: [hostedStores()[0], "https://second.invalid"],
+        windowMs: 500,
+      },
+    };
+    await page.goto("about:blank");
+    await page.goto(roomLink(changed));
+    await join.waitFor();
+    await page.getByText("second.invalid", { exact: true }).waitFor();
+    expect(await contacts(page)).toEqual(QUIET);
+    await page.close();
+  },
+  BROWSER_MS,
+);
+
+// The permissions approved above stay; a purge of the identity forgets the
+// rooms joined under them. A tab that kept its room, or a join, from before
+// the purge comes back to a page that says so and contacts nobody.
+test(
+  "a room kept from before a purge does not reconnect",
+  async () => {
+    const page = await context.newPage();
+    await keep(page, { room: true });
+    await purgeIdentity(page);
+    await reload(page);
+    await page
+      .getByText("Room permissions were cleared. Open the link to join again.")
+      .waitFor();
+    expect(await contacts(page)).toEqual(QUIET);
+    await page.close();
+  },
+  BROWSER_MS,
+);
+
+test(
+  "a join by link kept from before a purge asks first, then does not reconnect",
+  async () => {
+    const page = await context.newPage();
+    await keep(page, { link: groupEntryLink(card) });
+    await purgeIdentity(page);
+    await reload(page);
+    const join = joinButton(page);
+    await join.waitFor();
+    expect(await contacts(page)).toEqual(QUIET);
+    await join.click();
+    await page
+      .getByText("Room permissions were cleared. Open the link to join again.")
+      .waitFor();
+    expect(await contacts(page)).toEqual(QUIET);
+    await page.close();
+  },
+  BROWSER_MS,
+);
+
+test(
+  "a join by words kept from before a purge does not reconnect",
+  async () => {
+    const page = await context.newPage();
+    await keep(page, { words: true });
+    await purgeIdentity(page);
+    await reload(page);
+    await page
+      .getByText(
+        "Room permissions were cleared. Type the words and PIN to join again.",
+      )
+      .waitFor();
+    expect(await contacts(page)).toEqual(QUIET);
+    await page.close();
+  },
+  BROWSER_MS,
+);
+
+test(
+  "a room reloaded without its server permissions asks again before it contacts a server",
+  async () => {
+    const page = await context.newPage();
+    await keep(page, { room: true });
+    await page.evaluate(
+      (key) => localStorage.removeItem(key),
+      SERVER_NOTICE_KEY,
+    );
+    await reload(page);
+    // The room's card says who sees what, and waits for a tap.
+    await page
+      .getByText(/p2party’s server sees your IP/u)
+      .first()
+      .waitFor();
+    await expect(page.getByText(CLEARED).count()).resolves.toBe(0);
+    expect(await contacts(page)).toEqual(QUIET);
+    await page.close();
+  },
+  BROWSER_MS,
+);
+
+test(
+  "two tabs share one approval generation, and a purge in one revokes the other's",
+  async () => {
+    // Two real same-origin tabs race their first admission, then one forgets
+    // the identity while the other still has a pending admission.
+    const tabs = [await context.newPage(), await context.newPage()];
+    await Promise.all(tabs.map((tab) => tab.goto(origin + "/robots.txt")));
+    await tabs[0].evaluate(() => localStorage.clear());
+    await Promise.all(tabs.map(withFixture));
+    const generations = await Promise.all(
+      tabs.map((tab) =>
+        tab.evaluate(() => window.consentFixture.startInvitationGeneration()),
+      ),
+    );
+    expect(generations[0]).toBe(generations[1]);
+    const anchors = ["3".repeat(128), "4".repeat(128)];
+    const digests = await Promise.all(
+      tabs.map((tab, i) =>
+        tab.evaluate(
+          async ([generation, anchor]) => {
+            const c = window.consentFixture;
+            const digest = await c.invitationDigest(anchor);
+            c.rememberJoinedInvitation(digest, anchor, generation);
+            return digest;
+          },
+          [generations[i], anchors[i]],
+        ),
+      ),
+    );
+    for (const tab of tabs)
+      expect(
+        await tab.evaluate(
+          ({ digests, anchors }) =>
+            digests.map((digest, i) =>
+              window.consentFixture.invitationConsent(digest, anchors[i]),
+            ),
+          { digests, anchors },
+        ),
+      ).toEqual(["accepted", "accepted"]);
+    await tabs[1].evaluate(() => {
+      window.consentFixture.acceptServerTerms("https://operator.test");
+      window.consentFixture.forgetJoinedInvitations(() => localStorage);
+    });
+    await tabs[1].evaluate(() =>
+      window.consentFixture.startInvitationGeneration(),
+    );
+    expect(
+      await tabs[0].evaluate(
+        ([digest, anchor, revoked]) => {
+          const c = window.consentFixture;
+          c.rememberJoinedInvitation(digest, anchor, revoked);
+          return [
+            c.hasServerConsent("https://operator.test"),
+            c.invitationConsent(digest, anchor),
+          ];
+        },
+        [digests[0], anchors[0], generations[0]],
+      ),
+    ).toEqual([true, "no history"]);
+    for (const tab of tabs) await tab.close();
+  },
+  BROWSER_MS,
+);

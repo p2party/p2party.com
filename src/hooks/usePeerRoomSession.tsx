@@ -55,7 +55,7 @@ import {
 import * as roomSdk from "p2party/session";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
 import { serverInstances } from "../lib/siteServers";
-import { stepWords, wordsNoticeWords } from "../lib/roomSteps";
+import { stepWords, wordsNoticeWords, type EntryWay } from "../lib/roomSteps";
 import { useInvitationConsent, useServerNotices } from "./useServerNotice";
 import {
   hasServerConsent,
@@ -98,6 +98,12 @@ const ENTRY_PATIENCE_MS = 60_000;
 const GROUP_HISTORY_LIMIT = 100;
 const PERMISSIONS_CHANGED =
   "Your saved permissions changed. Open the invitation again to join.";
+/** A room or a join kept across a reload from before a purge, by how the
+ * visitor came in. */
+const PERMISSIONS_CLEARED: Record<EntryWay, string> = {
+  link: "Room permissions were cleared. Open the link to join again.",
+  words: "Room permissions were cleared. Type the words and PIN to join again.",
+};
 
 type Session = Awaited<ReturnType<typeof createDynamicGroup>>;
 /** The name a member chose, or the start of their identity, as every
@@ -756,13 +762,15 @@ export function usePeerRoomSession({
   const begin = async (explicitJoin = false) => {
     if (working.current || session.current || stopped) return;
     if (!lookup || lookup.error) return;
+    // A room or a join this tab kept across a reload returns only under the
+    // permissions it was kept with: after a purge it contacts nobody.
+    const returning = handoff ?? kept;
     if (
-      handoff?.consentGeneration !== undefined &&
-      handoff.consentGeneration !== currentInvitationGeneration()
+      returning &&
+      returning.consentGeneration !== currentInvitationGeneration()
     ) {
-      setStartFailure(
-        "Room permissions were cleared. Open the link to join again.",
-      );
+      setRetryable(false);
+      setStartFailure(PERMISSIONS_CLEARED[door && !entry ? "words" : "link"]);
       return;
     }
     if (

@@ -1,5 +1,11 @@
 # Recorded validation history
 
+## December 6 · A reload after a purge contacts nobody
+
+In Chromium 159.0.8154.6 on one Mac, against the site built from the working tree with every other server blocked, each kind of record the room page keeps across a reload was written through the SDK's vault, a room's with its founder's real checkpoint. After a purge of the identity in the same profile, a reloaded room and a reloaded join by words each said "Room permissions were cleared" without a tap; a reloaded join by link showed Join, and said so after the tap. Each made zero fetches beyond the site, opened zero WebSockets and created zero peer connections. With the new check removed from the page, the link and words cases failed: neither showed the sentence within 30 seconds. A reloaded room whose server approvals were removed showed who sees what and waited for a tap, with every count at zero. The test now runs in `npm test`, which passed 1,211 bun tests across 55 files, with one marked to do, and the 16 wallet tests that run without a C verifier. [Browser test](../tests/memberInvitationConsent.test.mjs)
+
+On the two-server local stack (`e2e/one-room-stack.sh`, p2party-server `b5b09e8`) in Chromium at 390 by 700, from **Join**, or from the reload, until the composer was enabled: a link with the stores blocked took 2,377 ms, words and a PIN 1,163 ms, and a reload during a join by words, with everything the room sent held 4 seconds, 41,090 ms. The developers example said hello in 1,316 ms.
+
 ## December 4 · Volunteer connections without an address lookup
 
 On one Linux VM, three Chromium 159 browsers on a shared virtual Ethernet completed a volunteer introduction in 1.386 seconds, measured from verification until both guests saw the room. They exchanged messages after the volunteer left. Across three separate restricted NATs neither guest reached the room in 65.092 seconds. In both trials the lookup service counted zero requests from the three participants. ICE still uses peer-to-peer STUN connectivity checks.
@@ -34,7 +40,7 @@ On the previous website entry, `index-DSFjFzDN.js`, a Chromium 159 guest joined 
 
 On candidate `index-D8dzO4hp.js`, a first invitation, a different room with the same servers and a replacement link for the same room each made zero operator requests, opened zero WebSockets and created zero peer connections before Join. Each exchanged text in both directions after one tap. The original, previously authenticated link rejoined and exchanged text without a tap. All four cases passed with the default service and repeated with two named operators. A profile carried forward from the previous website asked for one tap before its first authenticated admission on the candidate and then remembered the invitation.
 
-The release entry, `index-C8jYdNn6.js`, also passed a two-tab check in Chromium 159 on one Mac. Two simultaneous first admissions were remembered. Clearing the browser identity in one tab prevented a delayed admission in the other from restoring its permission. Chromium 159 and WebKit 27.2 showed the Join button in all 24 phone- and desktop-width checks and both operator names in all 16 two-operator cases. These width checks ran on macOS. [Repeat the loopback consent and purge checks](../tests/memberInvitationConsent.browser.mjs)
+The release entry, `index-C8jYdNn6.js`, also passed a two-tab check in Chromium 159 on one Mac. Two simultaneous first admissions were remembered. Clearing the browser identity in one tab prevented a delayed admission in the other from restoring its permission. Chromium 159 and WebKit 27.2 showed the Join button in all 24 phone- and desktop-width checks and both operator names in all 16 two-operator cases. These width checks ran on macOS. [Repeat the loopback consent and purge checks](../tests/memberInvitationConsent.test.mjs)
 
 ## December 3 · What the introduction operator saw
 
@@ -46,7 +52,7 @@ In the dual-stack lab, Chromium 159, Firefox 159 and WebKit 27.2 sent mDNS host 
 
 ## December 3 · Consent before a member-kept introduction
 
-Chromium 159.0.8154.6 opened an invitation on one Mac using a local site and a mocked booking gateway. Before **Join**, the page made zero JavaScript fetches, constructed zero peer connections and requested zero bookings. Choosing **Join** produced one booking request. Opening the link again in the same browser produced one request automatically. Changing one introduction server or reloading a saved group without stored approval showed the summary again with all three counts at zero. [Browser test](../tests/memberInvitationConsent.browser.mjs)
+Chromium 159.0.8154.6 opened an invitation on one Mac using a local site and a mocked booking gateway. Before **Join**, the page made zero JavaScript fetches, constructed zero peer connections and requested zero bookings. Choosing **Join** produced one booking request. Opening the link again in the same browser produced one request automatically. Changing one introduction server or reloading a saved group without stored approval showed the summary again with all three counts at zero. Correction, 6 December: the step's record carries no room-format version, so once the reader of reload records began to require one, it dropped the record unread and the step checked nothing until it was rewritten; see December 6. [Browser test](../tests/memberInvitationConsent.test.mjs)
 
 ## December 3 · Room invitation failure messages
 
