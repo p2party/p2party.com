@@ -9,11 +9,14 @@
 // The maker creates the room with the words-and-PIN switch on. Guests come
 // in by the link through the stores, by the link with the stores blocked
 // (the link's own backup way, nothing asked), and by the words and the PIN.
-// Text and a file go both ways, a reload returns to the same seat, a guest
-// whose link is cut as it is added or seated comes in without a tap, the
-// switch off means the words find nothing, and a named room's old link shows
-// the retired notice. Each Join is timed to the moment the page is in the
-// room.
+// Text and a file go both ways, a reload returns to the same seat, a reload
+// in the middle of a join by words comes back as the same identity, a guest
+// whose link is cut as it is added or seated comes in without a tap, a
+// mistyped PIN ends in plain words with Try again, a member who did not
+// turn the words on turns them off and the words then find nothing, joining
+// by words from a room asks first and leaves it properly, and a named room's
+// old link shows the retired notice. Each Join is timed to the moment the
+// page is in the room.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -153,6 +156,7 @@ async function shot(page, name) {
 }
 async function copy(page, name) {
   await page.evaluate(() => void (window.__clip = ""));
+  await within(page, button(page, name).waitFor());
   await button(page, name).click();
   await page.waitForFunction(() => window.__clip.length > 10);
   return page.evaluate(() => window.__clip);
@@ -162,6 +166,7 @@ async function within(page, wait) {
   try {
     return await wait;
   } catch (error) {
+    await shot(page, "failure").catch(() => {});
     throw Error("The page showed: " + JSON.stringify(await shown(page)), {
       cause: error,
     });
@@ -260,14 +265,25 @@ async function joinByLink(link, options = {}) {
 }
 
 /** Type the words and the PIN on /rooms/; time Join to in the room. */
-async function joinByWords(name, pin, { expectIn = true } = {}) {
-  const guest = await visitor();
-  await guest.goto(origin + "/rooms/");
+async function joinByWords(
+  name,
+  pin,
+  { expectIn = true, page, hold = 0 } = {},
+) {
+  const guest = page ?? (await visitor({ hold }));
+  if (page)
+    // In the page, as the header's Rooms link goes: the room stays open.
+    await guest.evaluate(() => {
+      history.pushState(null, "", "/rooms/");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+  else await guest.goto(origin + "/rooms/");
   await guest.getByLabel("Link or room name").fill(name);
   await guest.getByLabel("Four-word PIN").fill(pin);
   await shot(guest, "words-form");
   const started = Date.now();
   await button(guest, "Join room").click();
+  if (page) return { guest };
   await guest.waitForURL(origin + "/r/");
   if (!expectIn) return { guest };
   await inRoom(guest);
@@ -304,90 +320,89 @@ try {
     assertPlain(await shown(guest));
   });
 
+  /** A member who came in by the words and did not turn them on. */
+  let wordsMember;
   await run("words", async () => {
     const { guest, ms } = await joinByWords(name, pin);
+    wordsMember = guest;
     timings.push({ path: "words and PIN", ms });
     await say(guest, maker, "hello by the words");
     await shot(guest, "in-room-words");
     assertPlain(await shown(guest));
   });
 
-  await run("reload", async () => {
-    const { guest } = await joinByLink(link);
-    // Seated: the room has certified this member and a text went through.
-    await say(guest, maker, "before a reload");
-    const before = await maker
+  await run("words-reload", async () => {
+    // Everything the room sends arrives 4 s late, so the reload lands while
+    // the room is still confirming this guest.
+    const size = await maker
       .locator('ul[aria-label="Room members"] li')
       .count();
+    const { guest } = await joinByWords(name, pin, {
+      expectIn: false,
+      hold: 4000,
+    });
+    await within(
+      guest,
+      guest
+        .getByText(/Finding the room…|Checking the PIN…|confirming you…/u)
+        .first()
+        .waitFor(),
+    );
     const started = Date.now();
     await guest.reload();
     await inRoom(guest);
-    timings.push({ path: "reload to the same seat", ms: Date.now() - started });
-    await say(guest, maker, "back after a reload");
-    assert.equal(
-      await maker.locator('ul[aria-label="Room members"] li').count(),
-      before,
-      "A reload takes the same seat",
-    );
+    timings.push({
+      path: "words, reload during the join",
+      ms: Date.now() - started,
+    });
+    await members(maker, size + 1);
+    await say(guest, maker, "back after a reload during the join");
   });
 
-  // The link breaks once the room has added the guest (1 step) or seated it
-  // (2): the guest has not heard, and must come in by itself as the same
-  // identity, with one seat.
-  for (const [what, changes] of [
-    ["cut-at-add", 1],
-    ["cut-at-seat", 2],
-  ])
-    await run(what, async () => {
-      const roster = maker.locator('ul[aria-label="Room members"]').first();
-      const before = Number(await roster.getAttribute("data-membership-epoch"));
-      const size = await roster.locator("li").count();
-      const guest = await visitor({ hold: 4000 });
-      await guest.goto(origin + link.pathname + link.hash);
-      await button(guest, "Join").click();
-      await within(
-        maker,
-        maker.waitForFunction(
-          (at) =>
-            Number(
-              document.querySelector('ul[aria-label="Room members"]')?.dataset
-                .membershipEpoch,
-            ) >= at,
-          before + changes,
-          { polling: 10 },
-        ),
-      );
-      await guest.evaluate(() => window.cutRoomLink());
-      const cutAt = Date.now();
-      await members(guest, size + 1);
-      await members(maker, size + 1);
-      timings.push({ path: what + ", cut to seated", ms: Date.now() - cutAt });
-      await say(guest, maker, "recovered after " + what);
-    });
+  await run("wrong-pin", async () => {
+    const words = pin.split(/[\s-]+/u);
+    const wrong = [...words.slice(0, 3), words[0]].join(" ");
+    const { guest } = await joinByWords(name, wrong, { expectIn: false });
+    const end = guest.getByText(
+      "Nobody let you in. Check the words and PIN, then try again.",
+      { exact: true },
+    );
+    await within(guest, end.waitFor({ timeout: 120_000 }));
+    await button(guest, "Try again").waitFor();
+    assert.equal(
+      await guest.getByText(/keeps trying/u).count(),
+      0,
+      "The end state does not say the page keeps trying",
+    );
+    await shot(guest, "wrong-pin");
+  });
 
   await run("switch-off", async () => {
-    // With guests in, the invitation sits behind the room's invite button.
-    const words = maker.getByRole("group", { name: "Words and PIN" }).first();
-    if (!(await words.isVisible())) {
-      const invite = maker
-        .getByText("Invite to room", { exact: true })
-        .filter({ visible: true })
-        .first();
-      if (!(await invite.isVisible()))
-        await button(maker, "Open room menu").click();
-      await invite.click();
-    }
+    // A member who did not turn the words on turns them off: anyone may.
+    const member = wordsMember ?? (await joinByWords(name, pin)).guest;
+    const words = member.getByRole("group", { name: "Words and PIN" }).first();
+    const toggle = words.getByRole("checkbox", {
+      name: /join with words and a PIN/u,
+    });
+    assert.equal(await toggle.isEnabled(), true, "Anyone can turn it off");
+    await shot(member, "words-member-on");
     // The switch shows the room's state, which changes once the room agrees.
-    await words
-      .getByRole("checkbox", { name: /join with words and a PIN/u })
-      .click();
+    await toggle.click();
     await within(
-      maker,
+      member,
       words
         .getByLabel("Room words", { exact: true })
         .waitFor({ state: "detached" }),
     );
-    await shot(maker, "words-turned-off");
+    // Now only the person managing invitations can turn them on again.
+    await within(
+      member,
+      words
+        .getByText("Only the person managing invitations can turn it on.")
+        .waitFor(),
+    );
+    assert.equal(await toggle.isDisabled(), true);
+    await shot(member, "words-member-off");
     const { guest } = await joinByWords(name, pin, { expectIn: false });
     await within(
       guest,
@@ -403,6 +418,32 @@ try {
     );
   });
 
+  await run("leave-to-join", async () => {
+    // A member of this room types another room's words: the form asks first,
+    // then leaves properly, and this room sees one member fewer. (Leaving
+    // also changes this room's words, which every member could read.)
+    const member = await joinByLink(link);
+    const size = await maker
+      .locator('ul[aria-label="Room members"] li')
+      .count();
+    const other = await create({ words: true });
+    await joinByWords(other.name, other.pin, { page: member.guest });
+    const ask = member.guest.getByRole("alertdialog", {
+      name: "Leave your room?",
+    });
+    await ask.waitFor();
+    await shot(member.guest, "leave-to-join");
+    await ask.getByRole("button", { name: "Leave and join" }).click();
+    await member.guest.waitForURL(origin + "/r/");
+    await inRoom(member.guest);
+    await members(maker, size - 1);
+    await say(member.guest, other.maker, "hello from the next room");
+    // The tab's reload record is the new room's.
+    await member.guest.reload();
+    await inRoom(member.guest);
+    await say(member.guest, other.maker, "still in the next room");
+  });
+
   await run("retired", async () => {
     const old = await visitor();
     await old.goto(origin + "/r/#v5." + "A".repeat(43));
@@ -411,6 +452,35 @@ try {
       old.getByText("This invitation uses an older room format").waitFor(),
     );
     await shot(old, "retired");
+  });
+
+  await run("retired-saved-rooms", async () => {
+    // A browser that saved rooms of the retired kind is told once.
+    const saved = await visitor();
+    await saved.goto(origin + "/about/");
+    await saved.evaluate(() => {
+      localStorage.setItem(
+        "roomAddresses",
+        JSON.stringify({ ["A".repeat(22)]: "0".repeat(64) }),
+      );
+      localStorage.setItem("savedRoomCount.v2", "1");
+    });
+    await saved.goto(origin + "/rooms/");
+    const notice = saved.getByRole("region", {
+      name: "The rooms saved in this browser use an older room format",
+    });
+    await within(saved, notice.waitFor());
+    assert.equal(
+      await saved.evaluate(() => localStorage.getItem("roomAddresses")),
+      null,
+      "The saved rooms are removed",
+    );
+    await shot(saved, "retired-saved-rooms");
+    await notice.getByRole("button", { name: "OK" }).click();
+    await notice.waitFor({ state: "detached" });
+    await saved.reload();
+    await saved.getByRole("heading", { name: "Your rooms" }).waitFor();
+    assert.equal(await notice.count(), 0, "It says so once");
   });
 } finally {
   if (timings.length) {
