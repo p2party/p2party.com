@@ -10,6 +10,8 @@ There is now one kind of room, kept by its members, and no server holds its memb
 
 The libraries and build tools the website is made with are updated to their latest releases. The rooms work as before.
 
+The Android and iOS apps are built on Capacitor 9, the latest release of the framework that wraps the website as an app. The iPhone app now starts the way Apple's current apps do, through SwiftUI, and both apps build again: a check that refuses an out-of-date copy of the website had been refusing every copy since 4 December. Neither app is published yet.
+
 ## December 6 · Relay grants counted by address
 
 Signaling server 0.12.2 limits how many relay grants one network can take. An account is a signing key and a fresh key costs nothing, so anyone could take all 50 of our relay’s grants with thirteen keys from one address. Now every grant also counts against the address that asks for it: 4 an hour for an IPv4 address or IPv6 /64, and 8 for its /24 or /48, however many accounts ask. The counts are kept only in the memory of the process that issues grants, and no grant record holds an address. People who share one carrier address on mobile data share those grants; most joins need no relay. A reload of our proxy’s configuration now closes open connections to the signaling server ten minutes later instead of at once. The signaling protocol is unchanged, so browsers needed no update. [Counting relay grants by address](/blog/counting-relay-grants-by-address/)

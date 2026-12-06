@@ -42,6 +42,8 @@ const runXcodeBundleCheck = (bundle: {
   vendored: string;
   scripts: Record<string, string>;
   index?: string;
+  /** The discovery module's provenance file, as the repository has it. */
+  discovery?: string;
 }) => {
   const root = mkdtempSync(join(tmpdir(), "bundle-check-"));
   try {
@@ -57,6 +59,13 @@ const runXcodeBundleCheck = (bundle: {
         2,
       ),
     );
+    if (bundle.discovery !== undefined) {
+      mkdirSync(join(root, "vendor", "blind-rendezvous"), { recursive: true });
+      writeFileSync(
+        join(root, "vendor", "blind-rendezvous", "provenance.json"),
+        bundle.discovery,
+      );
+    }
     const assets = join(root, "ios", "App", "App", "public", "assets");
     mkdirSync(assets, { recursive: true });
     for (const [name, text] of Object.entries(bundle.scripts))
@@ -218,6 +227,58 @@ describe("native build hygiene", () => {
     expect(current).toEqual({ status: 0, stderr: "" });
   });
 
+  test("both checks set aside only the WASM the discovery module pins", () => {
+    // The repository's own file: the discovery module loads its WASM from the
+    // path its provenance names, which need not be the vendored SDK's.
+    const discovery = read("../vendor/blind-rendezvous/provenance.json");
+    const pinned = (JSON.parse(discovery) as { wasmPath: string }).wasmPath;
+    const pinnedVersion = /^\/vendor\/p2party-([^/]+)\//.exec(pinned)?.[1];
+    expect(pinnedVersion).toBeDefined();
+    const sdk = JSON.parse(
+      read("../package.json"),
+    ).dependencies.p2party.replace(
+      /^file:vendor\/p2party-(.+)\.tgz$/,
+      "$1",
+    ) as string;
+    const discoveryChunk = `var e=\`${pinned}\`,t=\`sha512-x\`;`;
+
+    expect(
+      runXcodeBundleCheck({
+        vendored: sdk,
+        scripts: { "a.js": wasmChunk(sdk), "provenance-b.js": discoveryChunk },
+        index: nativeIndex,
+        discovery,
+      }),
+    ).toEqual({ status: 0, stderr: "" });
+
+    // Another file under the pinned version's directory is still the SDK's.
+    const otherFile = runXcodeBundleCheck({
+      vendored: "0.15.0",
+      scripts: {
+        "a.js": wasmChunk("0.15.0"),
+        "b.js": `const b="/vendor/p2party-${pinnedVersion}/index.min.js";`,
+      },
+      index: nativeIndex,
+      discovery,
+    });
+    expect(otherFile.status).not.toBe(0);
+    expect(otherFile.stderr).toContain(`loads p2party 0.15.0 ${pinnedVersion}`);
+
+    // Without the provenance file the pinned path counts like any other.
+    const unpinned = runXcodeBundleCheck({
+      vendored: "0.15.0",
+      scripts: { "a.js": wasmChunk("0.15.0"), "b.js": discoveryChunk },
+      index: nativeIndex,
+    });
+    expect(unpinned.status).not.toBe(0);
+
+    const gradle = read("../android/app/build.gradle");
+    expect(gradle).toContain(
+      "rootProject.file('../vendor/blind-rendezvous/provenance.json')",
+    );
+    expect(gradle).toContain("script.text.replace(pinned, '')");
+  });
+
   // The apps run the bundle in the platform WebView. iOS's is the WebKit of
   // the installed iOS and Safari N ships with iOS N. The target names the
   // current major of each browser, for Safari the major's first release, and
@@ -295,71 +356,88 @@ describe("native build hygiene", () => {
 // hosts CAPBridgeViewController and forwards URL opens and user activities
 // (universal links) to SceneDelegateProxy, and an AppDelegate that names it.
 describe("iOS scene life cycle", () => {
-  test("Info.plist declares one scene served by SceneDelegate", () => {
+  // Capacitor 9's template: a SwiftUI App owns the one scene and its window,
+  // and the UIKit delegates only fill the gaps SwiftUI leaves.
+  test("Info.plist declares one scene and no storyboard", () => {
     const plist = read("../ios/App/App/Info.plist");
     const manifest =
-      /<key>UIApplicationSceneManifest<\/key>\s*<dict>([\s\S]*?)<\/array>/.exec(
+      /<key>UIApplicationSceneManifest<\/key>\s*<dict>([\s\S]*?)<\/dict>/.exec(
         plist,
       )?.[1];
     expect(manifest).toBeDefined();
     expect(manifest).toMatch(
-      /<key>UIApplicationSupportsMultipleScenes<\/key>\s*<false\/>/,
+      /^\s*<key>UIApplicationSupportsMultipleScenes<\/key>\s*<false\/>\s*$/,
     );
-    expect(manifest).toMatch(
-      /<key>UISceneConfigurationName<\/key>\s*<string>Default Configuration<\/string>/,
+    expect(plist).not.toContain("UIMainStoryboardFile");
+    expect(plist).not.toContain("UISceneStoryboardFile");
+  });
+
+  test("the SwiftUI App hosts the bridge and forwards links to Capacitor", () => {
+    const app = read("../ios/App/App/App.swift");
+    expect(app).toContain("@main\nstruct CapacitorApp: App");
+    expect(app).toContain(
+      "@UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate",
     );
-    expect(manifest).toMatch(
-      /<key>UISceneDelegateClassName<\/key>\s*<string>\$\(PRODUCT_MODULE_NAME\)\.SceneDelegate<\/string>/,
+    expect(app).toContain("CapacitorView()");
+    // Custom-scheme opens and universal links reach @capacitor/app's
+    // appUrlOpen, which useUniversalLink listens to.
+    expect(app).toContain("SceneDelegateProxy.shared.handle(openURL: url)");
+    expect(app).toContain(
+      ".onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in\n                    SceneDelegateProxy.shared.handle(userActivity: activity)",
+    );
+    expect(read("../ios/App/App/CapacitorView.swift")).toContain(
+      "CAPBridgeViewController()",
     );
   });
 
-  test("SceneDelegate hosts the bridge and forwards links to Capacitor", () => {
+  test("SceneDelegate stays empty so SwiftUI receives the links", () => {
     const scene = read("../ios/App/App/SceneDelegate.swift");
     expect(scene).toContain(
-      "class SceneDelegate: UIResponder, UIWindowSceneDelegate",
+      "class SceneDelegate: UIResponder, UIWindowSceneDelegate {}",
     );
-    expect(scene).toContain(
-      "window?.rootViewController = CAPBridgeViewController()",
-    );
-    for (const forward of [
-      "SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)",
-      "SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)",
-      "SceneDelegateProxy.shared.scene(scene, continue: userActivity)",
-    ])
-      expect(scene).toContain(forward);
+    // A scene(_:openURLContexts:) here would take URL delivery from .onOpenURL.
+    expect(scene).not.toContain("func scene(");
   });
 
-  test("AppDelegate names the scene configuration and never unwraps its own window", () => {
+  test("AppDelegate owns no window and forwards orientation to Capacitor", () => {
     const app = read("../ios/App/App/AppDelegate.swift");
+    expect(app).toContain("class AppDelegate: NSObject, UIApplicationDelegate");
+    expect(app).not.toContain("@main");
+    expect(app).not.toContain("var window");
     expect(app).toContain(
-      'UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)',
+      "UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)",
     );
-    expect(app).toContain("config.delegateClass = SceneDelegate.self");
-    // Under scenes self.window is nil; the orientation hook reads the window
-    // UIKit passes in.
-    expect(app).not.toContain("self.window!");
+    expect(app).toContain("configuration.delegateClass = SceneDelegate.self");
+    // The bridge is not the window's root view controller under SwiftUI; the
+    // proxy finds it, so @capacitor/screen-orientation's lock still applies.
     expect(app).toContain(
-      "window?.rootViewController as? CAPBridgeViewController",
+      "ApplicationDelegateProxy.shared.application(application, supportedInterfaceOrientationsFor: window)",
     );
   });
 
-  test("SceneDelegate.swift is compiled into the App target", () => {
+  test("the Swift sources are compiled into the App target and Main.storyboard is gone", () => {
     const project = read("../ios/App/App.xcodeproj/project.pbxproj");
-    const reference =
-      /(\w{24}) \/\* SceneDelegate\.swift \*\/ = \{isa = PBXFileReference;[^}]*path = SceneDelegate\.swift;/.exec(
-        project,
-      )?.[1];
-    expect(reference).toBeDefined();
-    const buildFile = new RegExp(
-      `(\\w{24}) /\\* SceneDelegate\\.swift in Sources \\*/ = \\{isa = PBXBuildFile; fileRef = ${reference} `,
-    ).exec(project)?.[1];
-    expect(buildFile).toBeDefined();
     const sources =
       /\/\* Sources \*\/ = \{\s*isa = PBXSourcesBuildPhase;[\s\S]*?files = \(([^)]*)\)/.exec(
         project,
       )?.[1] ?? "";
-    expect(sources).toContain(
-      `${buildFile} /* SceneDelegate.swift in Sources */`,
-    );
+    for (const name of [
+      "App.swift",
+      "CapacitorView.swift",
+      "AppDelegate.swift",
+      "SceneDelegate.swift",
+    ]) {
+      const escaped = name.replace(".", "\\.");
+      const reference = new RegExp(
+        `(\\w{24}) /\\* ${escaped} \\*/ = \\{isa = PBXFileReference;[^}]*path = ${escaped};`,
+      ).exec(project)?.[1];
+      expect(reference).toBeDefined();
+      const buildFile = new RegExp(
+        `(\\w{24}) /\\* ${escaped} in Sources \\*/ = \\{isa = PBXBuildFile; fileRef = ${reference} `,
+      ).exec(project)?.[1];
+      expect(buildFile).toBeDefined();
+      expect(sources).toContain(`${buildFile} /* ${name} in Sources */`);
+    }
+    expect(project).not.toContain("Main.storyboard");
   });
 });

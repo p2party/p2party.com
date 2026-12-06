@@ -245,11 +245,13 @@ at all.
 
 ## Android and iOS
 
-`android/` and `ios/` are Capacitor 8 projects. On November 27, the Android
+`android/` and `ios/` are Capacitor 9 projects; the iOS app starts through a SwiftUI `App`. On November 27, the Android
 debug and unsigned release APKs built for API 37. Keyboard resizing and status
 bar behavior were checked on an Android 16 emulator. Android 17 permission
 grant and denial, LAN access, and direct-path failure reporting still need device testing.
-An earlier iOS 27 simulator build launched with Xcode 27.2. Native publication
+An earlier iOS 27 simulator build launched with Xcode 27.2. On December 6, on
+Capacitor 9, the Android debug APK and the unsigned iOS simulator build
+succeeded, and the iOS app showed its home page on an iOS 27.0 simulator. Native publication
 still needs signing and physical-device validation. [Native build record](docs/native-builds.md)
 
 Build the app's web client with `npm run build:native`, which adds the app's

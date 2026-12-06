@@ -9,9 +9,10 @@
 /* Begin PBXBuildFile section */
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
+		C9A1E5F2D3B4A69788C0D1E3 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A1E5F2D3B4A69788C0D1E2 /* App.swift */; };
+		C9A1E5F2D3B4A69788C0D1E5 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A1E5F2D3B4A69788C0D1E4 /* CapacitorView.swift */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		B50C23A3BEB3BF95BEFAD1D0 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF4A703B1C47DBC8654B88F4 /* SceneDelegate.swift */; };
-		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
@@ -22,9 +23,10 @@
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C9A1E5F2D3B4A69788C0D1E2 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		C9A1E5F2D3B4A69788C0D1E4 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		CF4A703B1C47DBC8654B88F4 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
-		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -78,9 +80,10 @@
 			children = (
 				B33085F12DAD0FD300C571DC /* App.entitlements */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
+				C9A1E5F2D3B4A69788C0D1E2 /* App.swift */,
+				C9A1E5F2D3B4A69788C0D1E4 /* CapacitorView.swift */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				CF4A703B1C47DBC8654B88F4 /* SceneDelegate.swift */,
-				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
@@ -167,7 +170,6 @@
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
-				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -188,7 +190,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# The web client in the app is the copy `npx cap sync` left in App/public,\n# which Git ignores, so a build can package an old one. Refuse a copy that\n# loads a different SDK than package.json vendors, or one built without the\n# app's Content-Security-Policy (`npm run build:native`).\nfix=\"Run 'npm run build:native && npx cap sync ios', then build again.\"\nexpected=$(sed -n 's#.*\"p2party\": *\"file:vendor/p2party-\\([0-9][0-9A-Za-z.+-]*\\)\\.tgz\".*#\\1#p' \"${SRCROOT}/../../package.json\")\nif [ -z \"$expected\" ]; then\n  echo \"error: package.json does not vendor p2party as file:vendor/p2party-<version>.tgz\" >&2\n  exit 1\nfi\nloaded=$(cat \"${SRCROOT}/App/public/assets/\"*.js 2>/dev/null | grep -oE 'vendor/p2party-[0-9][0-9A-Za-z.+-]*/' | sed 's#^vendor/p2party-##; s#/$##' | sort -u | tr '\\n' ' ' | sed 's/ $//')\nif [ \"$loaded\" != \"$expected\" ]; then\n  echo \"error: The bundled web client loads p2party ${loaded:-from no vendor path}, but package.json vendors ${expected}. $fix\" >&2\n  exit 1\nfi\nif ! grep -q 'http-equiv=\"Content-Security-Policy\"' \"${SRCROOT}/App/public/index.html\" 2>/dev/null; then\n  echo \"error: The bundled web client has no Content-Security-Policy meta element, so it was not built for the app. $fix\" >&2\n  exit 1\nfi\n";
+			shellScript = "# The web client in the app is the copy `npx cap sync` left in App/public,\n# which Git ignores, so a build can package an old one. Refuse a copy that\n# loads a different SDK than package.json vendors, or one built without the\n# app's Content-Security-Policy (`npm run build:native`).\nfix=\"Run 'npm run build:native && npx cap sync ios', then build again.\"\nexpected=$(sed -n 's#.*\"p2party\": *\"file:vendor/p2party-\\([0-9][0-9A-Za-z.+-]*\\)\\.tgz\".*#\\1#p' \"${SRCROOT}/../../package.json\")\nif [ -z \"$expected\" ]; then\n  echo \"error: package.json does not vendor p2party as file:vendor/p2party-<version>.tgz\" >&2\n  exit 1\nfi\n# The discovery module fetches the WASM its own provenance pins\n# (vendor/blind-rendezvous/provenance.json); that one path is not the SDK's.\npinned=$(sed -n 's#.*\"wasmPath\": *\"\\([^\"]*\\)\".*#\\1#p' \"${SRCROOT}/../../vendor/blind-rendezvous/provenance.json\" 2>/dev/null)\nloaded=$(cat \"${SRCROOT}/App/public/assets/\"*.js 2>/dev/null | awk -v pinned=\"$pinned\" 'pinned != \"\" { while ((i = index($0, pinned)) > 0) $0 = substr($0, 1, i - 1) substr($0, i + length(pinned)) } { print }' | grep -oE 'vendor/p2party-[0-9][0-9A-Za-z.+-]*/' | sed 's#^vendor/p2party-##; s#/$##' | sort -u | tr '\\n' ' ' | sed 's/ $//')\nif [ \"$loaded\" != \"$expected\" ]; then\n  echo \"error: The bundled web client loads p2party ${loaded:-from no vendor path}, but package.json vendors ${expected}. $fix\" >&2\n  exit 1\nfi\nif ! grep -q 'http-equiv=\"Content-Security-Policy\"' \"${SRCROOT}/App/public/index.html\" 2>/dev/null; then\n  echo \"error: The bundled web client has no Content-Security-Policy meta element, so it was not built for the app. $fix\" >&2\n  exit 1\nfi\n";
 			showEnvVarsInLog = 0;
 		};
 		6634F4EFEBD30273BCE97C65 /* [CP] Check Pods Manifest.lock */ = {
@@ -231,6 +233,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C9A1E5F2D3B4A69788C0D1E3 /* App.swift in Sources */,
+				C9A1E5F2D3B4A69788C0D1E5 /* CapacitorView.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				B50C23A3BEB3BF95BEFAD1D0 /* SceneDelegate.swift in Sources */,
 			);
@@ -239,14 +243,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
-		504EC30B1FED79650016851F /* Main.storyboard */ = {
-			isa = PBXVariantGroup;
-			children = (
-				504EC30C1FED79650016851F /* Base */,
-			);
-			name = Main.storyboard;
-			sourceTree = "<group>";
-		};
 		504EC3101FED79650016851F /* LaunchScreen.storyboard */ = {
 			isa = PBXVariantGroup;
 			children = (
@@ -311,6 +307,10 @@
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 			};
 			name = Debug;
 		};
@@ -360,6 +360,10 @@
 				SDKROOT = iphoneos;
 				SWIFT_OPTIMIZATION_LEVEL = "-Owholemodule";
 				VALIDATE_PRODUCT = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 			};
 			name = Release;
 		};
@@ -388,6 +392,10 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 			};
 			name = Debug;
 		};
@@ -415,6 +423,10 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 			};
 			name = Release;
 		};

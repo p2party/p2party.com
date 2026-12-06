@@ -1,6 +1,6 @@
 # Native builds
 
-The Android and iOS apps are Capacitor 8 shells around the web client
+The Android and iOS apps are Capacitor 9 shells around the web client
 (`webDir: "dist"` in `capacitor.config.ts`). A passing native build is not a
 mobile release: neither app has been run on a device here (see "Last
 verified" for the emulator and simulator runs), and release signing is not
@@ -8,17 +8,28 @@ set up in the repository.
 
 ## Toolchain
 
-- **Capacitor:** 8.6.3 for the CLI, core, Android and iOS packages.
+- **Capacitor:** 9.1.0 for the CLI, core, Android and iOS packages; 9.0.2 for
+  App, Status Bar and Screen Orientation; 9.0.0 for Filesystem.
+  `@capawesome-team/capacitor-file-opener` is 8.1.1, its newest release; its
+  peer range, `@capacitor/core >=8.0.0`, accepts 9. Migrated on 2026-12-06 with
+  `npx cap migrate` and the manual steps it printed (iOS below).
+  [Updating to Capacitor 9](https://capacitorjs.com/docs/updating/9-0)
 - **Android.** The project targets and compiles with API 37.0. Install SDK
   Platform 37.0 and Build Tools 36.0.0. The Gradle wrapper pins the SHA-256
   of the Gradle 9.9.3 binary distribution. The build uses Android Gradle
-  Plugin 9.5.3, AndroidX Core 1.19.1, and the Cordova Android 15.1.0 framework.
+  Plugin 9.5.3 and AndroidX Core 1.19.1. Cordova support is optional in
+  Capacitor 9; the app has no Cordova plugin, so the build has no
+  `capacitor-cordova-android-plugins` project. `MainActivity` calls
+  `EdgeToEdge.enable`, and release builds shrink with R8 (`minifyEnabled true`),
+  as Capacitor 9's template does; no release APK has been built with R8 yet.
   The minimum OS is Android 10 (API 29). The web client requires Android
   System WebView 158 or newer, which updates independently of Android.
   [Android Gradle Plugin compatibility](https://developer.android.com/build/releases/agp-9-5-0-release-notes)
 
-  Capacitor 8.6.3's built-in SystemBars plugin owns the Android keyboard and
-  safe-area insets. The app's light and dark window-background resources match
+  Capacitor 9's built-in SystemBars plugin owns the Android keyboard and
+  safe-area insets. Capacitor 9 changed the default of `insetsHandling` to
+  `native`; `capacitor.config.ts` keeps `css`, which also injects the
+  `--safe-area-inset-*` variables. The app's light and dark window-background resources match
   the page behind the bars. On iOS, SystemBars sets the status-bar glyphs and
   StatusBar supplies the background above the web view.
   [Capacitor System Bars](https://capacitorjs.com/docs/apis/system-bars)
@@ -77,24 +88,34 @@ set up in the repository.
   glyphs on a black band in light mode. `tests/systemBars.test.ts` checks one
   glyph call per theme and platform, the band colour on iOS, and the
   Capacitor settings this relies on.
-- **iOS scene life cycle:** the app uses UIKit's scene-based life cycle.
-  Apple's iOS & iPadOS 27 release notes (Deprecations, 141837548): "Apps built
-  with the latest SDK must adopt the scene-based life cycle or they fail to
-  launch", with migration guidance in TN3187, "Migrating to the UIKit
-  scene-based life cycle". Built with the iOS 27.2 SDK and no scene manifest,
-  the app was refused on the iOS 27.0 simulator: "Application failed to launch:
-  UIScene life cycle is required for apps built with this SDK", and the process
-  exited with SIGTRAP. The project now has what `@capacitor/cli` 8.6.3's iOS
-  template and its UIScene migration produce: a `UIApplicationSceneManifest` in
-  `Info.plist` (one scene, `$(PRODUCT_MODULE_NAME).SceneDelegate`, the `Main`
-  storyboard), `SceneDelegate.swift` in the App target, which hosts
-  `CAPBridgeViewController` and forwards the connection options, URL opens and
-  user activities (universal links) to Capacitor's `SceneDelegateProxy`, and
-  `application(_:configurationForConnecting:options:)` in `AppDelegate.swift`.
-  The AppDelegate's orientation hook for `@capacitor/screen-orientation` reads
-  the window UIKit passes in, as the plugin's README requires under scenes,
-  because `self.window` is now nil. `tests/nativeBuild.test.ts` pins all four
-  parts.
+- **iOS scene life cycle:** the app uses the scene-based life cycle, through
+  SwiftUI as Capacitor 9's template does. Apple's iOS & iPadOS 27 release notes
+  (Deprecations, 141837548): "Apps built with the latest SDK must adopt the
+  scene-based life cycle or they fail to launch", with migration guidance in
+  TN3187, "Migrating to the UIKit scene-based life cycle". Built with the iOS
+  27.2 SDK and no scene manifest, the app was refused on the iOS 27.0
+  simulator: "Application failed to launch: UIScene life cycle is required for
+  apps built with this SDK", and the process exited with SIGTRAP. `cap migrate`
+  skipped the SwiftUI step because the AppDelegate kept its own `UIWindow`, so
+  its printed steps were done by hand:
+  - `App.swift` is the `@main` SwiftUI `App`. It adopts `AppDelegate` with
+    `@UIApplicationDelegateAdaptor`, shows `CapacitorView` (`CapacitorView.swift`,
+    which makes the `CAPBridgeViewController`), and hands URL opens
+    (`.onOpenURL`) and universal links (`.onContinueUserActivity`) to
+    `SceneDelegateProxy.shared.handle`, which posts what `@capacitor/app`'s
+    `appUrlOpen` listens to (`src/hooks/useUniversalLink.tsx`).
+  - `AppDelegate` keeps no window and is not `@main`. Its
+    `application(_:configurationForConnecting:options:)` names `SceneDelegate`,
+    and its orientation hook forwards to `ApplicationDelegateProxy.shared`,
+    which finds the bridge below SwiftUI's root view controller, so
+    `@capacitor/screen-orientation`'s lock still holds.
+  - `SceneDelegate` is empty: a `scene(_:openURLContexts:)` there would take URL
+    delivery away from `.onOpenURL`.
+  - `Info.plist` keeps only `UIApplicationSupportsMultipleScenes` (false) in its
+    scene manifest; `UIMainStoryboardFile` and `Main.storyboard` are gone, and
+    the `CapacitorCordova` pod is no longer installed.
+
+  `tests/nativeBuild.test.ts` pins each of these.
 
 ## Refresh the bundled web client
 
@@ -130,7 +151,11 @@ before `preBuild`) and an Xcode run-script phase ("Check bundled web client",
 before Resources) read the SDK version from `package.json`
 (`file:vendor/p2party-<version>.tgz`), collect every `vendor/p2party-<version>/`
 path the copied scripts load, and fail unless that is exactly the vendored
-version. They also fail when the copied `index.html` has no
+version. One path is set aside first: the WASM the discovery module fetches,
+`wasmPath` in `vendor/blind-rendezvous/provenance.json`, which pins its own
+SDK build. From 4 December, when that file pinned 0.20.0, until 6 December
+both checks counted it as a second SDK and refused every bundle. They also fail
+when the copied `index.html` has no
 Content-Security-Policy meta element, which is what a `build:client` copy looks
 like. The message names the fix:
 
@@ -272,7 +297,19 @@ and the generated file has no `<access>` element.
    viewport should recover its previous height. Check the light and dark
    status-bar backgrounds and clock contrast with a supported WebView.
 
-## Last verified on 2026-11-27
+## Last verified on 2026-12-06
+
+- After the Capacitor 9 migration, with SDK 0.24.0-room.8 in a `build:native`
+  copy: `./gradlew assembleDebug --no-daemon` with JDK 21, Gradle 9.9.3 and AGP
+  9.5.3 built a 29,618,423-byte debug APK (204 tasks). The unsigned simulator
+  build of the workspace succeeded with Xcode 27.2 (iOS 27.2 SDK), the "Check
+  bundled web client" phase passing. On a new iOS 27.0 simulator (iPhone 17)
+  the app launched, stayed running and showed the home page from
+  `capacitor://localhost`, with the status-bar band in the page's white and the
+  page below it. Neither app was run on a device, and Android was not run on
+  an emulator after the migration.
+
+## Verified on 2026-11-27
 
 - Gradle 9.9.3 with AGP 9.5.3 and JDK 21 completed 534 tasks building SDK 0.15.2 into a debug APK and an unsigned release APK. Both contained the verified cryptography WebAssembly module and declared minimum API 29, target API 37 and the local-network permission. These artifacts were checked on the build host.
 - A clean Gradle 9.9.2 and AGP 9.5.3 build produced a debug APK and unsigned
