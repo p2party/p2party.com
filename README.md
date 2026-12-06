@@ -2,16 +2,16 @@
 
 The [field notes](https://p2party.com/blog/) teach browser cryptography and democratic representation through worked examples and original papers. [Follow one delegated vote](https://p2party.com/blog/how-to-delegate-one-vote/).
 
-Create and join a room on the homepage or Rooms page with a two-word name and four generated PIN words. Servers exchange connection details. Browsers send text, files and voice over authenticated peer connections. The protocol page publishes measured stake-backed payout and receipt performance. [Rooms](https://p2party.com/rooms/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
+Create a room on the homepage and share its link; its members keep the room on their own devices, and no server holds its member list. Browsers send text and files over authenticated peer connections. The protocol page publishes measured stake-backed payout and receipt performance. [Rooms](https://p2party.com/rooms/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
 
 A browser client for peer-to-peer messaging and resumable file transfers.
-Named rooms combine X25519 and ML-KEM for key exchange, use a Double Ratchet for messages and verify file chunks against a Merkle root. Peer-hosted groups use the hosted blind stores to introduce guests who open the same reusable group link. [Room handshake](https://p2party.com/protocol/#how-browsers-agree-on-keys) · [Transfer recovery](https://p2party.com/protocol/#how-file-transfers-resume) · [Blind rendezvous experiment](https://p2party.com/protocol/#blind-rendezvous)
+Rooms combine X25519 and ML-KEM for key exchange, seal every message and file separately for each recipient and verify file chunks against a Merkle root. A guest who opens a room's link is introduced through two hosted introduction stores, with a backup way in at a signaling server. [Room handshake](https://p2party.com/protocol/#how-browsers-agree-on-keys) · [Transfer recovery](https://p2party.com/protocol/#how-file-transfers-resume) · [Blind rendezvous experiment](https://p2party.com/protocol/#blind-rendezvous)
 Built with React, Vite, and TypeScript, with Capacitor projects for Android
 and iOS. Licensed under [AGPL-3.0-only](LICENSE.md).
 
 The [homepage](https://p2party.com/) introduces private rooms, the proposed relay economy and community voting infrastructure. The [protocol guide](https://p2party.com/protocol/) illustrates the commitment tree, reversible delegation and the difference between a pending offline signature and a payment prepared for a particular shop. Each visible illustration advances every 1.8 seconds and offers pause, manual stepping and a reduced-motion mode. The [field note](https://p2party.com/blog/paying-with-both-wallets-offline/) records the local four-validator experiment, timing results and primary research.
 
-**Opening and sharing a room.** Choose **Create a room** on the homepage. The room opens on its own page with its invitation: choose **Copy link** or **Show QR code**. A guest opens the link, reads who will see their address and chooses **Join**. To use words and a PIN instead, type a two-word name and four PIN words under **Join a room**. That room is created if it does not exist, and **Copy invite** in it gives the whole invitation. Both kinds of room use the same room page. [Room protocol](https://p2party.com/protocol/#joining-a-room)
+**Opening and sharing a room.** Choose **Create a room** on the homepage. The room opens on its own page with its invitation: choose **Copy link** or **Show QR code**. A guest opens the link, reads who will see their address and chooses **Join**. If the room has words and a PIN turned on, a guest can instead type its two words and four PIN words under **Join a room**; joining another room while in one asks first, then leaves the first properly. Words and a PIN are off by default, only the member managing invitations can turn them on, and any member can turn them off. [Room protocol](https://p2party.com/protocol/#joining-a-room)
 
 **Writing messages.** Type in the full-width message field. Press Enter or choose **Send** in the bottom-right corner. Shift+Enter adds a line. Files and voice notes sit on the left. [Sending and recovering a message](https://p2party.com/protocol/#sending-and-recovering-a-message)
 
@@ -19,7 +19,7 @@ On phones, the menu beside the logo holds the people in the room, its invitation
 
 **Blind discovery.** On the [two-person blind chat page](https://p2party.com/blind-chat/), choose **Create free invite link** and send it privately to one person. Both people choose **Connect to peer** within three minutes. The second check-in starts a one-minute introduction. Once connected, both people can continue chatting after that minute. A later disconnect requires a new invitation. A host can also pay one test P2PARTY for both seats. Each browser checks the two stores’ signed settings and reads the same padded windows. The hosted stores share an operator who can correlate connection times and addresses. Chat messages travel directly over WebRTC. The hosted 500 ms interval downloads about 34 MB per browser during that minute. [Start a blind chat](https://p2party.com/blind-chat/) · [Privacy, browser compatibility and measured performance](https://p2party.com/protocol/#blind-rendezvous)
 
-**Peer-hosted rooms.** **Create a room** makes a room whose members keep its member list. Guests can open its link, scan its QR code or paste the link into **Join a room**. The link keeps working across admissions and host changes until the room revokes it. Separate sponsored introductions allow simultaneous visitors. The remaining members elect a host automatically and see a notice under the room’s header. A same-tab refresh can restore the identity and local history for 15 minutes after activity. A join that fails is tried once more by itself, then says what went wrong in one sentence and offers **Try again**. Every try, and a reload within 15 minutes, comes back as the same identity: a room that had already added the guest gives it its own seat, and a seat nobody takes is retired after 15 minutes. A room that is open in the tab stays open while you read another page: it is listed under **Your rooms** and the header links to it as **Your room**. Room links made before room format 6 (5 December 2026) are retired and say so. The connection choices and the introduction operators are in **Settings**. [Connection choices and operator visibility](https://p2party.com/protocol/#private-groups) · [Browser check](e2e/blind-private-group.mjs)
+**Keeping a room.** The members keep the room's member list. Guests can open its link, scan its QR code or paste the link into **Join a room**. The link keeps working across admissions and host changes until the room revokes it. Separate sponsored introductions allow simultaneous visitors. The remaining members elect a host automatically and see a notice under the room’s header. A same-tab refresh can restore the identity and local history for 15 minutes after activity. A join that fails is tried once more by itself, then says what went wrong in one sentence and offers **Try again**. Every try, and a reload within 15 minutes, comes back as the same identity: a room that had already added the guest gives it its own seat, and a seat nobody takes is retired after 15 minutes. A room that is open in the tab stays open while you read another page: it is listed under **Your rooms** and the header links to it as **Your room**. Room links made before room format 6 (5 December 2026), and the words-and-PIN rooms our signaling server kept, are retired and say so. The connection choices and the introduction operators are in **Settings**. [Connection choices and operator visibility](https://p2party.com/protocol/#private-groups) · [Browser check](e2e/blind-private-group.mjs)
 
 **Volunteer introductions.** Open **Account → Volunteer introductions** or the same control in room settings. Enabling volunteering on this device lets you create private links for two people. Both return a reply and exchange contact codes through a channel they trust. The volunteer forwards the encrypted group introduction. The two people then use the regular peer-hosted group for chat, files and voice, even after the volunteer leaves. Opening an offer uses the ordinary homepage. The offline reader can inspect it without contacting the website. Run `node e2e/volunteer-introduction.mjs` against a built preview to check private review, both endpoints and cross-tab opt-out. A field note compares multi-hop routing options and proposed rewards. [Read the study](https://p2party.com/blog/can-browsers-help-peers-reconnect/)
 
@@ -28,20 +28,18 @@ On phones, the menu beside the logo holds the people in the room, its invitation
 **Signed payments.** A wallet verified a median 521.53 independently signed payments/s on four local validators with 2,048 payments offered at 1,000/s. Public Hazel has one operator. [Matched workload and receipt latency](https://github.com/p2party/p2party-server/blob/9889a5b6db7a341d067243845f1c017e6f302f0d/tools/ordering/payment-capacity.md)
 
 **Research-stage software.** The project has not completed an independent
-security audit. The signaling service sees room membership and timing;
-server-blind rendezvous and Sybil resistance are not shipped guarantees.
+security audit. The introduction stores and the signaling server see who comes
+in through them, and when; Sybil resistance is not a shipped guarantee.
 Read the [security policy](SECURITY.md) before relying on it for sensitive use.
 
 The protocol guide records a funded development ledger paying 1,024 recipient keys in one signed transaction. It includes local validator and replay timings and explains the public Hazel supply limit. [Payouts and measurements](https://p2party.com/protocol/#paying-a-thousand-recipients)
 
-The web client uses SDK **0.18.5** and signaling protocol **5**. Hazel switches its payment rules at height 4 while preserving the old genesis, balances and signed receipts. A wallet can spend an existing unit and pay an older request in one transaction. [Wallet and network rules](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
+The web client uses SDK **0.24.0** and signaling protocol **8**; the versions it runs are in [src/content/releases.json](src/content/releases.json). Hazel switches its payment rules at height 4 while preserving the old genesis, balances and signed receipts. A wallet can spend an existing unit and pay an older request in one transaction. [Wallet and network rules](https://p2party.com/protocol/#testnet-1-upgrade-at-height-4)
 
 The wallet derives both generations of commitments from the existing backup, verifies public receipts locally and checks the node’s pinned rules before submitting a payment. The explorer reads all supported formats. [Protocol references and wallet walkthrough](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#how-an-offline-wallet-crosses-an-upgrade) · [Measured costs](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 
-Peer encryption uses protocol **4**. The browser re-establishes missing peer connections after signaling returns and
-keeps live session keys in memory. Identity and full-device purges report rooms
-whose leave the server did not acknowledge. The public server expires offline
-memberships after 90 days without authentication. P2Party Hazel remains operated
+The browser re-establishes missing peer connections and keeps live session keys
+in memory. P2Party Hazel remains operated
 by one public validator. A second validator has been exercised on separate local
 PostgreSQL databases. Replicas can compare a trusted genesis fingerprint with the public JSON-RPC method `demos_getGenesisHash` before replaying transfers. [Protocol guide](src/content/protocol.md#the-public-testnet) · [Room recovery notes](src/content/blog/10-room-history-and-purge.md) ·
 [Changelog](CHANGELOG.md) · [Signaling health](https://signaling.p2party.com/health)
@@ -71,14 +69,11 @@ Room pages preload their route code, and each field note ships as HTML with its 
 ## What works
 
 - Text and file transfers with authenticated receipts and selective retry.
-- Durable pending transfers that survive sender reload, with Retry and Cancel
-  available after room navigation. Preparation must finish before a payload can
-  be recovered; retained prepared transfers expire after 24 hours.
-- Room invitations whose capability and policy stay in the URL fragment,
-  optional PIN authentication, and per-room cryptographic policy.
+- Room links whose secret stays in the URL fragment, and optional words and a
+  PIN that a room can turn on.
 - Automatic reconnection and targeted repair of missing peer connections;
   authentication failures require an explicit retry.
-- Contact verification and optional account recovery phrases. A phrase restores
+- Optional account recovery phrases. A phrase restores
   the account created from it. Old randomly generated keys and deleted messages
   cannot be recovered with a phrase.
 - Immediate delivery or scheduled timing cover. Scheduled cover has been
@@ -117,20 +112,18 @@ vendored, so a sibling SDK checkout is unnecessary. Other npm dependencies
 still need to be downloaded. No deployment credentials are needed to develop
 or test the frontend.
 
-The room settings expose the signaling and STUN servers. Change them to your
-local services before running network experiments. The default signaling
-service is the public p2party service; connecting to a room introduces its
-members to that service.
+A build names its servers with `VITE_SERVER_DIRECTORY`,
+`VITE_INTRODUCTION_STORES` and `VITE_INVITE_ORIGIN` (see
+`src/lib/siteServers.ts`); without them it uses the public p2party services.
+`e2e/one-room-stack.sh` starts local servers and builds the site against them.
 
 ## Security and privacy boundaries
 
-Room capability and policy are carried in `/r#v1.<capability>...`, so they are
-absent from the HTTP request for the invitation page. With signaling v5 the
-browser hashes the capability with SHA-512 and sends the resulting room
-identifier to the signaling service. Direct WebRTC connections also reveal
-network metadata to peers.
+A room link carries its secret in the URL fragment, so it is absent from the
+HTTP request for the room page, and the page removes it from the address bar at
+once. Direct WebRTC connections reveal network metadata to peers.
 
-The four PIN words stay in page memory. To reconnect on refresh, the active named room can hand its derived 32-byte room authentication credential to the next document through tab-scoped session storage. The browser consumes that entry on read and accepts it only on a reload of the same saved room within 15 minutes of local activity. A fresh tab or explicit Leave requires the words. The credential can authenticate to that room, so it needs the same care as the PIN. Peers establish fresh encryption keys after a reload. [Room access and limitations](https://p2party.com/protocol/#joining-a-room)
+The four PIN words stay in page memory. A reload within 15 minutes comes back as the same identity from a tab-scoped record, also in the middle of a join; a fresh tab or **Leave room** needs the link or the words again. [Room access and limitations](https://p2party.com/protocol/#joining-a-room)
 
 Identity keys, received content, and pending transfers use browser storage. A compromised
 browser, extension, or application origin can access them. Keep recovery phrases
@@ -146,7 +139,7 @@ The hosted blind chat pilot connects a pair of browsers through two stores run b
 
 ## Cryptography dependencies
 
-The release manifest identifies the SDK bundled with the browser. Its WebAssembly combines libsodium 1.0.22-stable and mlkem-native 2.1.0, compiled with Emscripten 7.0.1. The native ML-KEM implementation supports parameter sets 512, 768 and 1024. [Bundled release](src/content/releases.json) · [SDK build provenance](https://github.com/p2party/p2party-js/blob/v0.18.5/src/cryptography/libcrypto.provenance.json)
+The release manifest identifies the SDK bundled with the browser. Its WebAssembly combines libsodium 1.0.22-stable and mlkem-native 2.1.0, compiled with Emscripten 7.0.1. The native ML-KEM implementation supports parameter sets 512, 768 and 1024. [Bundled release](src/content/releases.json) · [SDK build provenance](https://github.com/p2party/p2party-js/blob/v0.24.0/src/cryptography/libcrypto.provenance.json)
 
 The signaling server verifies tagged ML-DSA-65 and SLH-DSA-SHA2-192s login proofs with its native verifier, and Ed25519 login challenges through `@ondemos/core` 0.2.11. That JavaScript package embeds a WebAssembly build of libdemos with libsodium 1.0.22. SwiftPM 0.2.4 pins the same native source for Swift clients. Hazel spending uses ML-DSA-65 or SLH-DSA-SHA2-192s with its native ledger verifier. [Signaling source](https://github.com/p2party/p2party-server/tree/master/src/utils) · [Binding release](https://github.com/p2party/libdemos-ts/releases/tag/v0.2.11) · [Native C source](https://github.com/p2party/libdemos/tree/6f985d65e2f7bac33e919cc6c15e5248a181113d) · [Swift package](https://github.com/p2party/libdemos-swift/tree/v0.2.4)
 
@@ -154,23 +147,21 @@ The signaling server verifies tagged ML-DSA-65 and SLH-DSA-SHA2-192s login proof
 
 The `p2party` dependency in `package.json` pins the vendored SDK archive. The release manifest links the matching public release and tarball. The browser fetches the versioned cryptography module with Subresource Integrity, including for the SDK session entry used by peer-hosted groups. [Release manifest](src/content/releases.json) · [Browser WASM loader](src/protocol/wasm.ts)
 
-For local room tests, set **Settings → Signaling Server URL** to the WebSocket URL of your signaling v5 server.
-
 `npm run provenance:check` verifies the archive version and lockfile SHA-512,
 its WASM provenance, and the byte-identical public WASM. It prints the artifact
 and WASM SHA-256 values. CI runs it before installing dependencies.
 
-To adopt a new SDK, download the validated release archive from the matching
-`p2party-js` CI run and verify its SHA-256 against the build log. Copy it
-into `vendor/`, update the `file:` dependency through npm, copy its packed WASM
-into the matching `public/vendor/p2party-<version>/` directory, and update
-`SELF_HOSTED_WASM_PATH`. Review the tarball, lockfile, source path, and public
-WASM together. Never replace a published archive without changing its version.
-Delete the previous version's `public/vendor/` directory in the same change:
-the site loads only the version `SELF_HOSTED_WASM_PATH` names. Its files leave
-the bucket on the next upload run with `AWS_S3_PRUNE=true`, which removes
-objects the build no longer contains after a successful upload
-([deployment](docs/deployment.md)).
+To adopt a new SDK, download its release archive and the archive's SHA-512 from
+the matching `p2party-js` release, then run
+`node scripts/vendorSdk.mjs <archive> --sha512 <hex>`. It refuses an archive
+whose digest differs, replaces the previous archive in `vendor/`, points
+`package.json` and the lockfile at it, copies its cryptography module to
+`public/vendor/p2party-<version>/` and pins its path and digest, and records
+the bundle's digest and sizes. Then run `npm ci`, `npm run provenance:check`
+and the tests, and review the archive, lockfile and public WASM together.
+Never replace a published archive without changing its version. The previous
+version's `public/vendor/` files leave the bucket on the next upload run with
+`AWS_S3_PRUNE=true` ([deployment](docs/deployment.md)).
 
 ## Validate changes
 

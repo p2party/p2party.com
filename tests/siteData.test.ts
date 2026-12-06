@@ -55,6 +55,10 @@ describe("releases.json names the SDK this site is built with", () => {
     expect(current.messageProtocol).toBe(releases.sdk.messageProtocol);
     expect(current.signalingProtocol).toBe(releases.signaling.protocol);
     expect(current.server[1]).toBe(releases.signaling.server);
+    // A version that will be tagged, not a pre-release name; whether it is
+    // on our hosts yet is `deployed`.
+    expect(releases.signaling.server).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/u);
+    expect(typeof releases.signaling.deployed).toBe("boolean");
   });
 
   test("guides take versions from it and fail on an unknown name", () => {

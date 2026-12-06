@@ -38,7 +38,7 @@ Save the file as `index.html` in that folder and run `npx vite`. Open the page i
 
 The two browsers keep the room’s member list. Our signaling server relays only the first exchange of the browser that joins, sealed between the two browsers; then they connect directly, and no server carries a message. The example uses no address lookup, so the two browsers must reach each other directly, for example on one machine or one network. To use your own operator, add `?server=` with its HTTPS origin and `&key=` with the operator key of its signed entry.
 
-`configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. No automated check runs this file yet; the room’s browser tests are in the SDK. [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0-room.5/docs/room-api.md)
+`configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. No automated check runs this file yet; the room’s browser tests are in the SDK. [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/room-api.md)
 
 The SDK’s named-room functions, `createNamedRoom`, `deriveNamedRoom` and `joinNamedRoom`, use signaling protocol 7, which signaling server 0.13.0 no longer speaks. Use `p2party/room` instead.
 
@@ -46,7 +46,7 @@ The SDK’s named-room functions, `createNamedRoom`, `deriveNamedRoom` and `join
 
 ## Documentation
 
-- [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0-room.5/docs/room-api.md): `p2party/room`, the room this site uses: configuration, joining by link, words and a PIN, and what a page shows. Its design and wire format are in [one-room.md](https://github.com/p2party/p2party-js/blob/v0.24.0-room.5/docs/one-room.md).
+- [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/room-api.md): `p2party/room`, the room this site uses: configuration, joining by link, words and a PIN, and what a page shows. Its design and wire format are in [one-room.md](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/one-room.md).
 - [Getting started](https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md): the SDK’s browser tutorial, from joining a room to sending, cancelling and reading messages.
 - API reference: the SDK has no separate reference document yet. Each function is documented where it is declared, starting from [src/index.ts](https://github.com/p2party/p2party-js/blob/master/src/index.ts). The cryptography-only API, without WebRTC or browser storage, is described in the [store-free session API](https://github.com/p2party/p2party-js/blob/master/docs/session-api.md).
 - [Security boundary](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md): what the protocol protects, what observers still learn, and what is not yet a guarantee.

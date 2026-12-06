@@ -114,7 +114,9 @@ For the one-room release (SDK 0.24.0, signaling server 0.13.0 with protocol
 3. Regenerate the bundled directory with
    `node scripts/serverDirectory.mjs --write` and commit it.
    `npm run upload` refuses to deploy until `--check` passes.
-4. Deploy the site, then compare the served WASM with the copy approved in
+4. Set `signaling.deployed` to `true` in `src/content/releases.json`, which
+   drops "(ready, not deployed)" from the developers guide's version table.
+   Deploy the site, then compare the served WASM with the copy approved in
    the release checkout:
 
 ```bash

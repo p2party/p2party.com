@@ -1394,6 +1394,7 @@ describe("/self-hosting/ follows the server's own documents", () => {
       "P2PARTY_ROLES",
       "P2PARTY_ORIGIN",
       "P2PARTY_STATE_DIR",
+      "DOOR_TAG_SECRET",
     ])
       expect(names).toContain(name);
     expect(names).not.toContain("COTURN_SECRET");
@@ -1401,7 +1402,8 @@ describe("/self-hosting/ follows the server's own documents", () => {
   });
 
   test("how to point the web client at another server, and the sources", () => {
-    expect(body).toContain("Settings → Advanced and set Signaling server URL");
+    expect(body).not.toContain("Signaling server URL");
+    expect(body).toContain("VITE_SERVER_DIRECTORY");
     const hrefs = all
       .filter((element) => element.tagName === "a")
       .map((element) => attribute(element, "href"));

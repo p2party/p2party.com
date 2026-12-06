@@ -94,11 +94,7 @@ const PrivacyPage = () => {
           guesses of the words offline, paying an Argon2id run over 64 MiB for
           each guess. The words are generated with 66 bits, so someone who
           already knows the room’s two-word name needs about 8.8 × 10¹² guesses
-          on average. Rooms no longer offer a safety-number comparison. A
-          comparison of keys read aloud, such as the contact codes of a
-          volunteer introduction, checks them only in the session in which you
-          compare, and the app does not warn you if a person’s key differs next
-          time. Section 3.4 explains how a room’s keys are checked.
+          on average. Section 3.4 explains how a room’s keys are checked.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>

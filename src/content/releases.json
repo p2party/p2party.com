@@ -10,14 +10,15 @@
   },
   "signaling": {
     "protocol": 8,
-    "server": "0.13.0-pre"
+    "server": "0.13.0",
+    "deployed": false
   },
   "compatibility": [
     {
       "sdk": ["0.24.0-room.5", "0.24.0-room.5"],
       "messageProtocol": 4,
       "signalingProtocol": 8,
-      "server": ["0.13.0-pre", "0.13.0-pre"]
+      "server": ["0.13.0", "0.13.0"]
     },
     {
       "sdk": ["0.23.0", "0.23.0"],
