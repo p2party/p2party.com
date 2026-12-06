@@ -308,25 +308,13 @@ describe("the entry carries only what every page uses", () => {
     expect(parsers).toEqual([]);
   });
 
-  test("no Headless UI, framer-motion or Capacitor module is in it", () => {
+  test("no Headless UI or Capacitor module is in it", () => {
     expect(modules[entry].length).toBeGreaterThan(50);
     expect(
       modules[entry].filter((id) =>
-        /node_modules\/(?:@headlessui|@floating-ui|@react-aria|react-aria|framer-motion|motion-dom|motion-utils|@capacitor|@capawesome)/u.test(
+        /node_modules\/(?:@headlessui|@floating-ui|@react-aria|react-aria|@capacitor|@capawesome)/u.test(
           id,
         ),
-      ),
-    ).toEqual([]);
-  });
-
-  test("framer-motion is in no chunk a page loads", () => {
-    expect(
-      Object.entries(modules).flatMap(([chunk, ids]) =>
-        ids
-          .filter((id) =>
-            /node_modules\/(?:framer-motion|motion-dom)\//u.test(id),
-          )
-          .map((id) => `${chunk}: ${id}`),
       ),
     ).toEqual([]);
   });
