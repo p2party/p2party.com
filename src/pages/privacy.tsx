@@ -414,11 +414,14 @@ const PrivacyPage = () => {
             <strong>Relay grants.</strong> The operator keeps a puzzle digest, a
             return-key digest and timestamps. A grant for a link made through
             our signaling server is recorded under a hash of a random value the
-            server holds only in memory, and names no room or address. It counts
-            toward its source’s hourly limit for one hour after issue, even if
-            returned early. A grant lasts at most 15 minutes and is revoked when
-            the connection it was issued over closes. The operator sweeps
-            expired records once a minute in bounded batches.
+            server holds only in memory, and names no room or address. Every
+            grant counts for one hour after issue, even if returned early,
+            toward the hourly limit of the address that asked for it (an IPv4
+            address or IPv6 /64) and of its /24 or /48. Those counts are held
+            only in the memory of the process that issues grants, and no stored
+            grant record holds an address. A grant lasts at most 15 minutes and
+            is revoked when the connection it was issued over closes. The
+            operator sweeps expired records once a minute in bounded batches.
           </li>
           <li>
             <strong>Signaling traffic:</strong> the encrypted frames between a

@@ -351,6 +351,17 @@
       "date": "2026-12-06",
       "author": "p2party",
       "commitAnchors": ["31c5c2c"]
+    },
+    {
+      "order": 29,
+      "slug": "counting-relay-grants-by-address",
+      "href": "/blog/counting-relay-grants-by-address",
+      "file": "29-counting-relay-grants-by-address.md",
+      "title": "Counting relay grants by address",
+      "description": "Anyone could take our relay’s whole capacity: an account is a signing key, and thirteen fresh keys from one address took all 50 grants. Server 0.12.2 also counts every grant against the address that asks for it, in memory only. What that costs people who share one carrier address.",
+      "date": "2026-12-06",
+      "author": "p2party",
+      "commitAnchors": ["a3b395c", "a7471d1"]
     }
   ]
 }

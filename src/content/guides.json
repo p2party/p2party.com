@@ -2,12 +2,12 @@
   "protocol": {
     "title": "Protocol",
     "description": "How rooms connect and encrypt today, who sees what, what the servers keep and what is coming. Then Hazel, the separate ledger experiment.",
-    "updated": "2026-12-05"
+    "updated": "2026-12-06"
   },
   "roadmap": {
     "title": "Roadmap",
     "description": "What shipped in December, the one-room work under way now, and what comes after it, in order. Planned work is marked as planned.",
-    "updated": "2026-12-05"
+    "updated": "2026-12-06"
   },
   "whitepaper": {
     "title": "P2PARTY whitepaper",
@@ -27,7 +27,7 @@
   "self-hosting": {
     "title": "Run a p2party server",
     "description": "Choose server roles, set TLS as our servers do, see what each operator can observe, publish a signed directory entry and use your operator in a room.",
-    "updated": "2026-12-05"
+    "updated": "2026-12-06"
   },
   "wallet": {
     "title": "P2PARTY wallet",
@@ -45,7 +45,7 @@
   "changelog": {
     "title": "Changelog",
     "description": "What changed in each release of the p2party website, SDK and signaling server, newest first, with a line that checks from your browser whether the public services answer.",
-    "updated": "2026-12-05"
+    "updated": "2026-12-06"
   },
   "token": {
     "title": "P2PARTY on Hazel",

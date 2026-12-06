@@ -117,6 +117,15 @@
     "evidenceLabel": "Post-quantum TLS on our servers"
   },
   {
+    "id": "relay-grant-limits",
+    "state": "live",
+    "topic": "rooms",
+    "title": "Relay grants counted by address",
+    "description": "Server 0.12.2: our relay gives an IPv4 address or IPv6 /64 four grants an hour, and its /24 or /48 eight, however many accounts ask.",
+    "evidence": "/blog/counting-relay-grants-by-address/",
+    "evidenceLabel": "Counting relay grants by address"
+  },
+  {
     "id": "ledger-replica",
     "state": "tested-locally",
     "topic": "ledger",
