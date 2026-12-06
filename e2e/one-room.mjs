@@ -144,7 +144,16 @@ async function visitor({ stores = true, hold = 0 } = {}) {
   page.setDefaultTimeout(90_000);
   if (debug) {
     page.on("console", (m) => console.log("console", m.text()));
-    page.on("websocket", (ws) => console.log("websocket", ws.url()));
+    page.on("websocket", (ws) => {
+      console.log("websocket", ws.url());
+      for (const [event, arrow] of [
+        ["framesent", ">"],
+        ["framereceived", "<"],
+      ])
+        ws.on(event, ({ payload }) =>
+          console.log("ws" + arrow, String(payload).slice(0, 300)),
+        );
+    });
   }
   return page;
 }
