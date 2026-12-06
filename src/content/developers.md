@@ -38,7 +38,7 @@ Save the file as `index.html` in that folder and run `npx vite`. Open the page i
 
 The two browsers keep the room’s member list. Our signaling server relays only the first exchange of the browser that joins, sealed between the two browsers; then they connect directly, and no server carries a message. The example uses no address lookup, so the two browsers must reach each other directly, for example on one machine or one network. To use your own operator, add `?server=` with its HTTPS origin and `&key=` with the operator key of its signed entry.
 
-`configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. No automated check runs this file yet; the room’s browser tests are in the SDK. [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/room-api.md)
+`configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. Our signaling server and the operator key it signs with come from the signed server directory this site ships with. `e2e/developers-example.mjs` builds the file with Vite and runs it in two Chromium browsers, against local servers in `e2e/one-room-stack.sh`. [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/room-api.md)
 
 The SDK’s named-room functions, `createNamedRoom`, `deriveNamedRoom` and `joinNamedRoom`, use signaling protocol 7, which signaling server 0.13.0 no longer speaks. Use `p2party/room` instead.
 

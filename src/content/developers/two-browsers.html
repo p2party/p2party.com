@@ -27,16 +27,22 @@
     contactSignatureProvider: () => import("@p2party/ledger-client/crypto"),
   });
 
-  // The signaling server that holds the room's words: ours, or yours with
+  // The signaling server that holds the room's words: ours, as the signed
+  // server directory lists it, or yours with
   // ?server=https://rooms.example.org&key=<the operator key it signs with>.
   const query = new URLSearchParams(location.search);
-  const origin = query.get("server") ?? "https://signaling.p2party.com";
-  const operator = {
-    key:
-      query.get("key") ?? "ed25519.EbUlK32BIeL1VGl_Qf2cu73_yVNpwEA8Mejr2F1b2FQ",
-  };
-  const signal = { url: origin.replace(/^https:/, "wss:") + "/ws" };
-  const instances = [{ origin, operator, roles: { signal } }];
+  const ours = {{signal.instance}};
+  const instances = query.has("server")
+    ? [
+        {
+          origin: query.get("server"),
+          operator: { key: query.get("key") },
+          roles: {
+            signal: { url: query.get("server").replace(/^http/, "ws") + "/ws" },
+          },
+        },
+      ]
+    : [ours];
   const door = { instances: async () => instances };
 
   const byId = (id) => document.getElementById(id);

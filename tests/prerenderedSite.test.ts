@@ -6,6 +6,8 @@ import { parse } from "parse5";
 
 import { builtSite, routeFile, serverBundle } from "./support/site";
 import releases from "../src/content/releases.json";
+import directory from "../src/content/server-directory.json";
+import { fillTwoBrowserExample } from "../src/lib/twoBrowserExample";
 import {
   capabilities as capabilitiesAll,
   capabilitiesIn,
@@ -1042,7 +1044,7 @@ describe("/developers/ shows what works today", () => {
   const codeBlocks = all
     .filter((element) => element.tagName === "code")
     .map((element) => text(element));
-  const example = readFileSync(
+  const source = readFileSync(
     join(
       import.meta.dir,
       "..",
@@ -1053,6 +1055,7 @@ describe("/developers/ shows what works today", () => {
     ),
     "utf8",
   );
+  const example = fillTwoBrowserExample(source, directory.instances);
 
   test("both install routes, from releases.json", () => {
     expect(codeBlocks).toContain(`npm install ${releases.sdk.tarball}\n`);
@@ -1068,6 +1071,11 @@ describe("/developers/ shows what works today", () => {
     // The CDN bundle carries no p2party/room, and protocol 8 retired the
     // named rooms it does carry.
     expect(example).not.toMatch(/NamedRoom|cdn\.p2party\.com/u);
+    // Our signaling server comes from the bundled directory, not a pin.
+    expect(source).not.toMatch(/ed25519\./u);
+    const ours = directory.instances.find((instance) => instance.roles.signal)!;
+    expect(example).toContain(ours.operator.key);
+    expect(example).toContain(ours.roles.signal!.url);
     expect(codeBlocks).toContain(
       `npm install ${releases.sdk.tarball} https://p2party.com/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz vite\n`,
     );

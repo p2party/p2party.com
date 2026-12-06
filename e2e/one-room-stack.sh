@@ -16,7 +16,8 @@
 # production, and fails if a room link would find no backup way in. The site
 # is built to name that directory (VITE_SERVER_DIRECTORY, VITE_INVITE_ORIGIN),
 # served, and e2e/one-room.mjs runs in Chromium and WebKit at 390x700 and
-# 1366x800. Nothing it starts outlives it. Rebuild the site afterwards (npm
+# 1366x800; then e2e/developers-example.mjs runs the developers page's
+# example against the same servers. Nothing it starts outlives it. Rebuild the site afterwards (npm
 # run build): the stack's build names loopback servers.
 #
 # What differs from production: both servers listen on loopback without TLS,
@@ -101,5 +102,8 @@ for browser in ${BROWSERS:-chromium webkit}; do
       node "$site/e2e/one-room.mjs" || status=1
   done
 done
+# The developers page's example, built by Vite and filled from this stack's
+# directory as the page fills it from the bundled one.
+DIRECTORY="$directory" SHOTS="${SHOTS:-}" node "$site/e2e/developers-example.mjs" || status=1
 if [[ $status != 0 ]]; then tail -40 "$work/signal.log" "$work/introduce.log"; fi
 exit $status
