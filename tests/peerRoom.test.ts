@@ -3,7 +3,6 @@ import { expect, test } from "bun:test";
 import {
   groupEntryLink,
   newGroupEntry,
-  connectionProblemWords,
   describeProblem,
   IntroductionError,
 } from "p2party/room";
@@ -16,7 +15,7 @@ import {
 } from "../src/lib/peerRoom";
 import { RoomRefusal } from "../src/lib/inviteProblems";
 import { roomLink } from "../src/lib/roomRoutes";
-import { roomFailure } from "../src/lib/roomFailure";
+import { endWords, roomFailure } from "../src/lib/roomFailure";
 import { readRoomInvitation } from "../src/lib/roomInvitation";
 import { roomWords } from "../src/lib/roomWordCompletion";
 
@@ -133,7 +132,7 @@ test("a room's words open the room page in memory, never in the address", () => 
   closePeerRoom();
 });
 
-test("a failed join is shown in the SDK's words, whatever the error said", () => {
+test("a failed join is shown in the page's words for an end, whatever the error said", () => {
   // What the phone showed on 5 December, verbatim, under "Couldn't join".
   const library = Object.assign(
     new Error(
@@ -145,13 +144,13 @@ test("a failed join is shown in the SDK's words, whatever the error said", () =>
   expect(failed.words).not.toContain("blindRendezvous");
   expect(failed).toEqual({
     problem: describeProblem(library).problem,
-    words: describeProblem(library).message,
+    words: endWords(describeProblem(library).problem),
     retry: describeProblem(library).retry,
   });
-  // A named problem keeps the one sentence the SDK has for it.
+  // A named problem keeps the one end sentence the page has for it.
   expect(roomFailure(new IntroductionError("link", library))).toEqual({
     problem: "link",
-    words: connectionProblemWords.link,
+    words: endWords("link"),
     retry: describeProblem(new IntroductionError("link")).retry,
   });
   // Words the site wrote for the visitor are shown as they are.

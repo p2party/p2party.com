@@ -3,10 +3,7 @@ import directory from "../../content/server-directory.json";
 import { fillTwoBrowserExample } from "../../lib/twoBrowserExample";
 
 /** The example, with our signaling server from the bundled directory. */
-const twoBrowserExample = fillTwoBrowserExample(
-  source,
-  directory.instances,
-);
+const twoBrowserExample = fillTwoBrowserExample(source, directory.instances);
 
 /**
  * The example file as e2e/developers-example.mjs runs it in two browsers,

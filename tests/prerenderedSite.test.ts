@@ -1107,9 +1107,13 @@ describe("/developers/ shows what works today", () => {
           : `${row.sdk[0]} to ${row.sdk[1]}`,
         `v${String(row.messageProtocol)}`,
         `v${String(row.signalingProtocol)}`,
-        row.server[0] === row.server[1]
+        (row.server[0] === row.server[1]
           ? row.server[0]
-          : `${row.server[0]} to ${row.server[1]}`,
+          : `${row.server[0]} to ${row.server[1]}`) +
+          // The current row says when its server is not on our hosts yet.
+          (row === releases.compatibility[0] && !releases.signaling.deployed
+            ? " (ready, not deployed)"
+            : ""),
       ]),
     );
   });
@@ -1283,14 +1287,17 @@ describe("/security/ says how to report and what is protected", () => {
     expect(body).not.toMatch(/\bthe app (?!does not)[a-z ]{0,20}warn/iu);
   });
 
-  test("a safety-number check covers one session and nothing more", () => {
-    // ROADMAP.md: an edge authenticates "the Ed25519 key the signaling roster
-    // supplied for that session", with no automatic trust-on-first-use store.
-    for (const [where, words] of Object.entries(conditionTexts()))
+  test("a comparison of keys covers one session and nothing more", () => {
+    // Rooms no longer offer a safety-number comparison. Where a text still
+    // speaks of comparing keys (a volunteer introduction's contact codes),
+    // it covers that session, and no record of a person's key outlives it.
+    for (const [where, words] of Object.entries(conditionTexts())) {
+      const compares = /\bcompar/iu.test(words);
       expect({
         where,
-        session: words.includes("in the session in which you compare"),
-        noWarning: words.includes("does not warn you"),
+        session:
+          !compares || words.includes("in the session in which you compare"),
+        noWarning: !compares || words.includes("does not warn you"),
         lasting:
           /\bprevents?\b|\bstops?\b|protects? against|rules? out|until you have compared|unless you have compared|have not compared|warns you/iu.test(
             words,
@@ -1306,6 +1313,7 @@ describe("/security/ says how to report and what is protected", () => {
         lasting: false,
         pinned: false,
       });
+    }
   });
 
   test("the privacy guide explains content protection and the signaling operator", () => {
@@ -1337,12 +1345,9 @@ describe("/security/ says how to report and what is protected", () => {
     const { contentRow, operatorRow } = conditionTexts();
     expect(contentRow.length).toBeLessThanOrEqual(420);
     expect(operatorRow.length).toBeLessThanOrEqual(439);
-    expect(body).toContain(
-      "Safety numbers are a number your browser computes from your identity key and another person’s.",
-    );
-    expect(body.search(/\bsafety numbers?\b/iu)).toBe(
-      body.indexOf("Safety numbers are"),
-    );
+    // Safety numbers are gone: the page says so once, and only there.
+    expect(body).toContain("Rooms no longer offer a safety-number comparison.");
+    expect(body.match(/\bsafety[- ]numbers?\b/giu)).toEqual(["safety-number"]);
   });
 
   test("the Terms no longer forbid the research the page invites", () => {
