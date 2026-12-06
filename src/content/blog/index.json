@@ -362,6 +362,17 @@
       "date": "2026-12-06",
       "author": "p2party",
       "commitAnchors": ["a3b395c", "a7471d1"]
+    },
+    {
+      "order": 30,
+      "slug": "the-apps-move-to-capacitor-9",
+      "href": "/blog/the-apps-move-to-capacitor-9",
+      "file": "30-the-apps-move-to-capacitor-9.md",
+      "title": "The apps move to Capacitor 9",
+      "description": "The Android and iOS apps now build on Capacitor 9.1. One command did most of it. The iPhone app’s start had to be rewritten by hand, and both builds had been refusing every copy of the website since 4 December. Also: two security fixes for a tool the build uses, and one library fewer.",
+      "date": "2026-12-06",
+      "author": "p2party",
+      "commitAnchors": ["39fbe34", "0927b60", "57725eb", "f832bbc"]
     }
   ]
 }
