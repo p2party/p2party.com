@@ -1,4 +1,4 @@
-import type { PrivateOptions } from "../lib/roomConnection";
+import type { PrivateOptions } from "p2party/room";
 import type { LookupHint, IntroductionLookup } from "p2party/room";
 import { IntroducersSee, LOOKUP_OFF, type Introducer } from "./RoomFacts";
 

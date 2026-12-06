@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ServerDescriptor } from "p2party/session";
-import type { PrivateOptions } from "../lib/roomConnection";
+import type { PrivateOptions } from "p2party/room";
 import { hasServerConsent } from "../lib/serverNotice";
 import {
   automaticLookup,

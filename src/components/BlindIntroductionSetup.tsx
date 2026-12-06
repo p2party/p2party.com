@@ -15,7 +15,7 @@ import {
 } from "p2party/room";
 import { hostedPilot as pilot } from "../lib/siteServers";
 import { BLIND_DEMO_PATH } from "../lib/blindChatPaths";
-import type { BlindService } from "../lib/roomConnection";
+import type { BlindService } from "p2party/room";
 import { HostedIntroduction } from "./HostedIntroduction";
 
 export function ConnectionTerms({

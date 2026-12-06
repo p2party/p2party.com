@@ -50,6 +50,7 @@ import {
   newDynamicGroupId,
   freshRoomReload,
   roomReloadDeadline,
+  type BlindService,
 } from "p2party/room";
 import * as roomSdk from "p2party/session";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
@@ -75,14 +76,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  DEFAULT_STUN_URLS,
   onRoomConnection,
   roomConfiguration,
   requiresDirectConsent,
   inviterOnlyPreference,
   addressLookupPreference,
   recoveryPreference,
-  type BlindService,
 } from "../lib/roomConnection";
 import { displayFileName } from "../lib/roomAttachment";
 import { shortPeerId } from "../lib/roomPeople";
@@ -140,32 +139,14 @@ function rosterNames(
 const readableLabel = (identity: string, state: ChatState | null) =>
   state?.names.get(identity) ?? shortPeerId(identity);
 
-function invitationBindings(
-  entry: GroupEntry | undefined,
-  scopes: string,
-  operatorScope?: string,
-) {
-  if (!entry) return;
-  const link = groupEntryLink(entry);
-  const priorServers = JSON.parse(scopes) as string[];
-  // The deployed D20 records included the configured route in their digest.
-  // Both old spellings describe this exact invitation, without granting a new operator.
-  const old = [[], DEFAULT_STUN_URLS].map((urls) =>
+/** What this browser's agreement to an invitation is recorded under. */
+const invitationBindings = (entry: GroupEntry | undefined) =>
+  entry && [
     JSON.stringify([
-      "p2party/member-invitation-consent/v1",
-      link,
-      JSON.stringify([
-        ...priorServers,
-        ...urls,
-        ...(operatorScope ? [operatorScope] : []),
-      ]),
+      "p2party/member-invitation-consent/v2",
+      groupEntryLink(entry),
     ]),
-  );
-  return [
-    JSON.stringify(["p2party/member-invitation-consent/v2", link]),
-    ...old,
   ];
-}
 
 export interface PeerRoomSessionOptions {
   /** A hand-carried invitation to answer. */
@@ -273,11 +254,7 @@ export function usePeerRoomSession({
       introductionConsent: operatorScope
         ? [...servers, operatorScope]
         : servers,
-      bindings: invitationBindings(
-        entry,
-        JSON.stringify(servers),
-        operatorScope,
-      ),
+      bindings: invitationBindings(entry),
     };
   }, [entry, config, offline]);
   const { operators, introductionConsent, bindings } = route;

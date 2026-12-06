@@ -25,10 +25,8 @@ import {
   type FormEvent,
 } from "react";
 import type { BrowserPeer } from "../../vendor/blind-rendezvous/trial.mjs";
-import {
-  requiresDirectConsent,
-  type BlindService,
-} from "../lib/roomConnection";
+import type { BlindService } from "p2party/room";
+import { requiresDirectConsent } from "../lib/roomConnection";
 import { roomCryptoEnabled } from "../lib/inviteProblems";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 

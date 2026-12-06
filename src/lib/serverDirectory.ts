@@ -1,14 +1,8 @@
-import type { DoorInstance } from "p2party/room";
+import { operatorOrigin, type DoorInstance } from "p2party/room";
 import directory from "../content/server-directory.json";
 
 /** The directory this release ships with (scripts/serverDirectory.mjs). */
 export const bundled: unknown = directory;
-
-const httpsOrigin = (value: unknown): value is string =>
-  typeof value === "string" &&
-  URL.canParse(value) &&
-  new URL(value).protocol === "https:" &&
-  new URL(value).origin === value;
 
 /** A secure WebSocket, or a plain one on this machine for a local stack. */
 const signalUrl = (url: unknown) => {
@@ -32,7 +26,7 @@ export function readServerDirectory(value: unknown): DoorInstance[] {
     !instances.every(
       (entry: Partial<DoorInstance> | null) =>
         !!entry &&
-        httpsOrigin(entry.origin) &&
+        operatorOrigin(entry.origin) &&
         typeof entry.operator?.key === "string" &&
         (entry.roles?.signal === undefined ||
           signalUrl(entry.roles.signal.url)),

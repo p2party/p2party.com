@@ -16,7 +16,7 @@
  * Bundles made without Vite (the standalone fixtures in e2e/) have no
  * import.meta.env and get the public servers.
  */
-import type { DoorInstance } from "p2party/room";
+import { operatorOrigin, type DoorInstance } from "p2party/room";
 import pilot from "../../vendor/rendezvous-pilot.json";
 import { resolveInviteOrigin } from "./resolveInviteOrigin";
 
@@ -32,15 +32,10 @@ const env = (name: Variable) =>
 /** The origin every invitation link is built from. */
 export const INVITE_ORIGIN = resolveInviteOrigin(env("VITE_INVITE_ORIGIN"));
 
-const httpsOrigin = (value: string) =>
-  URL.canParse(value) &&
-  new URL(value).protocol === "https:" &&
-  new URL(value).origin === value;
-
 const stores = (value: string | undefined): [string, string] => {
   if (!value) return [pilot.stores[0], pilot.stores[1]];
   const named = value.split(",").map((origin) => origin.trim());
-  if (named.length !== 2 || !named.every(httpsOrigin))
+  if (named.length !== 2 || !named.every(operatorOrigin))
     throw new Error("VITE_INTRODUCTION_STORES names two https origins");
   return [named[0], named[1]];
 };
