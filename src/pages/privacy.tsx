@@ -15,7 +15,7 @@ const Ul = ({ children }: { children: React.ReactNode }) => (
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-12-05'>
+    <LegalDocument title='Privacy Policy' updated='2026-12-06'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -62,70 +62,43 @@ const PrivacyPage = () => {
           3.1 Signaling Server
         </h3>
         <Para>
-          Our WebSocket-based signaling server introduces peers to one another.
-          WebRTC Session Description Protocol (SDP) offers, answers, and ICE
-          candidates are forwarded between two connected peers and are not
-          written to the database, except as the short-lived cross-process
-          routing rows described below.
+          Rooms are kept by their members, and our signaling server holds no
+          member list. It relays the first exchange between a person joining and
+          a room in two cases: when a room link’s private introduction (section
+          3.8) is slow or fails, and when a room lets people join with its words
+          (section 3.10). For each of these ways in, one member keeps a
+          connection to the server open: for a link, the person managing
+          invitations, for as long as the link is live; for words, the member
+          who turned them on. Each such connection signs in with a key made for
+          that connection, not with anyone’s identity key.
         </Para>
         <Para>
-          The server keeps a PostgreSQL database on the same EU infrastructure
-          for stable identity and room membership. Each open connection belongs
-          to one signaling worker. Workers use this database to find the current
-          owner and route messages between connections.
-        </Para>
-        <Ul>
-          <li>
-            <strong>One row per identity:</strong> your chat signing identifier
-            (an Ed25519 public key or a post-quantum suite and public-key
-            fingerprint), the time it was first seen and last seen, and which
-            server process currently holds its socket. Disconnecting clears the
-            current owner. The row retains its last connection generation so the
-            server can identify the right departure. Reconnecting with the same
-            key reuses the row. New identity rows are created only after the
-            client proves possession of the key. During a post-quantum login,
-            the browser sends the public signing key and a signature on a fresh
-            challenge. The server verifies both against the stored identifier.
-            Recovery words and private signing keys stay on your device.
-          </li>
-          <li>
-            <strong>One row per room:</strong> the room identifier and the
-            identities that belong to it. With signaling v5, your browser
-            computes the identifier by hashing the invitation capability with
-            SHA-512. For a new room, your browser derives the capability from
-            its shared two-word name and four secret words. The signaling
-            service receives the locator. Someone who knows the room name and
-            sees this locator can test guesses offline, paying the Argon2id cost
-            for each guess. Your browser sends the identifier when you join or
-            leave. An acknowledged room leave removes that membership. Closing
-            the tab can leave you listed. The server also expires inactive
-            identities and their memberships as described in section 7.
-          </li>
-          <li>
-            <strong>Short-lived routing rows:</strong> a signal addressed to a
-            peer whose socket is held by another server process. The receiving
-            process deletes the row as soon as it has delivered the signal.
-          </li>
-        </Ul>
-        <Para>
-          The server sends a ping every 10 seconds and closes a socket that has
-          not answered within 5 seconds. Other online members can receive a
-          notification when you leave or when your last signaling socket closes.
-          These notifications reveal the timing of your presence.
+          The server’s database holds only the ways in that are open now and the
+          requests to use them, each under a keyed hash of a value derived from
+          the room’s link or words. The key changes at midnight UTC, so no table
+          or log holds the value itself. These tables are left out of the
+          database’s write-ahead log, its replicas and its physical backups, and
+          a crash empties them. An open way in is kept while its member stays
+          connected and for two minutes after; a request is kept for at most 60
+          seconds. A person the server let in is remembered only with their own
+          connection, in the memory of one server process, until it closes.
         </Para>
         <Para>
-          What this means in practice: the operator of the signaling service can
-          see which identity keys are in which room, and when they connect and
-          disconnect. It does not see the content of what you send unless it
-          acts dishonestly, as section 3.4 describes. Comparing safety numbers,
-          a number you and the other person read to each other in person or on a
-          call, checks for that only in the session in which you compare, and
-          the app does not warn you about an unfamiliar key by default. After
-          comparing, you can save the contact and enable &ldquo;Connect only
-          with known peers&rdquo; in room settings to refuse keys outside your
-          saved contacts. This describes a named room. A guest opening a
-          member-kept private link skips named-room signaling. Section 3.8
-          explains what the introduction operator can still observe.
+          What this means in practice: the operator of the signaling service
+          sees the IP address of a member keeping a way in open and when that
+          member is online, and the IP address and time of each person who comes
+          in that way, whether the words they typed were right, and the size and
+          timing of the encrypted frames it relays. It does not see the member
+          list, who else is in the room, or what anyone sends. From a room’s
+          words it receives only a hash, and anyone who sees that hash can test
+          guesses of the words offline, paying an Argon2id run over 64 MiB for
+          each guess. The words are generated with 66 bits, so someone who
+          already knows the room’s two-word name needs about 8.8 × 10¹² guesses
+          on average. Rooms no longer offer a safety-number comparison. A
+          comparison of keys read aloud, such as the contact codes of a
+          volunteer introduction, checks them only in the session in which you
+          compare, and the app does not warn you if a person’s key differs next
+          time. Section 3.4 explains how a room’s keys are checked.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -143,71 +116,84 @@ const PrivacyPage = () => {
           3.3 Peer connections
         </h3>
         <Para>
-          Your browser sends messages, files and voice over WebRTC to connected
-          peers. Those peers can see your network address. In a peer-hosted
-          group a participating member can forward group traffic. If your
-          network prevents a direct connection to any eligible peer, delivery
-          waits until one is reachable.
+          Your browser sends messages, files and voice over WebRTC to the
+          members it links to. Those members can see your network address. Every
+          member links to the person managing invitations and, where settings
+          allow, to other members. A member can forward room traffic for members
+          it links to, and cannot open the copies it forwards. If no direct link
+          to a member is possible, your messages reach that member through the
+          person managing invitations.
         </Para>
         <Para>
-          In an ordinary named room, a failed direct attempt can use the
-          selected operator’s TURN relay for encrypted messages and files up to
-          1 MiB. The relay sees the connection addresses, timing and traffic
-          volume. Both browsers keep trying to connect directly and return the
-          grant when they confirm direct delivery. Larger files and rooms with
-          scheduled traffic wait for a direct path.
+          A link may use a relay only if it was made through our signaling
+          server (section 3.1), because both of its ends have then already shown
+          that operator their addresses. If such a link cannot connect directly,
+          it can run through that operator’s TURN relay, which sees both ends’
+          addresses and the timing and volume of the encrypted traffic, never
+          its content. The room keeps the relay only while the link uses it, and
+          a grant lasts at most 15 minutes. Every other link must be direct: if
+          its connection appears to run through a relay, or its path cannot be
+          explained, the room closes it. One case is not yet caught: someone who
+          came in through the server can name a relay’s address as their own,
+          and a member who came in privately would then reach them through that
+          relay, whose operator sees that member’s address, unless the operator
+          publishes its relay addresses.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
           3.4 Communication Content
         </h3>
         <Para>
-          Text messages and files are transmitted between peers over WebRTC data
-          channels. Before either side can send anything, the two browsers run a
-          handshake that combines an interactive Diffie-Hellman exchange over
-          X25519 with a post-quantum ML-KEM exchange, and mixes both into one
-          key. An Ed25519 identity signs its X25519 public key. An ML-DSA or
-          SLH-DSA identity signs a proof bound to this particular handshake.
-          Each browser checks the proof for the peer identity it received. After
-          the handshake, every message is sealed with ChaCha20-Poly1305 under
-          its own key from a per-peer Double Ratchet, and split into fixed-size
-          65,490-byte cells that are padded to full whatever the payload was.
-          Your peers store the conversation on their devices. A network observer
-          cannot read its content. Each browser gets the other&rsquo;s identity
-          key through the signaling service, so a dishonest operator of that
-          service could give two people keys of its own and read what they send.
-          Comparing safety numbers in the app&rsquo;s Verify identity dialog
-          shows whether this happened in the session in which you compare. It
-          cannot undo what was read before, and the app does not warn you about
-          an unfamiliar key by default. To restrict later connections to saved
-          keys, enable &ldquo;Connect only with known peers&rdquo; in that room
-          after saving the verified contact.
+          Text messages and files travel between browsers over WebRTC data
+          channels. Each link between two browsers starts with a handshake that
+          combines an interactive Diffie-Hellman exchange over X25519 with a
+          post-quantum ML-KEM-1024 exchange, and its records are sealed with
+          ChaCha20-Poly1305 in fixed 65,490-byte cells. Above the links, every
+          text and file is sealed separately for each recipient with
+          AES-256-GCM, under a content key that only that recipient can derive,
+          from a single-use X25519, ML-KEM-1024 and HQC-5 prekey of theirs. A
+          member that forwards a message cannot read a copy sealed for someone
+          else. The author signs each text and each file’s description. Your
+          peers store the conversation on their devices. A network observer
+          cannot read its content.
+        </Para>
+        <Para>
+          Where the keys come from: a room link names the room’s founding
+          record, and your browser checks the room’s signed member history from
+          that record, so the servers that carry the first exchange cannot
+          present a room of their own. Someone joining with a room’s words has
+          no such record the first time. Anyone who knows the current words,
+          including an operator that guessed them from the hash described in
+          section 3.1, could present a room of its own to that person, who could
+          not tell it from the real one. Rooms no longer offer a safety-number
+          comparison. A comparison of keys read aloud, such as the contact codes
+          of a volunteer introduction, checks them only in the session in which
+          you compare, and the app does not warn you if a person’s key differs
+          next time.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
           3.5 Local Browser Storage
         </h3>
         <Para>
-          The Service uses your browser&rsquo;s IndexedDB &mdash; and, where
-          your browser supports it, the Origin Private File System for large
-          received files &mdash; to hold your long-term identity keys, your
-          saved rooms and their invite links, your address book and blacklist,
-          the ratchet state for each peer you have talked to, and your message
-          history, received file data and prepared pending sends. This data
-          stays on your device. It is never uploaded, and you can clear it at
-          any time through your browser settings.
+          The Service uses your browser’s IndexedDB and, where your browser
+          supports it, the Origin Private File System for received files, to
+          hold your long-term identity keys, the rooms you have joined and what
+          a reload needs to return you to your seat, your message history,
+          received file data and files waiting to be sent. This data stays on
+          your device. It is never uploaded, and you can clear it at any time
+          through your browser settings.
         </Para>
         <Para>
-          A name-only link or QR code fills in the room name. The four PIN words
-          are entered on the device and held in the tab for sharing. The browser
-          saves the name and its local reference. After a reload it asks for the
-          PIN words again.
+          A room’s words and PIN are turned into keys in your browser and are
+          never sent to a server. When the site loads, it removes the saved keys
+          of the words-and-PIN rooms our server used to keep, which are retired.
         </Para>
         <Para>
           Once you join a room, its invitation link leaves the address bar, the
-          tab&rsquo;s title and the tab&rsquo;s Back and Forward list, but your
-          browser&rsquo;s own history, and any history sync you use, still
-          records the link you first opened, which no website can remove.
+          tab’s title and the tab’s Back and Forward list, but your browser’s
+          own history, and any history sync you use, still records the link you
+          first opened, which no website can remove.
         </Para>
         <Para>
           An identity created from a recovery phrase can be restored in another
@@ -218,7 +204,7 @@ const PrivacyPage = () => {
           application origin can access it. An identity created without a phrase
           has no such route: if you clear site data, use a different browser
           profile, or lose the device, that identity and everything stored under
-          it is gone, and nobody &mdash; including us &mdash; can recover it.
+          it is gone, and nobody, including us, can recover it.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -283,7 +269,9 @@ const PrivacyPage = () => {
           VPN this can be a different public address from the one seen during
           the introduction. Rooms can disable lookup. A peer you connect to
           directly can see your network address. Chat text stays with the
-          participants.
+          participants. If a room link’s introduction is slow or fails, your
+          browser also tries the link’s backup way in, at the signaling server
+          of the operator that runs the stores (section 3.1).
         </Para>
 
         <Para>
@@ -315,50 +303,55 @@ const PrivacyPage = () => {
           After you choose to connect, the volunteer and each directly connected
           peer can observe your network address, timing and traffic size. This
           introduction uses fresh public contact keys and certificates. It
-          registers no named room membership with the signaling server and makes
-          no ledger entry. Your browser contacts the volunteer without using an
-          address lookup. Once you receive a room invitation, its lookup policy
-          applies to the room connection. Share the invitation, reply and
-          contact codes through private channels you trust.
+          registers nothing with the signaling server and makes no ledger entry.
+          Your browser contacts the volunteer without using an address lookup.
+          Once you receive a room invitation, its lookup policy applies to the
+          room connection. Share the invitation, reply and contact codes through
+          private channels you trust.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
-          3.10 Peer-hosted groups
+          3.10 Rooms
         </h3>
         <Para>
-          Members keep the signed group roster on their devices. The part of a
-          room link after the hash stays in the browser, so this website does
-          not learn which room a link is for. Until you tap Join, opening a room
-          link requests the same files from this website as any other visit to
-          the room page. A words-and-PIN invitation opens a different page, and
-          after Join each kind of room fetches code the other does not. From the
-          files it serves, this website can therefore tell which kind of room a
-          visitor joined, though not which room. The servers each kind contacts
-          also differ: a words-and-PIN room connects to our signaling server
-          (section 3.1), and a room link to the stores of section 3.8, so each
-          of those knows which kind of room it serves. Each guest connects to
-          the person managing invitations. Other members can connect directly,
-          including to prepare a successor. Direct peers may see one another’s
-          network addresses. A guest can restrict address sharing to their
-          inviter before joining. Each message and attachment is sealed
-          separately for every recipient, and a forwarding coordinator can open
-          only what is addressed to it. Every message is addressed to all
-          members when it is sent, so the coordinator, as a member, can read
-          group messages and attachments. It also sees who sends to whom, sizes
-          and timing. Once admitted, a guest receives the signed roster history,
-          including past members’ group keys and display names. The peer-hosted
-          group creates no signaling registration. A host in a named room keeps
-          their named registration. Joining through a hosted introduction lets
-          the booking gateway associate the two check-ins. The stores see IP
-          addresses and timing. In the saved client, participants can carry the
-          offer and reply themselves. The saved client starts with internet
-          lookup off. A same-tab refresh can restore membership and local
-          messages for 15 minutes after activity. Hosted private links enable
-          automatic recovery. Two previously connected members can use the
-          stores again to restore a lost connection. You can turn it off in
-          peer-hosted group settings. Messages and resumable file parts are kept
-          in browser storage. Leaving clears the local copy. Expired records are
-          removed when group storage next opens.
+          Members keep the signed member list on their devices; no server holds
+          it. The part of a room link after the hash stays in the browser, so
+          this website does not learn which room a link is for. Until you tap
+          Join, opening a room link requests the same files from this website as
+          any other visit to the room page. After Join, joining by link and
+          joining by words may fetch different files, so this website may tell
+          which way someone joined, though not which room. A room link contacts
+          the stores of section 3.8, and our signaling server only if its backup
+          way in is tried; joining by words contacts our signaling server.
+        </Para>
+        <Para>
+          Joining with words and a PIN is off unless the person managing
+          invitations turns it on. When it is on, our signaling server (section
+          3.1) sees the member who keeps the words available, and the IP address
+          and time of everyone who joins with them. Your browser turns the words
+          and PIN into keys and sends the server only a hash.
+        </Para>
+        <Para>
+          Each guest connects to the person managing invitations. Other members
+          can connect directly, including to prepare a successor. Direct peers
+          may see one another’s network addresses. A guest can restrict address
+          sharing to their inviter before joining. Each message and attachment
+          is sealed separately for every recipient, and a member that forwards a
+          copy cannot open it. Every message is addressed to all members when it
+          is sent, so every member, the coordinator included, reads its own
+          copy. A member that forwards also sees who sends to whom, sizes and
+          timing. Once admitted, a guest receives the signed member history,
+          including past members’ room keys and display names. Joining through a
+          hosted introduction lets the booking gateway associate the two
+          check-ins. The stores see IP addresses and timing. In the saved
+          client, participants can carry the offer and reply themselves. The
+          saved client starts with internet lookup off. A reload within 15
+          minutes returns to the same seat with the local messages. Hosted
+          private links enable automatic recovery. Two previously connected
+          members can use the stores again to restore a lost connection. You can
+          turn it off in Settings, under Advanced. Messages and resumable file
+          parts are kept in browser storage. Leaving clears the local copy.
+          Expired records are removed when room storage next opens.
         </Para>
 
         {/* 4 */}
@@ -366,18 +359,18 @@ const PrivacyPage = () => {
           4. Legal Basis for Processing (Art. 6 GDPR)
         </SectionHeading>
         <Para>
-          Where we process personal data (IP addresses during STUN lookups, and
-          the identity public keys and room membership held by the signaling
-          server), the legal basis is:
+          Where we process personal data (IP addresses seen by our signaling
+          server, introduction stores, address lookup and relay), the legal
+          basis is:
         </Para>
         <Ul>
           <li>
-            <strong>Art. 6(1)(b) — Performance of a contract:</strong>{" "}
-            processing is necessary to provide the Service you requested
-            (establishing peer-to-peer connections).
+            <strong>Art. 6(1)(b), Performance of a contract:</strong> processing
+            is necessary to provide the Service you requested (establishing
+            peer-to-peer connections).
           </li>
           <li>
-            <strong>Art. 6(1)(f) — Legitimate interest:</strong> short-lived
+            <strong>Art. 6(1)(f), Legitimate interest:</strong> short-lived
             processing of connection data to maintain the security and
             availability of the Service, provided this does not override your
             fundamental rights and freedoms.
@@ -398,10 +391,11 @@ const PrivacyPage = () => {
             We may disclose data only if required by a binding legal obligation
             under EU or member-state law (e.g., court order, law-enforcement
             request). We hold no communication content at all, so it cannot be
-            disclosed. What the signaling database does hold, and therefore what
-            such a request could reach, is described in section 3.1: identity
-            public keys, first-seen and last-seen times, and which identities
-            are members of which room hash.
+            disclosed. What our servers do hold, and therefore what such a
+            request could reach, is described in sections 3.1 and 7: the ways
+            into rooms that are open now, under a keyed hash that changes daily,
+            requests to use them for at most a minute, relay grants, and access
+            logs with masked addresses.
           </li>
         </Ul>
 
@@ -420,27 +414,27 @@ const PrivacyPage = () => {
         <Ul>
           <li>
             <strong>Relay grants.</strong> The operator keeps a puzzle digest, a
-            return-key digest and timestamps. A named grant includes an account
-            digest and counts toward its hourly limit for one hour after issue,
-            even if returned early. A grant lasts at most 15 minutes. The
-            operator sweeps expired records once a minute in bounded batches.
+            return-key digest and timestamps. A grant for a link made through
+            our signaling server is recorded under a hash of a random value the
+            server holds only in memory, and names no room or address. It counts
+            toward its source’s hourly limit for one hour after issue, even if
+            returned early. A grant lasts at most 15 minutes and is revoked when
+            the connection it was issued over closes. The operator sweeps
+            expired records once a minute in bounded batches.
           </li>
           <li>
-            <strong>Signaling traffic (SDP, ICE candidates):</strong> forwarded
-            between peers and not written to the database, except as the
-            short-lived cross-process routing rows, which are deleted as soon as
-            the signal is delivered.
+            <strong>Signaling traffic:</strong> the encrypted frames between a
+            person joining and a room are relayed and not stored, except while
+            queued for a server on another host, where they are deleted once
+            delivered and at the latest after 60 seconds.
           </li>
           <li>
-            <strong>Signaling database rows:</strong> the identity row and the
-            room-hash membership described in section 3.1 outlive a disconnect.
-            An acknowledged leave removes that room membership. The public
-            server expires offline identities and their memberships after 90
-            days since the most recent creation, authentication or disconnect.
-            When the table is full of recent identities, a newcomer is asked to
-            retry. You can authenticate again with the same key and rejoin using
-            the invitation. Empty rooms become eligible for cleanup after 24
-            hours without an update.
+            <strong>Signaling database rows:</strong> an open way into a room is
+            kept while its member stays connected and for two minutes after; a
+            request to use it, for at most 60 seconds. Rows under an earlier
+            day’s key are deleted a minute after midnight UTC. None of these
+            rows is written to the write-ahead log, a replica or a physical
+            backup. The server keeps no identity or room membership.
           </li>
           <li>
             <strong>Optional public testnet:</strong> if you submit a native
@@ -458,13 +452,13 @@ const PrivacyPage = () => {
             introduction records.
           </li>
           <li>
-            <strong>Browser-local data:</strong> identities, saved rooms,
-            received content and contacts persist until you delete them or clear
-            site data. Prepared pending sends expire after 24 hours and are no
-            longer retryable. Expired records are cleaned when the app runs its
-            cleanup; this is not a promise of disk deletion while the site is
-            closed. Cancellation and completion also remove pending sends.
-            Browser storage can be evicted by the browser or operating system.
+            <strong>Browser-local data:</strong> identities, joined rooms and
+            received content persist until you delete them or clear site data.
+            An incomplete received file not written to for 24 hours is deleted
+            when a room next starts. Expired records are cleaned when the app
+            runs its cleanup; this is not a promise of disk deletion while the
+            site is closed. Browser storage can be evicted by the browser or
+            operating system.
           </li>
         </Ul>
 
@@ -473,37 +467,37 @@ const PrivacyPage = () => {
         <Para>Under the GDPR you have the right to:</Para>
         <Ul>
           <li>
-            <strong>Access</strong> (Art. 15) — request confirmation of whether
+            <strong>Access</strong> (Art. 15): request confirmation of whether
             we process your personal data and, if so, access a copy.
           </li>
           <li>
-            <strong>Rectification</strong> (Art. 16) — request correction of
+            <strong>Rectification</strong> (Art. 16): request correction of
             inaccurate personal data.
           </li>
           <li>
-            <strong>Erasure</strong> (Art. 17) — request deletion of personal
+            <strong>Erasure</strong> (Art. 17): request deletion of personal
             data (&ldquo;right to be forgotten&rdquo;).
           </li>
           <li>
-            <strong>Restriction of processing</strong> (Art. 18) — request that
+            <strong>Restriction of processing</strong> (Art. 18): request that
             we limit how we use your data.
           </li>
           <li>
-            <strong>Data portability</strong> (Art. 20) — receive your data in a
+            <strong>Data portability</strong> (Art. 20): receive your data in a
             structured, machine-readable format.
           </li>
           <li>
-            <strong>Object</strong> (Art. 21) — object to processing based on
+            <strong>Object</strong> (Art. 21): object to processing based on
             legitimate interests.
           </li>
           <li>
-            <strong>Lodge a complaint</strong> — with your local EU supervisory
+            <strong>Lodge a complaint</strong>: with your local EU supervisory
             authority if you believe your rights have been infringed.
           </li>
         </Ul>
         <Para>
-          Identity public keys and room membership persist as described above;
-          they are not merely ephemeral session data. If you wish to exercise
+          Our servers keep no identity keys or room membership. What they do
+          keep, and for how long, is described above. If you wish to exercise
           any right, please contact us at{" "}
           <Link
             href='mailto:privacy@p2party.com'
@@ -519,19 +513,20 @@ const PrivacyPage = () => {
         <Para>We employ the following security measures:</Para>
         <Ul>
           <li>
-            End-to-end encryption of all user communications with
-            ChaCha20-Poly1305, under per-message keys from a per-peer Double
-            Ratchet, established by a handshake that mixes X25519 and ML-KEM,
-            with peer authentication under the signing algorithm each
-            participant selected. In a named room each message or file also uses
-            a fresh ML-KEM-1024 and HQC category-5 exchange with each recipient.
-            The blind introduction uses a temporary Ed25519 identity.
+            End-to-end encryption of every text and file, sealed separately for
+            each recipient with AES-256-GCM under a content key from a
+            single-use X25519, ML-KEM-1024 and HQC category-5 prekey of that
+            recipient. Each link between two browsers is encrypted with
+            ChaCha20-Poly1305 after a handshake that mixes X25519 and
+            ML-KEM-1024, with peer authentication under the signing algorithm
+            each participant selected. The blind introduction uses a temporary
+            Ed25519 identity.
           </li>
           <li>
-            Every message is split into fixed 65,490-byte cells, with the real
-            bytes at a random offset and the rest filled with random padding, so
-            the size of a cell tells an observer nothing about the size of what
-            is inside it.
+            Sealed messages and file pieces fill fixed 65,490-byte cells, so the
+            size of a cell tells an observer nothing about the size of what is
+            inside it. Other records on a link, such as receipts and key
+            batches, are not padded.
           </li>
           <li>
             Browsers reach the signaling service and blind stores using TLS 1.3
@@ -542,9 +537,9 @@ const PrivacyPage = () => {
             address back to you and carries nothing else.
           </li>
           <li>
-            A dishonest signaling operator could substitute identity keys as
-            described in section 3.4. The signaling database holds the records
-            described in section 3.1.
+            Section 3.4 describes when someone could show a person joining with
+            words a room of their own. The signaling database holds only the
+            records described in section 3.1.
           </li>
           <li>
             The signaling and address discovery hosts run on Hetzner in the EU.
@@ -554,13 +549,10 @@ const PrivacyPage = () => {
         <Para>
           What these measures do <em>not</em> do is equally worth stating.
           Uniform cells hide the length of a message; they do not hide that
-          cells were sent, how many, or when. A room can be created with a
-          scheduled cover policy, in which every peer emits cells on a fixed
-          rhythm whether or not it has anything to send &mdash; that is timing
-          cover, and we have measured it over a loopback connection only. We do
-          not claim resistance to traffic analysis, and we will not until there
-          is a published measurement to point at. The protocol has also not had
-          an independent third-party security audit.
+          cells were sent, how many, or when, and rooms send no cover traffic on
+          a schedule. We do not claim resistance to traffic analysis, and we
+          will not until there is a published measurement to point at. The
+          protocol has also not had an independent third-party security audit.
         </Para>
 
         {/* 10 */}
@@ -584,22 +576,23 @@ const PrivacyPage = () => {
         </Para>
         <Ul>
           <li>
-            The signaling server processes only the data required to establish
-            peer-to-peer connections: identity public keys, the hash of a room
-            capability, and WebRTC signaling metadata.
+            The signaling server processes only what it needs to relay the first
+            exchange into a room: a keyed hash of each open way in, connection
+            addresses, and the sizes and timing of encrypted frames. It holds no
+            member list and no identity keys.
           </li>
           <li>
-            All user-generated content (messages, files) is end-to-end encrypted
-            with ChaCha20-Poly1305. Peers can exchange encrypted traffic
-            directly or use the limited relay described in section 3.3. Section
-            3.4 explains how a signaling operator could impersonate a peer.
+            All user-generated content (messages, files) is end-to-end
+            encrypted, sealed separately for each recipient. Peers exchange
+            encrypted traffic directly, or through the limited relay described
+            in section 3.3. Section 3.4 explains the one case in which a person
+            joining could be shown a room that is not the real one.
           </li>
           <li>
             Peer identities are pseudonymous. They are cryptographic public
-            keys, not names, and we ask for nothing that ties one to a person.
-            They are not, however, per-session throwaways: the same browser
-            profile presents the same identity key every time, and the signaling
-            database recognises it as the same peer.
+            keys, not names, and we ask for nothing that ties one to a person. A
+            room key is made for each room, and its members recognise it when
+            you return to that room. Our servers do not receive it.
           </li>
           <li>
             As a deployment commitment rather than a property of the published

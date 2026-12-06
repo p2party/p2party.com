@@ -96,7 +96,7 @@ const HomePage = () => {
             <strong>How browsers find each other</strong>
             <p>
               A secret in your invitation lets two browsers recognise each
-              other&apos;s encrypted introduction. A room can keep its member
+              other&apos;s encrypted introduction. Every room keeps its member
               list on its members&apos; devices.
             </p>
             <ArrowUpRightIcon aria-hidden='true' />
@@ -132,14 +132,13 @@ const HomePage = () => {
             </p>
             <ul>
               <li>
-                <strong>A fresh key for each message.</strong> After a hybrid
-                post-quantum handshake, each pair of browsers replaces its keys
-                as the conversation moves between them.
+                <strong>A fresh key for each message.</strong> Every message and
+                file is sealed separately for each recipient, under a single-use
+                post-quantum key that only that recipient can open.
               </li>
               <li>
                 <strong>Cells of one size.</strong> Messages and files are cut
-                into encrypted cells that all look alike, and a room can keep a
-                steady rhythm of them.
+                into encrypted cells that all look alike.
               </li>
               <li>
                 <strong>Files you can check and resume.</strong> The recipient
@@ -147,9 +146,8 @@ const HomePage = () => {
                 interrupted transfer continues where it stopped.
               </li>
               <li>
-                <strong>A room the server does not have to know.</strong>{" "}
-                Members can keep the list of who is in a room on their own
-                devices.
+                <strong>A room no server holds.</strong> Its members keep the
+                list of who is in it on their own devices.
               </li>
             </ul>
           </div>
@@ -240,7 +238,9 @@ const HomePage = () => {
           <p>
             Rooms are tested automatically in Chromium. This site runs SDK{" "}
             {releases.sdk.version} and signaling server{" "}
-            {releases.signaling.server}.
+            {releases.signaling.server}. Our signaling server only helps a
+            browser into a room: when a link&apos;s private introduction is
+            slow, or when a room lets people join with words and a PIN.
           </p>
           <p>
             <Link href='/blog/rooms-after-signaling-v5/'>

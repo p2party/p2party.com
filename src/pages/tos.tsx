@@ -15,7 +15,7 @@ const Ul = ({ children }: { children: React.ReactNode }) => (
 
 const TOSPage = () => {
   return (
-    <LegalDocument title='Terms of Service' updated='2026-11-28'>
+    <LegalDocument title='Terms of Service' updated='2026-12-06'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Agreement to Terms</SectionHeading>
@@ -35,11 +35,11 @@ const TOSPage = () => {
         <Para>
           p2party provides a browser-based, peer-to-peer (P2P) communication
           platform that enables real-time text messaging and file sharing over
-          WebRTC data channels. Peers discover each other through a lightweight
-          signaling server. STUN helps browsers find a reachable network
-          address. Hetzner Online GmbH hosts the signaling and STUN services in
-          the European Union. Cloudflare and Amazon S3 deliver the static
-          website.
+          WebRTC data channels. Peers find each other through introduction
+          stores and, when needed, a lightweight signaling server. STUN helps
+          browsers find a reachable network address. Hetzner Online GmbH hosts
+          the signaling and STUN services in the European Union. Cloudflare and
+          Amazon S3 deliver the static website.
         </Para>
         <Para>
           The Service does not require user registration, accounts, email
@@ -108,17 +108,18 @@ const TOSPage = () => {
           You are solely responsible for all content you transmit through the
           Service. Because communications are end-to-end encrypted we cannot
           monitor or moderate content in transit; however, we reserve the right
-          to take action — including suspension of access — if we become aware
-          of a violation of these Terms.
+          to take action, including suspension of access, if we become aware of
+          a violation of these Terms.
         </Para>
 
         {/* 5 */}
         <SectionHeading>5. Connection &amp; Server Data</SectionHeading>
         <Para>
-          <strong>Signaling Server:</strong> forwards SDP offers, answers, and
-          ICE candidates between peers to facilitate discovery, and keeps a
-          database row for your identity public key and for which room hashes it
-          belongs to. Section 3.1 of the{" "}
+          <strong>Signaling Server:</strong> relays the first, encrypted
+          exchange between a person joining a room and the room, when a room
+          link&apos;s private introduction is slow or when a room lets people
+          join with words. It keeps no member list and no identity keys, only
+          the ways into rooms that are open now. Section 3.1 of the{" "}
           <Link
             href='/privacy-policy/'
             className='text-orange-600 underline dark:text-orange-400'
@@ -134,14 +135,15 @@ const TOSPage = () => {
         </Para>
         <Para>
           <strong>Room traffic.</strong> Text, files and voice use peer
-          connections. A network that blocks those connections can prevent
-          delivery.
+          connections. A link made through our signaling server may run through
+          our relay when no direct connection is possible. A network that blocks
+          those connections can prevent delivery.
         </Para>
 
         {/* 6 */}
         <SectionHeading>6. Open-Source Software</SectionHeading>
         <Para>
-          Portions of the Service — including the{" "}
+          Portions of the Service, including the{" "}
           <Link
             href='https://github.com/p2party/p2party-js'
             target='_blank'
@@ -158,8 +160,8 @@ const TOSPage = () => {
             className='text-orange-600 underline dark:text-orange-400'
           >
             signaling server
-          </Link>{" "}
-          — are released under Apache-2.0. The p2party.com website source is
+          </Link>
+          , are released under Apache-2.0. The p2party.com website source is
           released under AGPL-3.0-only. Your use of those components is
           additionally governed by the applicable open-source licence terms,
           which prevail in the event of any conflict with these Terms.
@@ -168,9 +170,9 @@ const TOSPage = () => {
         {/* 7 */}
         <SectionHeading>7. Intellectual Property</SectionHeading>
         <Para>
-          All proprietary content and technology relating to the Service —
+          All proprietary content and technology relating to the Service,
           including trademarks, logos, the p2party name, visual design, and any
-          non-open-source code — are and remain the property of the operator of
+          non-open-source code, are and remain the property of the operator of
           p2party and are protected by applicable intellectual-property laws.
           Nothing in these Terms grants you any right, title, or interest in
           such proprietary materials except for the limited, revocable,
@@ -248,8 +250,8 @@ const TOSPage = () => {
         <Para>
           You agree to defend, indemnify, and hold harmless the operator of
           p2party and its officers, directors, employees, and agents from and
-          against any claims, liabilities, damages, losses, and expenses —
-          including reasonable legal fees — arising out of or in any way
+          against any claims, liabilities, damages, losses, and expenses,
+          including reasonable legal fees, arising out of or in any way
           connected with your access to or use of the Service, your violation of
           these Terms, or your violation of any rights of a third party.
         </Para>

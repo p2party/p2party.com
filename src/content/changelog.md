@@ -4,6 +4,10 @@ This website runs SDK {{sdk.version}} and connects to signaling server {{signali
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## Unreleased · One room
+
+There is now one kind of room, kept by its members, and no server holds its member list. **Create a room** always makes it. People join in three ways. A link brings them in privately through two introduction stores, and if that has not connected within about 6 seconds, the browser also tries the link’s backup way in, at our signaling server; the first to let them in wins. A switch at Create, off by default, lets people join with generated words and a PIN, and says “Our server can see who uses those words to come in.” Every text and file is now sealed separately for each recipient. The words-and-PIN rooms our server kept are retired: their links show a notice and make no request, and their saved keys are removed. On local services a link joined in 1.3 to 6.5 seconds through the stores and 2.4 seconds through the backup way, words and a PIN in 1.1 seconds, and a reload was back in its seat in 1.3 to 1.6 seconds. Ready, not deployed: it needs a test on a phone on mobile data first. [One room, and the ways into it](/blog/one-room-and-the-ways-into-it/) · [One reader per ciphertext](/blog/one-reader-per-ciphertext/)
+
 ## December 6 · The room's cat stays still
 
 The cat behind a room's messages no longer moves or flickers when a line is added to the message box or a notice comes and goes. It now sits behind the whole room.

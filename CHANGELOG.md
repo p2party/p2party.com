@@ -1,5 +1,19 @@
 # Web client changelog
 
+## Unreleased · One room
+
+**Breaking.** There is one kind of room, kept by its members, and the words-and-PIN rooms our signaling server kept (signaling protocol 7) are retired with no compatibility path. Needs SDK 0.24.0-room.5 (`p2party/room`) and p2party-server 0.13.0 with signaling protocol 8. Not deployed: it waits for a run on a phone on mobile data, and for the signed server directory to list a signaling server under the key of the operator that runs the introduction stores, without which the link's backup way finds no server. [Field note 27](https://p2party.com/blog/one-room-and-the-ways-into-it/)
+
+- **The room comes from the SDK** (31c5c2c). The site's copy of the room protocol and transport, 45 modules under `src/lib` and their tests, is deleted. `src/lib/roomEnvironment.ts` configures the SDK's room once per entry point, and `src/lib/siteServers.ts` is the one build-time server configuration (`VITE_INVITE_ORIGIN`, `VITE_SERVER_DIRECTORY`, `VITE_INTRODUCTION_STORES`). The signed directory's entries ship in `src/content/server-directory.json`. Problems are worded by the SDK's `describeProblem` plus the site's own refusals.
+- **The rooms our server kept are retired** (5fe77e7). Their hooks, storage, worker, invitation and PIN dialogs, QR, address book, blacklist, diagnostics, pending transfers, saved-rooms list and live-stack e2e runners are deleted, with the npm `e2e` script. Old links (`/r#v5.`, `#v4.`, `/r/#local.`, `/rooms/#name-v3=`) show the older-format notice and make no request beyond the static page (`e2e/retired-group-links.mjs`), and `forgetRetiredRooms` removes their saved keys at startup. **Create a room** is the only way to start a room.
+- **Three ways in** (aefa5ba). A link joins through `joinByLink`: the private introduction first, then, after about 6 s or at once if it fails, the link's backup way in at the signaling server of the operator that runs the link's stores; the first to admit wins, and each step shows as the progress line. Create has a switch, **Let people join with words and a PIN**, off by default, with the line "Our server can see who uses those words to come in." When it is on, the room shows the generated words and PIN beside its link. The `/rooms` form opens the same room page through `enterThroughDoor`. Only the coordinator sees the switch; other members see its state.
+- **Retries stay in the page** (6376210). A failed attempt closes its room and the next one opens another as the same identity; the page no longer reads that close as the member leaving. A guest whose link was cut as it was added or seated now comes back. The SDK's problems for the ways in through our server are worded once in `src/lib/roomFailure.ts`, with no "door" in any phrase the page shows.
+- **The discovery module's WASM is back** (179f3e5): a reloaded member needs it to find its way back to its seat.
+- **One reader per ciphertext** (SDK). Every text and file is sealed separately for each recipient. [Field note 28](https://p2party.com/blog/one-reader-per-ciphertext/)
+- **Public copy.** The protocol page describes the one room, its three ways in, who sees what on each, the relay of a door's operator and its known limit, and what signaling server 0.13.0 keeps. The roadmap marks the one room ready, not deployed; the status list drops words-and-PIN rooms and the fixed sending rhythm. The privacy policy, the terms, the home page, the protocol walkthrough and the developers page and its example follow. Field notes 27 and 28.
+
+Measured on local services in Chromium at 390 by 700, from **Join**, or from the reload, until the composer is enabled: a link through the stores 1,263 to 6,476 ms; a link with the stores blocked, through the backup way, 2,404 ms; words and a PIN 1,148 ms; a reload back to the same seat 1,299 to 1,649 ms; a guest whose link was cut as it was added was back in its seat 2,176 ms after the cut, and one cut as it was seated 13,131 ms after. Not measured on a phone or on the hosted servers.
+
 ## December 6 · The room's cat stays still
 
 The cat behind a room's messages was sized from the message area, whose height changes with every line in the message box, notice and panel. Each change moved it, and a resize made WebKit redraw the image, which showed as a flicker on iPhones. It now sits behind the whole room, on its own layer (`RoomPage.tsx`, `site.css`). Measured on production at 390 by 700 in WebKit: before, it moved on each of four composer lines and shrank at the fourth; after, it kept one position and size through four lines and three incoming messages. `e2e/named-room.mjs` finds the message log by its place in the transcript instead of next to the cat.
@@ -229,49 +243,49 @@ The funded wallet paid 4,096 recipients in three transactions. Four local stake 
 - Explain the transfer-recovery measurements, v2 ownership checks and ordering work in the site’s field-note layout. [Field note](https://p2party.com/blog/recovering-transfers-and-verifying-ledger-moves/)
 - Keep public contact links usable with JavaScript disabled. Pages with an email link now ask the CDN to preserve the HTML sent by the website. [Cloudflare email address obfuscation](https://developers.cloudflare.com/waf/tools/scrape-shield/email-address-obfuscation/)
 
-## November 27, 2026 — Wallet on p2party.com
+## November 27, 2026 · Wallet on p2party.com
 
 - Create, restore, receive and check a balance in the [wallet](https://p2party.com/wallet/). Create and Restore open within the same page. An encrypted backup and its separate recovery code still work when moving to another browser.
 - [Wallet help](https://p2party.com/wallet/help/) covers recovery and late payments and lets you look up a single public receive request.
 - Articles, legal pages, the explorer, the crypto lab and the wallet use the same typography, spacing and navigation as the landing page. The empty Rooms screen now puts the invite and create actions first.
 
-## November 27, 2026 — Account and wallet navigation
+## November 27, 2026 · Account and wallet navigation
 
 - **Account** opens wallet actions and account recovery. Shared testnet balances show their observation height inside this menu. **Rooms** remains a direct navigation link.
 - The wallet now lets you restore using the latest backup and its recovery code, or create a wallet. Receive, check an offline payment and display a balance each open the corresponding wallet task. [Wallet](https://p2party.com/wallet/)
 
-## November 27, 2026 — Signaling server 0.2.4
+## November 27, 2026 · Signaling server 0.2.4
 
 - The signaling server now verifies Ed25519 room login challenges with `@ondemos/core` 0.2.11. The Linux release archive passed 353 server tests, including authentication through two signaling workers. The binding and SwiftPM 0.2.4 both pin the libdemos C revision that uses libsodium 1.0.22. [Signaling source](https://github.com/p2party/p2party-server/tree/40f1267531815a06207dace538566631c9fcbcff) · [Binding release](https://github.com/p2party/libdemos-ts/releases/tag/v0.2.11) · [Native C source](https://github.com/p2party/libdemos/tree/6f985d65e2f7bac33e919cc6c15e5248a181113d) · [Swift package](https://github.com/p2party/libdemos-swift/tree/v0.2.4)
 - Serve the web app manifest as `application/manifest+json` so browsers receive the correct media type.
 - The protocol guide identifies the separate keys and algorithms used for room authentication and for spending Testnet 1 units. The genesis fingerprint RPC added in 0.2.3 remains available. [Protocol guide](src/content/protocol.md)
 
-## November 27, 2026 — SDK 0.15.2 and signaling 0.2.3
+## November 27, 2026 · SDK 0.15.2 and signaling 0.2.3
 
 - Ship the SDK’s verified Linux archive and its versioned cryptography module. Emscripten 7.0.1 produced the same WebAssembly bytes used by SDK 0.15.1. Rooms still use signaling v5 and peer protocol v4. [SDK release](https://github.com/p2party/p2party-js/releases/tag/v0.15.2)
 - Document the public Testnet 1 genesis fingerprint. A replica can compare the read-only RPC response with its trusted pin before applying transfer history. The live single-validator testnet retained its first three receipts. [Protocol guide](src/content/protocol.md#the-public-testnet)
 - Pin Android builds to Gradle 9.9.3. Debug and unsigned release builds each packaged the verified SDK 0.15.2 WebAssembly module. [Native build record](docs/native-builds.md#last-verified-on-2026-11-27)
 
-## November 27, 2026 — Rendezvous timing results
+## November 27, 2026 · Rendezvous timing results
 
 - The roadmap links to the schedules, reproduction steps and both sets of loopback trials for the two-store rendezvous experiment. [Timing results](src/content/roadmap.md#tested-locally)
 - Updated ESLint to 10.16.0 and refreshed compatible locked dependencies used by the web build and Markdown pages.
 
-## November 27, 2026 — Receive while offline
+## November 27, 2026 · Receive while offline
 
 - The landing page, wallet menu, rooms sidebar and guide link directly to the separate wallet’s receive screen. The guide covers fresh, backup-confirmed requests, sending while the recipient is offline, and checking inclusion at a verified height after restore.
 - Validator sync streams a common public history in bounded pages. The signer confirms each page and keeps its previous observation if the endpoint fails or the selected public head changes. The earlier single-response endpoint remains available.
 
-## November 27, 2026 — Animated protocol walkthrough
+## November 27, 2026 · Animated protocol walkthrough
 
 - The protocol guide now lets readers play or step through a peer handshake, native spend, commitment tree, local consensus vote and offline payment. Each illustration identifies its source and deployment status.
 
-## November 27, 2026 — Wallet balances in navigation
+## November 27, 2026 · Wallet balances in navigation
 
 - The restored wallet totals its unspent Testnet 1 units locally. Each displayed total has a ledger height. Visitors can refresh using the same public history as everyone else.
 - A wallet holder can explicitly show just the amount and height in the p2party.com navigation and rooms for one tab, or hide and forget them.
 
-## November 27, 2026 — Relay pricing, holder privacy and bonded voting
+## November 27, 2026 · Relay pricing, holder privacy and bonded voting
 
 - Put **Restore a wallet** in the first view of the homepage and wallet guide. The browser accepts a dropped file or pasted backup and unlocks spending with its separate recovery code.
 - Publish the cap and route selection rules, per-hop refusal measurements, replacement-route settlement, and the evidence still needed before mainnet.
@@ -284,23 +298,23 @@ The funded wallet paid 4,096 recipients in three transactions. Four local stake 
 - A directory's `index.html` address shows its page, and the build refuses a route that would publish a not-found page.
 - The wallet guide walks through restoring spending access in the local companion with a file and a separately saved recovery code. A watch-only QR or link opens one public handle in a second browser and lets its holder choose when to query the validator.
 
-## November 27, 2026 — Site navigation and ledger research
+## November 27, 2026 · Site navigation and ledger research
 
 - Public pages now share the landing and room UI’s cat mark, typography, square borders and orange accents. The protocol, roadmap and whitepaper include section links. The explorer retains receipt lookup, permanent links and the prelaunch mainnet view.
 - Published field notes on [recent AI-assisted cryptography research](src/content/blog/11-ai-math-and-p2party-keys.md) and [recovering a wallet](src/content/blog/12-restoring-a-p2party-wallet.md).
 - The [wallet guide](src/content/wallet.md) documents the two private files needed to restore a testnet receive commitment. Its read-only balance lookup accepts a public handle and checks the network before querying.
 - The [whitepaper](src/content/whitepaper.md) describes choosing and paying multiple relays, how validators vote on transaction order, and how a wallet can verify an owner commitment and unspent state. The [roadmap](src/content/roadmap.md) distinguishes local experiments from the live single-operator testnet.
 
-## November 27, 2026 — P2PARTY ledger explorer
+## November 27, 2026 · P2PARTY ledger explorer
 
 - Browse [Testnet 1](https://p2party.com/explorer/testnet), inspect signed transfer bytes and share a receipt by move ID or height. The [mainnet page](https://p2party.com/explorer/mainnet) shows its prelaunch status.
 
-## November 27, 2026 — Public protocol and roadmap
+## November 27, 2026 · Public protocol and roadmap
 
 - Link the landing page and field notes to the [protocol guide](https://p2party.com/protocol) and [roadmap](https://p2party.com/roadmap). Both pages are prerendered and indexed.
 - Surface the direct and relayed file checks, public testnet receipts and local two-store timing results on the landing page. The roadmap records the locally verified receipt proofs and signed checkpoints alongside the milestones for an independent operator and wallet state proofs.
 
-## November 27, 2026 — SDK 0.15.1 and signaling 0.2.2
+## November 27, 2026 · SDK 0.15.1 and signaling 0.2.2
 
 - Repair missing peer connections after signaling returns. Room history loads without duplicate entries, and internal completed requests release their tracking records. The SDK was exercised with 20,000 stored messages.
 - Move the contacts-only preference off legacy localStorage keys containing the room capability. Relay-only mode filters host and server-reflexive addresses. Browser storage v24 discards old ratchet records and keeps the identity, messages and room settings.

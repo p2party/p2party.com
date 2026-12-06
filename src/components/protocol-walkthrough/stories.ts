@@ -27,7 +27,7 @@ export interface Story {
 // of the message, hash input or DAG parent reference shown in each frame.
 const peers: Point[] = [
   [0.19, 0.7, "Alice", "browser"],
-  [0.5, 0.22, "Signaling", "room service"],
+  [0.5, 0.22, "Signaling", "first exchange only"],
   [0.81, 0.7, "Bob", "browser"],
 ];
 const peerEdges: Edge[] = [
@@ -225,13 +225,13 @@ export const stories: Story[] = [
   {
     id: "rooms",
     label: "Encrypted rooms",
-    context: "Words-and-PIN rooms · peer v4",
+    context: "One room · words and a PIN · peer v4",
     frames: [
       {
         title: "Find the other browser",
         detail:
-          "Alice and Bob type the same words and PIN. Each signs a challenge from the signaling server and sends the SHA-512 room locator. The server introduces the peers and passes on their connection details.",
-        value: "Signaling v7 · signed challenge + SHA-512 room locator",
+          "Alice keeps her room’s words available at the signaling server. Bob types the words and PIN, and his browser turns them into a SHA-512 locator with Argon2id and knocks. The server relays the first exchange and never sees the member list.",
+        value: "Signaling protocol 8 · SHA-512 locator · no member list",
         nodes: peers,
         edges: peerEdges,
         active: [0, 1],
@@ -239,8 +239,8 @@ export const stories: Story[] = [
       {
         title: "Agree on a shared secret",
         detail:
-          "Across their WebRTC connection the browsers combine X25519 three-DH with ML-KEM-1024, and CPace proves that both know the PIN. Each signs with its account key: Ed25519, ML-DSA-65 or SLH-DSA-SHA2-192s. Both peers confirm the session before using it.",
-        value: "Hybrid key agreement · PIN proof · chosen signatures",
+          "Through the server the browsers combine X25519 three-DH with ML-KEM-1024, and CPace proves that both know the PIN. Alice then admits Bob over a direct link of their own, and the room certifies his seat.",
+        value: "Hybrid key agreement · PIN proof · certified seat",
         nodes: peers,
         edges: peerEdges,
         active: [2, 3],
@@ -248,7 +248,7 @@ export const stories: Story[] = [
       {
         title: "Send encrypted cells",
         detail:
-          "Alice takes one of Bob’s single-use ML-KEM-1024 and HQC-5 prekeys and derives a key for this message alone. She encrypts the message into fixed-size cells; the first carries the prekey capsule in its padding.",
+          "Alice takes one of Bob’s single-use X25519, ML-KEM-1024 and HQC-5 prekeys and derives a content key for Bob alone. She seals his copy with AES-256-GCM into fixed-size cells. Anyone else gets a copy under their own key.",
         value: "65,490 bytes per encrypted cell",
         nodes: peers,
         edges: peerEdges,
@@ -257,7 +257,7 @@ export const stories: Story[] = [
       {
         title: "Verify and reassemble",
         detail:
-          "Bob opens the capsule, erases that prekey and verifies each chunk against the message’s SHA-512 Merkle root. He can assemble the file once all the required chunks verify.",
+          "Bob opens his copy and checks Alice’s signature. For a file he checks each chunk against her signed SHA-512 Merkle root, whoever delivered it, and assembles the file once every chunk verifies.",
         value: "Checked chunks → complete message",
         nodes: peers,
         edges: [],

@@ -4,16 +4,16 @@
     "state": "live",
     "topic": "rooms",
     "title": "Private rooms for messages and files",
-    "description": "Messages and files are end-to-end encrypted to their recipients. A relay or forwarding member carries them but cannot read them unless it is a recipient.",
-    "evidence": "/blog/the-forwarder-was-reading/",
-    "evidenceLabel": "End-to-end envelopes"
+    "description": "Messages and files are end-to-end encrypted, sealed separately for each recipient. A relay or forwarding member carries them but cannot read them.",
+    "evidence": "/blog/one-reader-per-ciphertext/",
+    "evidenceLabel": "One reader per ciphertext"
   },
   {
     "id": "room-page",
     "state": "live",
     "topic": "rooms",
-    "title": "One room page for both kinds of room",
-    "description": "Create a room opens its room on the page words-and-PIN rooms use. A failed join is tried once more, then offers Try again.",
+    "title": "A room page of its own",
+    "description": "Create a room opens its room on a page with its own header, menu, messages and composer. A failed join says what went wrong and offers Try again.",
     "evidence": "/blog/a-phone-on-5g/",
     "evidenceLabel": "A phone on 5G"
   },
@@ -31,45 +31,18 @@
     "state": "live",
     "topic": "rooms",
     "title": "Transfers that survive a reload",
-    "description": "A prepared file keeps its place for up to 24 hours if the sender reloads the page, and sends only the missing pieces.",
-    "evidence": "/blog/rooms-after-signaling-v5/",
-    "evidenceLabel": "Reload and recovery results"
-  },
-  {
-    "id": "room-pin",
-    "state": "live",
-    "topic": "rooms",
-    "title": "Words-and-PIN rooms",
-    "description": "Type a two-word name and four PIN words under Join a room. Signaling v7 on server 0.12.1 introduces members; p2party’s server sees your IP and who joins.",
-    "evidence": "/protocol/#joining-a-room",
-    "evidenceLabel": "How words and a PIN work"
-  },
-  {
-    "id": "cover-schedule",
-    "state": "live",
-    "topic": "rooms",
-    "title": "A fixed sending rhythm",
-    "description": "Existing scheduled rooms send on a fixed cadence. New named rooms deliver immediately. The privacy effect across real networks still needs measurement.",
-    "evidence": "/protocol/#what-others-can-observe",
-    "evidenceLabel": "Who sees what"
+    "description": "After a reload on either side, a file resumes and the sender sends only the pieces the recipient is missing.",
+    "evidence": "/protocol/#sending-and-recovering-a-message",
+    "evidenceLabel": "Cells and recovery"
   },
   {
     "id": "re-keying",
     "state": "live",
     "topic": "rooms",
     "title": "A fresh post-quantum key for every message",
-    "description": "Every message gets a single-use ML-KEM-1024 and HQC-5 key for each recipient, in both kinds of room. The HQC-5 code is written to run in constant time.",
+    "description": "Every text and file takes a single-use X25519, ML-KEM-1024 and HQC-5 prekey for each recipient. The HQC-5 code is written to run in constant time.",
     "evidence": "/blog/fresh-post-quantum-key-every-message/",
     "evidenceLabel": "Per-message prekeys"
-  },
-  {
-    "id": "contacts",
-    "state": "live",
-    "topic": "rooms",
-    "title": "Contacts you can check",
-    "description": "Compare safety numbers with a peer to check the session in which you compare. Save their verified key as a contact to recognise it later.",
-    "evidence": "/security/#what-is-protected",
-    "evidenceLabel": "What safety numbers show"
   },
   {
     "id": "identity-recovery",
@@ -85,9 +58,9 @@
     "state": "live",
     "topic": "rooms",
     "title": "Rooms that reconnect",
-    "description": "After a reload, a sleeping phone or a signaling restart, the room repairs the missing connections and leaves healthy ones open.",
-    "evidence": "/blog/room-history-and-purge/",
-    "evidenceLabel": "Room recovery"
+    "description": "After a reload or a dropped link, the room reconnects by itself through its members and returns to the same seat.",
+    "evidence": "/protocol/#private-groups",
+    "evidenceLabel": "When someone drops"
   },
   {
     "id": "send-outcome",
@@ -172,19 +145,19 @@
   },
   {
     "id": "one-room",
-    "state": "planned",
+    "state": "tested-locally",
     "topic": "rooms",
-    "title": "One room with an optional words-and-PIN door",
-    "description": "One room kept by its members, a way in through the server when the private entry fails, an optional words-and-PIN door and signaling protocol 8.",
-    "evidence": "/roadmap/#now-one-room",
-    "evidenceLabel": "Now: one room"
+    "title": "One room, three ways in",
+    "description": "One room kept by its members. People join by link, by the link’s backup way through our server, or by optional words and a PIN. Not on p2party.com yet.",
+    "evidence": "/blog/one-room-and-the-ways-into-it/",
+    "evidenceLabel": "One room, and the ways into it"
   },
   {
     "id": "network-measurements",
     "state": "planned",
     "topic": "rooms",
     "title": "Measurements across real networks",
-    "description": "One phone on 5G was tested on 5 December. Repeat the timing, cover-traffic and recovery tests on more phones, carriers and networks.",
+    "description": "One phone on 5G was tested on 5 December, before the one room. Repeat the timing and recovery tests on more phones, carriers and networks.",
     "evidence": "/roadmap/#now-one-room",
     "evidenceLabel": "Verification in the one-room work"
   },
