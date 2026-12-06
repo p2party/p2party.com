@@ -7,6 +7,8 @@ const publishedIds: Readonly<Record<string, string>> = {
   "What the testnet still needs": "what-hazel-still-needs",
   "Sign a testnet payment": "sign-an-upgraded-testnet-1-payment",
   "Using your wallet after a network upgrade": "upgrading-an-existing-unit",
+  "November 30 · A second validator checks the testnet":
+    "november-30-a-second-validator-checks-hazel",
 };
 
 export function guideHeadingId(title: string) {

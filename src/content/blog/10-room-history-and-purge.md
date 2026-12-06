@@ -33,4 +33,4 @@ The public server now expires an offline identity and its room memberships after
 
 ## The public testnet
 
-P2Party Hazel still has one public operator and 128 valueless units. In a separate local test, a second validator with its own PostgreSQL database verified the transfers under both signature suites and reproduced their balances. It refused an altered earlier receipt, an invalid signature, a mismatched output, a missing receipt and a different genesis. Public consensus and independent finality remain open work. [Public testnet and verification guide](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md)
+The P2Party testnet still has one public operator and 128 valueless units. In a separate local test, a second validator with its own PostgreSQL database verified the transfers under both signature suites and reproduced their balances. It refused an altered earlier receipt, an invalid signature, a mismatched output, a missing receipt and a different genesis. Public consensus and independent finality remain open work. [Public testnet and verification guide](https://github.com/p2party/p2party-js/blob/master/docs/testnet-1.md)

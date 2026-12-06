@@ -44,7 +44,7 @@ A room cannot know that a guest received its admission. Until now, a connection 
 
 ## December 5 · Navigation, roadmap and protocol brought up to date
 
-The navbar now reads Protocol, Roadmap, Blog and Rooms. The whitepaper and the explorer, which belong to the Hazel ledger experiment, moved to the footer. The [roadmap](/roadmap/) lists what shipped in December, the one-room work under way and what comes after it, in order, with planned work marked as planned. The [protocol page](/protocol/) describes the rooms that run on SDK 0.23.0 and signaling server 0.12.0, what each server keeps and what is coming. [Who sees what](/protocol/#what-others-can-observe)
+The navbar now reads Protocol, Roadmap, Blog and Rooms. The whitepaper and the explorer, which belong to the testnet ledger experiment, moved to the footer. The [roadmap](/roadmap/) lists what shipped in December, the one-room work under way and what comes after it, in order, with planned work marked as planned. The [protocol page](/protocol/) describes the rooms that run on SDK 0.23.0 and signaling server 0.12.0, what each server keeps and what is coming. [Who sees what](/protocol/#what-others-can-observe)
 
 ## December 5 · One signaling host holds 6,000 connections
 
@@ -102,7 +102,7 @@ Private group settings explain how your peers, the introduction servers and the 
 
 **Create a room** explains who keeps the member list for each invitation type. Guests can open a private group link or paste it under **Join a room**. If the booking service loses a reply, the browser retries with the same reservation. When a direct connection fails, the guest sees which step needs attention. [Room guide](/protocol/#private-groups)
 
-Hazel’s homepage entry follows a test unit from its sender to its next owner. The research review traces the hybrid used for blind introductions and compares native ML-KEM and HQC timings. [How Hazel checks a payment](/protocol/#the-public-testnet) · [Handshake research](/blog/ai-math-and-p2party-keys/#december-2-what-would-an-alternative-handshake-buy)
+The testnet’s homepage entry follows a test unit from its sender to its next owner. The research review traces the hybrid used for blind introductions and compares native ML-KEM and HQC timings. [How the testnet checks a payment](/protocol/#the-public-testnet) · [Handshake research](/blog/ai-math-and-p2party-keys/#december-2-what-would-an-alternative-handshake-buy)
 
 ## December 2 · Verified on the public service
 
@@ -148,7 +148,7 @@ A blind invitation covers one minute of help finding each other. When the minute
 
 ## December 1 · Lighter pages and fewer requests to find a peer
 
-The blind-chat page now gives the host one free invitation to share. The guest opens the link and chooses **Connect to peer**. Both have three minutes to choose Connect, and the second person's click starts their shared minute. Connection progress appears in one place. The optional Hazel checkout shows the total price before opening a wallet. [Start a blind chat](/blind-chat/)
+The blind-chat page now gives the host one free invitation to share. The guest opens the link and chooses **Connect to peer**. Both have three minutes to choose Connect, and the second person's click starts their shared minute. Connection progress appears in one place. The optional testnet checkout shows the total price before opening a wallet. [Start a blind chat](/blind-chat/)
 
 On a cold mobile Chromium visit, the new build loaded 318 KB of JavaScript for blind chat, down from 1.63 MB. The wallet welcome screen loaded 3.7 KB, down from 2.06 MB. Choosing a wallet action loads the integrity-checked signer. The downloadable wallet still includes the whole signer for offline use. The two stores can now return each verified checkpoint and all five encrypted chunks in one request. The 500 ms schedule still downloads about 34 MB per connected browser-minute. [Wallet](/wallet/) · [Protocol and privacy](/protocol/#blind-rendezvous)
 
@@ -158,9 +158,9 @@ A Firefox host and a WebKit guest who had stalled during setup exchanged message
 
 On p2party.com, a WebKit guest waited 65 seconds for a Firefox host. Their shared minute started when both were ready, and both received a message within 8.49 seconds of the host’s click. The test used two browsers on one network. The page now shows progress through discovery, direct connection and encryption, and offers a retry if the route fails. [Start a blind chat](/blind-chat/) · [Reproduce the public test](https://github.com/p2party/p2party.com/blob/2118e27/e2e/hosted-blind-chat.mjs)
 
-## November 30 · A second validator checks Hazel
+## November 30 · A second validator checks the testnet
 
-The explorer now reads validator 2’s independently replayed copy by default. Open **Network details and validators** to compare the same receipt on validator 1. Wallet developers can submit signed payments to either RPC. Validator 2 checks the ordered payment locally before acknowledging it. Both nodes share one operator and one machine. [Hazel explorer](/explorer/testnet/) · [How Hazel checks payments](/protocol/)
+The explorer now reads validator 2’s independently replayed copy by default. Open **Network details and validators** to compare the same receipt on validator 1. Wallet developers can submit signed payments to either RPC. Validator 2 checks the ordered payment locally before acknowledging it. Both nodes share one operator and one machine. [Testnet explorer](/explorer/testnet/) · [How the testnet checks payments](/protocol/)
 
 ## November 30 · Create a blind chat with one link
 
@@ -168,25 +168,25 @@ Choose **Create a room → Other ways to connect → Try blind chat → Create f
 
 Two browsers on one machine used the public stores. Creating the invitation took 0.84 seconds. From **Connect**, they authenticated in 3.83 seconds and exchanged verified messages in both directions in 3.98 seconds. The 500 ms schedule uses about 34 MB per connected browser-minute. [Open blind chat](/blind-chat/) · [Protocol, measurements and privacy](/protocol/#blind-rendezvous)
 
-In the published-site check, both messages arrived **3.45 seconds** after Connect. The browsers completed 348 scheduled store requests with a median of 92 ms and p95 of 170 ms. Hazel’s 0.8.1 RPC release also uses the shared precomputed table of valid transfer sizes. [Release measurements and conditions](https://github.com/p2party/p2party-server/tree/master/deploy/rendezvous)
+In the published-site check, both messages arrived **3.45 seconds** after Connect. The browsers completed 348 scheduled store requests with a median of 92 ms and p95 of 170 ms. The testnet’s 0.8.1 RPC release also uses the shared precomputed table of valid transfer sizes. [Release measurements and conditions](https://github.com/p2party/p2party-server/tree/master/deploy/rendezvous)
 
 ## November 30 · Smaller blind-chat downloads and faster payment verification
 
-Open **Create a room → Other ways to connect → Try blind chat** to invite someone. The host can use the sponsored Hazel pair in one click or enter an independent pair under **Use your own servers**. The guest opens the private invitation. The browser finds the matching signed settings automatically. The handshake code examples stay in the developer lab.
+Open **Create a room → Other ways to connect → Try blind chat** to invite someone. The host can use our sponsored pair of stores in one click or enter an independent pair under **Use your own servers**. The guest opens the private invitation. The browser finds the matching signed settings automatically. The handshake code examples stay in the developer lab.
 
 The compact blind-chat profile uses 89.8% fewer carrier bytes per public scan and carries large offers across fixed slots. The on-device demonstration and participant-store chat both support it. [Try with a peer](/blind-chat/) · [Read the measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/)
 
-Four local validators reached 521.53 wallet-verified payments/s under a 1,000/s offered workload, compared with 468.19/s in matched reference runs. Public Hazel continues with one operator. [Benchmark and limitations](https://github.com/p2party/p2party-server/blob/9889a5b6db7a341d067243845f1c017e6f302f0d/tools/ordering/payment-capacity.md)
+Four local validators reached 521.53 wallet-verified payments/s under a 1,000/s offered workload, compared with 468.19/s in matched reference runs. The public testnet continues with one operator. [Benchmark and limitations](https://github.com/p2party/p2party-server/blob/9889a5b6db7a341d067243845f1c017e6f302f0d/tools/ordering/payment-capacity.md)
 
 ## November 30 · Faster blind introductions and wallet receipts
 
-Two visitors can now use participant-provided HTTPS stores to exchange encrypted messages. The regular Hazel wallet downloads two bounded receipt batches concurrently, and the one-tab discovery trial starts on the fast schedule. [Open blind chat](/blind-chat/) · [Refresh a Hazel wallet](/wallet/).
+Two visitors can now use participant-provided HTTPS stores to exchange encrypted messages. The regular testnet wallet downloads two bounded receipt batches concurrently, and the one-tab discovery trial starts on the fast schedule. [Open blind chat](/blind-chat/) · [Refresh a testnet wallet](/wallet/).
 
 Six trials completed in 654–731 ms and each retained full cover reads. Four-validator payment bursts reached 496.51 wallet-verified payments/s. [Discovery results](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Payment timings](https://github.com/p2party/p2party-server/blob/3cb12ba06ba3f57ecccab78a9615ae6e192c99c8/tools/ordering/payment-capacity.md)
 
 ## November 30 · Room preview and faster discovery
 
-The homepage’s room preview uses the same file card and messages as a real room. It shows how a recipient keeps verified chunks through a dropped connection. Use the links beside it to explore hybrid key exchange, run blind discovery or inspect the Hazel testnet. The browser discovery experiment now reports elapsed time, requests and total bytes. [Run the experiment](/blind-chat/demo/) · [Discovery measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Native validator measurements](https://github.com/p2party/p2party-server/blob/5c2aab68bf6243631afb12096d85c8ff9f092bf4/tools/ordering/component-timings.md#hashing-the-sparse-commitment-with-the-native-provider)
+The homepage’s room preview uses the same file card and messages as a real room. It shows how a recipient keeps verified chunks through a dropped connection. Use the links beside it to explore hybrid key exchange, run blind discovery or inspect the testnet. The browser discovery experiment now reports elapsed time, requests and total bytes. [Run the experiment](/blind-chat/demo/) · [Discovery measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Native validator measurements](https://github.com/p2party/p2party-server/blob/5c2aab68bf6243631afb12096d85c8ff9f092bf4/tools/ordering/component-timings.md#hashing-the-sparse-commitment-with-the-native-provider)
 
 ## November 30 · Discovery and algorithm changes
 
@@ -200,7 +200,7 @@ The homepage links directly to the hybrid post-quantum handshake, peer-to-peer f
 
 The homepage courtyard follows a real SDK message from plaintext to ciphertext and back. The cat on the roof sees the encrypted bytes. In the chat itself, the cat now fits inside the available message area as invitations, notices or the keyboard change its height. [See the courtyard](/)
 
-**Faster receipt lookup.** The ordering validator now finds its latest execution certificate through an index. With 4,096 test checkpoints, a warm lookup and JSON decode took 0.017 ms, down from 14.083 ms. Public Hazel continues to serve its single-operator ledger. [Timing study](https://github.com/p2party/p2party-server/blob/11b4a55a4ad208cfe2f1338d89f7c44fe5807034/tools/ordering/component-timings.md#looking-up-the-latest-execution-certificate)
+**Faster receipt lookup.** The ordering validator now finds its latest execution certificate through an index. With 4,096 test checkpoints, a warm lookup and JSON decode took 0.017 ms, down from 14.083 ms. The public testnet continues to serve its single-operator ledger. [Timing study](https://github.com/p2party/p2party-server/blob/11b4a55a4ad208cfe2f1338d89f7c44fe5807034/tools/ordering/component-timings.md#looking-up-the-latest-execution-certificate)
 
 **More space to chat on phones.** The menu beside the p2party logo opens people, invitations and site navigation. The room name and status share one row with Connection and Leave. [Open Rooms](/rooms/)
 
@@ -226,13 +226,13 @@ The homepage now introduces rooms, the proposed relay economy and community voti
 
 SDK 0.15.3 introduced native codecs. It decodes transfer identifiers with the runtime’s native hex codec, and packs file metadata directly into the existing wire format. The crypto module has the same verified bytes as 0.15.2. [SDK 0.15.3 release](https://github.com/p2party/p2party-js/releases/tag/v0.15.3) · [Measured costs](/blog/recovering-transfers-and-verifying-ledger-moves/#reading-a-signed-payment-without-wasting-a-copy)
 
-Signaling server **0.5.0** and ledger client **0.3.0-testnet.1** let holders spend an older unit in one payment from height 4. Hazel keeps its public genesis and its first three signed receipts. Wallets can stay offline through activation. The updated grant tool uses the same transfer. [Protocol and activation](/protocol/#testnet-1-upgrade-at-height-4) · [Explorer](/explorer/testnet/)
+Signaling server **0.5.0** and ledger client **0.3.0-testnet.1** let holders spend an older unit in one payment from height 4. The testnet keeps its public genesis and its first three signed receipts. Wallets can stay offline through activation. The updated grant tool uses the same transfer. [Protocol and activation](/protocol/#testnet-1-upgrade-at-height-4) · [Explorer](/explorer/testnet/)
 
 Wallet tests covered restoring an old backup, paying a request issued before activation, receiving offline and spending again. The JSON-RPC examples cover ethers and viem. [Client download and examples](/developers/#sign-an-upgraded-testnet-1-payment)
 
 Website visitors now reach HTTPS on the first redirect, including through old www links. Room paths and query strings carry through. [Open Rooms](/r/)
 
-The development server can now tell a wallet whether a v2 move is invalid or whether the machine failed to verify it. Two local workers checked all 259 reference cases. A new section of the field note explains retries, the identifiers a wallet can compare and how the two signature families store keys. The public wallet and explorer still show Hazel. [Read about the validator](/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment) · [Roadmap](/roadmap/)
+The development server can now tell a wallet whether a v2 move is invalid or whether the machine failed to verify it. Two local workers checked all 259 reference cases. A new section of the field note explains retries, the identifiers a wallet can compare and how the two signature families store keys. The public wallet and explorer still show the public testnet. [Read about the validator](/blog/recovering-transfers-and-verifying-ledger-moves/#when-a-validator-cannot-check-a-payment) · [Roadmap](/roadmap/)
 
 Developers on Linux x86-64 can download the native worker with its build record, executable checksum and rules digest. The preview passed the release build, sanitizers and 20,000 fuzz inputs in Linux CI. [Native worker preview 1](https://github.com/p2party/libdemos/releases/tag/ledger-worker-v2-preview.1) · [Build and test results](https://github.com/p2party/libdemos/actions/runs/46317949057)
 
@@ -246,15 +246,15 @@ The contact addresses on the security, about and legal pages are readable with J
 
 - A returning browser can reconnect to a different worker. PostgreSQL records connection ownership, queued messages and departures.
 - The server keeps offline identities and room memberships for 90 days by default. When all places belong to recent users, a new identity is asked to retry.
-- A disconnected RPC client gives up its place in the request queue. Wallets and the explorer continue to use the same Hazel genesis. [Server source and tests](https://github.com/p2party/p2party-server/tree/4ce8f27146ddd7e1b4e0bc77c27be4d04a732eb7)
+- A disconnected RPC client gives up its place in the request queue. Wallets and the explorer continue to use the same testnet genesis. [Server source and tests](https://github.com/p2party/p2party-server/tree/4ce8f27146ddd7e1b4e0bc77c27be4d04a732eb7)
 - During the first rollout attempt, the public ledger temporarily returned HTTP 503. The playbook had issued the database certificate for an example address. Restoring the certificate and access rule restored reads at height 3. The playbook now checks the address and subnet before touching PostgreSQL. [Deployment correction](https://github.com/p2party/p2party-server/commit/c9340c4f57a7297029ed3528324db27d39813886)
 
 ## 27 November 2026
 
 ### Website
 
-- A browser wallet for Hazel: create one, back it up, restore it in another browser and check for payments. [Wallet help](/wallet/help/)
-- An explorer for Hazel, where anyone can look up a transfer receipt by height or ID. [Explorer](/explorer/)
+- A browser wallet for the testnet: create one, back it up, restore it in another browser and check for payments. [Wallet help](/wallet/help/)
+- An explorer for the testnet, where anyone can look up a transfer receipt by height or ID. [Explorer](/explorer/)
 - The protocol guide lets you play or step through a handshake, a payment, the commitment tree, a consensus vote and an offline payment. [Protocol](/protocol/)
 - The site moved to SDK 0.15.2 and signaling server 0.2.4.
 - Two fresh pairs of browsers exchanged a message and a 32 KiB file through the public service, one directly and one through a relay. [Results](/blog/rooms-after-signaling-v5/)
@@ -287,7 +287,7 @@ The contact addresses on the security, about and legal pages are readable with J
 
 ### Signaling server 0.2.3
 
-- Added a way for wallets and copies of the ledger to check that they follow the same Hazel genesis.
+- Added a way for wallets and copies of the ledger to check that they follow the same testnet genesis.
 - The transfer checker reports a failure of its own signature provider as unavailable, and still rejects invalid transfers.
 - The live testnet kept its first three receipts.
 
@@ -299,7 +299,7 @@ The contact addresses on the security, about and legal pages are readable with J
 
 ### Signaling server 0.2.1
 
-- Started Hazel: 128 valueless units and one validator that orders signed transfers.
+- Started the testnet: 128 valueless units and one validator that orders signed transfers.
 - Recorded its first grant and two spends of the same unit, made with ethers and viem.
 - Wallets using ethers or viem can read heights and balances.
 

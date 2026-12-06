@@ -1585,6 +1585,7 @@ test("published guide links land on the matching headings", () => {
     ["/wallet/help", "upgrading-an-existing-unit"],
     ["/protocol", "testnet-1-upgrade-at-height-4"],
     ["/protocol", "what-hazel-still-needs"],
+    ["/changelog", "november-30-a-second-validator-checks-hazel"],
     ["/protocol", "private-groups"],
     [
       "/blog/can-browsers-help-peers-reconnect",

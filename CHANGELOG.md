@@ -5,6 +5,7 @@
 - **One name.** The owner dropped the name Hazel (earlier Testnet 1). The pages, guides, status list, wallet, explorer, protocol walkthrough, privacy policy and terms now say "the testnet": the explorer's network is **Testnet**, the home section is "The testnet, a ledger experiment" and the token page is "P2PARTY on the testnet". The network itself is unchanged: its genesis, chain IDs, receipts, backups and receive requests are as before.
 - **Links keep their addresses.** `guideHeadingId` maps the renamed headings to the fragments already published: `/protocol/#what-hazel-still-needs`, `/protocol/#testnet-1-upgrade-at-height-4` and `/developers/#sign-an-upgraded-testnet-1-payment`. `tests/prerenderedSite.test.ts` now checks the first one too.
 - **Not renamed.** The `network` value in `vendor/rendezvous-pilot.json` copies the manifest p2party-server deploys, and changes with it. `wallet/format.mjs`, `wallet/snapshot.mjs` and the shared `wallet/browser` modules keep the old name in a few error messages for now; another change is moving them.
+- **History too.** Past changelog entries, field notes and `docs/validation-history.md` use the new name. Two passages keep it because the name is their subject: the 30 November bullet that named the network, and field note 13's paragraph on where the name came from. `guideHeadingId` keeps the published fragment of the renamed 30 November changelog heading.
 
 ## December 6 · Words and PIN fold away; Join room waits for the page
 
@@ -56,7 +57,7 @@ The site names signaling server 0.12.1 as the release it connects to (`releases.
 - **Protocol:** a new section, Connections to our servers, with what the hosts accept, what stays classical and which clients connect. The limits paragraph reads "since server 0.12.0".
 - **Security:** a threat-model row, "A quantum computer later: connections to our servers": recorded traffic is protected by the hybrid, server authentication is still classical, and TURN over TLS uses X25519.
 - **Run a p2party server:** the hosted TLS policy, a Caddy snippet that serves the same (`key_type p384`, `protocols tls1.3`, `curves x25519mlkem768`), which clients connect, and TURN over TLS. The setup example and the retention defaults name server 0.12.1; the server's 0.12.1 documents state the same defaults as 0.10.1.
-- **Developers:** from Node, use 24.8 or later built on OpenSSL 3.5, or Bun; Node 22 and older cannot reach the hosted servers or the Hazel endpoint.
+- **Developers:** from Node, use 24.8 or later built on OpenSSL 3.5, or Bun; Node 22 and older cannot reach the hosted servers or the testnet endpoint.
 - **Roadmap and status:** shipped, the hybrid required on the hosted servers; planned, post-quantum certificates once Let's Encrypt issues them, the relay host on Ubuntu 26.04 and TLS 1.3 at the website's edge. A status line on the developers page links the field note.
 - **Privacy policy, section 9, Data Security:** browsers reach the signaling service and the stores with TLS 1.3 and the hybrid, under classical P-384 certificates; TURN over TLS uses X25519.
 - **Field note 26,** [Post-quantum TLS on our servers](https://p2party.com/blog/post-quantum-tls-on-our-servers/): why now, what was asked, the Ed25519 refusals measured in Chromium, Firefox, WebKit and curl, who is locked out, what stays classical and what is not verified.
@@ -146,7 +147,7 @@ The group dialog pairs each recipient with what they can learn and how the excha
 ## December 2 · Opening a group invitation
 
 - A private group link opens from the address bar or either field in **Join a room**. Sponsored bookings retry transient failures with the original reservation. Guests see the actual join outcome and can retry a reusable link.
-- Room creation explains the name-and-PIN and private-link choices beside one action. The homepage introduces Hazel through a wallet-verifiable transfer.
+- Room creation explains the name-and-PIN and private-link choices beside one action. The homepage introduces the testnet through a wallet-verifiable transfer.
 - The protocol guide identifies the hybrid used for blind introductions, the reliance on Ed25519 for identity, and the measured cost of a code-based KEM. [Research review](https://p2party.com/blog/ai-math-and-p2party-keys/)
 
 ## December 1 · Keep private invitations open when the host leaves
@@ -178,7 +179,7 @@ Account and room settings now let a volunteer introduce two people. A private in
 
 ## 1 December 2026 · Direct chat continues when store access ends
 
-The one-minute booking covers blind discovery for both people. Afterwards an authenticated chat stays open while its WebRTC channel lasts. Eight local browsers started four conversations at once. A fifth pair reused the expired seats and all five conversations exchanged messages. The original four pairs made zero further store requests. [Reproduce the concurrency check](e2e/hosted-blind-chat.mjs) · [Capacity on Hazel](https://p2party.com/protocol/#blind-rendezvous)
+The one-minute booking covers blind discovery for both people. Afterwards an authenticated chat stays open while its WebRTC channel lasts. Eight local browsers started four conversations at once. A fifth pair reused the expired seats and all five conversations exchanged messages. The original four pairs made zero further store requests. [Reproduce the concurrency check](e2e/hosted-blind-chat.mjs) · [Capacity on the testnet](https://p2party.com/protocol/#blind-rendezvous)
 
 ## 1 December 2026 · Blind invitations and first-visit downloads
 
@@ -192,13 +193,13 @@ When a store closes its window before a signed offer arrives, the SDK retries th
 
 Hosts and guests can choose Connect in either order. Both have three minutes to arrive, and their shared minute begins when both are ready. The browser reports whether it is checking the invitation, opening the direct route or authenticating the channel. On the public site a WebKit guest waited 65 seconds for a Firefox host. Both received verified messages 8.49 seconds after the host clicked Connect. The browsers shared one network. Local Chromium tests also passed. [Open a blind chat](https://p2party.com/blind-chat/) · [Protocol and browser verification](https://p2party.com/protocol/#blind-rendezvous)
 
-## Hazel validator reads · 30 November 2026
+## Testnet validator reads · 30 November 2026
 
-The explorer reads the second validator’s separately replayed database by default. Its network details let visitors check the same receipt against either public RPC. The protocol guide, roadmap and token page explain the shared ordering authority. [Explore Hazel](https://p2party.com/explorer/testnet/)
+The explorer reads the second validator’s separately replayed database by default. Its network details let visitors check the same receipt against either public RPC. The protocol guide, roadmap and token page explain the shared ordering authority. [Explore the testnet](https://p2party.com/explorer/testnet/)
 
-## Hosted blind-chat introductions on Hazel
+## Hosted blind-chat introductions on the testnet
 
-A host can create a sponsored invitation, share a link and connect directly to a guest. An optional one-unit checkout opens the existing Hazel wallet for explicit approval. The hosted stores use the compact carrier, signed settings and fragmented WebRTC offers. They share one operator. [User guide](https://p2party.com/blind-chat/) · [Economics and privacy](https://p2party.com/whitepaper/)
+A host can create a sponsored invitation, share a link and connect directly to a guest. An optional one-unit checkout opens the existing testnet wallet for explicit approval. The hosted stores use the compact carrier, signed settings and fragmented WebRTC offers. They share one operator. [User guide](https://p2party.com/blind-chat/) · [Economics and privacy](https://p2party.com/whitepaper/)
 
 ## November 30 · Smaller blind-chat downloads and faster payment verification
 
@@ -206,17 +207,17 @@ Open **Create a room → Other ways to connect → Try blind chat** to invite so
 
 The compact blind-chat profile uses 89.8% fewer carrier bytes per public scan and carries large offers across fixed slots. The on-device demonstration and participant-store chat both support it. [Try with a peer](/blind-chat/) · [Read the measurements](/blog/what-twelve-seconds-of-blind-discovery-costs/)
 
-Four local validators reached 521.53 wallet-verified payments/s under a 1,000/s offered workload, compared with 468.19/s in matched reference runs. Public Hazel continues with one operator. [Benchmark and limitations](https://github.com/p2party/p2party-server/blob/9889a5b6db7a341d067243845f1c017e6f302f0d/tools/ordering/payment-capacity.md)
+Four local validators reached 521.53 wallet-verified payments/s under a 1,000/s offered workload, compared with 468.19/s in matched reference runs. The public testnet continues with one operator. [Benchmark and limitations](https://github.com/p2party/p2party-server/blob/9889a5b6db7a341d067243845f1c017e6f302f0d/tools/ordering/payment-capacity.md)
 
 ## Faster blind introductions and wallet receipts
 
-Two visitors can now use participant-provided HTTPS stores to exchange encrypted messages. The regular Hazel wallet downloads two bounded receipt batches concurrently, and the one-tab discovery trial starts on the fast schedule. [Open blind chat](/blind-chat/) · [Refresh a Hazel wallet](/wallet/).
+Two visitors can now use participant-provided HTTPS stores to exchange encrypted messages. The regular testnet wallet downloads two bounded receipt batches concurrently, and the one-tab discovery trial starts on the fast schedule. [Open blind chat](/blind-chat/) · [Refresh a testnet wallet](/wallet/).
 
 Six trials completed in 654–731 ms and each retained full cover reads. Four-validator payment bursts reached 496.51 wallet-verified payments/s. [Discovery results](/blog/what-twelve-seconds-of-blind-discovery-costs/) · [Payment timings](https://github.com/p2party/p2party-server/blob/3cb12ba06ba3f57ecccab78a9615ae6e192c99c8/tools/ordering/payment-capacity.md)
 
 ## Room preview and measured discovery
 
-The original headline now accompanies the room’s actual message bubbles and file card. The demo shows a transfer resume after a dropped connection. The homepage introduces hybrid key exchange, the two-store browser experiment and the Hazel payment network. The experiment uses the measured slot schedule and shows elapsed time and the aggregate bytes handled by its local stores. [Study and earlier research](https://p2party.com/blog/what-twelve-seconds-of-blind-discovery-costs/)
+The original headline now accompanies the room’s actual message bubbles and file card. The demo shows a transfer resume after a dropped connection. The homepage introduces hybrid key exchange, the two-store browser experiment and the testnet payment network. The experiment uses the measured slot schedule and shows elapsed time and the aggregate bytes handled by its local stores. [Study and earlier research](https://p2party.com/blog/what-twelve-seconds-of-blind-discovery-costs/)
 
 ## Browser discovery and crypto agility
 

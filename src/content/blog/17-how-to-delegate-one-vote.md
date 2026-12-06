@@ -32,4 +32,4 @@ The cooperative still has political choices to make. Who qualifies as a member? 
 
 One question worth testing is whether publication timing gives a delegation away in a small group. In a pilot with volunteers and simulated votes, we could ask observers to match public reversals to participants, then compare their guesses with chance. If observers consistently did better, the group would have evidence for changing when it publishes transitions. We have no such measurement for this example.
 
-This cooperative is a worked example. Hazel is p2party’s payment testnet. Its explorer shows what a public payment receipt actually discloses today. [Hazel explorer](/explorer/testnet/).
+This cooperative is a worked example. The testnet is p2party’s payment network. Its explorer shows what a public payment receipt actually discloses today. [Testnet explorer](/explorer/testnet/).

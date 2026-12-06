@@ -92,7 +92,7 @@ On the same restricted-router pair, both browsers received text and downloaded b
 
 ## December 3 · Room network lab baseline
 
-Two stock Chromium 159.0.8154.6 browsers ran behind separate Linux routers on one ARM64 virtual machine. They used website `80d9bf4`, SDK 0.18.3 and server `ace40bc` with Hazel off. The machine served its own DNS, HTTPS, signaling, introduction stores and STUN inside a network with no uplink. The lab checked both routers’ UDP mappings and filtering, and a fresh browser on each side had to resolve the shipping STUN hostname and gather a reflexive candidate. [Lab and repeat instructions](../e2e/netlab/README.md)
+Two stock Chromium 159.0.8154.6 browsers ran behind separate Linux routers on one ARM64 virtual machine. They used website `80d9bf4`, SDK 0.18.3 and server `ace40bc` with the testnet ledger off. The machine served its own DNS, HTTPS, signaling, introduction stores and STUN inside a network with no uplink. The lab checked both routers’ UDP mappings and filtering, and a fresh browser on each side had to resolve the shipping STUN hostname and gather a reflexive candidate. [Lab and repeat instructions](../e2e/netlab/README.md)
 
 Twelve room trials passed all assertions, eight failed at least one, and six depend on the capped TURN role. A delivery pass means **both people received the other’s text and downloaded a 1,000,000-byte file matching the sender’s SHA-256**. Times below measure the first text visible to its recipient after the guest submits the named-room PIN or opens the member-kept invitation. They are individual observations. Among the twenty executed trials, every named room spent zero sponsored reservations, every member-kept room spent one, and the browsers requested zero relay grants. [Measurements and both browsers’ reports](validation/2026-12-03-room-lab-baseline.jsonl)
 
@@ -175,7 +175,7 @@ new guide, blocking time measured 0 ms in each and largest contentful paint
 ranged from 1.056 to 1.063 seconds. On the changelog, a browser could
 previously reach the signaling health endpoint but could not read the reply.
 The host now allows the official website to read the public response. A
-phone-size and a desktop browser both read signaling protocol 5 and Hazel
+phone-size and a desktop browser both read signaling protocol 5 and testnet
 height 3 following the change.
 
 The signing wallet declares `connect-src 'none'` in the document. Lighthouse
