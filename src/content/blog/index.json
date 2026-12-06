@@ -329,6 +329,28 @@
       "date": "2026-12-05",
       "author": "p2party",
       "commitAnchors": ["d6df935", "6462779", "625e0a5", "1f0fd00"]
+    },
+    {
+      "order": 27,
+      "slug": "one-room-and-the-ways-into-it",
+      "href": "/blog/one-room-and-the-ways-into-it",
+      "file": "27-one-room-and-the-ways-into-it.md",
+      "title": "One room, and the ways into it",
+      "description": "There is now one kind of room, and its members keep it. A link brings people in through two introduction stores, and through a backup way at the same operator’s signaling server when the stores are slow. Words and a PIN are a third way, off by default. Who learns what on each, and what we measured.",
+      "date": "2026-12-06",
+      "author": "p2party",
+      "commitAnchors": ["31c5c2c", "5fe77e7", "aefa5ba", "6376210"]
+    },
+    {
+      "order": 28,
+      "slug": "one-reader-per-ciphertext",
+      "href": "/blog/one-reader-per-ciphertext",
+      "file": "28-one-reader-per-ciphertext.md",
+      "title": "One reader per ciphertext",
+      "description": "A room used to encrypt a message once and give each recipient its own key to the same ciphertext. Now every text and every file is sealed separately for each recipient, so no encrypted byte opens for two people. What that changes, what it costs the sender’s upload, and what it makes possible.",
+      "date": "2026-12-06",
+      "author": "p2party",
+      "commitAnchors": ["31c5c2c"]
     }
   ]
 }
