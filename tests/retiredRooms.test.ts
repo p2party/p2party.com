@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
-import { forgetRetiredRooms } from "../src/lib/retiredRooms";
+import {
+  dismissRetiredSavedRooms,
+  forgetRetiredRooms,
+  RETIRED_SAVED_ROOMS,
+  retiredSavedRooms,
+} from "../src/lib/retiredRooms";
 
 const memoryStorage = (initial: Record<string, string> = {}) => {
   const rows = new Map(Object.entries(initial));
@@ -36,13 +41,16 @@ const RETIRED = {
   stunServerUrls: "[]",
   percentageFilledChunk: "90",
   chunksToSplitMessage: "1",
+  "namedRoomServerConsent.v1": "[]",
+  "namedRoomServerConsent.v2": '["wss://signaling.p2party.com/ws"]',
+  signalingServersAcknowledged: "[]",
 };
 
 /** What the rooms kept by their members, and the rest of the site, keep. */
 const KEPT = {
   "p2party.room-connection.v1": "auto",
   "p2party.private-group.recovery.v1": "on",
-  "namedRoomServerConsent.v2": '["wss://signaling.p2party.com/ws"]',
+  "p2party.serverConsent.v1": '["https://validator-1.p2party.com"]',
   theme: "dark",
 };
 
@@ -57,8 +65,52 @@ describe("what words-and-PIN rooms stored is removed", () => {
       () => local.storage,
       () => tab.storage,
     );
-    expect(Object.fromEntries(local.rows)).toEqual(KEPT);
+    expect(Object.fromEntries(local.rows)).toEqual({
+      ...KEPT,
+      [RETIRED_SAVED_ROOMS]: "1",
+    });
     expect([...tab.rows.keys()]).toEqual(["p2party.groupReload.v3"]);
+  });
+
+  test("saved rooms leave a mark until the Rooms page has said so", () => {
+    const listened: string[] = [];
+    // The page's window, for its event; other files need none.
+    const page = globalThis as { window?: EventTarget };
+    const hadWindow = "window" in page;
+    page.window ??= new EventTarget();
+    const listener = (event: Event) => listened.push(event.type);
+    page.window.addEventListener(RETIRED_SAVED_ROOMS, listener);
+    try {
+      for (const saved of [
+        {
+          roomAddresses: '{"' + "a".repeat(22) + '":"' + "0".repeat(64) + '"}',
+        },
+        { "savedRoomCount.v2": "2" },
+      ]) {
+        const local = memoryStorage(saved);
+        forgetRetiredRooms(
+          () => local.storage,
+          () => memoryStorage().storage,
+        );
+        expect(retiredSavedRooms(() => local.storage)).toBe(true);
+        dismissRetiredSavedRooms(() => local.storage);
+        expect(retiredSavedRooms(() => local.storage)).toBe(false);
+        expect(local.rows.size).toBe(0);
+      }
+      const none = memoryStorage({
+        roomAddresses: "{}",
+        "savedRoomCount.v2": "0",
+      });
+      forgetRetiredRooms(
+        () => none.storage,
+        () => memoryStorage().storage,
+      );
+      expect(retiredSavedRooms(() => none.storage)).toBe(false);
+      expect(listened).toEqual([RETIRED_SAVED_ROOMS, RETIRED_SAVED_ROOMS]);
+    } finally {
+      page.window.removeEventListener(RETIRED_SAVED_ROOMS, listener);
+      if (!hadWindow) delete page.window;
+    }
   });
 
   test("it is safe where storage is unavailable or throws", () => {

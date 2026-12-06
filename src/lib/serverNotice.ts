@@ -1,8 +1,8 @@
 import { isRollingDigest, LOOKUP_DIRECTORY_KEY } from "p2party/room";
-/** Explicit agreement to use an introduction server on this device. The
- * key keeps the name it had when words-and-PIN rooms used it first, so
- * agreements given then still count. */
-export const SERVER_NOTICE_KEY = "namedRoomServerConsent.v2";
+/** Explicit agreement to use an introduction server on this device. What
+ * the retired rooms recorded under earlier names does not count
+ * (retiredRooms.ts removes it). */
+export const SERVER_NOTICE_KEY = "p2party.serverConsent.v1";
 
 const tabOnly = new Set<string>();
 const joinedPrefix = "p2party.memberInvitation.v1.";
@@ -186,9 +186,7 @@ export function forgetServerNotices(getStorage: () => Storage) {
   forgetJoinedInvitations(getStorage);
   const storage = getStorage();
   storage.removeItem(SERVER_NOTICE_KEY);
-  storage.removeItem("namedRoomServerConsent.v1");
   storage.removeItem(LOOKUP_DIRECTORY_KEY);
-  storage.removeItem("signalingServersAcknowledged");
   if (typeof window !== "undefined")
     window.dispatchEvent(new Event(SERVER_NOTICE_KEY));
 }
