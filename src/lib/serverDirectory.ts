@@ -15,9 +15,9 @@ const signalUrl = (url: unknown) => {
 };
 
 /**
- * Read a directory strictly: HTTPS origins, an operator key for each, and
- * signal URLs that `signalUrl` accepts. Throws on anything else, so a build
- * pointed at a malformed directory fails where it is first used.
+ * Read a directory strictly: HTTPS origins, an operator key and name for
+ * each, and signal URLs that `signalUrl` accepts. Throws on anything else,
+ * so a build pointed at a malformed directory fails where it is first used.
  */
 export function readServerDirectory(value: unknown): DoorInstance[] {
   const instances = (value as { instances?: unknown } | null)?.instances;
@@ -28,6 +28,7 @@ export function readServerDirectory(value: unknown): DoorInstance[] {
         !!entry &&
         operatorOrigin(entry.origin) &&
         typeof entry.operator?.key === "string" &&
+        typeof entry.operator.name === "string" &&
         (entry.roles?.signal === undefined ||
           signalUrl(entry.roles.signal.url)),
     )

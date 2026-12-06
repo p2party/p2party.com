@@ -4,7 +4,8 @@
     {
       "origin": "https://signaling.p2party.com",
       "operator": {
-        "key": "ed25519.iePm5V7xdN5psdmYnmybD4xEaRu-D1yvxfoAsQ1ems4"
+        "key": "ed25519.iePm5V7xdN5psdmYnmybD4xEaRu-D1yvxfoAsQ1ems4",
+        "name": "signaling.p2party.com"
       },
       "roles": {
         "signal": {
@@ -26,7 +27,8 @@
     {
       "origin": "https://validator-1.p2party.com",
       "operator": {
-        "key": "ed25519.iePm5V7xdN5psdmYnmybD4xEaRu-D1yvxfoAsQ1ems4"
+        "key": "ed25519.iePm5V7xdN5psdmYnmybD4xEaRu-D1yvxfoAsQ1ems4",
+        "name": "p2party"
       },
       "roles": {
         "lookup": {

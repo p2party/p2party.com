@@ -38,6 +38,7 @@ import {
   automaticLookup,
   confirmRoomLookup,
   confirmedIntroductionUrls,
+  consentedLookupUrls,
   roomLookupHints,
   selectRoomLookup,
   lookupConsent,
@@ -894,6 +895,14 @@ export function usePeerRoomSession({
         }
         return verifiedPair;
       };
+      /** The visitor still allows the address lookup after an introduction
+       * (`afterIntroduction`), under the permissions this attempt began
+       * with. Both the introduction's operator and the door's ask it. */
+      const introducedLookupAllowed = () =>
+        !!afterIntroduction &&
+        version.current === token &&
+        currentInvitationGeneration() === approvalGeneration &&
+        hasServerConsent(introductionLookupConsent(afterIntroduction));
       const doorOptions: DynamicGroupDoorOptions | undefined = offline
         ? undefined
         : {
@@ -1024,11 +1033,7 @@ export function usePeerRoomSession({
               stores: readonly string[],
               signal: AbortSignal,
             ) => {
-              const permitted = () =>
-                version.current === token &&
-                currentInvitationGeneration() === approvalGeneration &&
-                hasServerConsent(introductionLookupConsent(afterIntroduction));
-              if (!permitted()) return [];
+              if (!introducedLookupAllowed()) return [];
               try {
                 const urls = await confirmedIntroductionUrls(
                   afterIntroduction,
@@ -1036,16 +1041,22 @@ export function usePeerRoomSession({
                   signal,
                   await verifiedPair,
                 );
-                return permitted() ? urls : [];
+                return introducedLookupAllowed() ? urls : [];
               } catch {
                 signal.throwIfAborted();
-                if (permitted())
+                if (introducedLookupAllowed())
                   setNotice(
                     "Couldn’t check the address lookup. Trying without it; some networks may not connect.",
                   );
                 return [];
               }
             },
+            // The operators whose door this browser knocked at or held for
+            // this room: the lookup server of the one the visitor agreed to.
+            confirmContactedLookup: (entries) =>
+              introducedLookupAllowed()
+                ? consentedLookupUrls(afterIntroduction, entries)
+                : [],
           }),
           ...(joinName ? { name: joinName } : {}),
           onState: (next) => {

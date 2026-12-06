@@ -13,7 +13,9 @@
 //
 // --write loads each origin's signed descriptor with the SDK's loadDirectory,
 // which verifies its signature and its origin, and keeps what a door needs:
-// the origin, the operator key and the signal, lookup and relay roles.
+// the origin, the operator's key and name, and the signal, lookup and relay
+// roles. (A room matches the name against the lookup the visitor agreed to
+// before it uses the lookup server of an operator it reached.)
 // Without origins it refreshes the origins already in the file. --check loads
 // them again and fails if the file differs from what the operators sign now,
 // if a signal instance does not speak the SDK's door protocol yet, or if a link on the hosted
@@ -44,7 +46,11 @@ const doorEntry = ({ origin, operator, roles }) => {
   const kept = {};
   for (const role of ["signal", "lookup", "relay"])
     if (roles[role]) kept[role] = roles[role];
-  return { origin, operator: { key: operator.key }, roles: kept };
+  return {
+    origin,
+    operator: { key: operator.key, name: operator.name },
+    roles: kept,
+  };
 };
 
 /** Signal instances that do not speak this release's protocol yet. */
