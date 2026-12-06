@@ -113,7 +113,7 @@ const WORDS_HELD = "The words are held at our signaling server.";
 
 /** What coming in by words and a PIN discloses, in one phrasing. */
 export const WORDS_ARRIVAL_FACT =
-  "When you join with words and a PIN, our server sees your IP.";
+  "When you join with words and a PIN, our server sees your IP; a VPN may not hide it.";
 
 /**
  * Joining by words and a PIN, at Create and beside the room's link. Off by

@@ -93,7 +93,7 @@ The room screens state these facts in one wording, and this page repeats it:
 
 - **Creating a room.** p2party’s server sees your IP while your room’s link works. Messages and files are end-to-end encrypted; members see each other’s IP.
 - **Joining by link.** Members see your IP and messages. p2party’s server sees your IP and whose room you join; a VPN may not hide it.
-- **Words and a PIN.** Let people join with words and a PIN: our server will see you and anyone who joins that way. When you join with words and a PIN, our server sees your IP.
+- **Words and a PIN.** Let people join with words and a PIN: our server will see you and anyone who joins that way. When you join with words and a PIN, our server sees your IP; a VPN may not hide it.
 - **Connect only to my inviter.** Your inviter sees your IP; members see your messages. Other members reach you through them, so fewer people see your IP.
 - **Use an address lookup.** Helps browsers connect across networks. The lookup server sees your IP.
 - **A relayed link.** A direct connection wasn’t possible, so your link to the room runs through a relay. It sees when you send and how much, never what.

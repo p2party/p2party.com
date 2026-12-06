@@ -1,6 +1,6 @@
 {
-  "version": "0.24.0",
-  "archive": 636108,
+  "version": "0.24.1",
+  "archive": 638076,
   "files": [
     {
       "path": "lib/index.min.js",

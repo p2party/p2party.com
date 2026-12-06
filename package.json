@@ -50,7 +50,7 @@
     "@p2party/ledger-client": "file:public/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz",
     "clsx": "^2.1.1",
     "jose": "6.3.0",
-    "p2party": "file:vendor/p2party-0.24.0.tgz",
+    "p2party": "file:vendor/p2party-0.24.1.tgz",
     "qr": "0.7.2",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

@@ -154,10 +154,10 @@
   },
   {
     "id": "one-room",
-    "state": "tested-locally",
+    "state": "live",
     "topic": "rooms",
     "title": "One room, three ways in",
-    "description": "One room kept by its members. People join by link, by the link’s backup way through our server, or by optional words and a PIN. Not on p2party.com yet.",
+    "description": "One room kept by its members, joined by link, by the link’s backup way through our server, or by optional words and a PIN. Live since 6 December.",
     "evidence": "/blog/one-room-and-the-ways-into-it/",
     "evidenceLabel": "One room, and the ways into it"
   },
@@ -166,7 +166,7 @@
     "state": "planned",
     "topic": "rooms",
     "title": "Measurements across real networks",
-    "description": "One phone on 5G was tested on 5 December, before the one room. Repeat the timing and recovery tests on more phones, carriers and networks.",
+    "description": "One phone on 5G was tested on 5 December, and again on 6 December with the one room. Repeat the timing and recovery tests on more phones, carriers and networks.",
     "evidence": "/roadmap/#now-one-room",
     "evidenceLabel": "Verification in the one-room work"
   },
