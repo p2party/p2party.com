@@ -4,13 +4,14 @@
     {
       "origin": "https://signaling.p2party.com",
       "operator": {
-        "key": "ed25519.EbUlK32BIeL1VGl_Qf2cu73_yVNpwEA8Mejr2F1b2FQ"
+        "key": "ed25519.iePm5V7xdN5psdmYnmybD4xEaRu-D1yvxfoAsQ1ems4"
       },
       "roles": {
         "signal": {
           "url": "wss://signaling.p2party.com/ws"
         },
         "relay": {
+          "addresses": ["128.140.33.52", "2a01:4f8:1c1b:72e4::1"],
           "bytesPerSecond": 32000,
           "grantSeconds": 900,
           "grants": ["account"],
@@ -32,6 +33,7 @@
           "urls": ["stun:stun.p2party.com:3478"]
         },
         "relay": {
+          "addresses": ["128.140.33.52", "2a01:4f8:1c1b:72e4::1"],
           "bytesPerSecond": 32000,
           "grantSeconds": 900,
           "grants": ["account", "local-seat"],

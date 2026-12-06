@@ -11,7 +11,7 @@
   "signaling": {
     "protocol": 8,
     "server": "0.13.0",
-    "deployed": false
+    "deployed": true
   },
   "compatibility": [
     {

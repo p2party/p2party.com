@@ -26,7 +26,7 @@ Each room result was measured on local services or in a lab, and the room page w
 
 ## Now: one room
 
-**Ready, not deployed.** Built, and tested on our own machines with scripted browsers on local services. It is not on p2party.com yet. [Field note](/blog/one-room-and-the-ways-into-it/) · [The plan, explained](/blog/one-room-fewer-words/#the-direction-one-room-with-an-optional-door)
+**Deployed on 6 December.** Built and tested on our own machines with scripted browsers on local services, then deployed to p2party.com with signaling server 0.13.0. The test on a phone on mobile data runs on the live site. [Field note](/blog/one-room-and-the-ways-into-it/) · [The plan, explained](/blog/one-room-fewer-words/#the-direction-one-room-with-an-optional-door)
 
 - **One kind of room, kept by its members.** **Create a room** always makes it: a certified member list, seats that pause when a member’s link is seen to drop, recovery through members and a send window. The room now comes from the SDK’s `p2party/room` module, and the SDK’s main script keeps only the account and the purges: 54 KiB instead of 653 KiB. The words-and-PIN rooms our server kept, and their links, are retired with no compatibility path.
 - **A backup way in for links.** If the private introduction has not connected within about 6 seconds, the browser also tries the link’s backup way in, at the signaling server of the operator that runs the link’s stores, and the first to admit it wins. With the stores blocked, a link took 2.3 seconds this way, with the signaling server and the stores run as two local servers under one operator key, as on p2party.com. A newcomer who came in this way and cannot connect directly may use that operator’s relay.
@@ -36,10 +36,9 @@ Each room result was measured on local services or in a lab, and the room page w
 - **Signaling protocol 8, server 0.13.0.** The server keeps only open doors and knocks, in database tables that skip the write-ahead log and backups, and no member list.
 - **One reader per ciphertext.** Every text and file is sealed separately for each recipient, so no encrypted byte opens for two people. [Field note](/blog/one-reader-per-ciphertext/)
 
-**Planned, not shipped.** What remains before it ships:
+**Planned, not shipped.** What remains:
 
-- **A phone on mobile data.** On 5 December the private entry failed in 3 of 8 attempts on a phone and took 14.6 to 26.5 seconds when it worked. Test every room change on a real phone on mobile data before it ships, then two phones on different mobile networks and a laptop on home Wi-Fi.
-- **Our signed server directory.** List a signaling server under the key of the operator that runs the introduction stores, so the backup way finds one on p2party.com.
+- **A phone on mobile data.** On 5 December the private entry failed in 3 of 8 attempts on a phone and took 14.6 to 26.5 seconds when it worked. The live site is tested on a real phone on mobile data after this deploy, then on two phones on different mobile networks and a laptop on home Wi-Fi.
 - **What each operator sees.** Run the doors and the introduction stores as two operators in the lab, on separate networks, and capture every packet.
 - **Relays.** Let a relayed link last past its 15-minute grant. Later, limit on the relay server itself what each grant can reach, so that a member who runs its own end of a link through a relay cannot show another member’s address to the relay’s operator.
 

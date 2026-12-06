@@ -145,7 +145,7 @@ Blind rendezvous is how a link brings a newcomer into a room, and how the two-pe
 
 ## Coming
 
-**Ready, not deployed.** The one room described above is built and tested on our own machines. Before it reaches p2party.com it needs a run on a phone on mobile data, and our signed server directory must list a signaling server under the key of the operator that runs the introduction stores, or the backup way in finds no server. [Roadmap](/roadmap/#now-one-room)
+**Deployed on 6 December.** The one room described above runs on p2party.com with signaling server 0.13.0. Our signed server directory lists the signaling server under the key of the operator that runs the introduction stores, so a link's backup way in finds it. [Roadmap](/roadmap/#now-one-room)
 
 **Planned, not shipped.** These change the protocol described above.
 
