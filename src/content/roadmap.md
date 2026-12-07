@@ -40,7 +40,7 @@ Each room result was measured on local services or in a lab, and the room page w
 
 **Planned, not shipped.** What remains:
 
-- **A phone on mobile data.** On 5 December the private entry failed in 3 of 8 attempts on a phone and took 14.6 to 26.5 seconds when it worked. The live site is tested on a real phone on mobile data after this deploy, then on two phones on different mobile networks and a laptop on home Wi-Fi.
+- **Recovery when a phone changes networks.** On 7 December, iPhone Safari on a separate 5G hotspot exchanged text and digest-checked files in six production rooms. Two simultaneous rooms kept their messages separate. Breaking an active WebRTC channel left both pages open with their old conversation, but the peers stopped delivering. The next test requires a fresh direct path after an address change, delivery in both directions and resumption of an interrupted file. Two phones on different carriers remain a field test. [Device results](/blog/the-packages-are-on-npm/#what-iphone-safari-did-on-the-live-site)
 - **What each operator sees.** Run the doors and the introduction stores as two operators in the lab, on separate networks, and capture every packet.
 - **Relays.** Let a relayed link last past its 15-minute grant. Later, limit on the relay server itself what each grant can reach, so that a member who runs its own end of a link through a relay cannot show another member’s address to the relay’s operator.
 
