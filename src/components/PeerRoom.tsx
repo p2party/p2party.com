@@ -58,9 +58,27 @@ function statusOf(room: PeerRoomSession): RoomStatus | null {
     case "live":
       // Old seats may stand paused while the one remaining voter hosts.
       if (room.hostingAlone) return roomStatus(0);
+      if (room.reachable && room.recoveringCount)
+        return {
+          text: `${room.reachable} connected · ${room.recoveringCount} reconnecting`,
+          tone: "good",
+        };
       return room.reconnecting ||
         (room.members.length > 1 && room.reachable === 0)
-        ? { text: "Reconnecting…", tone: "pending" }
+        ? {
+            text: room.recoveryStage
+              ? {
+                  peers: "Reconnecting through peers…",
+                  introduction: "Looking for your peer…",
+                  door: "Contacting the room…",
+                  "relay-busy": "Relay busy · trying a direct connection…",
+                  "relay-signaling": "Restoring a direct connection…",
+                  "relay-data": "Connecting through a relay…",
+                  waiting: "Reconnecting · will retry automatically",
+                }[room.recoveryStage]
+              : "Reconnecting…",
+            tone: "pending",
+          }
         : roomStatus(room.reachable);
     default:
       return null;
@@ -114,7 +132,7 @@ function Notices({
         </button>
       </RoomNotice>
     );
-  if (room.electing)
+  if (room.electing && !room.recoveryStage)
     return (
       <RoomNotice key='election' label='Room host'>
         Choosing the next host automatically…
@@ -131,7 +149,7 @@ function Notices({
         <strong>{room.isHost ? "you" : room.newHost}</strong>
       </RoomNotice>
     );
-  if (room.everyoneGone)
+  if (room.everyoneGone && !room.recoveryStage)
     return (
       <RoomNotice key='reconnect'>
         {room.isHost
@@ -217,6 +235,11 @@ function useShown(id: number, room: PeerRoomSession) {
           <PeerMessageRow
             key={message.id}
             message={message}
+            queued={room.reconnecting && !room.reachable}
+            unconfirmed={
+              !!message.transferId &&
+              room.unconfirmedTexts.has(message.transferId)
+            }
             waiting={
               message.transferId
                 ? room.waitingFor.get(message.transferId)
@@ -252,8 +275,9 @@ function useShown(id: number, room: PeerRoomSession) {
     composer: live
       ? {
           canSend: room.canSend,
+          canQueue: room.canQueueText,
           // Keep the draft and its toolbar in place when the last peer leaves
-          // a conversation. Sending still requires a reachable recipient.
+          // a conversation.
           allowDraft: !alone || room.messageTotal > 0,
           maxLength: ROLLING_TEXT_BYTES,
           transferring: !!room.sending,

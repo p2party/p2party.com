@@ -1166,7 +1166,11 @@ export function usePeerRoomSession({
             return saved;
           },
           onError: (problem) => {
-            if (speaks()) setNotice(connectionProblemWords[problem]);
+            if (
+              speaks() &&
+              !(problem === "seat-lost" && latest.current?.reconnecting)
+            )
+              setNotice(connectionProblemWords[problem]);
           },
         });
         if (!speaks()) {
@@ -1485,6 +1489,7 @@ export function usePeerRoomSession({
   const openTicket =
     !!currentTicket && !!contactReady && currentTicket !== unusableTicket;
   const canSend = admitted && snapshot?.canSend === true;
+  const canQueueText = admitted && snapshot?.canQueueText === true;
   const joined = Boolean(
     admitted &&
     snapshot &&
@@ -1494,7 +1499,7 @@ export function usePeerRoomSession({
   const sendText = async (draft: string) => {
     const group = session.current,
       text = draft.trim();
-    if (!group || !own || !canSend || !text) return false;
+    if (!group || !own || !(canSend || canQueueText) || !text) return false;
     if (new TextEncoder().encode(text).length > ROLLING_TEXT_BYTES) {
       setSendError("This message is too long. Split it into shorter messages.");
       return false;
@@ -1603,6 +1608,9 @@ export function usePeerRoomSession({
     },
     /** No live path to anyone in a room that has others in it. */
     reconnecting: !!snapshot?.reconnecting,
+    recoveryStage: snapshot?.recoveryStage,
+    recoveringCount: snapshot?.recovering?.length ?? 0,
+    unconfirmedTexts: new Set(snapshot?.unconfirmedTexts),
     /** The operator whose relay carries this member's link, while it does. */
     operatorRelay: snapshot?.operatorRelay,
     /** Words and a PIN can be offered: this site knows a server to hold them. */
@@ -1687,7 +1695,10 @@ export function usePeerRoomSession({
     own,
     isHost,
     hostingAlone:
-      isHost && snapshot?.phase === "ready" && snapshot.reachable.length === 0,
+      isHost &&
+      snapshot?.phase === "ready" &&
+      !canQueueText &&
+      snapshot.reachable.length === 0,
     members: (snapshot?.members ?? []).map((member) => ({
       id: member.identity,
       name: readableLabel(member.identity, snapshot),
@@ -1779,6 +1790,7 @@ export function usePeerRoomSession({
     cancelSending: () => outgoing.current?.abort(),
     sendError,
     canSend,
+    canQueueText,
     sendText,
     sendFiles: (files: FileList) => void sendFiles(files),
 

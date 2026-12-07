@@ -17,6 +17,7 @@ import type { KeyboardEvent } from "react";
 
 export interface RoomComposerProps {
   hasRecipients: boolean;
+  canQueue?: boolean;
   allowDraftWhileWaiting?: boolean;
   handleFiles?: AttachmentControlProps["handleFiles"];
   onSend: (message: string) => boolean | Promise<boolean>;
@@ -29,6 +30,7 @@ export const COMPOSER_WAITING = "Waiting for a guest…";
 
 const RoomComposer = ({
   hasRecipients,
+  canQueue = false,
   allowDraftWhileWaiting = false,
   handleFiles,
   onSend,
@@ -53,8 +55,9 @@ const RoomComposer = ({
     contentHeight: 0,
   });
 
-  const canSend = hasRecipients;
-  const waiting = !hasRecipients && !allowDraftWhileWaiting;
+  const canSend = hasRecipients || canQueue;
+  const queued = canQueue && !hasRecipients;
+  const waiting = !canSend && !allowDraftWhileWaiting;
 
   // The room shell already accounts for the keyboard. Once the draft reaches
   // its share of that space, only the text scrolls.
@@ -144,18 +147,24 @@ const RoomComposer = ({
           onChange={(event) => changeDraft(event.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
-          placeholder={waiting ? COMPOSER_WAITING : "Write a message…"}
+          placeholder={
+            waiting
+              ? COMPOSER_WAITING
+              : queued
+                ? "Write a message to queue…"
+                : "Write a message…"
+          }
         />
         <div className='composer-tools' data-collapsed={!showTools}>
           {handleFiles && (
             <>
               <FileButton
                 handleFiles={handleFiles}
-                disabled={!canSend || transferring}
+                disabled={!hasRecipients || transferring}
               />
               <MicrophoneButton
                 handleFiles={handleFiles}
-                disabled={!canSend || transferring}
+                disabled={!hasRecipients || transferring}
               />
             </>
           )}
@@ -164,10 +173,16 @@ const RoomComposer = ({
             className='composer-send'
             onClick={handleSend}
             disabled={!canSend || newMessage.length === 0}
-            aria-label='Send message'
-            title='Send message'
+            aria-label={queued ? "Queue message" : "Send message"}
+            title={
+              queued
+                ? "Queue for delivery when a member reconnects"
+                : "Send message"
+            }
           >
-            <span className='composer-send-label'>Send</span>
+            <span className='composer-send-label'>
+              {queued ? "Queue" : "Send"}
+            </span>
             <PaperAirplaneIcon aria-hidden='true' />
           </button>
         </div>
@@ -201,9 +216,11 @@ const RoomComposer = ({
       <p id={hint} className='sr-only'>
         {waiting
           ? COMPOSER_WAITING
-          : !canSend
-            ? "You can write a draft while members connect."
-            : "Press Enter to send. Press Shift+Enter for a new line."}
+          : queued
+            ? "Press Enter to queue. Your message will send when a member reconnects."
+            : !canSend
+              ? "You can write a draft while members connect."
+              : "Press Enter to send. Press Shift+Enter for a new line."}
       </p>
     </div>
   );

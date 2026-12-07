@@ -24,6 +24,8 @@ Direction, not a schedule: nothing here is promised by a date. Anything not yet 
 
 **Seven SDK packages on npm (7 December).** A site can install the room, session, network, protocol, cryptography, introductions or wallet code it uses. This site pins the packages and checks their release digests. [The packages are on npm](/blog/the-packages-are-on-npm/)
 
+**Recovery through other members and shared rooms (rooms 0.1.1).** A surviving room connection can carry an authenticated exchange to restore a direct path. In a partially connected room, the header shows how many members are reachable and how many are reconnecting. A queued message shows as delivered once its recipients confirm receipt. [Recovery and file tests](/blog/the-packages-are-on-npm/#recovering-a-room-through-another-shared-room)
+
 Each room result was measured on local services or in a lab, and the room page was checked on local services with scripted browsers. One phone has been tested on mobile data, on 5 December, before the room page changed: it joined a peer-hosted room in 5 of 8 attempts, in 14.6 to 26.5 seconds, and a words-and-PIN room in 4 of 4, in about 2 seconds or less. [Field note](/blog/a-phone-on-5g/) On 6 December the same phone tested the one room on the live site (below).
 
 ## Now: one room
@@ -40,7 +42,7 @@ Each room result was measured on local services or in a lab, and the room page w
 
 **Planned, not shipped.** What remains:
 
-- **Recovery when a phone changes networks.** On 7 December, iPhone Safari on a separate 5G hotspot exchanged text and digest-checked files in six production rooms. Two simultaneous rooms kept their messages separate. Breaking an active WebRTC channel left both pages open with their old conversation, but the peers stopped delivering. The next test requires a fresh direct path after an address change, delivery in both directions and resumption of an interrupted file. Two phones on different carriers remain a field test. [Device results](/blog/the-packages-are-on-npm/#what-iphone-safari-did-on-the-live-site)
+- **Two moving phones on different carriers.** Measure how quickly each browser shows the interruption and confirms the first message after switching networks. Repeat with IPv6 changes, IPv4 fallback, long background suspensions and interrupted files. The existing iPhone tests used a stationary 5G hotspot. The controlled IPv6 prefix change ran in the Linux network lab. [Device results](/blog/the-packages-are-on-npm/#recovering-a-room-through-another-shared-room)
 - **What each operator sees.** Run the doors and the introduction stores as two operators in the lab, on separate networks, and capture every packet.
 - **Relays.** Let a relayed link last past its 15-minute grant. Later, limit on the relay server itself what each grant can reach, so that a member who runs its own end of a link through a relay cannot show another member’s address to the relay’s operator.
 

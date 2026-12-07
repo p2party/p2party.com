@@ -39,9 +39,12 @@ const DELIVERED: DeliverySummary = {
 };
 
 /** Two ticks once the room has the message; green once everyone confirmed. */
-const waitingSummary = (waiting: readonly string[]): DeliverySummary => ({
+const waitingSummary = (
+  waiting: readonly string[],
+  queued: boolean,
+): DeliverySummary => ({
   tone: "pending",
-  label: "Sending",
+  label: queued ? "Queued" : "Sending",
   detail: waiting.length > 1 ? waiting.map((name) => name + " · waiting") : [],
   cancellable: false,
   ticks: 2,
@@ -117,10 +120,14 @@ const utf8 = new TextEncoder();
 export function PeerMessageRow({
   message,
   waiting,
+  queued = false,
+  unconfirmed = false,
 }: {
   message: RoomMessage;
   /** Members who have not confirmed a text this tab sent. */
   waiting?: readonly string[];
+  queued?: boolean;
+  unconfirmed?: boolean;
 }) {
   const { mine, from, sender, text, attachment, time, transferId } = message;
   const size = sizeNote(utf8.encode(text).length);
@@ -138,8 +145,16 @@ export function PeerMessageRow({
               summary={
                 mine && transferId
                   ? waiting?.length
-                    ? waitingSummary(waiting)
-                    : DELIVERED
+                    ? waitingSummary(waiting, queued)
+                    : unconfirmed
+                      ? {
+                          tone: "warn",
+                          label: "Unconfirmed",
+                          detail: ["A member left before confirming delivery."],
+                          cancellable: false,
+                          ticks: 1,
+                        }
+                      : DELIVERED
                   : undefined
               }
               surface={mine ? "own" : "peer"}

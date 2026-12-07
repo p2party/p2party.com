@@ -123,19 +123,23 @@ const PrivacyPage = () => {
         <Para>
           A link may use a relay only if it was made through our signaling
           server (section 3.1), because both of its ends have then already shown
-          that operator their addresses. If such a link cannot connect directly,
-          it can run through that operator’s TURN relay, which sees both ends’
-          addresses and the timing and volume of the encrypted traffic, never
-          its content. The room keeps the relay only while the link uses it, and
-          a grant lasts at most 15 minutes. Every other link must be direct: if
-          the browser sees a relay at either end, or an address that an operator
-          publishes as its relay’s, the room closes it. A member who has not
-          contacted that operator for the room never asks it for a relay or an
-          address lookup. Members it links to directly still learn its address,
-          and a malicious one could run its own end of the link through a relay
-          to show that address to the relay’s operator. The browser cannot see
-          that. A later safeguard is planned on the relay server itself,
-          limiting what each grant can reach.
+          that operator their addresses. On an interruption, a surviving peer
+          connection can carry encrypted setup information, including through
+          another room the two people share. An eligible TURN relay can carry
+          setup information for a new direct connection. If that fails, it can
+          also carry encrypted texts and files. Its operator sees both ends’
+          addresses and the timing and volume of traffic. Only the recipients
+          can open their messages and files. The room returns the relay when
+          direct connectivity resumes, and a grant lasts at most 15 minutes.
+          Every other link must be direct: if the browser sees a relay at either
+          end, or an address that an operator publishes as its relay’s, the room
+          closes it. A member who has not contacted that operator for the room
+          never asks it for a relay or an address lookup. Members it links to
+          directly still learn its address, and a malicious one could run its
+          own end of the link through a relay to show that address to the
+          relay’s operator. The browser cannot see that. A later safeguard is
+          planned on the relay server itself, limiting what each grant can
+          reach.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>

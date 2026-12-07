@@ -1150,7 +1150,7 @@ describe("/developers/ shows what works today", () => {
       "https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md",
       "https://github.com/p2party/p2party-js/blob/crypto-v0.1.4/packages/crypto/README.md",
       "https://github.com/p2party/p2party-js/blob/session-v0.1.0/packages/session/API.md",
-      "https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/packages/rooms/API.md",
+      `https://github.com/p2party/p2party-js/blob/rooms-v${releases.sdk.version}/packages/rooms/API.md`,
       "https://github.com/p2party/p2party-js/blob/master/LICENSE.md",
       releases.sdk.release,
     ])

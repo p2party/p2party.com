@@ -115,10 +115,19 @@ async function visitor({ stores = true, hold = 0 } = {}) {
         const peer = {
           ice: (config?.iceServers ?? []).flatMap(({ urls }) => [urls].flat()),
           room: false,
+          pc: this,
+          recoveryRecords: 0,
         };
         window.__peers.push(peer);
         const watch = (channel) => {
+          if (channel.label === "p2party-room-peer-ice-v1") {
+            peer.recovery = channel;
+            channel.addEventListener("message", () => {
+              peer.recoveryRecords++;
+            });
+          }
           if (!channel.label.startsWith("p2party-incremental-group-v")) return;
+          peer.channel = channel;
           if (channel.readyState === "open") peer.room = true;
           channel.addEventListener("open", () => void (peer.room = true));
         };
@@ -315,8 +324,8 @@ async function wordsSection(page) {
 }
 
 /** Create a room from the home page, the switch as asked. */
-async function create({ words }) {
-  const maker = await visitor();
+async function create({ words }, page) {
+  const maker = page ?? (await visitor());
   await maker.goto(origin);
   await button(maker, "Create a room").click();
   const dialog = maker.getByRole("dialog");
@@ -695,6 +704,276 @@ try {
       .getByRole("textbox", { name: "Message" })
       .fill("A draft for later");
     assert.ok(await button(guest, "Send message").isDisabled());
+  });
+
+  await run("connection-loss", async () => {
+    const { maker, link } = await create({ words: false });
+    const { guest } = await joinByLink(link);
+    await members(maker, 2);
+    await say(guest, maker, "before the connection broke");
+    // Keep recovery records in order while the sender queues its message.
+    // Releasing this gate restores the ordinary surviving peer channel.
+    for (const page of [maker, guest]) {
+      await page.waitForFunction(() =>
+        window.__peers.some((p) => p.recovery?.readyState === "open"),
+      );
+      await page.evaluate(() => {
+        const channel = window.__peers.find(
+          (p) => p.recovery?.readyState === "open",
+        ).recovery;
+        const send = channel.send.bind(channel);
+        const waiting = [];
+        channel.send = (frame) => {
+          waiting.push(frame);
+        };
+        window.__releaseRecovery = () => {
+          channel.send = send;
+          for (const frame of waiting) send(frame);
+        };
+      });
+    }
+    // Both pages stay in their rooms. Closing only the established data
+    // channel forces the SDK to find and authenticate the same seat again.
+    const interrupted = await maker.evaluate(() => {
+      const open = window.__peers.filter(
+        ({ channel }) => channel?.readyState === "open",
+      );
+      for (const { channel } of open) channel.close();
+      return open.length;
+    });
+    assert.equal(interrupted, 1);
+    await maker
+      .getByRole("textbox", { name: "Message" })
+      .fill("queued while the connection recovers");
+    await button(maker, "Queue message").click({ timeout: 4000 });
+    await maker
+      .getByRole("log")
+      .getByText("Queued", { exact: true })
+      .waitFor({ timeout: 2000 });
+    assert.equal(
+      await guest
+        .getByRole("log")
+        .getByText("queued while the connection recovers", { exact: true })
+        .count(),
+      0,
+    );
+    await Promise.all(
+      [maker, guest].map((page) =>
+        page.evaluate(() => window.__releaseRecovery()),
+      ),
+    );
+    await maker.waitForFunction(
+      () =>
+        window.__peers.some(({ channel }) => channel?.readyState === "open"),
+      null,
+      { timeout: 125_000 },
+    );
+    await say(maker, guest, "delivered on the new connection");
+    await say(guest, maker, "back in the same room");
+    await guest
+      .getByRole("log")
+      .getByText("queued while the connection recovers", { exact: true })
+      .waitFor();
+    assert.equal(
+      await guest
+        .getByRole("log")
+        .getByText("queued while the connection recovers", { exact: true })
+        .count(),
+      1,
+    );
+    await maker
+      .getByRole("log")
+      .getByText("Queued", { exact: true })
+      .waitFor({ state: "hidden" });
+    await members(maker, 2);
+    await members(guest, 2);
+    for (const page of [maker, guest])
+      assert.equal(
+        await page
+          .getByRole("log")
+          .getByText("before the connection broke", { exact: true })
+          .count(),
+        1,
+      );
+  });
+
+  await run("overlapping-rooms", async () => {
+    const a = await create({ words: false });
+    const { guest: alice } = await joinByLink(a.link);
+    const b = await create({ words: false }, await a.maker.context().newPage());
+    const { guest: bob } = await joinByLink(
+      b.link,
+      {},
+      await alice.context().newPage(),
+    );
+    await say(alice, a.maker, "only room A before recovery");
+    await say(bob, b.maker, "only room B before recovery");
+    for (const page of [a.maker, alice, b.maker, bob])
+      await page.waitForFunction(() =>
+        window.__peers.some((p) => p.recovery?.readyState === "open"),
+      );
+    // Both endpoints lose the entire room A connection. Stop external
+    // introductions in A. The peers still share a direct connection in B.
+    for (const page of [a.maker, alice]) {
+      await page.route(
+        (url) => STORES.includes(url.origin),
+        (route) => route.abort(),
+      );
+      await page.evaluate(() => {
+        window.__recoveryKnocks = 0;
+        const send = WebSocket.prototype.send;
+        WebSocket.prototype.send = function (data) {
+          if (
+            typeof data === "string" &&
+            JSON.parse(data).type === "doorKnock"
+          ) {
+            window.__recoveryKnocks++;
+            return;
+          }
+          return send.call(this, data);
+        };
+      });
+    }
+    await Promise.all(
+      [a.maker, alice].map((page) =>
+        page.evaluate(() => {
+          for (const { pc, room } of window.__peers)
+            if (room && pc.connectionState === "connected") {
+              pc.close();
+              pc.dispatchEvent(new Event("connectionstatechange"));
+            }
+        }),
+      ),
+    );
+    await a.maker.waitForFunction(
+      () => window.__peers.filter((p) => p.room).length >= 2,
+      null,
+      { timeout: 18_000 },
+    );
+    await say(alice, a.maker, "only room A after recovery");
+    await say(a.maker, alice, "only room A replied");
+    await say(b.maker, bob, "only room B after recovery");
+    for (const page of [a.maker, alice]) {
+      assert.equal(await page.evaluate(() => window.__recoveryKnocks), 0);
+      assert.ok(
+        !(await page.getByRole("log").innerText()).includes("only room B"),
+      );
+    }
+    for (const page of [b.maker, bob]) {
+      assert.ok(
+        await page.evaluate(() =>
+          window.__peers.some((p) => p.recoveryRecords > 0),
+        ),
+      );
+      assert.ok(
+        !(await page.getByRole("log").innerText()).includes("only room A"),
+      );
+    }
+  });
+
+  await run("mesh-repair", async () => {
+    const { maker, link } = await create({ words: false });
+    const { guest: alice } = await joinByLink(link);
+    const { guest: bob } = await joinByLink(link);
+    for (const page of [maker, alice, bob]) {
+      await members(page, 3);
+      await page.waitForFunction(
+        () =>
+          window.__peers.filter(
+            (p) => p.room && p.channel.readyState === "open",
+          ).length === 2,
+      );
+    }
+    // Break the coordinator's connection to Alice while both retain Bob.
+    // Compare the browsers' own room certificates to identify the exact pair.
+    const localPin = (page) =>
+      page.evaluate(() =>
+        window.__peers
+          .find((p) => p.room && p.channel.readyState === "open")
+          .pc.localDescription.sdp.match(/^a=fingerprint:sha-256 (.+)$/im)[1]
+          .trim(),
+      );
+    const makerPin = await localPin(maker),
+      alicePin = await localPin(alice);
+    for (const [page, pin] of [
+      [maker, alicePin],
+      [alice, makerPin],
+    ]) {
+      await page.route(
+        (url) => STORES.includes(url.origin),
+        (route) => route.abort(),
+      );
+      await page.evaluate((remote) => {
+        window.__recoveryKnocks = 0;
+        const send = WebSocket.prototype.send;
+        WebSocket.prototype.send = function (data) {
+          if (
+            typeof data === "string" &&
+            JSON.parse(data).type === "doorKnock"
+          ) {
+            window.__recoveryKnocks++;
+            return;
+          }
+          return send.call(this, data);
+        };
+        window.__broken = window.__peers.find(
+          (p) =>
+            p.room &&
+            p.channel.readyState === "open" &&
+            p.pc.remoteDescription.sdp.includes(remote),
+        );
+        const description = RTCPeerConnection.prototype.setRemoteDescription;
+        const held = new Promise((resolve) => {
+          window.__letPairRecover = resolve;
+        });
+        RTCPeerConnection.prototype.setRemoteDescription = async function (
+          value,
+        ) {
+          if (value?.sdp?.includes(remote)) await held;
+          return description.call(this, value);
+        };
+      }, pin);
+      assert.ok(await page.evaluate(() => !!window.__broken));
+    }
+    await Promise.all(
+      [maker, alice].map((page) =>
+        page.evaluate(() => {
+          window.__broken.pc.close();
+          window.__broken.pc.dispatchEvent(new Event("connectionstatechange"));
+        }),
+      ),
+    );
+    await maker
+      .locator(".room-status-bar")
+      .getByText("1 connected · 1 reconnecting")
+      .waitFor();
+    await say(maker, bob, "still reaching the third member");
+    await Promise.all(
+      [maker, alice].map((page) =>
+        page.evaluate(() => window.__letPairRecover()),
+      ),
+    );
+    for (const [page, pin] of [
+      [maker, alicePin],
+      [alice, makerPin],
+    ]) {
+      await page.waitForFunction(
+        (remote) =>
+          window.__peers.some(
+            (p) =>
+              p !== window.__broken &&
+              p.room &&
+              p.channel.readyState === "open" &&
+              p.pc.remoteDescription.sdp.includes(remote),
+          ),
+        pin,
+        { timeout: 45_000 },
+      );
+      assert.equal(await page.evaluate(() => window.__recoveryKnocks), 0);
+    }
+    await say(alice, maker, "back through the third member");
+    await say(maker, alice, "confirmed on the repaired connection");
+    await members(bob, 3);
   });
 
   await run("coordinator-reload", async () => {

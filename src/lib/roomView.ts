@@ -39,6 +39,8 @@ export interface RoomView {
 interface RoomComposerView {
   /** A message sent now would reach someone. */
   canSend: boolean;
+  /** Text can wait for an original room member to reconnect. */
+  canQueue?: boolean;
   /** Let the visitor write a draft while members connect. */
   allowDraft?: boolean;
   maxLength?: number;

@@ -6,9 +6,11 @@ Install the version of the room package this site uses.
 npm install --save-exact @p2party/rooms@{{sdk.version}}
 ```
 
-The GitHub release includes the same archive and its SHA-512 checksum. The room also ships as an ES module on the CDN. Its README includes the import map for its dependencies. [Release {{sdk.version}}]({{sdk.release}}) · [Browser import map](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/packages/rooms/README.md#without-a-bundler)
+The GitHub release includes the same archive and its SHA-512 checksum. The room also ships as an ES module on the CDN. Its README includes the import map for its dependencies. [Release {{sdk.version}}]({{sdk.release}}) · [Browser import map](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/packages/rooms/README.md#without-a-bundler)
 
 {{part:registry-check}}
+
+When two users share rooms, each room keeps its own handle, roster and outbox. With recovery enabled, an authenticated connection in another shared room can carry encrypted setup records for a new direct route. Text and files arrive in the room where they were sent. Use the room’s `onState` callback to show who is reachable, which connections are being repaired, and which original recipients still owe a delivery receipt. [Recovery and message queuing](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/packages/rooms/README.md#recover-a-room-when-a-phone-changes-networks)
 
 ## Send a message between two browsers
 
@@ -22,7 +24,7 @@ Save the example as `index.html` and run `npx vite`. Open the page in two browse
 
 The two browsers keep the room’s member list. Our signaling server relays only the first exchange of the browser that joins, sealed between the two browsers; then they connect directly, and no server carries a message. The example uses no address lookup, so the two browsers must reach each other directly, for example on one machine or one network. To use your own operator, add `?server=` with its HTTPS origin and `&key=` with the operator key of its signed entry.
 
-`configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. Our signaling server and the operator key it signs with come from the signed server directory this site ships with. `e2e/developers-example.mjs` builds the file with Vite and runs it in two Chromium browsers, against local servers in `e2e/one-room-stack.sh`. [Room API](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/room-api.md)
+`configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. Our signaling server and the operator key it signs with come from the signed server directory this site ships with. `e2e/developers-example.mjs` builds the file with Vite and runs it in two Chromium browsers, against local servers in `e2e/one-room-stack.sh`. [Room API](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/docs/room-api.md)
 
 Rooms are in `@p2party/rooms`. Use `@p2party/session/identity` for account identity and recovery. The full purge is in `@p2party/rooms`. The SDK runs its message-key work and the admission work of a free introduction in Web Workers made from `blob:` URLs, so a page with a Content-Security-Policy must allow `worker-src blob:`, as this site’s does.
 
@@ -30,9 +32,9 @@ Rooms are in `@p2party/rooms`. Use `@p2party/session/identity` for account ident
 
 ## Documentation
 
-- [Room API](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/room-api.md): `@p2party/rooms`, the room this site uses: configuration, joining by link, words and a PIN, and what a page shows. Its design and wire format are in [one-room.md](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/one-room.md).
+- [Room API](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/docs/room-api.md): `@p2party/rooms`, the room this site uses: configuration, joining by link, words and a PIN, and what a page shows. Its design and wire format are in [one-room.md](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/docs/one-room.md).
 - [Getting started](https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md): the SDK’s entry points, backing up and restoring an identity, and purging what the SDK stores.
-- Each package includes a typed API reference. The crypto guide runs ML-KEM, HQC and the hybrid key exchange without rooms. The session guide shows how to use your own transport. [Cryptography guide and examples](https://github.com/p2party/p2party-js/blob/crypto-v0.1.4/packages/crypto/README.md) · [Session API reference](https://github.com/p2party/p2party-js/blob/session-v0.1.0/packages/session/API.md) · [Rooms API reference](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/packages/rooms/API.md)
+- Each package includes a typed API reference. The crypto guide runs ML-KEM, HQC and the hybrid key exchange without rooms. The session guide shows how to use your own transport. [Cryptography guide and examples](https://github.com/p2party/p2party-js/blob/crypto-v0.1.4/packages/crypto/README.md) · [Session API reference](https://github.com/p2party/p2party-js/blob/session-v0.1.0/packages/session/API.md) · [Rooms API reference](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/packages/rooms/API.md)
 - [Security boundary](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md): what the protocol protects, what observers still learn, and what is not yet a guarantee.
 
 ## Check a ledger v2 payment locally
@@ -77,4 +79,4 @@ In a disposable PostgreSQL validator, viem paid an older SLH-DSA receive request
 
 ## Build a client for another transport
 
-A Matrix client extension can carry authenticated invitations and open a separate WebRTC channel. A radio gateway can call the post-quantum primitives directly and choose its own packet format. A padded session frame is 65,490 bytes before transport overhead. The adapter guide works through the Matrix event limit, LoRaWAN payload budgets, and what a relay can observe. [Matrix and LoRa adapter design](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/transport-adapters.md) · [Room, file and cryptography benchmarks](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/benchmarks.md)
+A Matrix client extension can carry authenticated invitations and open a separate WebRTC channel. A radio gateway can call the post-quantum primitives directly and choose its own packet format. A padded session frame is 65,490 bytes before transport overhead. The adapter guide works through the Matrix event limit, LoRaWAN payload budgets, and what a relay can observe. [Matrix and LoRa adapter design](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/docs/transport-adapters.md) · [Room, file and cryptography benchmarks](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/docs/benchmarks.md)

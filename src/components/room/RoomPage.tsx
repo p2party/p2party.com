@@ -298,6 +298,7 @@ const RoomPage = ({ view }: { view: RoomView }) => {
         {composer && (
           <RoomComposer
             hasRecipients={composer.canSend}
+            canQueue={composer.canQueue}
             allowDraftWhileWaiting={composer.allowDraft}
             maxLength={composer.maxLength}
             transferring={composer.transferring}

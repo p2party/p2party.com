@@ -1,5 +1,9 @@
 # Web client changelog
 
+## December 7 · Rooms recover through their peers
+
+The room shows which connections are still working. Members can keep messaging reachable peers while another reconnects, and can queue text when every path is down. A message shows as delivered once its recipients confirm receipt. Members who share a second room can use that connection to exchange fresh ICE information. An eligible operator relay can help restore a direct path and can carry encrypted content if the direct attempts fail. [Recovery and file tests](https://p2party.com/blog/the-packages-are-on-npm/#recovering-a-room-through-another-shared-room)
+
 ## December 7 · The site uses the published SDK packages
 
 Rooms and account recovery now use the scoped SDK packages. The wallet uses the same wallet and ledger-client packages available to other applications. Each SDK package has its own version and release checksum. [Developer guide](/developers/)
