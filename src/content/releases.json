@@ -1,11 +1,11 @@
 {
   "sdk": {
-    "version": "0.1.1",
+    "version": "0.1.3",
     "date": "2026-12-07",
     "messageProtocol": 4,
-    "release": "https://github.com/p2party/p2party-js/releases/tag/rooms-v0.1.1",
-    "tarball": "https://github.com/p2party/p2party-js/releases/download/rooms-v0.1.1/p2party-rooms-0.1.1.tgz",
-    "cdn": "https://cdn.p2party.com/rooms@0.1.1/rooms.mjs"
+    "release": "https://github.com/p2party/p2party-js/releases/tag/rooms-v0.1.3",
+    "tarball": "https://github.com/p2party/p2party-js/releases/download/rooms-v0.1.3/p2party-rooms-0.1.3.tgz",
+    "cdn": "https://cdn.p2party.com/rooms@0.1.3/rooms.mjs"
   },
   "signaling": {
     "protocol": 8,
@@ -14,7 +14,7 @@
   },
   "compatibility": [
     {
-      "sdk": ["0.1.0", "0.1.1"],
+      "sdk": ["0.1.0", "0.1.3"],
       "messageProtocol": 4,
       "signalingProtocol": 8,
       "server": ["0.13.0", "0.13.0"],

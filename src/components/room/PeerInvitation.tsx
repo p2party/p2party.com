@@ -46,7 +46,7 @@ export function PeerInvitation({
     (invitation && room.step) ||
     (result === "copied"
       ? pending
-        ? "Invitation copied."
+        ? "Room code copied."
         : "Link copied."
       : "");
   const shared = invitation
@@ -65,7 +65,7 @@ export function PeerInvitation({
           room.staleInvite ? (
             room.canReinvite ? (
               <Button color='orange' disabled={room.busy} onClick={room.invite}>
-                Create fresh invitation
+                Create a new room code
               </Button>
             ) : (
               <Button
@@ -74,21 +74,21 @@ export function PeerInvitation({
                 onClick={room.cancelInvitation}
               >
                 {room.expired
-                  ? "Dismiss expired invitation"
-                  : "Cancel invitation"}
+                  ? "Dismiss expired room code"
+                  : "Cancel room code"}
               </Button>
             )
           ) : (
             <>
               <Button color='orange' onClick={copyShared}>
-                Copy invitation
+                Copy room code
               </Button>
               <Button
                 outline
                 disabled={room.busy}
                 onClick={room.cancelInvitation}
               >
-                Cancel invitation
+                Cancel room code
               </Button>
             </>
           )
@@ -97,15 +97,15 @@ export function PeerInvitation({
         {room.staleInvite ? (
           <p className='invite-instructions' role='status'>
             {room.expired
-              ? "This invitation expired before your guest was admitted."
+              ? "This room code expired before your guest was admitted."
               : "The room changed or the connection closed before your guest was admitted."}
           </p>
         ) : (
           <>
             <p className='invite-instructions'>
-              Send the invitation privately to one guest. When they send back
-              their reply, paste it below and choose Admit guest. It expires at{" "}
-              {clockTime(pending.expiresAt)}.
+              Send the room code privately to one guest. When they send back
+              their reply, paste it below and choose Admit guest. The code
+              expires at {clockTime(pending.expiresAt)}.
             </p>
             <div className='site-tokens mt-3'>
               {manual && <SelectToCopy value={shared} />}
@@ -117,7 +117,7 @@ export function PeerInvitation({
                 <PastePrivateCode
                   label='Guest reply'
                   action='Admit guest'
-                  problem='Use the complete reply from the guest you invited. If the room changed or the invitation expired, create a fresh invitation.'
+                  problem='Use the complete reply from your guest. If the room changed or the code expired, create a new room code.'
                   accept={room.admit}
                 />
               )}
@@ -139,7 +139,7 @@ export function PeerInvitation({
           ) : (
             room.openTicket && (
               <Button outline onClick={room.cancelInvitation}>
-                Cancel invitation
+                {room.linkInvitations ? "Cancel link" : "Cancel room code"}
               </Button>
             )
           )
@@ -147,13 +147,17 @@ export function PeerInvitation({
       >
         <p className='invite-instructions' role='status'>
           {room.busy
-            ? "Making your link…"
+            ? room.linkInvitations
+              ? "Making your link…"
+              : "Making your room code…"
             : room.openTicket
-              ? "An invitation is already open. Its guest can join using the link they received."
+              ? room.linkInvitations
+                ? "Your guest can join using the link they received."
+                : "Waiting for your guest to return their reply."
               : room.canInvite
                 ? room.linkInvitations
                   ? "This room has no link now. A new one lets people join."
-                  : "Invite one person at a time. Each invitation is answered by hand."
+                  : "Send a room code to one guest at a time, then enter their reply here."
                 : "Inviting is paused while the room reconnects."}
         </p>
         {room.canUseWords && <RoomWords room={room} />}
@@ -177,7 +181,7 @@ export function PeerInvitation({
             {qrOpen ? "Hide QR code" : "Show QR code"}
           </Button>
           <Button outline disabled={room.busy} onClick={room.cancelInvitation}>
-            {room.reusableLink ? "Revoke link" : "Cancel invitation"}
+            {room.reusableLink ? "Revoke link" : "Cancel link"}
           </Button>
         </>
       }

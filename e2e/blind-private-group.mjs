@@ -125,7 +125,7 @@ try {
   const inviting = async (source, act) => {
     const onPage = source
       .getByRole("main")
-      .getByRole("region", { name: "Room invitation", exact: true });
+      .getByRole("region", { name: "Invite someone", exact: true });
     await onPage.or(button(source, "Invite to room")).first().waitFor();
     if (await onPage.isVisible()) return act();
     await button(source, "Invite to room").click();

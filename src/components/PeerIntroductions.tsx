@@ -160,7 +160,7 @@ export default function PeerIntroductions() {
           role='status'
           className='fixed inset-0 z-[90] grid place-items-center bg-white text-lg font-semibold text-zinc-950 dark:bg-black dark:text-white'
         >
-          Opening the invitation…
+          Opening the room link…
         </p>
       )}
       <Suspense fallback={null}>

@@ -255,27 +255,27 @@ const PrivacyPage = () => {
         <Para>
           In the one-device trial both stores run in your browser. For a chat
           with another person, the standalone blind-chat page waits for the
-          guest to choose Connect. A member-kept room asks for Join on an
-          unfamiliar invitation. Returning with an invitation this browser
-          already authenticated can start discovery when its link opens. Once
-          discovery starts, the browser contacts the selected stores. Each
-          operator can see your IP address, request times, traffic volume and
-          the encrypted objects you submit. Each operator controls its own
-          retention and logging. The secret in the invitation fragment stays in
-          the browsers. Anyone you share it with can try to join. A private room
-          prefers a separate signed address lookup. The Join screen names the
-          operator. A browser that has already contacted its introduction
-          operator for this join may also use that operator’s lookup. So may a
-          browser that knocked at a room’s door, or keeps it, at that operator’s
-          signaling server, when that is the lookup it agreed to. A browser that
-          joins through members skips the operator it bypassed. The lookup sees
-          an address and request time. With an HTTPS proxy or split-tunnel VPN
-          this can be a different public address from the one seen during the
-          introduction or at the door. Rooms can disable lookup. A peer you
-          connect to directly can see your network address. Chat text stays with
-          the participants. If a room link’s introduction is slow or fails, your
-          browser also tries the link’s backup way in, at the signaling server
-          of the operator that runs the stores (section 3.1).
+          guest to choose Connect. When you open a new room link, the room asks
+          you to choose Join. Reopening a room link this browser already
+          authenticated can start discovery immediately. Once discovery starts,
+          the browser contacts the selected stores. Each operator can see your
+          IP address, request times, traffic volume and the encrypted objects
+          you submit. Each operator controls its own retention and logging. The
+          secret in the link fragment stays in the browsers. Anyone you share it
+          with can try to join. A private room prefers a separate signed address
+          lookup. The Join screen names the operator. A browser that has already
+          contacted its introduction operator for this join may also use that
+          operator’s lookup. So may a browser that knocked at a room’s door, or
+          keeps it, at that operator’s signaling server, when that is the lookup
+          it agreed to. A browser that joins through members skips the operator
+          it bypassed. The lookup sees an address and request time. With an
+          HTTPS proxy or split-tunnel VPN this can be a different public address
+          from the one seen during the introduction or at the door. Rooms can
+          disable lookup. A peer you connect to directly can see your network
+          address. Chat text stays with the participants. If a room link’s
+          introduction is slow or fails, your browser also tries the link’s
+          backup way in, at the signaling server of the operator that runs the
+          stores (section 3.1).
         </Para>
 
         <Para>

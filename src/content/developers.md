@@ -10,6 +10,8 @@ The GitHub release includes the same archive and its SHA-512 checksum. The room 
 
 {{part:registry-check}}
 
+On p2party.com the host shares a URL with **Copy link** and the recipient opens it and selects **Join**. The private fragment after `#` supplies the room credentials to the browser. The same setup works in an application that sends the URL through its own messenger.
+
 When two users share rooms, each room keeps its own handle, roster and outbox. With recovery enabled, an authenticated connection in another shared room can carry encrypted setup records for a new direct route. Text and files arrive in the room where they were sent. Use the room’s `onState` callback to show who is reachable, which connections are being repaired, and which original recipients still owe a delivery receipt. [Recovery and message queuing](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/packages/rooms/README.md#recover-a-room-when-a-phone-changes-networks)
 
 ## Send a message between two browsers

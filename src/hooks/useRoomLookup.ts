@@ -135,7 +135,7 @@ export function useRoomLookup(
             choice: {
               policy: { mode: "never" },
               eligible: [],
-              error: "This invitation changed. Ask for a new link.",
+              error: "This room link changed. Ask the host for a new link.",
             },
           });
       },

@@ -479,7 +479,7 @@ async function checkHostedInvitation(visitor, origin, invitation) {
     assert.equal(await button(page, "Copy reply").count(), 0);
     assert.equal(await button(page, "Join").count(), 0);
   };
-  await open(invitation.hash, "This invitation opens in the offline app");
+  await open(invitation.hash, "This room code opens in the offline app");
   const download = page.getByRole("link", {
     name: "Download the offline app",
   });
@@ -488,7 +488,7 @@ async function checkHostedInvitation(visitor, origin, invitation) {
     "/downloads/private-group.html",
   );
   assert.equal(await download.getAttribute("download"), "private-group.html");
-  for (const control of [button(page, "Copy invitation"), download]) {
+  for (const control of [button(page, "Copy room code"), download]) {
     assert.ok(
       await control.evaluate((node) => {
         const r = node.getBoundingClientRect();
@@ -502,7 +502,7 @@ async function checkHostedInvitation(visitor, origin, invitation) {
       }),
     );
   }
-  const copied = await copy(page, "Copy invitation");
+  const copied = await copy(page, "Copy room code");
   assert.ok(
     copied === invitation.href,
     "The offline reader needs the complete original invitation",
@@ -514,14 +514,14 @@ async function checkHostedInvitation(visitor, origin, invitation) {
   fields[5] = Date.now() - 1000;
   await open(
     prefix + "." + Buffer.from(JSON.stringify(fields)).toString("base64url"),
-    "This invitation has expired",
+    "This room code has expired",
   );
   for (const retired of [
     "#p2party-private-group-v3.retired",
     "#p2party-private-group-v4.retired",
     "#p2party-group-blind-v2.retired",
   ])
-    await open(retired, "This invitation uses an older room format");
+    await open(retired, "This room uses an older format");
   assertGroupNetwork([visitor], "standalone");
   return new URL(copied);
 }
@@ -597,7 +597,7 @@ export async function exerciseRollingGroup({
     async function invite(coordinator) {
       const guest = await makeMember();
       if (!firstInvitation) await startInvitation(coordinator.page);
-      let card = new URL(await copy(coordinator.page, "Copy invitation"));
+      let card = new URL(await copy(coordinator.page, "Copy room code"));
       assert.ok(
         card.origin === "https://p2party.com" &&
           card.pathname === "/" &&

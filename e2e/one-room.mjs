@@ -405,6 +405,24 @@ const run = async (name, body) => {
 try {
   const { maker, link, name, pin } = await create({ words: true });
 
+  await run("room-link", async () => {
+    const shared = await create({ words: false });
+    const guest = await visitor();
+    await guest.goto(origin + "/r/");
+    await guest.getByRole("heading", { name: "Join a room" }).waitFor();
+    await guest
+      .getByRole("textbox", { name: "Room link" })
+      .fill(shared.link.href);
+    await button(guest, "Open room link").click();
+    await button(guest, "Join").click();
+    await inRoom(guest);
+    await say(guest, shared.maker, "joined using the shared URL");
+    await Promise.all([
+      guest.context().close(),
+      shared.maker.context().close(),
+    ]);
+  });
+
   await run("link-stores", async () => {
     const { guest, ms } = await joinByLink(link);
     timings.push({ path: "link through the stores", ms });
@@ -797,6 +815,65 @@ try {
       );
   });
 
+  await run("background-return", async () => {
+    const { maker, link } = await create({ words: false });
+    const { guest } = await joinByLink(link);
+    await say(maker, guest, "before the tab slept");
+    for (const page of [maker, guest]) {
+      await page.waitForFunction(() =>
+        window.__peers.some(
+          (p) =>
+            p.channel?.readyState === "open" &&
+            p.recovery?.readyState === "open",
+        ),
+      );
+      await page.evaluate(() => {
+        window.__beforeSleep = window.__peers.find(
+          (p) => p.channel?.readyState === "open",
+        );
+      });
+    }
+    // A healthy path answers a wake probe without opening another connection.
+    await guest.evaluate(() => window.dispatchEvent(new Event("online")));
+    await guest.waitForTimeout(1500);
+    await say(guest, maker, "after a healthy wake");
+    assert.ok(
+      await guest.evaluate(
+        () => window.__beforeSleep.channel.readyState === "open",
+      ),
+    );
+
+    // Model Safari still reporting an open channel after its counterpart
+    // stopped receiving. Keep the separately negotiated recovery stream alive.
+    await guest.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "hidden",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    for (const page of [maker, guest])
+      await page.evaluate(() => {
+        window.__beforeSleep.channel.send = () => {};
+      });
+    await guest.waitForTimeout(3100);
+    await guest.evaluate(() => {
+      delete document.visibilityState;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await guest.waitForFunction(
+      () =>
+        window.__peers.some(
+          (p) => p !== window.__beforeSleep && p.channel?.readyState === "open",
+        ),
+      null,
+      { timeout: 15_000 },
+    );
+    await say(guest, maker, "from the tab that resumed");
+    await say(maker, guest, "reply on the replacement connection");
+    await members(guest, 2);
+  });
+
   await run("overlapping-rooms", async () => {
     const a = await create({ words: false });
     const { guest: alice } = await joinByLink(a.link);
@@ -1034,7 +1111,7 @@ try {
       await old.goto(origin + "/r/" + fragment);
       await within(
         old,
-        old.getByText("This invitation uses an older room format").waitFor(),
+        old.getByText("This room uses an older format").waitFor(),
       );
     }
     await shot(old, "retired");

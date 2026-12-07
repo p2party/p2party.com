@@ -24,7 +24,7 @@ const words = [
   "r#v5." + "C".repeat(43),
   "r/#local." + "0123456789abcdef".repeat(2),
 ];
-const notice = "This invitation uses an older room format";
+const notice = "This room uses an older format";
 
 function staticRequest(url) {
   return (

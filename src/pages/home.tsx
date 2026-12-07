@@ -95,7 +95,7 @@ const HomePage = () => {
           <a href='/protocol/#private-groups'>
             <strong>How browsers find each other</strong>
             <p>
-              A secret in your invitation lets two browsers recognise each
+              A secret in your room link lets two browsers recognise each
               other&apos;s encrypted introduction. Every room keeps its member
               list on its members&apos; devices.
             </p>

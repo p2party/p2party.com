@@ -139,7 +139,7 @@ try {
   assert.equal(await host.getByRole("dialog").count(), 0);
   const room = host.getByRole("main");
   const invitation = room.getByRole("region", {
-    name: "Room invitation",
+    name: "Invite someone",
     exact: true,
   });
   await room.getByRole("heading", { name: "Your room", level: 1 }).waitFor();

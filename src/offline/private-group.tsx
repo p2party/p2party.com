@@ -56,7 +56,7 @@ export default function SavedGroup() {
         <main className='mx-auto w-full max-w-2xl px-6 py-12'>
           <h1 className='text-4xl font-black tracking-tight'>Offline rooms</h1>
           <p className='my-5'>
-            Host a room or open an invitation. Anyone can use a copy of this
+            Host a room or join with a room code. Anyone can use a copy of this
             file without visiting p2party.com.
           </p>
           <div className='flex flex-wrap items-center gap-5'>
@@ -72,11 +72,11 @@ export default function SavedGroup() {
               className='vol-secondary'
               onClick={() => openPeerRoom({ kind: "join", fragment: "" })}
             >
-              Open an invitation
+              Join with a room code
             </button>
           </div>
           <p className='vol-note mt-5'>
-            Share invitations and replies privately.
+            Share room codes and replies privately.
           </p>
         </main>
       </div>

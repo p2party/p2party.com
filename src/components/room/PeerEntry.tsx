@@ -68,9 +68,9 @@ function Setup({ room }: { room: PeerRoomSession }) {
   const { offer } = room;
   if (offer && room.expired)
     return (
-      <RoomPanel title='Invitation expired'>
+      <RoomPanel title='Room code expired'>
         <RoomPanelText role='status'>
-          This invitation has expired. Ask your inviter for a fresh one.
+          This room code has expired. Ask the host for a new one.
         </RoomPanelText>
       </RoomPanel>
     );
@@ -185,7 +185,7 @@ function Failed({ room }: { room: PeerRoomSession }) {
     <RoomPanel
       title={
         room.expired
-          ? "Invitation expired"
+          ? "Room access expired"
           : room.isGuest
             ? "Couldn’t join the room"
             : "Couldn’t open the room"
@@ -196,7 +196,7 @@ function Failed({ room }: { room: PeerRoomSession }) {
       {room.viaVolunteer && (
         <RoomPanelText>
           Keep both tabs open. If these networks can’t connect directly, try
-          another network and ask the volunteer for a fresh invitation.
+          another network and ask the volunteer to send a new link.
         </RoomPanelText>
       )}
       {room.canRetry && (
@@ -239,13 +239,13 @@ export function PeerEntry({ room }: { room: PeerRoomSession }) {
     case "interrupted":
       return (
         <RoomPanel
-          title={room.expired ? "Invitation expired" : "Admission interrupted"}
+          title={room.expired ? "Room access expired" : "Admission interrupted"}
         >
           <ConnectionReport />
           <RoomPanelText role='status'>
             {room.expired
-              ? "Ask the person who invited you for a fresh invitation and open it to join."
-              : "The connection closed before the room confirmed you. Ask the person who invited you for a new invitation."}
+              ? "Ask the host to send you a new room link."
+              : "The connection closed before you joined. Ask the host to send you a new room link."}
           </RoomPanelText>
         </RoomPanel>
       );

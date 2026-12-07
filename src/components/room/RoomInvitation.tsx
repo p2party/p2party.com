@@ -23,7 +23,7 @@ export function RoomInvitation({
 }) {
   const Heading = inDialog ? AlertTitle : "h2";
   return (
-    <section aria-label='Room invitation' className='named-invitation'>
+    <section aria-label='Invite someone' className='named-invitation'>
       <div className='invite-heading'>
         <Heading>Invite someone</Heading>
         <div className='flex flex-wrap gap-2'>{actions}</div>

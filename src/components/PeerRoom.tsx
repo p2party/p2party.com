@@ -45,7 +45,7 @@ const IDLE_TITLE = "Room · p2party";
 function statusOf(room: PeerRoomSession): RoomStatus | null {
   switch (room.phase) {
     case "checking":
-      return { text: "Checking this invitation…", tone: "pending" };
+      return { text: "Checking room access…", tone: "pending" };
     case "opening":
       return {
         text: room.restoring
@@ -57,7 +57,13 @@ function statusOf(room: PeerRoomSession): RoomStatus | null {
       };
     case "live":
       // Old seats may stand paused while the one remaining voter hosts.
-      if (room.hostingAlone) return roomStatus(0);
+      if (room.hostingAlone)
+        return room.reconnecting
+          ? {
+              text: "Hosting · waiting for a member to reconnect",
+              tone: "pending",
+            }
+          : roomStatus(0);
       if (room.reachable && room.recoveringCount)
         return {
           text: `${room.reachable} connected · ${room.recoveringCount} reconnecting`,
@@ -158,7 +164,7 @@ function Notices({
             ? "Waiting to reconnect with the room. Your browser will try again automatically."
             : room.reusableRoom
               ? "You’ve lost your connection to the room. Keep this tab open to reconnect, or open the same link when a member is online."
-              : "You’ve lost your only connection to the room. If no one reconnects, ask another member for a new invitation."}{" "}
+              : "You’ve lost your connection to the room. If no one reconnects, ask the host to share room access again."}{" "}
         <button
           type='button'
           className='cursor-pointer underline'
@@ -207,7 +213,7 @@ function useShown(id: number, room: PeerRoomSession) {
       room.isGuest && !room.active
         ? room.enteringByWords
           ? "Joining a room"
-          : "Room invitation"
+          : "Room"
         : "Your room",
     tabTitle: room.active ? roomTitle(room.reachable) : IDLE_TITLE,
     status: statusOf(room),
@@ -350,7 +356,7 @@ function Notice({
   useShow(id, {
     view: {
       key: String(id),
-      name: "Room invitation",
+      name: "Room",
       tabTitle: IDLE_TITLE,
       status: null,
       panels: (
@@ -433,19 +439,25 @@ export default function PeerRoom({
     );
   if (!invitation)
     return (
-      <Notice id={id} title='Open an invitation'>
+      <Notice id={id} title='Join a room'>
         <RoomPanelText>
-          Paste the invitation you were sent. It is read on this device.
+          {offline
+            ? "Paste the room code the host sent you."
+            : "Open the room link the host sent you, or paste it here."}
         </RoomPanelText>
         {opened && !pasted && (
           <p className='vol-error' role='alert'>
-            This invitation could not be read. Ask for the complete link.
+            {offline
+              ? "This code is incomplete. Ask the host for the full room code."
+              : "This link is incomplete. Ask the host to use Copy link and send you the full URL."}
           </p>
         )}
         <PastePrivateCode
-          label='Invitation'
-          action='Read invitation'
-          problem='Paste the complete invitation you were sent.'
+          label={offline ? "Room code" : "Room link"}
+          action={offline ? "Open room code" : "Open room link"}
+          problem={
+            offline ? "Paste the full room code." : "Paste the full room link."
+          }
           accept={(value) => {
             readRoomInvitation(value, offline);
             setPasted(value);
@@ -455,7 +467,7 @@ export default function PeerRoom({
     );
   if (invitation.kind === "retired")
     return (
-      <Notice id={id} title='This invitation uses an older room format'>
+      <Notice id={id} title='This room uses an older format'>
         <RoomPanelText>
           Ask the person who sent it to start a new room and invite you.
         </RoomPanelText>
@@ -486,20 +498,20 @@ export default function PeerRoom({
     );
   // An invitation carried by hand is answered in the saved client.
   return rollingInviteExpired(invitation.offer) ? (
-    <Notice id={id} title='This invitation has expired'>
+    <Notice id={id} title='This room code has expired'>
       <RoomPanelText>
         Ask the person who sent it for a new room link.
       </RoomPanelText>
     </Notice>
   ) : (
-    <Notice id={id} title='This invitation opens in the offline app'>
+    <Notice id={id} title='This room code opens in the offline app'>
       <RoomPanelText>
         Ask for a room link instead, or open it in the offline app.
       </RoomPanelText>
       <div className='mt-4 flex flex-wrap items-center gap-3'>
         <CopyPrivateCode
           value={rollingInviteLink(invitation.offer)}
-          label='Copy invitation'
+          label='Copy room code'
         />
         <Button
           outline

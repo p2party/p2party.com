@@ -64,7 +64,9 @@ export async function verifyOperators(pair: OperatorPair, signal: AbortSignal) {
     entries = checked;
   });
   if (pair.some((p, i) => fresh[i].key !== p.key || fresh[i].store !== p.store))
-    throw new RoomRefusal("This invitation changed. Ask for a new link.");
+    throw new RoomRefusal(
+      "This room link changed. Ask the host for a new link.",
+    );
   await Promise.all(
     pair.map(async ({ store }) => {
       const response = await fetch(store + "/service/terms", {

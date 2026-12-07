@@ -18,7 +18,7 @@ const openingView = (kind?: PeerRoomRequest["kind"]): RoomView => ({
   status: {
     text:
       kind === "join"
-        ? "Opening the invitation…"
+        ? "Opening the room link…"
         : kind === "restore"
           ? "Reconnecting…"
           : kind === "door"

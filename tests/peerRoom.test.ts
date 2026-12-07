@@ -162,10 +162,10 @@ test("a failed join is shown in the page's words for an end, whatever the error 
   // Words the site wrote for the visitor are shown as they are.
   expect(
     roomFailure(
-      new RoomRefusal("This invitation changed. Ask for a new link."),
+      new RoomRefusal("This room link changed. Ask the host for a new link."),
     ),
   ).toEqual({
-    words: "This invitation changed. Ask for a new link.",
+    words: "This room link changed. Ask the host for a new link.",
     retry: false,
   });
 });

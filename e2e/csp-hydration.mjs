@@ -247,7 +247,7 @@ try {
       // nothing is contacted.
       await page
         .getByRole("heading", {
-          name: "This invitation uses an older room format",
+          name: "This room uses an older format",
         })
         .waitFor();
     }

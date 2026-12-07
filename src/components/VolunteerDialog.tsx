@@ -80,7 +80,7 @@ export default function VolunteerDialog({
       {offer && groupOpen && (
         <section className='vol-card'>
           <p>
-            Keep this tab open for your current group. Open the invitation in
+            Keep this tab open for your current group. Open the room link in
             another tab to meet the other person.
           </p>
           <a

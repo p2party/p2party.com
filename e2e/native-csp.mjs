@@ -146,7 +146,7 @@ try {
     waitUntil: "networkidle",
   });
   await page
-    .getByRole("heading", { name: "This invitation uses an older room format" })
+    .getByRole("heading", { name: "This room uses an older format" })
     .waitFor();
   await settle();
   report.steps.push("retired invitation shown");

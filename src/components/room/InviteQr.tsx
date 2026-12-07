@@ -24,7 +24,7 @@ export function InviteQr({ url, label }: { url: string; label: string }) {
   }, [url]);
   return failedUrl === url ? (
     <p role='alert'>
-      Could not display the QR code. Copy the invitation instead.
+      Could not display the QR code. Use Copy link to share the room.
     </p>
   ) : (
     <canvas

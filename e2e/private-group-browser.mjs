@@ -332,9 +332,9 @@ async function openInvitation(guest, invitation, { origin, entry, fileUrl }) {
   const offline = entry === "offline";
   if (offline) {
     await guest.page.goto(fileUrl);
-    await button(guest.page, "Open an invitation").click();
-    await textbox(guest.page, "Invitation").fill(invitation.href);
-    await button(guest.page, "Read invitation").click();
+    await button(guest.page, "Join with a room code").click();
+    await textbox(guest.page, "Room code").fill(invitation.href);
+    await button(guest.page, "Open room code").click();
   } else {
     await guest.page.goto(origin + "/" + invitation.hash);
   }

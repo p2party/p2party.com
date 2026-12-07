@@ -1,5 +1,9 @@
 # Web client changelog
 
+## December 7 · Returning to a room on a phone
+
+Opening a shared URL takes the recipient to **Join**. The host shares it with **Copy link**. A tab that wakes from the background checks whether the existing link can still carry a reply. The original host remains available for a returning member during the recovery grace period.
+
 ## December 7 · Rooms recover through their peers
 
 The room shows which connections are still working. Members can keep messaging reachable peers while another reconnects, and can queue text when every path is down. A message shows as delivered once its recipients confirm receipt. Members who share a second room can use that connection to exchange fresh ICE information. An eligible operator relay can help restore a direct path and can carry encrypted content if the direct attempts fail. [Recovery and file tests](https://p2party.com/blog/the-packages-are-on-npm/#recovering-a-room-through-another-shared-room)

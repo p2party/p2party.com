@@ -101,7 +101,7 @@ const ENTRY_PATIENCE_MS = 60_000;
 /** The transcript keeps this many messages on the page at once. */
 const GROUP_HISTORY_LIMIT = 100;
 const PERMISSIONS_CHANGED =
-  "Your saved permissions changed. Open the invitation again to join.";
+  "Your saved permissions changed. Open the room link again to join.";
 /** A room or a join kept across a reload from before a purge, by how the
  * visitor came in. */
 const PERMISSIONS_CLEARED: Record<EntryWay, string> = {
@@ -888,7 +888,9 @@ export function usePeerRoomSession({
           operatorConsent(pair) !== operatorConsent(operators) ||
           !introductionConsent.every(hasServerConsent)
         )
-          throw new RoomRefusal("This invitation changed. Ask for a new link.");
+          throw new RoomRefusal(
+            "This room link changed. Ask the host for a new link.",
+          );
         if (!verifiedPair) {
           const check = new AbortController();
           operatorCheck.current = check;
@@ -1321,7 +1323,7 @@ export function usePeerRoomSession({
         setStep("");
       } else if (volunteer && !offer) {
         const group = await openRoom(groupId, own);
-        setStep("Exchanging the invitation through the volunteer…");
+        setStep("Exchanging room connection details through the volunteer…");
         const card = await group.createInvite();
         await volunteer.channel.send(rollingInviteLink(card));
         const answer = readRollingReply(
