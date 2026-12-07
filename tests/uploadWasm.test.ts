@@ -52,6 +52,7 @@ const runUpload = (prune: boolean): UploadResult => {
         "wallet/snapshot/worker.mjs": Buffer.from("void 0"),
         "wallet/help/index.html": Buffer.from("help"),
         "security/index.html": Buffer.from('<a href="mailto:security@example.test">Report a problem</a>'),
+        "developers/index.html": Buffer.from("<code>npm install --save-exact @p2party/rooms@0.1.0</code>"),
         "robots.txt": Buffer.from("User-agent: *"),
         "sitemap.xml": Buffer.from("<urlset/>"),
         "manifest.webmanifest": Buffer.from(JSON.stringify({ name: "P2Party" })),
@@ -213,13 +214,15 @@ describe("self-hosted WASM upload", () => {
       expect(asset.contentEncoding).toBeUndefined();
       expect(asset.decodedMatches).toBe(true);
     }
-    expect(result.puts.at(-1)?.cacheControl).toBe(
-      "no-cache, no-store, must-revalidate",
-    );
-    expect(
-      result.puts.find((asset) => asset.key === "security/index.html")
-        ?.cacheControl,
-    ).toBe("no-cache, no-store, must-revalidate, no-transform");
+    for (const key of [
+      "index.html",
+      "security/index.html",
+      "developers/index.html",
+    ]) {
+      expect(result.puts.find((asset) => asset.key === key)?.cacheControl).toBe(
+        "no-cache, no-store, must-revalidate, no-transform",
+      );
+    }
     for (const key of ["robots.txt", "sitemap.xml"]) {
       expect(result.puts.find((asset) => asset.key === key)?.cacheControl).toBe(
         "no-cache, no-store, must-revalidate",

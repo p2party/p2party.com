@@ -128,13 +128,13 @@ const contentTypeForKey = (key) => {
   return getMimeTypeFromExtension(path.extname(key).slice(1));
 };
 
-const cacheControlForKey = (key, source) => {
-  // An edge email decoder rewrites these links and the HTML React hydrates.
-  if (key.endsWith(".html") && source.includes('href="mailto:'))
+const cacheControlForKey = (key) => {
+  // CDN email rewriting also matches pinned npm versions inside code samples.
+  // Serve the same markup React hydrates and readers copy from the page.
+  if (key.endsWith(".html"))
     return "no-cache, no-store, must-revalidate, no-transform";
-  // Page entrypoints and crawler discovery files can change on each release.
+  // Crawler discovery and wallet files can change on each release.
   if (
-    key.endsWith(".html") ||
     (key.startsWith("wallet/") && !walletAsset.test(key)) ||
     key === "robots.txt" ||
     key === "sitemap.xml" ||
@@ -325,7 +325,7 @@ const main = async () => {
             }
           : {}),
         ...(encoding ? { ContentEncoding: encoding } : {}),
-        CacheControl: cacheControlForKey(key, source),
+        CacheControl: cacheControlForKey(key),
       }),
     );
   }
