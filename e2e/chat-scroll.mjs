@@ -28,6 +28,7 @@ import RoomPage from "./src/components/room/RoomPage";
 import {PeerMessageRow} from "./src/components/room/PeerMessages";
 import {SidebarLayout} from "./src/components/sidebar-layout";
 import {roomStatus} from "./src/lib/roomStatus";
+import {RoomNotice} from "./src/components/room/RoomNotice";
 import {useVisualViewport} from "./src/hooks/useVisualViewport";
 const vv = new EventTarget();
 let visual = null;
@@ -52,6 +53,7 @@ function Fixture() {
     prepend:(id)=>change(prev=>({...prev,messages:[message(id,id+" Earlier message arrived out of order."),...prev.messages]})),
     replaceText:(id,text)=>change(prev=>({...prev,messages:prev.messages.map(m=>m.id===id?{...m,text:id+" "+text}:m)})),
     navigate:id=>change(room(id)),
+    notice:text=>change({notice:text}),
     messages:()=>state.messages.map(m=>m.id),
   };
   const sendText = React.useCallback(text=>{
@@ -63,6 +65,7 @@ function Fixture() {
     name:"Your room",
     tabTitle:"Fixture room",
     status:roomStatus(1),
+    notices:state.notice && <RoomNotice key={state.notice}>{state.notice}</RoomNotice>,
     leave:()=>{},
     messages:state.messages.map(m=><PeerMessageRow key={m.id} message={m}/>),
     messageCount:state.messages.length,
@@ -330,6 +333,55 @@ try {
           exact: true,
         }),
       ).toHaveCount(1);
+      await run("notice-keeps-transcript-still", async () => {
+        await page.evaluate(() => {
+          const log = document.querySelector('[role="log"]');
+          const row = log.firstElementChild.lastElementChild;
+          const box = () => [
+            log.getBoundingClientRect().top,
+            log.clientHeight,
+            log.scrollTop,
+            row.getBoundingClientRect().top,
+          ];
+          const initial = box();
+          window.noticeTracking = { moved: false, replaced: false, frames: 0 };
+          const watch = () => {
+            const result = window.noticeTracking;
+            result.frames++;
+            result.replaced ||= !row.isConnected;
+            result.moved ||= box().some(
+              (value, i) => Math.abs(initial[i] - value) > 1,
+            );
+            window.noticeFrame = requestAnimationFrame(watch);
+          };
+          watch();
+          window.fixture.notice("Hosting transferred automatically to you");
+        });
+        const notice = page.getByText(
+          "Hosting transferred automatically to you",
+          { exact: true },
+        );
+        await notice.waitFor();
+        await notice.waitFor({ state: "hidden", timeout: 12_000 });
+        const sample = await page.evaluate(() => {
+          cancelAnimationFrame(window.noticeFrame);
+          return window.noticeTracking;
+        });
+        assert(
+          sample.frames > 2 && !sample.moved && !sample.replaced,
+          JSON.stringify(sample),
+        );
+        await page.evaluate(() =>
+          window.fixture.notice("A new room notification"),
+        );
+        await page
+          .getByRole("button", { name: "Dismiss room notification" })
+          .click();
+        await expect(
+          page.getByText("A new room notification", { exact: true }),
+        ).toHaveCount(0);
+        return sample;
+      });
       await run("initial", async () => {
         const g = await assertBottom(page);
         assert(g.documentWidth <= width, "horizontal document overflow");

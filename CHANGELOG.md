@@ -6,6 +6,8 @@ Rooms and account recovery now use the scoped SDK packages. The wallet uses the 
 
 A received attachment now keeps a readable copy after the SDK removes its temporary transfer file. The two-room browser regression downloads four files, including two with the same name and different contents, and checks their SHA-512 digests across three profiles.
 
+Rooms show one notification at a time above the conversation. Ordinary notices disappear after eight seconds and can be dismissed sooner. Showing or clearing a notice preserves the visible message and scroll position. When you take over hosting, your device says “Hosting transferred automatically to you.”
+
 ## December 6 · The ledger network is called the testnet
 
 - **One name.** The ledger experiment is no longer called Hazel (earlier Testnet 1). The pages, guides, status list, wallet, explorer, protocol walkthrough, privacy policy and terms now say "the testnet": the explorer's network is **Testnet**, the home section is "The testnet, a ledger experiment" and the token page is "P2PARTY on the testnet". The network itself is unchanged: its genesis, chain IDs, receipts, backups and receive requests are as before.

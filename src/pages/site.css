@@ -1229,11 +1229,11 @@ fieldset.room-connection {
 .room-words {
   margin-top: 0.75rem;
 }
-.room-status > .room-words {
+.room-controls > .room-words {
   margin-inline: 0.75rem;
 }
 @media (min-width: 64rem) {
-  .room-status > .room-words {
+  .room-controls > .room-words {
     margin-inline: 1.25rem;
   }
 }

@@ -56,7 +56,8 @@ function statusOf(room: PeerRoomSession): RoomStatus | null {
         tone: "pending",
       };
     case "live":
-      // A room with members and no live link is not ready, whatever it holds.
+      // Old seats may stand paused while the one remaining voter hosts.
+      if (room.hostingAlone) return roomStatus(0);
       return room.reconnecting ||
         (room.members.length > 1 && room.reachable === 0)
         ? { text: "Reconnecting…", tone: "pending" }
@@ -76,74 +77,96 @@ function Notices({
   inviting: boolean;
 }) {
   if (room.phase !== "live") return null;
-  return (
-    <>
-      {room.leaving && (
-        <RoomNotice>Letting the room know you’re leaving…</RoomNotice>
-      )}
-      {room.unconfirmed && (
-        <RoomNotice>
-          The room hasn’t confirmed that you left. Keeping this tab open gives
-          the others time to reconnect. Leave room again to leave now.
-        </RoomNotice>
-      )}
-      {(room.electing || room.newHost) && (
-        <RoomNotice label='Room host'>
-          {room.electing ? (
-            "Choosing the next host automatically…"
-          ) : (
-            <>
-              Hosting transferred automatically to{" "}
-              <strong>{room.newHost}</strong>
-            </>
-          )}
-        </RoomNotice>
-      )}
-      {room.resumedBytes !== null && (
-        <RoomNotice>
-          Resuming your attachment · {room.resumedBytes.toLocaleString()} bytes
-          confirmed.{" "}
-          <button
-            type='button'
-            className='cursor-pointer underline'
-            onClick={room.cancelResume}
-          >
-            Cancel transfer
-          </button>
-        </RoomNotice>
-      )}
-      {room.everyoneGone && (
-        <RoomNotice>
-          {room.handoffReady
+  if (room.unconfirmed)
+    return (
+      <RoomNotice key='leave-unconfirmed' persistent>
+        The room hasn’t confirmed that you left. Keeping this tab open gives the
+        others time to reconnect. Leave room again to leave now.
+      </RoomNotice>
+    );
+  if (room.leaving)
+    return (
+      <RoomNotice key='leaving'>
+        Letting the room know you’re leaving…
+      </RoomNotice>
+    );
+  if (room.sendError)
+    return (
+      <RoomNotice
+        key={"send/" + room.sendError}
+        tone='bad'
+        onDismiss={room.clearSendError}
+      >
+        {room.sendError}
+      </RoomNotice>
+    );
+  if (room.resumedBytes !== null)
+    return (
+      <RoomNotice key='resume' persistent>
+        Resuming your attachment · {room.resumedBytes.toLocaleString()} bytes
+        confirmed.{" "}
+        <button
+          type='button'
+          className='cursor-pointer underline'
+          onClick={room.cancelResume}
+        >
+          Cancel transfer
+        </button>
+      </RoomNotice>
+    );
+  if (room.electing)
+    return (
+      <RoomNotice key='election' label='Room host'>
+        Choosing the next host automatically…
+      </RoomNotice>
+    );
+  if (room.newHost)
+    return (
+      <RoomNotice
+        key={"host/" + room.newHost}
+        label='Room host'
+        onDismiss={room.clearHostNotice}
+      >
+        Hosting transferred automatically to{" "}
+        <strong>{room.isHost ? "you" : room.newHost}</strong>
+      </RoomNotice>
+    );
+  if (room.everyoneGone)
+    return (
+      <RoomNotice key='reconnect'>
+        {room.isHost
+          ? "You’re hosting. Waiting for a member to reconnect."
+          : room.handoffReady
             ? "Waiting to reconnect with the room. Your browser will try again automatically."
             : room.reusableRoom
               ? "You’ve lost your connection to the room. Keep this tab open to reconnect, or open the same link when a member is online."
               : "You’ve lost your only connection to the room. If no one reconnects, ask another member for a new invitation."}{" "}
-          <button
-            type='button'
-            className='cursor-pointer underline'
-            onClick={room.retryLinks}
-          >
-            Retry connections
-          </button>
-        </RoomNotice>
-      )}
-      {room.invitation && room.step && !inviting && (
-        <RoomNotice>{room.step}</RoomNotice>
-      )}
-      {room.operatorRelay && (
-        <RoomNotice>
-          A direct connection wasn’t possible, so your link to the room runs
-          through a relay at <bdi>{new URL(room.operatorRelay).host}</bdi>. It
-          sees when you send and how much, never what.
-        </RoomNotice>
-      )}
-      {/* The person managing invitations has the switch beside the link. */}
-      {!room.isHost && room.canUseWords && <RoomWords room={room} />}
-      {room.notice && <RoomNotice>{room.notice}</RoomNotice>}
-      {room.sendError && <RoomNotice tone='bad'>{room.sendError}</RoomNotice>}
-    </>
-  );
+        <button
+          type='button'
+          className='cursor-pointer underline'
+          onClick={room.retryLinks}
+        >
+          Retry connections
+        </button>
+      </RoomNotice>
+    );
+  if (room.notice)
+    return (
+      <RoomNotice key={"notice/" + room.notice} onDismiss={room.clearNotice}>
+        {room.notice}
+      </RoomNotice>
+    );
+  if (room.invitation && room.step && !inviting)
+    return <RoomNotice key={"invite/" + room.step}>{room.step}</RoomNotice>;
+  if (room.operatorRelay)
+    return (
+      <RoomNotice key={"relay/" + room.operatorRelay}>
+        A direct connection wasn’t possible, so your link to the room runs
+        through a relay at <bdi>{new URL(room.operatorRelay).host}</bdi>. It
+        sees when you send and how much, never what.
+      </RoomNotice>
+    );
+  return null;
 }
 
 function useShown(id: number, room: PeerRoomSession) {
@@ -182,6 +205,10 @@ function useShown(id: number, room: PeerRoomSession) {
             <PeerEntry room={room} />
           )}
         </RoomPanelArea>
+      ) : room.canUseWords ? (
+        <div className='room-controls max-h-[25%] shrink-0 overflow-y-auto overscroll-contain'>
+          <RoomWords room={room} />
+        </div>
       ) : undefined,
     messages: (
       <>

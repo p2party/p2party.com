@@ -10,6 +10,8 @@ Rooms and account recovery now use the scoped SDK packages. The wallet uses the 
 
 Received files now stay readable after a transfer finishes. Previously, a file could appear in the conversation and its download could still be canceled when the temporary copy was removed.
 
+Room notifications appear one at a time and leave the conversation in place. Ordinary notices disappear after eight seconds, or you can dismiss them. If you become the host, you’ll see “Hosting transferred automatically to you.”
+
 ## December 6 · The ledger experiment is called the testnet
 
 We no longer call the ledger experiment Hazel. The site, the wallet and the explorer now call it the testnet. Nothing else about it changes: its history, wallet backups and payment requests work as before, and links to its sections still land in the same places. A few wallet error messages still use the old name. [Explore the testnet](/explorer/testnet/)

@@ -675,7 +675,13 @@ try {
     await members(two.maker, 2);
     await say(other, two.maker, "before the reload");
     const started = Date.now();
-    await two.maker.reload();
+    await Promise.all([
+      two.maker.reload(),
+      other
+        .getByRole("status", { name: "Room host" })
+        .filter({ hasText: /^Hosting transferred automatically to you$/u })
+        .waitFor({ timeout: 90_000 }),
+    ]);
     // The composer takes a draft while the page reconnects. The room is back
     // once the page has learned of the handover and neither page says
     // "Reconnecting…".

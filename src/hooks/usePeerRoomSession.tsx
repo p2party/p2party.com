@@ -379,6 +379,9 @@ export function usePeerRoomSession({
   const outgoing = useRef<AbortController | null>(null);
   const [sending, setSending] = useState<FileProgress | null>(null);
   const [sendError, setSendError] = useState("");
+  const clearNotice = useCallback(() => setNotice(""), []);
+  const clearSendError = useCallback(() => setSendError(""), []);
+  const clearHostNotice = useCallback(() => setHandoffHost(null), []);
   const [messageCount, setMessageCount] = useState(0);
   const [olderStart, setOlderStart] = useState<number | null>(null);
   const newestStart = Math.max(0, messageCount - GROUP_HISTORY_LIMIT);
@@ -1074,6 +1077,16 @@ export function usePeerRoomSession({
             if (next.connected.length) setLinkedOnce(true);
             const previous = latest.current;
             if (
+              next.reachable.some(
+                (member) => !previous?.reachable.includes(member),
+              )
+            )
+              setNotice((current) =>
+                current === connectionProblemWords["introduction-ended"]
+                  ? ""
+                  : current,
+              );
+            if (
               previous?.coordinator &&
               next.coordinator &&
               previous.coordinator !== next.coordinator &&
@@ -1649,6 +1662,9 @@ export function usePeerRoomSession({
     starting,
     step,
     notice,
+    clearNotice,
+    clearHostNotice,
+    clearSendError,
     guestReply,
     expired,
     failure: startFailure,
@@ -1670,6 +1686,8 @@ export function usePeerRoomSession({
     active,
     own,
     isHost,
+    hostingAlone:
+      isHost && snapshot?.phase === "ready" && snapshot.reachable.length === 0,
     members: (snapshot?.members ?? []).map((member) => ({
       id: member.identity,
       name: readableLabel(member.identity, snapshot),

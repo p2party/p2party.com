@@ -238,17 +238,18 @@ const RoomPage = ({ view }: { view: RoomView }) => {
             <RoomName name={view.name} />
           </RoomStatusBar>
         )}
-        {/* Status, errors and queued transfers share one height budget, so
-            several simultaneous problems cannot crowd history offscreen. */}
-        <div
-          role='region'
-          aria-label='Room status'
-          className='room-status max-h-[25%] shrink-0 overflow-y-auto overscroll-contain empty:hidden'
-        >
-          {view.notices}
-        </div>
-
         {view.panels}
+
+        {/* A notice overlays the conversation without resizing its scrollport. */}
+        <div className='relative z-30 shrink-0'>
+          <div
+            role='region'
+            aria-label='Room status'
+            className='room-status pointer-events-none absolute inset-x-0 top-0 max-h-[30dvh] overflow-y-auto overscroll-contain empty:hidden'
+          >
+            {view.notices}
+          </div>
+        </div>
 
         {/* One scroll owner followed by one measured composer row. Keeping the
             empty list mounted preserves the same geometry before the first
