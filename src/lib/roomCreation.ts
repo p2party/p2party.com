@@ -7,7 +7,7 @@ import {
   savedOperators,
   type OperatorPair,
   lookupConsent,
-} from "p2party/room";
+} from "@p2party/rooms";
 import { openPeerRoom } from "./peerRoom";
 import { roomConfiguration } from "./roomConnection";
 import { acceptServerTerms } from "./serverNotice";

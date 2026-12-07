@@ -1,3 +1,4 @@
+import { volunteerHostWords } from "../lib/roomWords";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   makeVolunteerJob,
@@ -9,7 +10,7 @@ import {
   VOLUNTEER_INTRO_MS,
   type VolunteerOffer,
 } from "../lib/volunteerInvite";
-import type { createVolunteerRelay, VolunteerRole } from "p2party/room";
+import type { createVolunteerRelay, VolunteerRole } from "@p2party/rooms";
 import { requiresDirectConsent } from "../lib/roomConnection";
 import { volunteeringAllowed } from "../lib/volunteerPreference";
 import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
@@ -92,15 +93,7 @@ export default function VolunteerHost() {
         onError: (reason) => {
           if (run === generation.current) {
             setFinished(true);
-            setNotice(
-              reason.includes("20 seconds")
-                ? "One person could not reach you directly. Try another network, then create fresh invitations."
-                : reason.includes("limit")
-                  ? "Your forwarding limit was reached. This introduction has stopped."
-                  : reason.includes("expired")
-                    ? "This introduction has expired."
-                    : "A volunteer connection closed. Ask both people to use a fresh invitation.",
-            );
+            setNotice(volunteerHostWords[reason]);
           }
         },
       });

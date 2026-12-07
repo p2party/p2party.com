@@ -8,25 +8,8 @@ describe("what the hosted service makes of a registry version", () => {
     expect(registryVerdict(releases.sdk.version)).toEqual({ kind: "current" });
   });
 
-  test.each(["0.15.0-rc.1", "0.15.0", "0.18.6"])(
-    "the hosted v6 service refuses the old signaling release %s",
-    (version) => {
-      expect(registryVerdict(version)).toEqual({
-        kind: "refused",
-        signalingProtocol: 5,
-      });
-    },
-  );
-
-  test("the 0.14 line speaks signaling protocol 4 and is refused", () => {
-    expect(registryVerdict("0.14.10")).toEqual({
-      kind: "refused",
-      signalingProtocol: 4,
-    });
-  });
-
-  test("anything older than the first protocol-5 release is refused", () => {
-    expect(registryVerdict("0.9.2")).toEqual({
+  test("an earlier unlisted room version has no known signaling protocol", () => {
+    expect(registryVerdict("0.0.1")).toEqual({
       kind: "refused",
       signalingProtocol: null,
     });

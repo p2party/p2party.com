@@ -3,7 +3,7 @@ import {
   isContactPqSuite,
   readSigningIdentityId,
   type IdentitySigningSuite,
-} from "p2party/contact-verifier";
+} from "@p2party/session/contact-verifier";
 import { signingAlgorithmEnabled } from "../lib/inviteProblems";
 
 export type SigningAlgorithm = IdentitySigningSuite;

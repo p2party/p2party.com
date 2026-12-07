@@ -13,7 +13,7 @@ import {
   usePeerRoomEntry,
   usePeerRoomShown,
 } from "../lib/peerRoom";
-import { isPrivateGroupInviteFragment } from "p2party/room";
+import { isPrivateGroupInviteFragment } from "@p2party/rooms";
 import { membersRoomMenu } from "../lib/roomMenu";
 
 // An invitation opened with this file is read once and leaves the address.

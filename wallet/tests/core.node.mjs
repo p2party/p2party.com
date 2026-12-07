@@ -1,3 +1,4 @@
+import sitePolicy from "../../src/content/crypto-policy.json" with { type: "json" };
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -16,10 +17,10 @@ import {
   PROOF_CHAIN,
   HEADER,
   unpackArchive,
-} from "../format.mjs";
+} from "@p2party/wallet/format";
 import { assertVerified, verifyNative } from "./native-verifier.mjs";
-import { restoreWallet } from "../browser/core.mjs";
-import { importSigner } from "../browser/keys.mjs";
+import { restoreWallet } from "@p2party/wallet/core";
+import { importSigner } from "@p2party/wallet/keys";
 
 test("browser restores the actual companion archive across both suites; wrong credentials, headers, tag mutations, roots and tampering fail closed", async () => {
   const companion = Wallet.create(1);
@@ -27,7 +28,7 @@ test("browser restores the actual companion archive across both suites; wrong cr
   const { archive } = await companion.backup();
   const code = companion.recoveryCode();
   await companion.confirm(archive, code);
-  const browser = await restoreWallet(archive, code);
+  const browser = await restoreWallet(archive, code, sitePolicy.wallet);
   assert.deepEqual(browser.accounts, companion.state().wallet.accounts);
   assert.equal(browser.walletId, companion.state().wallet.walletId);
   assert.equal(browser.revision, 2);
@@ -35,7 +36,7 @@ test("browser restores the actual companion archive across both suites; wrong cr
   secondCompanion.add(1);
   const refreshed = (await secondCompanion.backup()).archive;
   await secondCompanion.confirm(refreshed, code);
-  const reopened = await restoreWallet(refreshed, code);
+  const reopened = await restoreWallet(refreshed, code, sitePolicy.wallet);
   assert.deepEqual(reopened.accounts, secondCompanion.state().wallet.accounts);
   reopened.lock();
   secondCompanion.destroy();
@@ -70,12 +71,16 @@ test("browser restores the actual companion archive across both suites; wrong cr
     )
       .setProtectedHeader(HEADER)
       .encrypt(key);
-    await assert.rejects(restoreWallet(changedArchive, code));
+    await assert.rejects(
+      restoreWallet(changedArchive, code, sitePolicy.wallet),
+    );
   }
   const f = archive.split(".");
   f[4] = (f[4][0] === "A" ? "B" : "A") + f[4].slice(1);
-  await assert.rejects(restoreWallet(f.join("."), code));
-  await assert.rejects(restoreWallet(archive.slice(1), code));
+  await assert.rejects(restoreWallet(f.join("."), code, sitePolicy.wallet));
+  await assert.rejects(
+    restoreWallet(archive.slice(1), code, sitePolicy.wallet),
+  );
   await assert.rejects(
     restoreWallet(archive, "P2W1-" + randomBytes(32).toString("base64url")),
   );
@@ -102,7 +107,7 @@ test(
     const { archive } = await companion.backup();
     const code = companion.recoveryCode();
     companion.destroy();
-    const browser = await restoreWallet(archive, code);
+    const browser = await restoreWallet(archive, code, sitePolicy.wallet);
     for (const [i, account] of browser.accounts.entries()) {
       const proof = await browser.prove(account.commitment);
       assert.equal(proof.chainId, PROOF_CHAIN);

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { forgetRetiredHandoffs, GROUP_HANDOFF_KEY } from "p2party/room";
+import { forgetRetiredHandoffs } from "../src/lib/retiredHandoffs";
+import { GROUP_HANDOFF_KEY } from "@p2party/rooms";
 import { dirname, join, relative, resolve } from "node:path";
 
 import {

@@ -37,7 +37,7 @@ export function connectBrowserPeer(options: {
   signal: AbortSignal;
   onMeasurement?: (
     event:
-      | import("p2party/session").IceObservation
+      | import("@p2party/net").IceObservation
       | { stage: "store-clock"; detail: { offsetMs: number; rttMs: number } }
       | {
           stage: "store-checkin";

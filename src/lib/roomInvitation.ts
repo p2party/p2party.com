@@ -5,7 +5,7 @@ import {
   isRetiredRoomLink,
   readRollingInvite,
   type DynamicGroupInvite,
-} from "p2party/room";
+} from "@p2party/rooms";
 import { roomInviteFragment } from "./roomRoutes";
 
 /** What a pasted or opened invitation to a room kept by its members is. */

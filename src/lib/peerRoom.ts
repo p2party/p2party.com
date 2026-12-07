@@ -2,11 +2,10 @@ import { useSyncExternalStore, type ReactNode } from "react";
 
 import type {
   DynamicGroupInvite,
-  GroupHandoff,
-  SeatHandoff,
   RoomLookupSession,
   VolunteerExchange,
-} from "p2party/room";
+} from "@p2party/rooms";
+import type { GroupHandoff, SeatHandoff } from "./groupHandoff";
 import type { RoomPeople, RoomView } from "./roomView";
 
 /**

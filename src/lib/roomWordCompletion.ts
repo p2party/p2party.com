@@ -1,4 +1,4 @@
-import { suggestRoomWords } from "p2party/room-words";
+import { suggestRoomWords } from "@p2party/rooms/words";
 
 // This is the SDK's ordered English list. A room name may also contain words
 // outside the list. Completion never validates or submits it.

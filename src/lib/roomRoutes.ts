@@ -1,4 +1,4 @@
-import { peerInviteFragment, privateGroupInviteFragment } from "p2party/room";
+import { peerInviteFragment, privateGroupInviteFragment } from "@p2party/rooms";
 import { INVITE_ORIGIN } from "./siteServers";
 
 /** The room page. Every way into a room arrives here. */

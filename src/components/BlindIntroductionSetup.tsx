@@ -12,10 +12,10 @@ import {
   hostedStores,
   blindChatMBPerMinute,
   blindStoreOrigins,
-} from "p2party/room";
+} from "@p2party/rooms";
 import { hostedPilot as pilot } from "../lib/siteServers";
 import { BLIND_DEMO_PATH } from "../lib/blindChatPaths";
-import type { BlindService } from "p2party/room";
+import type { BlindService } from "@p2party/rooms";
 import { HostedIntroduction } from "./HostedIntroduction";
 
 export function ConnectionTerms({

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ServerDescriptor } from "p2party/session";
-import type { PrivateOptions } from "p2party/room";
+import type { ServerDescriptor } from "@p2party/protocol";
+import type { PrivateOptions } from "@p2party/rooms";
 import { hasServerConsent } from "../lib/serverNotice";
 import {
   automaticLookup,
@@ -13,7 +13,7 @@ import {
   shareableLookups,
   type RoomLookupPolicy,
   type RoomLookupSession,
-} from "p2party/room";
+} from "@p2party/rooms";
 
 export async function resolveRoomLookup(
   config: PrivateOptions,

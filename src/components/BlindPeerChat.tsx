@@ -1,3 +1,4 @@
+import { introductionStageWords } from "../lib/roomWords";
 import {
   beginConnectionTimeline,
   openConnectionInvitation,
@@ -9,7 +10,7 @@ import {
   type BlindChatInvite,
   isRetiredBlindInvite,
   isBlindInvite,
-} from "p2party/room";
+} from "@p2party/rooms";
 import { ConnectionReport } from "./VolunteerControls";
 import profiles from "../../vendor/blind-rendezvous/profiles.json";
 import { RoomAgreement } from "./alerts/ServerNotice";
@@ -25,7 +26,7 @@ import {
   type FormEvent,
 } from "react";
 import type { BrowserPeer } from "../../vendor/blind-rendezvous/trial.mjs";
-import type { BlindService } from "p2party/room";
+import type { BlindService } from "@p2party/rooms";
 import { requiresDirectConsent } from "../lib/roomConnection";
 import { roomCryptoEnabled } from "../lib/inviteProblems";
 import { loadSessionWasmBinary } from "../protocol/wasm";
@@ -189,7 +190,7 @@ export default function BlindPeerChat() {
           if (connected) setStatus("Connected. The introduction is complete.");
           else timedOut = true;
         },
-        onProgress: setStatus,
+        onProgress: (stage) => setStatus(introductionStageWords[stage]),
       });
       if (controller.signal.aborted) {
         await session.stop();

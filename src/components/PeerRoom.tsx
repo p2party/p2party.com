@@ -27,7 +27,7 @@ import {
   rollingInviteExpired,
   rollingInviteLink,
   ROLLING_TEXT_BYTES,
-} from "p2party/room";
+} from "@p2party/rooms";
 
 import type { ReactNode } from "react";
 import type { RoomView } from "../lib/roomView";

@@ -1,8 +1,8 @@
 import sizes from "../../content/sdk-sizes.json";
 
 const LABELS: Record<string, string> = {
-  "lib/index.min.js": "Script-tag bundle (p2party.min.js on the CDN)",
-  "lib/libcrypto.wasm": "Cryptography module (libcrypto.wasm)",
+  "rooms/lib/rooms.mjs": "Room module (rooms.mjs)",
+  "crypto/lib/libcrypto.wasm": "Cryptography module (libcrypto.wasm)",
 };
 
 const kib = (bytes: number) =>
@@ -42,13 +42,6 @@ export function SdkSizes() {
             <td>{aboutKib(file.gzip)}</td>
           </tr>
         ))}
-        <tr>
-          <td>Release archive (.tgz)</td>
-          <td>
-            {kib(sizes.archive)} ({sizes.archive.toLocaleString("en")} bytes)
-          </td>
-          <td>Already compressed</td>
-        </tr>
       </tbody>
     </table>
   );

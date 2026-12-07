@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -17,32 +18,37 @@ import {
  * vendored package itself, so a new SDK build fails here until the prefetch
  * follows it.
  */
-const sdkPackage = new URL("../node_modules/p2party/", import.meta.url);
+const sdkPackage = new URL("../node_modules/@p2party/crypto/", import.meta.url);
 const sdkVersion = (
   JSON.parse(readFileSync(new URL("package.json", sdkPackage), "utf8")) as {
     version: string;
   }
 ).version;
-// The entry the site's bundler resolves for `import p2party from "p2party"`.
-const sdkSource = readFileSync(new URL("lib/index.mjs", sdkPackage), "utf8");
-
-/** The init object the SDK passes to its WASM fetch, as written in its build. */
-const sdkWasmRequest = () => {
-  const call = /\bfetch\(([\w$]+),([\w$]+)\)/u.exec(sdkSource);
-  if (call === null) throw new Error("the SDK's WASM fetch was not found");
-  const init = new RegExp(
-    `\\b${call[2].replace("$", "\\$")}=(\\{[^{}]*\\})`,
-    "u",
-  ).exec(sdkSource);
-  if (init === null)
-    throw new Error("the SDK's WASM fetch options were not found");
-  // A plain object literal of string values in the minified build.
-  return JSON.parse(init[1].replace(/([{,])([\w$]+):/gu, '$1"$2":')) as Record<
-    string,
-    string
-  >;
-};
-
+// A fresh process gives the crypto loader its first fetch and isolates its
+// one-time URL choice from every other SDK user in this test process.
+const sdkWasmRequest = () =>
+  JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        "-e",
+        `
+  const { setWasmSourceUrl, wasmLoader } = await import("@p2party/crypto");
+  const source = new URL("https://example.invalid/libcrypto.wasm");
+  setWasmSourceUrl(source);
+  globalThis.fetch = async (url, init) => {
+    if (url.href !== source.href) throw new Error("unexpected WASM location");
+    console.log(JSON.stringify(init));
+    throw new Error("request recorded");
+  };
+  await wasmLoader(new WebAssembly.Memory({initial: 32})).catch(error => {
+    if (error.message !== "request recorded") throw error;
+  });
+`,
+      ],
+      { encoding: "utf8" },
+    ),
+  );
 const sha512 = (path: string | URL) =>
   `sha512-${createHash("sha512").update(readFileSync(path)).digest("base64")}`;
 

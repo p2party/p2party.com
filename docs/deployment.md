@@ -103,26 +103,18 @@ curl -fsS -D - https://p2party.com/robots.txt
 curl -fsS -D - https://p2party.com/sitemap.xml
 ```
 
-For the one-room release (SDK 0.24.0, signaling server 0.13.0 with protocol
-8), in this order:
-
-1. Tag and push the SDK release `v0.24.0`, publish its GitHub release with
-   the tarball, and vendor that tarball with `node scripts/vendorSdk.mjs`:
-   the site's pages link to files at that tag.
-2. Have signaling sign its descriptor with the key of the operator that runs
-   the introduction stores, deploy server 0.13.0, and check its health.
-3. Regenerate the bundled directory with
-   `node scripts/serverDirectory.mjs --write` and commit it.
-   `npm run upload` refuses to deploy until `--check` passes.
-4. Set `signaling.deployed` to `true` in `src/content/releases.json`, which
-   drops "(ready, not deployed)" from the developers guide's version table.
-   Deploy the site, then compare the served WASM with the copy approved in
-   the release checkout:
+For the scoped packages release, install the locked versions and verify the
+SDK archives and the site's copy of the WebAssembly before deploying.
+The signed directory must point to a signaling server that speaks protocol 8.
+After the upload, compare the live WebAssembly with the one in the checkout.
 
 ```bash
-curl -fsS https://signaling.p2party.com/health | jq -e '.status == "ok" and .version == "0.13.0" and .protocolVersion == 8'
+npm ci
 npm run provenance:check
-curl -fsS --compressed https://p2party.com/vendor/p2party-0.24.0/libcrypto.wasm | cmp - public/vendor/p2party-0.24.0/libcrypto.wasm
+npm run upload
+curl -fsS https://signaling.p2party.com/health | jq -e '.status == "ok" and .protocolVersion == 8'
+version=$(node -p 'require("./package.json").dependencies["@p2party/crypto"]')
+curl -fsS --compressed "https://p2party.com/vendor/p2party-${version}/libcrypto.wasm" | cmp - "public/vendor/p2party-${version}/libcrypto.wasm"
 ```
 
 The WASM response should use `application/wasm`, gzip encoding, and immutable caching.

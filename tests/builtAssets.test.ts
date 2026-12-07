@@ -97,11 +97,12 @@ describe("each prerendered page preloads its own route's chunks", () => {
   /** What the route's own modules need before they can render. */
   const needed = (route: string) =>
     [
-      ...new Set(
-        pagesForPath(route).flatMap((page) => [
+      ...new Set([
+        ...statically("index.html"),
+        ...pagesForPath(route).flatMap((page) => [
           ...statically(PAGE_MODULES[page]),
         ]),
-      ),
+      ]),
     ]
       .map((key) => `/${chunks[key].file}`)
       .filter((path) => path !== `/${entry?.file ?? ""}`)

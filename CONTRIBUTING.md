@@ -35,17 +35,7 @@ illustrates this approach.
 
 ## Development
 
-The site consumes a vendored p2party-js tarball. Build and verify that package
-before updating `vendor/p2party-<version>.tgz`, the `file:vendor/...`
-dependency, and `package-lock.json` in the same commit. npm and
-`package-lock.json` are the authoritative dependency resolver and lock; Bun is
-used only as the test runtime. Never replace an artifact without changing its
-version, and record its SHA-256 in the release handoff.
-
-Paired development may use a sibling `../p2party-js` artifact. The public branch
-must instead vendor that immutable tarball inside this repository (or consume an
-immutable registry release), so a clean clone can run `npm ci` without
-undeclared sibling state.
+The site installs the scoped SDK packages from npm. Pin the versions and commit the lockfile. After installing, run `npm run provenance:check` to verify every SDK archive against its GitHub release and the public WASM against the crypto package. Bun runs the tests.
 
 `master` carries the public history. Publish from this repository root with
 `git push`; a separate export checkout is not needed. Start public changes

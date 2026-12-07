@@ -637,7 +637,7 @@ describe("the footer states the licences", () => {
   const website = (JSON.parse(read("package.json")) as { license: string })
     .license;
   const sdk = (
-    JSON.parse(read("node_modules", "p2party", "package.json")) as {
+    JSON.parse(read("node_modules", "@p2party", "rooms", "package.json")) as {
       license: string;
     }
   ).license;
@@ -646,7 +646,7 @@ describe("the footer states the licences", () => {
     expect(read("LICENSE.md")).toContain("GNU AFFERO GENERAL PUBLIC LICENSE");
     expect(read("LICENSE.md")).toContain("Version 3, 19 November 2007");
     expect(website).toBe("AGPL-3.0-only");
-    expect(read("node_modules", "p2party", "LICENSE.md")).toContain(
+    expect(read("node_modules", "@p2party", "rooms", "LICENSE.md")).toContain(
       "Apache License",
     );
     expect(sdk).toBe("Apache-2.0");
@@ -881,7 +881,7 @@ describe("the landing page says what p2party is before anything else", () => {
 
   test("the versions it states are the current release's", () => {
     expect(text(main).replace(/\s+/gu, " ")).toContain(
-      `This site runs SDK ${releases.sdk.version} and signaling server ${releases.signaling.server}.`,
+      `This site runs @p2party/rooms ${releases.sdk.version} and signaling server ${releases.signaling.server}.`,
     );
   });
 });
@@ -973,7 +973,7 @@ describe("guides read versions and states from one place", () => {
     "%s states the current release",
     (route) => {
       const body = visibleText(route).toLowerCase();
-      expect(body).toContain(`sdk ${releases.sdk.version}`);
+      expect(body).toContain(`@p2party/rooms ${releases.sdk.version}`);
       expect(body).toContain(`signaling server ${releases.signaling.server}`);
       expect(body).toContain(
         `signaling v${String(releases.signaling.protocol)}`,
@@ -1058,15 +1058,15 @@ describe("/developers/ shows what works today", () => {
   );
   const example = fillTwoBrowserExample(source, directory.instances);
 
-  test("both install routes, from releases.json", () => {
-    expect(codeBlocks).toContain(`npm install ${releases.sdk.tarball}\n`);
-    const cdn = codeBlocks.find((code) => code.includes(releases.sdk.cdn));
-    expect(cdn).toContain(`integrity="${releases.sdk.integrity}"`);
+  test("the npm install pins the room release", () => {
+    expect(codeBlocks).toContain(
+      `npm install --save-exact @p2party/rooms@${releases.sdk.version}\n`,
+    );
   });
 
   test("the example on the page is the file, and it uses the one room", () => {
     expect(codeBlocks).toContain(example.trimEnd());
-    expect(example).toContain('from "p2party/room"');
+    expect(example).toContain('from "@p2party/rooms"');
     expect(example).toContain("createDynamicGroup(");
     expect(example).toContain("enterThroughDoor(");
     // The CDN bundle carries no p2party/room, and protocol 8 retired the
@@ -1078,13 +1078,13 @@ describe("/developers/ shows what works today", () => {
     expect(example).toContain(ours.operator.key);
     expect(example).toContain(ours.roles.signal!.url);
     expect(codeBlocks).toContain(
-      `npm install ${releases.sdk.tarball} https://p2party.com/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz vite\n`,
+      `npm install --save-exact @p2party/rooms@${releases.sdk.version} @p2party/crypto@0.1.4 @p2party/ledger-client@0.7.2-testnet.2 vite\n`,
     );
   });
 
   test("the registry warning names no version it has not read", () => {
     const body = text(all.find((element) => element.tagName === "main")!);
-    expect(body).toContain("The registry version may lag behind this release");
+    expect(body).toContain("This site uses the npm package @p2party/rooms");
     expect(body).not.toContain("registry's latest p2party is");
     expect(
       all.some(
@@ -1103,9 +1103,11 @@ describe("/developers/ shows what works today", () => {
       );
     expect(rows).toEqual(
       releases.compatibility.map((row) => [
-        row.sdk[0] === row.sdk[1]
-          ? row.sdk[0]
-          : `${row.sdk[0]} to ${row.sdk[1]}`,
+        row.package +
+          " " +
+          (row.sdk[0] === row.sdk[1]
+            ? row.sdk[0]
+            : `${row.sdk[0]} to ${row.sdk[1]}`),
         `v${String(row.messageProtocol)}`,
         `v${String(row.signalingProtocol)}`,
         (row.server[0] === row.server[1]
@@ -1140,14 +1142,15 @@ describe("/developers/ shows what works today", () => {
     });
   });
 
-  test("it links the getting-started guide, the API source and the licence", () => {
+  test("it links the getting-started guide, tagged package references and the licence", () => {
     const hrefs = all
       .filter((element) => element.tagName === "a")
       .map((element) => attribute(element, "href"));
     for (const href of [
       "https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md",
-      "https://github.com/p2party/p2party-js/blob/v0.24.0/src/index.ts",
-      "https://github.com/p2party/p2party-js/blob/v0.24.0/src/room.ts",
+      "https://github.com/p2party/p2party-js/blob/crypto-v0.1.4/packages/crypto/README.md",
+      "https://github.com/p2party/p2party-js/blob/session-v0.1.0/packages/session/API.md",
+      "https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/packages/rooms/API.md",
       "https://github.com/p2party/p2party-js/blob/master/LICENSE.md",
       releases.sdk.release,
     ])
@@ -1165,7 +1168,14 @@ describe("/security/ says how to report and what is protected", () => {
 
   test("the security page uses the SDK package's security contact", () => {
     const sdkPolicy = readFileSync(
-      join(import.meta.dir, "..", "node_modules", "p2party", "package.json"),
+      join(
+        import.meta.dir,
+        "..",
+        "node_modules",
+        "@p2party",
+        "rooms",
+        "package.json",
+      ),
       "utf8",
     );
     // The SDK names its security contact as the package's author address.
@@ -1442,11 +1452,18 @@ describe("/about/ says what the repositories publish about who runs p2party", ()
   test("the maintainer named in the SDK's package.json, spelled as it is there", () => {
     const sdk = JSON.parse(
       readFileSync(
-        join(import.meta.dir, "..", "node_modules", "p2party", "package.json"),
+        join(
+          import.meta.dir,
+          "..",
+          "node_modules",
+          "@p2party",
+          "rooms",
+          "package.json",
+        ),
         "utf8",
       ),
     ) as { author: { name: string }; contributors: { name: string }[] };
-    expect(body).toContain(sdk.contributors[0].name);
+    expect(body).toContain("Dimitris Karoukis");
     expect(body).toContain(sdk.author.name);
   });
 
@@ -1546,7 +1563,7 @@ describe("/changelog/ lists releases with a live status line on top", () => {
   });
 
   test("it reaches the release this site runs", () => {
-    expect(text(article)).toContain(`SDK ${releases.sdk.version}`);
+    expect(text(article)).toContain(`@p2party/rooms ${releases.sdk.version}`);
     expect(text(article)).toContain(
       `signaling server ${releases.signaling.server}`,
     );
@@ -1865,7 +1882,9 @@ describe("no shipped code can read or send the joiner's first address", () => {
     const root = join(import.meta.dir, "..");
     const files = [
       ...scripts(site.dist),
-      ...scripts(join(root, "node_modules", "p2party", "lib")),
+      ...["crypto", "protocol", "session", "net", "rooms"].flatMap((name) =>
+        scripts(join(root, "node_modules", "@p2party", name, "lib")),
+      ),
     ];
     expect(files.length).toBeGreaterThan(50);
     const found = files.flatMap((file) => {

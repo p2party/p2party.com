@@ -54,12 +54,10 @@ def checkBundledWebClient = tasks.register('checkBundledWebClient') {
     def bundle = file('src/main/assets/public')
     doLast {
         def fix = 'Run `npm run build:native && npx cap sync android`, then build again.'
-        def dependency = new groovy.json.JsonSlurper().parse(packageJson).dependencies?.p2party ?: ''
-        def vendored = dependency =~ /^file:vendor\/p2party-([0-9][^\/]*)\.tgz$/
-        if (!vendored.find()) {
-            throw new GradleException("package.json does not vendor p2party as file:vendor/p2party-<version>.tgz")
+        def expected = new groovy.json.JsonSlurper().parse(packageJson).dependencies['@p2party/crypto']
+        if (!(expected ==~ /[0-9]+\.[0-9]+\.[0-9]+/)) {
+            throw new GradleException("package.json must pin @p2party/crypto")
         }
-        def expected = vendored.group(1)
         // The discovery module fetches the WASM its own provenance pins; that
         // one path is not the SDK's.
         def pinned = discovery.isFile() ? (new groovy.json.JsonSlurper().parse(discovery).wasmPath ?: '') : ''

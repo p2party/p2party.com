@@ -25,7 +25,7 @@ const directory = JSON.parse(
 );
 const shots = process.env.SHOTS;
 
-// Under the site, so `p2party/room` and the ledger client resolve from its
+// Under the site, so `@p2party/rooms` and the ledger client resolve from its
 // node_modules as they would from a reader's folder after `npm install`.
 const work = join(site, "node_modules", ".cache", "developers-example");
 rmSync(work, { recursive: true, force: true });

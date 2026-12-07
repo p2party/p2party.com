@@ -3,7 +3,7 @@
 import { artwork, tightArtwork, logoFilename, logoUrl } from "./siteLogo.mts";
 import { build } from "esbuild";
 import { signatureSuites, testnet1Upgrade } from "@p2party/ledger-client";
-import { ALGORITHMS } from "../wallet/format.mjs";
+import { ALGORITHMS } from "@p2party/wallet/format";
 import { createHash } from "node:crypto";
 import {
   mkdir,
@@ -28,7 +28,9 @@ const publicSuites = signatureSuites
   .filter((suite) => ALGORITHMS.has(suite.id))
   .map(({ id, key, signature }) => [id, key, signature]);
 const historyPin = JSON.parse(
-  await read(new URL("checkpoint-history.json", source)),
+  await read(
+    new URL(import.meta.resolve("@p2party/wallet/checkpoint-history.json")),
+  ),
 ).at(-1);
 await writeFile(
   new URL("snapshot/registry.mjs", output),

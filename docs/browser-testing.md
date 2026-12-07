@@ -5,6 +5,10 @@ The `e2e/` runners use Playwright and Chromium. Install the browser once with
 serve it with `npm run preview -- --host 127.0.0.1 --port 5840 --strictPort`.
 Browser tests are separate from CI's unit tests and static build.
 
+## Concurrent rooms
+
+To exercise two active rooms in one browser profile, run `SCENARIOS=two-rooms BROWSERS=chromium P2PARTY_SERVER_ARCHIVE=/path/to/p2party-server bash e2e/one-room-stack.sh`. Two tabs share the same origin storage and join two independent peers. Both rooms send text and files concurrently. The test checks the four downloaded files against their SHA-512 digests, including two with the same filename. It checks all four transcripts, reloads one tab and closes it while the other room continues exchanging messages.
+
 ## Cold page loads
 
 On November 29 we compared the previously deployed website at `d36236f` with the build at `f1542ff`. Both used the same local HTTP/2 server, TLS and Zstandard compression. Chromium used a fresh browser profile per visit, a 412 × 823 viewport, fourfold CPU throttling, 165 ms network latency, 8.1 Mbit/s downstream and 1.35 Mbit/s upstream. We alternated both builds for each route, discarded the first pair, and took the median of the next four. First contentful paint came from the browser's paint timing entries. The React reading marks the first commit, measured from navigation start.

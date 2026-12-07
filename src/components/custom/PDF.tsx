@@ -4,7 +4,7 @@ import { DocumentIcon } from "@heroicons/react/24/solid";
 import { Text } from "../text";
 import { Button } from "../button";
 
-import type { FileExtension, MimeType } from "p2party";
+import type { FileExtension, MimeType } from "@p2party/session/identity";
 
 const PDF = ({
   blob,

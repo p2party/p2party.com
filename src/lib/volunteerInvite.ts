@@ -5,7 +5,6 @@ import {
   decodePrivateFields as decode,
   encodePrivateFields as encode,
   fingerprint,
-  hex,
   limitBytes,
   validateContact,
   type VolunteerContact,
@@ -14,18 +13,18 @@ import {
   VOLUNTEER_DEFAULT_BYTES,
   VOLUNTEER_INTRO_MS,
   VOLUNTEER_MAX_SDP,
-} from "p2party/room";
+} from "@p2party/rooms";
 
 export {
   VOLUNTEER_DEFAULT_BYTES,
   VOLUNTEER_INTRO_MS,
   VOLUNTEER_MAX_BYTES,
-} from "p2party/room";
+} from "@p2party/rooms";
 export type {
   VolunteerContact,
   VolunteerDescription,
   VolunteerRole,
-} from "p2party/room";
+} from "@p2party/rooms";
 
 export const VOLUNTEER_READER_PATH = "/downloads/volunteer-invitation.html";
 const linkPrefix = PUBLIC_ORIGIN + "/#";
@@ -86,7 +85,7 @@ export function makeVolunteerJob(
   maxBytes = VOLUNTEER_DEFAULT_BYTES,
   now = Date.now(),
 ): VolunteerJob {
-  const jobId = hex(crypto.getRandomValues(new Uint8Array(16)));
+  const jobId = crypto.getRandomValues(new Uint8Array(16)).toHex();
   const job = {
     jobId,
     issuedAt: now,

@@ -1,14 +1,13 @@
 {
-  "version": "0.24.1",
-  "archive": 638076,
+  "version": "0.1.0",
   "files": [
     {
-      "path": "lib/index.min.js",
-      "bytes": 55549,
-      "gzip": 20315
+      "path": "rooms/lib/rooms.mjs",
+      "bytes": 11304,
+      "gzip": 3795
     },
     {
-      "path": "lib/libcrypto.wasm",
+      "path": "crypto/lib/libcrypto.wasm",
       "bytes": 274789,
       "gzip": 116104
     }

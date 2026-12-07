@@ -18,7 +18,7 @@ import {
   useRoomFileActions,
 } from "../../lib/roomAttachment";
 
-import type { GroupChatMessage } from "p2party/room";
+import type { GroupChatMessage } from "@p2party/rooms";
 import type { FileProgress, RoomMessage } from "../../hooks/usePeerRoomSession";
 
 /**

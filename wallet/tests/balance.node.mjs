@@ -1,3 +1,4 @@
+import sitePolicy from "../../src/content/crypto-policy.json" with { type: "json" };
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomBytes } from "node:crypto";
@@ -8,10 +9,13 @@ import {
   presentPublicBalance,
   readSnapshotFile,
 } from "../browser/balance.mjs";
-import { verifyPublicHistory } from "../browser/public-ledger.mjs";
-import { restoreWallet } from "../browser/core.mjs";
+import { verifyPublicHistory } from "@p2party/wallet/public-ledger";
+import { restoreWallet } from "@p2party/wallet/core";
 import { CHAIN, GENESIS, Wallet } from "./companion/wallet.mjs";
-import { CANONICAL_GENESIS, snapshotFingerprint } from "../snapshot.mjs";
+import {
+  CANONICAL_GENESIS,
+  snapshotFingerprint,
+} from "@p2party/wallet/snapshot";
 import { assertVerified } from "./native-verifier.mjs";
 
 function packet(base, snapshot = base.snapshot, receipts = []) {
@@ -31,7 +35,11 @@ async function testWallet() {
   wallet.add(1);
   const kit = await wallet.backup();
   await wallet.confirm(kit.archive, wallet.recoveryCode());
-  const browser = await restoreWallet(kit.archive, wallet.recoveryCode());
+  const browser = await restoreWallet(
+    kit.archive,
+    wallet.recoveryCode(),
+    sitePolicy.wallet,
+  );
   return { wallet, browser };
 }
 function changeUnit(snapshot, index, account, id = snapshot.units[index].id) {

@@ -1,54 +1,38 @@
 ## Install
 
-There are two ways to install SDK {{sdk.version}} today.
-
-**From the release archive**, for an app you build with a bundler:
+Install the version of the room package this site uses.
 
 ```sh
-npm install {{sdk.tarball}}
+npm install --save-exact @p2party/rooms@{{sdk.version}}
 ```
 
-The release page also lists the archive’s SHA-512 checksum, so you can check a downloaded copy before installing it. [Release {{sdk.version}}]({{sdk.release}})
-
-**From the CDN**, with no build step:
-
-```html
-<script
-  src="{{sdk.cdn}}"
-  integrity="{{sdk.integrity}}"
-  crossorigin="anonymous"
-></script>
-```
-
-The `integrity` value is a hash of this release’s file. The browser refuses to run the script if the bytes it receives are different. The script then fetches its cryptography module from the same versioned address and checks it against a hash built into the script. [How the CDN files are checked](https://github.com/p2party/p2party-js#no-build-step-a-script-tag-and-the-cdn)
-
-The CDN script carries the SDK’s main module, not `p2party/room`. A room needs the release archive and a bundler.
+The GitHub release includes the same archive and its SHA-512 checksum. The room also ships as an ES module on the CDN. Its README includes the import map for its dependencies. [Release {{sdk.version}}]({{sdk.release}}) · [Browser import map](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/packages/rooms/README.md#without-a-bundler)
 
 {{part:registry-check}}
 
 ## Send a message between two browsers
 
-The file below is the whole example. It uses `p2party/room`, the room this site runs, which ships in the release archive only, so a bundler builds it. With Vite, in an empty folder:
+This example uses the room and cryptography packages and the testnet ledger client's signer. Install them in an empty folder.
 
 ```sh
-npm install {{sdk.tarball}} https://p2party.com/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz vite
+npm install --save-exact @p2party/rooms@{{sdk.version}} @p2party/crypto@0.1.4 @p2party/ledger-client@0.7.2-testnet.2 vite
 ```
 
-Save the file as `index.html` in that folder and run `npx vite`. Open the page in two browsers. Choose **Create room** in the first: it shows the room’s generated words and PIN. Type them in the second and choose **Join**. Each browser then shows the other’s “hello”.
+Save the example as `index.html` and run `npx vite`. Open the page in two browsers. Choose **Create room** in the first, then enter its words and PIN in the second and choose **Join**. Each browser shows the other’s “hello”.
 
 The two browsers keep the room’s member list. Our signaling server relays only the first exchange of the browser that joins, sealed between the two browsers; then they connect directly, and no server carries a message. The example uses no address lookup, so the two browsers must reach each other directly, for example on one machine or one network. To use your own operator, add `?server=` with its HTTPS origin and `&key=` with the operator key of its signed entry.
 
-`configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. Our signaling server and the operator key it signs with come from the signed server directory this site ships with. `e2e/developers-example.mjs` builds the file with Vite and runs it in two Chromium browsers, against local servers in `e2e/one-room-stack.sh`. [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/room-api.md)
+`configureRoom` needs a native ML-DSA-65 signer even when identities use Ed25519, because a room signs its prekey batches with one. The example takes the ledger client’s, as this site does. Our signaling server and the operator key it signs with come from the signed server directory this site ships with. `e2e/developers-example.mjs` builds the file with Vite and runs it in two Chromium browsers, against local servers in `e2e/one-room-stack.sh`. [Room API](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/room-api.md)
 
-Rooms are in `p2party/room`. The SDK’s main entry, `p2party`, keeps only the account identity, its recovery phrase, the purges and their errors, and opens no connection. Since 0.24.0 it no longer has the signaling, WebRTC and named-room functions, which spoke signaling protocol 7. The SDK runs its message-key work and, since 0.24.0, the admission work of a free introduction in Web Workers made from `blob:` URLs, so a page with a Content-Security-Policy must allow `worker-src blob:`, as this site’s does.
+Rooms are in `@p2party/rooms`. Use `@p2party/session/identity` for account identity and recovery. The full purge is in `@p2party/rooms`. The SDK runs its message-key work and the admission work of a free introduction in Web Workers made from `blob:` URLs, so a page with a Content-Security-Policy must allow `worker-src blob:`, as this site’s does.
 
 {{part:example}}
 
 ## Documentation
 
-- [Room API](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/room-api.md): `p2party/room`, the room this site uses: configuration, joining by link, words and a PIN, and what a page shows. Its design and wire format are in [one-room.md](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/one-room.md).
+- [Room API](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/room-api.md): `@p2party/rooms`, the room this site uses: configuration, joining by link, words and a PIN, and what a page shows. Its design and wire format are in [one-room.md](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/one-room.md).
 - [Getting started](https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md): the SDK’s entry points, backing up and restoring an identity, and purging what the SDK stores.
-- API reference: the SDK has no separate reference document yet. Each function is documented where it is declared, starting from [src/index.ts](https://github.com/p2party/p2party-js/blob/v0.24.0/src/index.ts) for the identity and purges and [src/room.ts](https://github.com/p2party/p2party-js/blob/v0.24.0/src/room.ts) for rooms. The cryptography-only API, without WebRTC or browser storage, is described in the [store-free session API](https://github.com/p2party/p2party-js/blob/master/docs/session-api.md).
+- Each package includes a typed API reference. The crypto guide runs ML-KEM, HQC and the hybrid key exchange without rooms. The session guide shows how to use your own transport. [Cryptography guide and examples](https://github.com/p2party/p2party-js/blob/crypto-v0.1.4/packages/crypto/README.md) · [Session API reference](https://github.com/p2party/p2party-js/blob/session-v0.1.0/packages/session/API.md) · [Rooms API reference](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/packages/rooms/API.md)
 - [Security boundary](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md): what the protocol protects, what observers still learn, and what is not yet a guarantee.
 
 ## Check a ledger v2 payment locally
@@ -57,7 +41,7 @@ The Linux x86-64 worker preview and the server's `ledger:v2:verify` command let 
 
 ## Versions
 
-The SDK, the messages between browsers and the signaling service each have their own version number. Two browsers talk only if they use the same message protocol, and a browser joins a room only through a server that speaks its signaling protocol. Neither side negotiates or falls back to an older version. This site runs SDK {{sdk.version}} with signaling server {{signaling.server}}.
+The SDK, the messages between browsers and the signaling service each have their own version number. Two browsers talk only if they use the same message protocol, and a browser joins a room only through a server that speaks its signaling protocol. Neither side negotiates or falls back to an older version. This site runs @p2party/rooms {{sdk.version}} with signaling server {{signaling.server}}.
 
 {{part:versions}}
 
@@ -71,7 +55,7 @@ SDK 0.24 rooms use signaling protocol 8, which signaling server 0.13.0 speaks on
 
 ## Sizes
 
-Measured from the {{sdk.version}} release archive this site is built with. A page that uses the CDN script downloads the bundle and the cryptography module. The size check compresses each file and rounds the result to the nearest 10 KiB. [Measurement script](https://github.com/p2party/p2party.com/blob/master/scripts/sdkSizes.mjs)
+Sizes of the installed room module and the cryptography module used by this site. The room also imports other SDK packages. The size check compresses each file and rounds the result to the nearest 10 KiB. [Measurement script](https://github.com/p2party/p2party.com/blob/master/scripts/sdkSizes.mjs)
 
 {{part:sizes}}
 
@@ -81,12 +65,16 @@ The SDK is released under the [Apache License 2.0](https://github.com/p2party/p2
 
 ## Sign a testnet payment
 
-The ledger client supports native balances and signed transfers over ethers or viem. A wallet can derive both receive commitments from the key and nonce in its encrypted backup. Call `demos_getProtocol` for both activation heights, the canonical genesis fingerprint and native rules digest. Submit the signed record with `demos_sendRawTransfer`, then check its receipt by ID. [Installable client](/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz) · [Client source and build script](/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1-source.tar.gz) · [Wire format and measurements](https://github.com/p2party/p2party-server/blob/master/src/ledger/v2/TESTNET1.md)
+The ledger client supports native balances and signed transfers over ethers or viem. A wallet can derive both receive commitments from the key and nonce in its encrypted backup. Call `demos_getProtocol` for both activation heights, the canonical genesis fingerprint and native rules digest. Submit the signed record with `demos_sendRawTransfer`, then check its receipt by ID. [Ledger client on npm](https://www.npmjs.com/package/@p2party/ledger-client/v/0.7.2-testnet.2) · [Client source and build script](https://github.com/p2party/p2party-server/tree/ledger-client-v0.7.2-testnet.2/clients/evm) · [Wire format and measurements](https://github.com/p2party/p2party-server/blob/master/src/ledger/v2/TESTNET1.md)
 
 The client also exports `verifyLogInclusion` from `@p2party/ledger-client/receipt`. This 6,969-byte WebAssembly verifier checks a native move ID against a log root your application has already authenticated. Wallets following the four-validator protocol can verify up to sixteen individual proofs under one certificate. Wallets on the public testnet still verify the single operator’s complete signed history. [Compiled verifier and developer example](https://github.com/p2party/p2party-server/blob/8a4acc3c4afedadc06673c8cb1f83d65e8715182/clients/evm/README.md)
 
-The wallet exports version-2 requests and can still pay an unused version-1 request. Call `signPaymentV2` for the original unspent input. This works for a newly restored wallet and for the operator granting a genesis unit. Retrying the same signed bytes returns the original receipt. [Package checksum](/downloads/testnet-1/p2party-ledger-client-0.7.0-testnet.1.tgz.sha512) · [Node, ethers and viem examples](https://github.com/p2party/p2party-server/blob/564a9b8382627c3e198df937ea4b071e3a2add96/clients/evm/README.md#upgrade-or-spend-a-unit)
+The wallet exports version-2 requests and can still pay an unused version-1 request. Call `signPaymentV2` for the original unspent input. This works for a newly restored wallet and for the operator granting a genesis unit. Retrying the same signed bytes returns the original receipt. [Package checksum](https://github.com/p2party/p2party-server/releases/download/ledger-client-v0.7.2-testnet.2/p2party-ledger-client-0.7.2-testnet.2.tgz.sha512) · [Node, ethers and viem examples](https://github.com/p2party/p2party-server/blob/564a9b8382627c3e198df937ea4b071e3a2add96/clients/evm/README.md#upgrade-or-spend-a-unit)
 
 For a separately funded network, pin the chain ID, genesis fingerprint and advertised payout profile. Use `payoutCapacity` for the sending signature suite. Use `signPayout` for one atomic payment or `signPayoutSeries` for a longer list. Keep each signed wire and private change opening in the wallet before broadcasting. After a lost reply, look up the receipt by ID. [Client examples](https://github.com/p2party/p2party-server/blob/v0.7.0/clients/evm/README.md) · [Sizing, measurements and recovery](/protocol/#how-many-payments-can-the-network-settle)
 
 In a disposable PostgreSQL validator, viem paid an older SLH-DSA receive request directly at height 4. The receiver spent it through ethers at height 5. Both clients found the expected balances. Retrying through viem returned the same receipt. [Run the cross-client test](https://github.com/p2party/p2party-server/blob/8deb37dd23b70546da394a02b5fd192912da7c18/clients/evm/tests/upgrade.test.ts)
+
+## Build a client for another transport
+
+A Matrix client extension can carry authenticated invitations and open a separate WebRTC channel. A radio gateway can call the post-quantum primitives directly and choose its own packet format. A padded session frame is 65,490 bytes before transport overhead. The adapter guide works through the Matrix event limit, LoRaWAN payload budgets, and what a relay can observe. [Matrix and LoRa adapter design](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/transport-adapters.md) · [Room, file and cryptography benchmarks](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/benchmarks.md)

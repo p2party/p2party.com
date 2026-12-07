@@ -22,7 +22,9 @@ export function VersionTable() {
       <tbody>
         {releases.compatibility.map((row, index) => (
           <tr key={row.sdk.join()}>
-            <td>{versionRange(row.sdk)}</td>
+            <td>
+              {row.package} {versionRange(row.sdk)}
+            </td>
             <td>v{row.messageProtocol}</td>
             <td>v{row.signalingProtocol}</td>
             <td>

@@ -39,33 +39,19 @@ export const registryVerdict = (version: string): RegistryVerdict => {
   if (version === current) return { kind: "current" };
   if (compareVersions(version, current) > 0) return { kind: "newer" };
   const row = releases.compatibility.find(
-    ({ sdk: [from, to] }) =>
+    ({ package: name, sdk: [from, to] }) =>
+      name === "@p2party/rooms" &&
       compareVersions(coreOf(version), from) >= 0 &&
       compareVersions(coreOf(version), to) <= 0,
   );
-  if (row)
-    return row.signalingProtocol === releases.signaling.protocol
-      ? { kind: "older-accepted", signalingProtocol: row.signalingProtocol }
-      : { kind: "refused", signalingProtocol: row.signalingProtocol };
-  // Older than every release this site lists that speaks the hosted
-  // service's protocol: it speaks an older one.
-  const first = releases.compatibility
-    .filter(
-      ({ signalingProtocol }) =>
-        signalingProtocol === releases.signaling.protocol,
-    )
-    .map(({ sdk: [from] }) => from)
-    .sort(compareVersions)[0];
-  return compareVersions(coreOf(version), first) < 0
-    ? { kind: "refused", signalingProtocol: null }
-    : {
-        kind: "older-accepted",
-        signalingProtocol: releases.signaling.protocol,
-      };
+  return row?.signalingProtocol === releases.signaling.protocol
+    ? { kind: "older-accepted", signalingProtocol: row.signalingProtocol }
+    : { kind: "refused", signalingProtocol: row?.signalingProtocol ?? null };
 };
 
 /** The registry's latest p2party version, read from the visitor's browser. */
-export const REGISTRY_LATEST = "https://registry.npmjs.org/p2party/latest";
+export const REGISTRY_LATEST =
+  "https://registry.npmjs.org/@p2party%2frooms/latest";
 
 export const readRegistryVersion = async (signal?: AbortSignal) => {
   const response = await fetch(REGISTRY_LATEST, {

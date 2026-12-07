@@ -3,7 +3,7 @@ import { useMemo, useEffect } from "react";
 import { Button } from "../button";
 import { Text } from "../text";
 
-import type { FileExtension, MimeType } from "p2party";
+import type { FileExtension, MimeType } from "@p2party/session/identity";
 
 const Image = ({
   blob,

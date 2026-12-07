@@ -1,4 +1,4 @@
-import { isRollingDigest, LOOKUP_DIRECTORY_KEY } from "p2party/room";
+import { isRollingDigest, LOOKUP_DIRECTORY_KEY } from "@p2party/rooms";
 /** Explicit agreement to use an introduction server on this device. What
  * the retired rooms recorded under earlier names does not count
  * (retiredRooms.ts removes it). */

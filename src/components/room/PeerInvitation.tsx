@@ -6,7 +6,7 @@ import { RoomFactsLine } from "../PrivateGroupSharing";
 import { InviteQr } from "./InviteQr";
 import { RoomInvitation } from "./RoomInvitation";
 import { RoomWords } from "./RoomWords";
-import { groupEntryLink, rollingInviteLink } from "p2party/room";
+import { groupEntryLink, rollingInviteLink } from "@p2party/rooms";
 import { roomLink } from "../../lib/roomRoutes";
 
 import { useCopy } from "../../hooks/useCopy";

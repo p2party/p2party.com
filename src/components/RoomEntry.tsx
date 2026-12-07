@@ -11,7 +11,7 @@ import {
   BLIND_CHAT_PATH,
   isBlindInvite,
   isRetiredRoomLink,
-} from "p2party/room";
+} from "@p2party/rooms";
 import { openPeerRoom, usePeerRoomShown } from "../lib/peerRoom";
 import { pastedInviteFragment, ROOM_PATH } from "../lib/roomRoutes";
 import { roomWords } from "../lib/roomWordCompletion";

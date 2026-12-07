@@ -12,7 +12,7 @@ import {
   groupEntryLink,
   hostedStores,
   GROUP_HANDOFF_KEY,
-} from "p2party/room";
+} from "@p2party/rooms";
 import { SERVER_NOTICE_KEY } from "../src/lib/serverNotice.ts";
 import { ROOM_PATH } from "../src/lib/roomRoutes.ts";
 import { builtSite } from "./support/site.ts";

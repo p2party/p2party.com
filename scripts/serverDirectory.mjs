@@ -30,12 +30,12 @@
 // ============================================================================
 import { readFileSync, writeFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import { configureRoom, linkDoorInstances } from "p2party/room";
+import { configureRoom, linkDoorInstances } from "@p2party/rooms";
 import {
   DOOR_PROTOCOL_VERSION as PROTOCOL,
-  loadDirectory,
   readServerDescriptor,
-} from "p2party/session";
+} from "@p2party/protocol";
+import { loadDirectory } from "@p2party/net";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 
 const FILE = new URL("../src/content/server-directory.json", import.meta.url);

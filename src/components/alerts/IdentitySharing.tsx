@@ -1,4 +1,4 @@
-import { isContactPqSuite } from "p2party/contact-verifier";
+import { isContactPqSuite } from "@p2party/session/contact-verifier";
 import { signingAlgorithmEnabled } from "../../lib/inviteProblems";
 import {
   signingAlgorithms,

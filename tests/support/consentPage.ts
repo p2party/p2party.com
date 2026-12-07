@@ -1,3 +1,4 @@
+import { ROOM_RELOAD, saveGroupHandoff } from "../../src/lib/groupHandoff";
 /**
  * The page's half of memberInvitationConsent.test.mjs, bundled for the
  * browser: the site's consent storage, and the record a tab keeps across a
@@ -10,10 +11,10 @@ import {
   GroupReload,
   memorySeat,
   newDynamicGroupId,
-  roomReloadDeadline,
   ROLLING_VERSION,
-} from "p2party/room";
-import { createOneRoomDoor } from "p2party/session";
+} from "@p2party/rooms";
+import { roomReloadDeadline } from "../../src/lib/groupHandoff";
+import { createOneRoomDoor } from "@p2party/rooms";
 import { loadSessionWasmBinary } from "../../src/protocol/wasm";
 
 export * from "../../src/lib/serverNotice";
@@ -30,7 +31,7 @@ export type Kept = { room: true } | { link: string } | { words: true };
 export async function keepForReload(kept: Kept, consentGeneration: string) {
   const seat = memorySeat();
   const { identity, certificate } = await seat.own();
-  const vault = await GroupReload.create(identity, certificate);
+  const vault = await GroupReload.create(identity, certificate, ROOM_RELOAD);
   let saved;
   if ("room" in kept) {
     const room = await createDynamicGroup({
@@ -54,7 +55,7 @@ export async function keepForReload(kept: Kept, consentGeneration: string) {
       ...(door && { words: { name: door.name, pin: door.words } }),
     };
   }
-  const written = vault.handoff({
+  const written = saveGroupHandoff(vault, {
     ...saved,
     consentGeneration,
     discovery: "blind",

@@ -16,21 +16,16 @@
  * Bundles made without Vite (the standalone fixtures in e2e/) have no
  * import.meta.env and get the public servers.
  */
-import { operatorOrigin, type DoorInstance } from "p2party/room";
+import { operatorOrigin, type DoorInstance } from "@p2party/rooms";
 import pilot from "../../vendor/rendezvous-pilot.json";
 import { resolveInviteOrigin } from "./resolveInviteOrigin";
 
 export { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
 
-type Variable =
-  "VITE_INVITE_ORIGIN" | "VITE_SERVER_DIRECTORY" | "VITE_INTRODUCTION_STORES";
-const env = (name: Variable) =>
-  typeof import.meta.env === "undefined"
-    ? undefined
-    : (import.meta.env[name] as string | undefined);
-
 /** The origin every invitation link is built from. */
-export const INVITE_ORIGIN = resolveInviteOrigin(env("VITE_INVITE_ORIGIN"));
+export const INVITE_ORIGIN = resolveInviteOrigin(
+  import.meta.env?.VITE_INVITE_ORIGIN,
+);
 
 const stores = (value: string | undefined): [string, string] => {
   if (!value) return [pilot.stores[0], pilot.stores[1]];
@@ -43,7 +38,7 @@ const stores = (value: string | undefined): [string, string] => {
 /** The hosted introduction service, with this build's stores. */
 export const hostedPilot = {
   ...pilot,
-  stores: stores(env("VITE_INTRODUCTION_STORES")),
+  stores: stores(import.meta.env?.VITE_INTRODUCTION_STORES),
 };
 
 /**
@@ -54,7 +49,7 @@ export const hostedPilot = {
  * room first needs them, so pages without a room carry none of it.
  */
 export async function serverInstances(): Promise<DoorInstance[]> {
-  const configured = env("VITE_SERVER_DIRECTORY");
+  const configured = import.meta.env?.VITE_SERVER_DIRECTORY;
   const { readServerDirectory, bundled } = await import("./serverDirectory");
   return readServerDirectory(configured ? JSON.parse(configured) : bundled);
 }

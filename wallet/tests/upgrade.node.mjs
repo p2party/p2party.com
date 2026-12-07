@@ -1,9 +1,10 @@
+import sitePolicy from "../../src/content/crypto-policy.json" with { type: "json" };
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { prepareNewWallet, restoreWallet } from "../browser/core.mjs";
-import { createReplay } from "../browser/public-ledger.mjs";
-import { parsePaymentRequest, composeTransfer } from "../browser/receive.mjs";
+import { prepareNewWallet, restoreWallet } from "@p2party/wallet/core";
+import { createReplay } from "@p2party/wallet/public-ledger";
+import { parsePaymentRequest, composeTransfer } from "@p2party/wallet/receive";
 import { publicReceipt } from "../../public/wallet/snapshot/receipt.mjs";
 
 test("a restored backup claims a unit, sends it, and an offline recipient recovers its balance by replay", async () => {
@@ -13,14 +14,14 @@ test("a restored backup claims a unit, sends it, and an offline recipient recove
       "utf8",
     ),
   );
-  const legacy = await prepareNewWallet(1),
-    destination = await prepareNewWallet(2);
+  const legacy = await prepareNewWallet(1, sitePolicy.wallet),
+    destination = await prepareNewWallet(2, sitePolicy.wallet);
   const first = legacy.archive,
     code = legacy.getRecoveryCode(),
     second = destination.archive,
     secondCode = destination.getRecoveryCode();
-  const payer = await restoreWallet(first, code),
-    receiver = await restoreWallet(second, secondCode);
+  const payer = await restoreWallet(first, code, sitePolicy.wallet),
+    receiver = await restoreWallet(second, secondCode, sitePolicy.wallet);
   try {
     const account = payer.accounts[0],
       old = base.snapshot.units[0];
@@ -54,7 +55,7 @@ test("a restored backup claims a unit, sends it, and an offline recipient recove
       height: "0x4",
       units: [upgraded, ...base.snapshot.units.slice(1)],
     };
-    const replacement = await restoreWallet(first, code);
+    const replacement = await restoreWallet(first, code, sitePolicy.wallet);
     assert.equal((await replacement.balance(snapshot)).amount, "1");
     const request = receiver.paymentRequest(receiver.accounts[0].commitment, 2);
     assert.equal(parsePaymentRequest(request).version, 2);
@@ -84,7 +85,7 @@ test("a restored backup claims a unit, sends it, and an offline recipient recove
     const stream = createReplay(base, "0x5", payment.moveId);
     await stream.append("0x3", [claim.wire, payment.wire]);
     const evidence = stream.finish(final);
-    const fresh = await restoreWallet(second, secondCode);
+    const fresh = await restoreWallet(second, secondCode, sitePolicy.wallet);
     assert.equal((await fresh.balance(evidence.snapshot)).amount, "1");
     assert.equal((await payer.balance(evidence.snapshot)).amount, "0");
     fresh.lock();
@@ -107,9 +108,10 @@ test("an offline wallet keeps an older unit and an unused receive request across
       "utf8",
     ),
   );
-  const payerKit = await prepareNewWallet(1);
-  const receiverKit = await prepareNewWallet(2);
-  const open = (kit) => restoreWallet(kit.archive, kit.getRecoveryCode());
+  const payerKit = await prepareNewWallet(1, sitePolicy.wallet);
+  const receiverKit = await prepareNewWallet(2, sitePolicy.wallet);
+  const open = (kit) =>
+    restoreWallet(kit.archive, kit.getRecoveryCode(), sitePolicy.wallet);
   const payer = await open(payerKit);
   let receiver = await open(receiverKit);
   try {
@@ -141,7 +143,7 @@ test("an offline wallet keeps an older unit and an unused receive request across
     receiver = await open(receiverKit);
     assert.equal((await receiver.balance(at4.snapshot)).amount, "1");
     assert.equal((await payer.balance(at4.snapshot)).amount, "0");
-    const next = await prepareNewWallet(1);
+    const next = await prepareNewWallet(1, sitePolicy.wallet);
     const recipient = await open(next);
     try {
       const onwardRequest = recipient.paymentRequest(

@@ -239,8 +239,8 @@ const HomePage = () => {
             </p>
           </div>
           <p>
-            Rooms are tested automatically in Chromium. This site runs SDK{" "}
-            {releases.sdk.version} and signaling server{" "}
+            Rooms are tested automatically in Chromium. This site runs
+            @p2party/rooms {releases.sdk.version} and signaling server{" "}
             {releases.signaling.server}. Our signaling server only helps a
             browser into a room: when a link&apos;s private introduction is
             slow, or when a room lets people join with words and a PIN.

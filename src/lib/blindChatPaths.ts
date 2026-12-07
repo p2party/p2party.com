@@ -1,4 +1,4 @@
-import { BLIND_CHAT_PATH, isBlindInvite } from "p2party/room";
+import { BLIND_CHAT_PATH, isBlindInvite } from "@p2party/rooms";
 
 /** The local discovery trial, under the blind chat page. */
 export const BLIND_DEMO_PATH = "/blind-chat/demo/";

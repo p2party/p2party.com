@@ -6,7 +6,7 @@ import { readRegistryVersion, registryVerdict } from "../../lib/registryCheck";
 /** The sentence for a version the registry reported. */
 const verdictText = (version: string) => {
   const verdict = registryVerdict(version);
-  const lead = `The npm registry's latest p2party is ${version}.`;
+  const lead = `The npm registry's latest @p2party/rooms is ${version}.`;
   switch (verdict.kind) {
     case "current":
       return `${lead} It is this release.`;
@@ -16,7 +16,7 @@ const verdictText = (version: string) => {
       return `${lead} It is older than ${releases.sdk.version} but speaks signaling protocol ${String(verdict.signalingProtocol)}, which the hosted service accepts.`;
     case "refused":
       return verdict.signalingProtocol === null
-        ? `${lead} It is older than the first release that speaks signaling protocol ${String(releases.signaling.protocol)}, so the hosted service refuses it. Install the release above instead.`
+        ? `${lead} This site has no compatibility record for it. Install the release above instead.`
         : `${lead} It speaks signaling protocol ${String(verdict.signalingProtocol)}, and the hosted service speaks only ${String(releases.signaling.protocol)} and refuses it. Install the release above instead.`;
   }
 };
@@ -49,10 +49,7 @@ export function RegistryCheck() {
   return (
     <div className='registry-check'>
       <p>
-        <strong>Not from the npm registry yet.</strong> The registry version may
-        lag behind this release, and an older p2party speaks a signaling
-        protocol the hosted service refuses. Install from the release tarball or
-        the CDN instead.{" "}
+        This site uses the npm package @p2party/rooms.{" "}
         <a
           href={releases.sdk.release}
           target='_blank'

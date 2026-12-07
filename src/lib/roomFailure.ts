@@ -1,8 +1,5 @@
-import {
-  connectionProblemWords,
-  describeProblem,
-  type ConnectionProblem,
-} from "p2party/room";
+import { connectionProblemWords, describeProblem } from "./roomWords";
+import { type ConnectionProblem } from "@p2party/rooms";
 import { RoomRefusal } from "./inviteProblems";
 import type { EntryWay } from "./roomSteps";
 

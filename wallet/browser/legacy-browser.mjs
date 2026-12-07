@@ -1,7 +1,7 @@
 import { base64url } from "jose";
 import { receiveOwner } from "@p2party/ledger-client";
-import { CHAIN, GENESIS, packArchive } from "../format.mjs";
-import { importSigner } from "./keys.mjs";
+import { CHAIN, GENESIS, packArchive } from "@p2party/wallet/format";
+import { importSigner } from "@p2party/wallet/keys";
 
 // A legacy receive folder represents one unit. Compare its independently
 // saved public commitment before issuing the replacement recovery materials.

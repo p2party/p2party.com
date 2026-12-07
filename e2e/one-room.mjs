@@ -27,9 +27,14 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, webkit } from "playwright";
+import { downloadHash } from "./private-group-browser.mjs";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5840").origin;
-const stack = process.env.STACK_URL ?? "http://127.0.0.1:55611";
+const stack =
+  process.env.STACK_URL ??
+  (new URL(origin).hostname === "127.0.0.1"
+    ? "http://127.0.0.1:55611"
+    : undefined);
 const engine = process.env.BROWSER === "webkit" ? webkit : chromium;
 const [width, height] = (process.env.VIEWPORT ?? "390x700")
   .split("x")
@@ -48,7 +53,7 @@ const LOOKUP = "stun:stun.p2party.com:3478";
 if (shots) mkdirSync(shots, { recursive: true });
 
 const browser = await engine.launch(
-  engine === chromium
+  engine === chromium && stack
     ? {
         args: [
           "--no-proxy-server",
@@ -70,7 +75,8 @@ const contexts = [];
 async function visitor({ stores = true, hold = 0 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
-    ignoreHTTPSErrors: true,
+    acceptDownloads: true,
+    ignoreHTTPSErrors: Boolean(stack),
   });
   contexts.push(context);
   if (engine === chromium)
@@ -83,6 +89,10 @@ async function visitor({ stores = true, hold = 0 } = {}) {
     async (route) => {
       const url = new URL(route.request().url());
       if (debug) console.log("request", url.origin, url.pathname);
+      if (!stack) {
+        if (!stores && STORES.includes(url.origin)) return route.abort();
+        return route.continue();
+      }
       if (!stores || !STORES.includes(url.origin)) return route.abort();
       // The stores live on the local server, which tells them apart by Host.
       const response = await route
@@ -243,10 +253,16 @@ async function say(from, to, text) {
     to.getByRole("log").getByText(text, { exact: true }).waitFor(),
   );
 }
-async function sendFile(from, to, name, bytes) {
+async function sendFile(
+  from,
+  to,
+  name,
+  bytes,
+  mimeType = "application/octet-stream",
+) {
   await from.locator('input[type="file"]').first().setInputFiles({
     name,
-    mimeType: "application/octet-stream",
+    mimeType,
     buffer: bytes,
   });
   await within(to, to.getByRole("log").getByText(name).first().waitFor());
@@ -333,8 +349,8 @@ async function create({ words }) {
 }
 
 /** Open the link and Join; time Join to in the room. */
-async function joinByLink(link, options = {}) {
-  const guest = await visitor(options);
+async function joinByLink(link, options = {}, page) {
+  const guest = page ?? (await visitor(options));
   await guest.goto(origin + link.pathname + link.hash);
   await button(guest, "Join").waitFor();
   await shot(guest, options.stores === false ? "join-blocked" : "join");
@@ -528,6 +544,126 @@ try {
     await member.guest.reload();
     await inRoom(member.guest);
     await say(member.guest, other.maker, "still in the next room");
+  });
+
+  await run("two-rooms", async () => {
+    // Two tab-local seats share an origin, IndexedDB and a browser profile.
+    // Each founder has an independent profile and sees only its own room.
+    const [a, b] = await Promise.all([
+      create({ words: false }),
+      create({ words: false }),
+    ]);
+    assert.notEqual(
+      a.link.hash,
+      b.link.hash,
+      "Each room has its own invitation",
+    );
+    const { guest: sharedA } = await joinByLink(a.link);
+    const sharedB = await sharedA.context().newPage();
+    await joinByLink(b.link, {}, sharedB);
+    const rooms = [
+      {
+        peer: a.maker,
+        shared: sharedA,
+        mark: "room-a-only",
+        other: "room-b-only",
+        byte: 65,
+      },
+      {
+        peer: b.maker,
+        shared: sharedB,
+        mark: "room-b-only",
+        other: "room-a-only",
+        byte: 83,
+      },
+    ];
+    const verifyIsolation = async () => {
+      await Promise.all(
+        rooms.map(async ({ peer, shared, mark, other }) => {
+          for (const page of [peer, shared]) {
+            await members(page, 2);
+            const log = page.getByRole("log");
+            for (const name of [filename, `${mark}-reply.txt`])
+              assert.equal(
+                await log.getByRole("button").filter({ hasText: name }).count(),
+                1,
+                "A file appeared twice or in the wrong room",
+              );
+            for (const direction of ["from member", "from peer"])
+              assert.equal(
+                await log
+                  .getByText(`${mark} ${direction}`, { exact: true })
+                  .count(),
+                1,
+              );
+            assert.ok(
+              !(await log.innerText()).includes(other),
+              "The other room reached this transcript",
+            );
+            assert.ok(
+              !(await shown(page)).some((line) => line.includes(other)),
+              "The other room appeared before the check",
+            );
+          }
+        }),
+      );
+    };
+    const file = (byte) => Buffer.alloc(65537, byte);
+    const verifyDownload = async (page, name, byte) => {
+      const card = page
+        .getByRole("log")
+        .getByRole("button")
+        .filter({ hasText: name });
+      assert.equal(await card.count(), 1, "One copy of the expected file");
+      assert.equal(
+        await downloadHash(page, name),
+        createHash("sha512").update(file(byte)).digest("hex"),
+        "The downloaded bytes belong to this room",
+      );
+    };
+    await Promise.all(
+      rooms.flatMap(({ peer, shared, mark }) => [
+        say(shared, peer, `${mark} from member`),
+        say(peer, shared, `${mark} from peer`),
+      ]),
+    );
+    const filename = "same-name.txt";
+    await Promise.all(
+      rooms.flatMap(({ peer, shared, mark, byte }) => [
+        sendFile(shared, peer, filename, file(byte), "text/plain"),
+        sendFile(
+          peer,
+          shared,
+          `${mark}-reply.txt`,
+          file(byte + 1),
+          "text/plain",
+        ),
+      ]),
+    );
+    for (const { peer, shared, mark, byte } of rooms) {
+      await verifyDownload(peer, filename, byte);
+      await verifyDownload(shared, `${mark}-reply.txt`, byte + 1);
+    }
+    await verifyIsolation();
+    await Promise.all([
+      sharedA.reload(),
+      say(b.maker, sharedB, "room-b-only while A reloads"),
+    ]);
+    await inRoom(sharedA);
+    await say(sharedA, a.maker, "room-a-only after reload");
+    await verifyIsolation();
+    await sharedA.close();
+    await say(sharedB, b.maker, "room-b-only still connected");
+    await say(b.maker, sharedB, "room-b-only still receiving");
+    assert.ok(
+      !(await shown(a.maker)).some((line) => line.includes("room-b-only")),
+    );
+    for (const context of [
+      sharedB.context(),
+      a.maker.context(),
+      b.maker.context(),
+    ])
+      await context.close();
   });
 
   await run("coordinator-reload", async () => {

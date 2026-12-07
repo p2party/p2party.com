@@ -1,7 +1,8 @@
+import sitePolicy from "../src/content/crypto-policy.json" with { type: "json" };
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { prepareNewWallet, restoreWallet } from "../wallet/browser/core.mjs";
+import { prepareNewWallet, restoreWallet } from "@p2party/wallet/core";
 
 // This runs on the operator's machine. Only receivers.json goes to the gateway.
 const [directory, vaultId, countText = "16"] = process.argv.slice(2);
@@ -19,7 +20,7 @@ if (
 process.umask(0o077);
 const dir = resolve(directory);
 mkdirSync(dir, { mode: 0o700 });
-let stage = await prepareNewWallet(1);
+let stage = await prepareNewWallet(1, sitePolicy.wallet);
 const code = stage.getRecoveryCode();
 const protectedCode = spawnSync(
   "ansible-vault",
@@ -54,7 +55,7 @@ writeFileSync(join(dir, "operator-wallet.jwe"), archive, {
   flag: "wx",
 });
 wallet.lock();
-const restored = await restoreWallet(archive, code);
+const restored = await restoreWallet(archive, code, sitePolicy.wallet);
 const requests = restored.accounts.map((a) =>
   JSON.parse(restored.paymentRequest(a.commitment, 2)),
 );

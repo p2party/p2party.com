@@ -4,7 +4,7 @@ import {
   PrivateGroupSharing,
   RoomFactsLine,
 } from "../src/components/PrivateGroupSharing";
-import { introductionLookup, type PrivateOptions } from "p2party/room";
+import { introductionLookup, type PrivateOptions } from "@p2party/rooms";
 import { roomConfiguration } from "../src/lib/roomConnection";
 
 function sharing(config: PrivateOptions, options = {}) {

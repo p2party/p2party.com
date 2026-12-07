@@ -21,7 +21,7 @@ import {
   peerInviteFragment,
   privateGroupInviteFragment,
   VOLUNTEER_MAX_SDP,
-} from "p2party/room";
+} from "@p2party/rooms";
 
 const start = Date.UTC(2026, 11, 1, 10);
 const job = makeVolunteerJob(VOLUNTEER_DEFAULT_BYTES, start);

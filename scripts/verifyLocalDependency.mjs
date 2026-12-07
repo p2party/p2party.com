@@ -3,9 +3,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
-import { CHAIN, GENESIS } from "../wallet/format.mjs";
-import { CANONICAL_GENESIS } from "../wallet/snapshot.mjs";
+import { CHAIN, GENESIS } from "@p2party/wallet/format";
+import { CANONICAL_GENESIS } from "@p2party/wallet/snapshot";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
 
 const projectRoot = path.resolve(
@@ -31,91 +30,15 @@ const packageJson = JSON.parse(
 const packageLock = JSON.parse(
   readFileSync(path.join(projectRoot, "package-lock.json"), "utf8"),
 );
-const dependency = packageJson.dependencies?.p2party;
-
-if (typeof dependency !== "string" || !dependency.startsWith("file:"))
-  throw new Error("p2party must be an explicit file: release artifact");
-
-const artifactPath = path.resolve(
-  projectRoot,
-  dependency.slice("file:".length),
+const lockEntry = packageLock.packages["node_modules/@p2party/crypto"];
+if (packageJson.dependencies["@p2party/crypto"] !== lockEntry.version)
+  throw new Error("The lockfile must pin the selected crypto version.");
+const packagedWasm = readFileSync(
+  new URL(import.meta.resolve("@p2party/crypto/libcrypto.wasm")),
 );
-const artifactRelativePath = path.relative(projectRoot, artifactPath);
-const artifactIsExternal =
-  artifactRelativePath === ".." ||
-  artifactRelativePath.startsWith(`..${path.sep}`) ||
-  path.isAbsolute(artifactRelativePath);
-if (artifactIsExternal) {
-  const message =
-    "p2party uses a sibling artifact; a public release must vendor the immutable tarball inside this repository";
-  if (process.env.CI === "true") throw new Error(message);
-  console.warn(`WARNING: ${message}`);
-}
-
-if (!existsSync(artifactPath))
-  throw new Error(`Missing p2party release artifact: ${artifactPath}`);
-
-const lockEntry = packageLock.packages?.["node_modules/p2party"];
-if (lockEntry?.resolved !== dependency)
-  throw new Error("package-lock.json resolves a different p2party artifact");
-if (typeof lockEntry.version !== "string")
-  throw new Error("package-lock.json has no p2party package version");
-const expectedDependency = `file:vendor/p2party-${lockEntry.version}.tgz`;
-if (dependency !== expectedDependency)
-  throw new Error(
-    `p2party dependency must be the version-matched artifact ${expectedDependency}`,
-  );
-
-const artifact = readFileSync(artifactPath);
-const integrity = `sha512-${createHash("sha512")
-  .update(artifact)
-  .digest("base64")}`;
-if (lockEntry.integrity !== integrity)
-  throw new Error(
-    "p2party artifact does not match package-lock.json integrity",
-  );
-
-const sha512 = createHash("sha512").update(artifact).digest("hex");
-console.log(`p2party artifact SHA-512: ${sha512}`);
-
-const tarString = (bytes) => {
-  const terminator = bytes.indexOf(0);
-  return bytes
-    .subarray(0, terminator === -1 ? bytes.length : terminator)
-    .toString("utf8");
-};
-
-const extractTarEntry = (tarball, wantedPath) => {
-  const archive = gunzipSync(tarball);
-  for (let offset = 0; offset + 512 <= archive.length;) {
-    const header = archive.subarray(offset, offset + 512);
-    const name = tarString(header.subarray(0, 100));
-    if (!name) break;
-    const prefix = tarString(header.subarray(345, 500));
-    const entryPath = prefix ? `${prefix}/${name}` : name;
-    const sizeText = tarString(header.subarray(124, 136)).trim();
-    const size = Number.parseInt(sizeText || "0", 8);
-    if (!Number.isSafeInteger(size) || size < 0)
-      throw new Error(`Invalid tar entry size for ${entryPath}`);
-
-    const dataOffset = offset + 512;
-    if (dataOffset + size > archive.length)
-      throw new Error(`Truncated tar entry: ${entryPath}`);
-    if (entryPath === wantedPath)
-      return archive.subarray(dataOffset, dataOffset + size);
-    offset = dataOffset + Math.ceil(size / 512) * 512;
-  }
-  throw new Error(`Missing tar entry: ${wantedPath}`);
-};
-
-const packagedWasm = extractTarEntry(artifact, "package/lib/libcrypto.wasm");
-const packagedManifest = JSON.parse(
-  extractTarEntry(artifact, "package/package.json").toString("utf8"),
-);
-if (packagedManifest.version !== lockEntry.version)
-  throw new Error("p2party tarball version differs from package-lock.json");
 const packagedProvenance = JSON.parse(
-  extractTarEntry(artifact, "package/lib/libcrypto.provenance.json").toString(
+  readFileSync(
+    new URL(import.meta.resolve("@p2party/crypto/libcrypto.provenance.json")),
     "utf8",
   ),
 );

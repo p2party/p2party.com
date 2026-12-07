@@ -1,11 +1,12 @@
+import sitePolicy from "../../src/content/crypto-policy.json" with { type: "json" };
 import { allowedWalletDocument, checkLocation } from "./shell.mjs";
-import { suiteName } from "../format.mjs";
-import { parsePaymentRequest } from "./receive.mjs";
+import { suiteName } from "@p2party/wallet/format";
+import { parsePaymentRequest } from "@p2party/wallet/receive";
 import { installReceiveUI } from "./receive-ui.mjs";
 import { installWalletBalance } from "./balance-navbar.mjs";
 import { installLegacyImport } from "./legacy-browser.mjs";
-import { restoreWallet } from "./core.mjs";
-import { archiveFilename } from "./receive-kit.mjs";
+import { restoreWallet } from "@p2party/wallet/core";
+import { archiveFilename } from "@p2party/wallet/receive-kit";
 
 export function startWalletPage() {
   if (!allowedWalletDocument()) return;
@@ -417,10 +418,15 @@ export function startWalletPage() {
       const archive = normalizedArchive(text);
       if (token !== generation) return;
       status("Opening the encrypted backup…");
-      const restored = await restoreWallet(archive, code, (done, total) => {
-        if (token === generation)
-          status("Checking receive requests · " + done + " of " + total);
-      });
+      const restored = await restoreWallet(
+        archive,
+        code,
+        sitePolicy.wallet,
+        (done, total) => {
+          if (token === generation)
+            status("Checking receive requests · " + done + " of " + total);
+        },
+      );
       if (token !== generation) {
         restored.lock();
         return;

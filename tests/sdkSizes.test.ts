@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import releases from "../src/content/releases.json";
-import { GZIP_TOLERANCE } from "../scripts/sdkSizes.mjs";
+import { GZIP_TOLERANCE, MEASURED } from "../scripts/sdkSizes.mjs";
 import sdkSizes from "../src/content/sdk-sizes.json";
 
 const root = join(import.meta.dir, "..");
@@ -25,15 +25,11 @@ const SIZES = join("src", "content", "sdk-sizes.json");
  */
 const scratch = mkdtempSync(join(tmpdir(), "p2party sizes "));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
-const tarball = (
-  JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
-    dependencies: { p2party: string };
-  }
-).dependencies.p2party.slice("file:".length);
+const installed = join("node_modules", "@p2party");
 for (const path of [
   join("scripts", "sdkSizes.mjs"),
-  "package.json",
-  tarball,
+  join(installed, "rooms/package.json"),
+  ...MEASURED.map((file) => join(installed, file)),
   SIZES,
 ]) {
   mkdirSync(join(scratch, path, ".."), { recursive: true });
@@ -83,13 +79,7 @@ describe("scripts/sdkSizes.mjs measures the vendored archive", () => {
   test("a wrong raw size fails, from that path too", () => {
     const result = run(["--check"], shifted("bytes", 1));
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("lib/index.min.js");
-  });
-
-  test("a wrong archive size fails", () => {
-    expect(
-      run(["--check"], { ...sdkSizes, archive: sdkSizes.archive - 1 }).status,
-    ).toBe(1);
+    expect(result.stderr).toContain("rooms/lib/rooms.mjs");
   });
 
   test("compressed sizes may differ by up to 2% between zlib builds", () => {
@@ -125,7 +115,6 @@ describe("scripts/sdkSizes.mjs measures the vendored archive", () => {
       readFileSync(join(scratch, SIZES), "utf8"),
     ) as typeof sdkSizes;
     expect(written.version).toBe(sdkSizes.version);
-    expect(written.archive).toBe(sdkSizes.archive);
     // The altered raw size was replaced by the measured one.
     expect(written.files.map(({ bytes }) => bytes)).toEqual(
       sdkSizes.files.map(({ bytes }) => bytes),

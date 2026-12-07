@@ -1,3 +1,4 @@
+import { volunteerGuestWords } from "../lib/roomWords";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   makeVolunteerAnswer,
@@ -7,7 +8,10 @@ import {
   volunteerInviteStatus,
   type VolunteerOffer,
 } from "../lib/volunteerInvite";
-import { readRollingInvite, type createVolunteerEndpoint } from "p2party/room";
+import {
+  readRollingInvite,
+  type createVolunteerEndpoint,
+} from "@p2party/rooms";
 import type { VolunteerGroup } from "../lib/peerRoom";
 import { requiresDirectConsent } from "../lib/roomConnection";
 import { CopyPrivateCode, PastePrivateCode } from "./VolunteerControls";
@@ -130,14 +134,7 @@ export default function VolunteerGuest({
           if (run === generation.current) {
             close();
             setStep("ended");
-            setNotice(
-              reason.includes("expired")
-                ? "This introduction has expired. Ask the volunteer for a fresh invitation."
-                : reason.includes("direct connection") ||
-                    reason.includes("reach")
-                  ? "Your browser lost its direct connection to the volunteer. Try another network and ask for a fresh invitation."
-                  : "The connection closed. Make sure both people exchanged their contact codes directly and kept their tabs open.",
-            );
+            setNotice(volunteerGuestWords[reason]);
           }
         },
       });

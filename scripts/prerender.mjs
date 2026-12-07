@@ -137,7 +137,7 @@ const routeChunkScript = `<script type="application/json" id="${ROUTE_CHUNKS_ID}
  * they download beside the entry. The entry itself already has its script tag.
  */
 const routePreloads = (route) => [
-  ...[...staticChunks(routeModules(route))]
+  ...[...new Set([...entryChunks, ...staticChunks(routeModules(route))])]
     .filter((file) => file !== entryChunk.file)
     .sort()
     .map((file) => `<link rel="modulepreload" crossorigin href="/${file}">`),
@@ -145,7 +145,11 @@ const routePreloads = (route) => [
 ];
 
 // Vite's own index.html: correct script and stylesheet tags, empty #root.
-const shellHtml = await readFile(join(DIST, "index.html"), "utf8");
+// Emit the entry and route preloads together, once, after the stylesheet.
+const shellHtml = (await readFile(join(DIST, "index.html"), "utf8")).replace(
+  /<link rel="modulepreload"[^>]*>/gu,
+  "",
+);
 const ROOT_MARKER = '<div id="root"></div>';
 if (!shellHtml.includes(ROOT_MARKER))
   throw new Error(`Could not find ${ROOT_MARKER} in the built index.html`);

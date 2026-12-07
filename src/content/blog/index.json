@@ -384,6 +384,17 @@
       "date": "2026-12-06",
       "author": "p2party",
       "commitAnchors": ["bdc7138", "b77a36f", "c43c91c", "0762b25"]
+    },
+    {
+      "order": 32,
+      "slug": "the-packages-are-on-npm",
+      "href": "/blog/the-packages-are-on-npm",
+      "file": "32-the-packages-are-on-npm.md",
+      "title": "The packages are on npm",
+      "description": "Follow one browser room from an npm install to the WebAssembly it runs. The website, another app and a reader of the release can now compare the exact files they use.",
+      "date": "2026-12-07",
+      "author": "p2party",
+      "commitAnchors": ["a75406d", "3ac8b47", "8c5fea7"]
     }
   ]
 }

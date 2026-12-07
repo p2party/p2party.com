@@ -7,7 +7,7 @@ import {
   passPattern,
   reserveHosted,
   type PaidRequest,
-} from "p2party/room";
+} from "@p2party/rooms";
 import { hostedPilot as pilot } from "../lib/siteServers";
 import { roomCryptoEnabled } from "../lib/inviteProblems";
 import profiles from "../../vendor/blind-rendezvous/profiles.json";

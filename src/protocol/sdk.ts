@@ -1,4 +1,4 @@
-import p2party from "p2party";
+import { p2party } from "@p2party/session/identity";
 
 import {
   nativeContactProvider,
@@ -7,7 +7,7 @@ import {
 import { SELF_HOSTED_WASM_PATH } from "./wasm";
 
 /**
- * The SDK, configured, and the only module that should import "p2party"
+ * The SDK, configured, and the only module that should import the identity API
  * directly.
  *
  * Configuration used to live in the entry, which meant every page imported the

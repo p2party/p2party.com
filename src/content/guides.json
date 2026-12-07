@@ -2,12 +2,12 @@
   "protocol": {
     "title": "Protocol",
     "description": "How rooms connect and encrypt today, who sees what, what the servers keep and what is coming. Then the testnet, the separate ledger experiment.",
-    "updated": "2026-12-06"
+    "updated": "2026-12-07"
   },
   "roadmap": {
     "title": "Roadmap",
     "description": "What shipped in December, the one-room work under way now, and what comes after it, in order. Planned work is marked as planned.",
-    "updated": "2026-12-06"
+    "updated": "2026-12-07"
   },
   "whitepaper": {
     "title": "P2PARTY whitepaper",
@@ -16,8 +16,8 @@
   },
   "developers": {
     "title": "Developers",
-    "description": "Install the p2party SDK from its release archive or the CDN, run a two-browser example, and see which versions work together.",
-    "updated": "2026-12-06"
+    "description": "Install the room package from npm or load it from the CDN, run a two-browser example, and see which versions work together.",
+    "updated": "2026-12-07"
   },
   "security": {
     "title": "Security",
@@ -45,7 +45,7 @@
   "changelog": {
     "title": "Changelog",
     "description": "What changed in each release of the p2party website, SDK and signaling server, newest first, with a line that checks from your browser whether the public services answer.",
-    "updated": "2026-12-06"
+    "updated": "2026-12-07"
   },
   "token": {
     "title": "P2PARTY on the testnet",

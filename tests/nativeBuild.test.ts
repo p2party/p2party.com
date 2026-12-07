@@ -52,7 +52,7 @@ const runXcodeBundleCheck = (bundle: {
       JSON.stringify(
         {
           dependencies: {
-            p2party: `file:vendor/p2party-${bundle.vendored}.tgz`,
+            "@p2party/crypto": bundle.vendored,
           },
         },
         null,
@@ -234,12 +234,9 @@ describe("native build hygiene", () => {
     const pinned = (JSON.parse(discovery) as { wasmPath: string }).wasmPath;
     const pinnedVersion = /^\/vendor\/p2party-([^/]+)\//.exec(pinned)?.[1];
     expect(pinnedVersion).toBeDefined();
-    const sdk = JSON.parse(
-      read("../package.json"),
-    ).dependencies.p2party.replace(
-      /^file:vendor\/p2party-(.+)\.tgz$/,
-      "$1",
-    ) as string;
+    const sdk = JSON.parse(read("../package.json")).dependencies[
+      "@p2party/crypto"
+    ] as string;
     const discoveryChunk = `var e=\`${pinned}\`,t=\`sha512-x\`;`;
 
     expect(

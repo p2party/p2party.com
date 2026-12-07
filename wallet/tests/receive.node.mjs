@@ -1,3 +1,4 @@
+import sitePolicy from "../../src/content/crypto-policy.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -9,29 +10,29 @@ import {
 } from "@p2party/ledger-client";
 import { nodeSigner } from "@p2party/ledger-client/node";
 import { Wallet, CHAIN, GENESIS } from "./companion/wallet.mjs";
-import { unpackArchive } from "../format.mjs";
+import { unpackArchive } from "@p2party/wallet/format";
 import { assertVerified } from "./native-verifier.mjs";
-import { prepareNewWallet, restoreWallet } from "../browser/core.mjs";
+import { prepareNewWallet, restoreWallet } from "@p2party/wallet/core";
 import {
   composeTransfer,
   parsePaymentRequest,
   requestQrDataUrl,
-} from "../browser/receive.mjs";
-import { catchUpSession } from "../browser/catch-up.mjs";
-import { reconcileReceives } from "../browser/reconcile.mjs";
+} from "@p2party/wallet/receive";
+import { catchUpSession } from "@p2party/wallet/catch-up";
+import { reconcileReceives } from "@p2party/wallet/reconcile";
 import {
   initialBalance,
   readSnapshotFile,
   receiveStatus,
 } from "../browser/balance.mjs";
 import checkpoint from "../../public/wallet/snapshot/checkpoint.json" with { type: "json" };
-import prefix from "../browser/checkpoint-history.json" with { type: "json" };
-import { CANONICAL_GENESIS } from "../snapshot.mjs";
+import prefix from "@p2party/wallet/checkpoint-history.json" with { type: "json" };
+import { CANONICAL_GENESIS } from "@p2party/wallet/snapshot";
 
 const id = () => "0x" + randomBytes(64).toString("hex"),
   nonce = () => randomBytes(32);
 test("browser creation and backup refresh protect both suites and the lower-level native wallet can restore and spend either request", async () => {
-  const first = await prepareNewWallet(1);
+  const first = await prepareNewWallet(1, sitePolicy.wallet);
   assert.deepEqual(
     Object.keys(first).sort(),
     ["archive", "filename", "getRecoveryCode", "confirm", "cancel"].sort(),
@@ -124,7 +125,7 @@ test("browser creation and backup refresh protect both suites and the lower-leve
   key.fill(0);
   assert.notEqual(data.receives[0].key, data.receives[2].key);
   assert.notEqual(data.receives[0].nonce, data.receives[2].nonce);
-  const old = await restoreWallet(firstFile, code);
+  const old = await restoreWallet(firstFile, code, sitePolicy.wallet);
   assert.equal(old.accounts.length, 1);
   assert.equal(expanded.accounts.length, 3);
   old.lock();
@@ -133,7 +134,7 @@ test("browser creation and backup refresh protect both suites and the lower-leve
 });
 
 test("closing the wallet while a staged revision reopens cannot reactivate it or reveal its new request", async () => {
-  const fresh = await prepareNewWallet(2);
+  const fresh = await prepareNewWallet(2, sitePolicy.wallet);
   const code = fresh.getRecoveryCode();
   const current = await fresh.confirm(fresh.archive, code);
   const stage = await current.prepareReceive(1);
@@ -169,7 +170,7 @@ const done = (snapshot) => ({
   snapshot,
 });
 test("reconnecting after 257 offline receipts discovers an incoming unit, another already spent, and an unused backed-up request", async () => {
-  const seed = await prepareNewWallet(2);
+  const seed = await prepareNewWallet(2, sitePolicy.wallet);
   const code = seed.getRecoveryCode();
   const original = await seed.confirm(seed.archive, code);
   const pending = await original.prepareReceive(1);
@@ -241,7 +242,7 @@ test("reconnecting after 257 offline receipts discovers an incoming unit, anothe
     commitment: input.commitment,
     weight: "0x1",
   };
-  const replacement = await restoreWallet(saved, code),
+  const replacement = await restoreWallet(saved, code, sitePolicy.wallet),
     stream = catchUpSession(base, 1000n);
   const head = start(snapshot.height, last);
   assert.equal((await stream.accept(head)).ack.height, "0x3");

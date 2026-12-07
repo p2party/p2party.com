@@ -17,9 +17,8 @@
     createDynamicGroup,
     enterThroughDoor,
     newDynamicGroupId,
-  } from "p2party/room";
-  import * as session from "p2party/session";
-  import wasm from "p2party/libcrypto.wasm?url";
+  } from "@p2party/rooms";
+  import wasm from "@p2party/crypto/libcrypto.wasm?url";
 
   configureRoom({
     loadWasmBinary: () =>
@@ -82,8 +81,6 @@
     const pin = byId("pin").value;
     byId("pin").value = "";
     await enterThroughDoor({
-      sdk: session,
-      module: session,
       name,
       pin,
       instances,

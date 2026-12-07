@@ -2,7 +2,7 @@ import { useLocation } from "react-router";
 
 import { useHydrated } from "./useHydrated";
 import { usePeerRoomEntry, type PeerRoomRequest } from "../lib/peerRoom";
-import { isPrivateGroupInviteFragment } from "p2party/room";
+import { isPrivateGroupInviteFragment } from "@p2party/rooms";
 import { ROOM_PATH } from "../lib/roomRoutes";
 
 /**

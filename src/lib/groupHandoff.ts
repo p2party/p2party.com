@@ -1,6 +1,144 @@
+/** Keep a room reload claim with the tab that owns it. */
+import {
+  BLIND_GROUP_INVITE_PREFIX,
+  GROUP_HANDOFF_KEY,
+  GroupReload,
+  ROLLING_VERSION,
+  readVaultClaim,
+  roomPublicOrigin,
+  type BlindService,
+  type GroupCheckpoint,
+  type RoomLookupSession,
+  type VaultClaim,
+} from "@p2party/rooms";
+
+/** How long a reloaded tab may resume a room it had open. */
+export const ROOM_RELOAD_MINUTES = 15;
+/** The vault's lifetime, for GroupReload.create and GroupReload.restore. */
+export const ROOM_RELOAD = { lifetimeMs: ROOM_RELOAD_MINUTES * 60_000 };
+
+export const roomReloadDeadline = () => Date.now() + ROOM_RELOAD.lifetimeMs;
+export const freshRoomReload = (expires: number) =>
+  Number.isSafeInteger(expires) &&
+  expires > Date.now() &&
+  expires <= roomReloadDeadline();
+
+// Both APIs expose the navigation kind without reading the original invite URL.
+export function isDocumentReload() {
+  const kind = window.navigation?.activation?.navigationType;
+  if (kind) return kind === "reload";
+  return performance.navigation?.type === 1;
+}
+
+type TabHandoff = VaultClaim & {
+  historyKey?: string;
+  consentGeneration?: string;
+  lookupSession?: RoomLookupSession;
+  path: string;
+  custom?: Extract<BlindService, { kind: "custom" | "operators" }>;
+  discovery: "blind" | "exchange";
+  recovery: boolean;
+  lookup: boolean;
+  inviterOnly: boolean;
+};
+/** A member's room, as its tab left it. */
+export type GroupHandoff = TabHandoff & { state: GroupCheckpoint };
 /**
- * What a returning tab reads first: the room it left in this tab. Loaded
- * only when the tab holds one (see volunteerTransport.ts for why this is a
- * module of the site's own).
+ * A join this tab had not seen through: the invitation, and until when
+ * the room may still hold a seat for the identity kept with it. The tab
+ * returns as that identity, so a room that had already added it gives it
+ * the same seat.
  */
-export { takeGroupHandoff } from "p2party/room";
+export type SeatHandoff = TabHandoff & {
+  joining: { version: typeof ROLLING_VERSION; link: string; until: number };
+};
+type SavedHandoff = GroupHandoff | SeatHandoff;
+/** What the vault and the tab add to a handoff. */
+type TabFields = keyof VaultClaim | "path" | "historyKey";
+const formatOf = (h: Partial<GroupHandoff & SeatHandoff>) =>
+  h.state?.version ?? h.joining?.version;
+/** The invitation a saved tab came in by, in its certified form. */
+const linkOf = (h: Partial<GroupHandoff & SeatHandoff>) =>
+  h.state?.introduction?.link ?? h.joining?.link;
+
+function liveHandoffs(): SavedHandoff[] {
+  const raw = sessionStorage.getItem(GROUP_HANDOFF_KEY);
+  if (!raw) return [];
+  const saved = JSON.parse(raw);
+  // A pre-upgrade document stored one reload claim in the same slot.
+  return (Array.isArray(saved) ? saved : [saved]).filter(
+    (h) =>
+      h &&
+      freshRoomReload(h.expires) &&
+      readVaultClaim(h, ROOM_RELOAD) !== undefined &&
+      formatOf(h) === ROLLING_VERSION,
+  );
+}
+function keepHandoffs(entries: SavedHandoff[]) {
+  if (entries.length)
+    sessionStorage.setItem(
+      GROUP_HANDOFF_KEY,
+      JSON.stringify(entries.length === 1 ? entries[0] : entries),
+    );
+  else sessionStorage.removeItem(GROUP_HANDOFF_KEY);
+}
+
+/**
+ * Keep this tab's room, or its join, where a reload of this tab finds it:
+ * what `vault.handoff(state)` did in 0.24.1. False when the vault has
+ * expired or the tab cannot keep it.
+ */
+export function saveGroupHandoff(
+  vault: GroupReload,
+  state: Omit<GroupHandoff, TabFields> | Omit<SeatHandoff, TabFields>,
+): boolean {
+  try {
+    const snapshot = vault.snapshot(state);
+    if (!snapshot) return false;
+    const entry = {
+      ...snapshot,
+      path: location.pathname + location.search,
+      historyKey: window.navigation?.currentEntry?.key,
+    } as SavedHandoff;
+    keepHandoffs([...liveHandoffs().filter((h) => h.id !== entry.id), entry]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function takeGroupHandoff(
+  fragment = location.hash,
+  traversed = false,
+): SavedHandoff | undefined {
+  try {
+    const saved = liveHandoffs();
+    const navigation = window.navigation;
+    const here = navigation?.currentEntry?.key;
+    const path = location.pathname + location.search;
+    const match = saved.findLast((h) => {
+      if (fragment) {
+        // A new child tab can inherit a copy of sessionStorage. It cannot
+        // inherit the opener's same-origin navigation history entry key.
+        return (
+          fragment.startsWith("#" + BLIND_GROUP_INVITE_PREFIX) &&
+          linkOf(h) === roomPublicOrigin() + "/" + fragment &&
+          !!h.historyKey &&
+          navigation?.entries().some((entry) => entry.key === h.historyKey)
+        );
+      }
+      return (
+        h.path === path &&
+        (isDocumentReload() ||
+          traversed ||
+          navigation?.activation?.navigationType === "traverse") &&
+        (h.historyKey ? here === h.historyKey : isDocumentReload())
+      );
+    });
+    keepHandoffs(saved.filter((h) => h !== match));
+    return match;
+  } catch {
+    /* An unavailable or malformed checkpoint cannot authorize a member. */
+  }
+  return undefined;
+}

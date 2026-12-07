@@ -7,7 +7,7 @@ import {
   type GeneratedSessionIdentity,
   type HandshakeTransport,
   type P2PartySession,
-} from "p2party/session";
+} from "@p2party/session";
 
 import { legacyBlindChatPath } from "../lib/blindChatPaths";
 import { loadSessionWasmBinary } from "../protocol/wasm";
@@ -296,7 +296,7 @@ const SessionLabPage = () => {
   createSession,
   generateSessionIdentity,
   restoreSession
-} from "p2party/session";
+} from "@p2party/session";
 
 // Your socket, WebRTC channel, native stream, or other byte transport:
 const session = await createSession({ transport, identity, ...binding });

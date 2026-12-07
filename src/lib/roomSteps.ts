@@ -1,10 +1,9 @@
+import { connectionProblemWords, roomStepWords } from "./roomWords";
 import {
-  connectionProblemWords,
-  roomStepWords,
   type ConnectionProblem,
   type DoorNotice,
   type LinkStep,
-} from "p2party/room";
+} from "@p2party/rooms";
 
 /**
  * What the room page's progress line says while someone comes in, by link or

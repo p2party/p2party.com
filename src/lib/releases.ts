@@ -14,7 +14,6 @@ const VALUES: Record<string, string> = {
   "sdk.release": releases.sdk.release,
   "sdk.tarball": releases.sdk.tarball,
   "sdk.cdn": releases.sdk.cdn,
-  "sdk.integrity": releases.sdk.integrity,
   "signaling.protocol": String(releases.signaling.protocol),
   "signaling.server": releases.signaling.server,
 };

@@ -1,6 +1,11 @@
-import { observeSuitePolicy, receivingSuites, suiteName } from "../format.mjs";
-import { prepareNewWallet } from "./core.mjs";
-import { composeTransfer, requestQrDataUrl } from "./receive.mjs";
+import sitePolicy from "../../src/content/crypto-policy.json" with { type: "json" };
+import {
+  observeSuitePolicy,
+  receivingSuites,
+  suiteName,
+} from "@p2party/wallet/format";
+import { prepareNewWallet } from "@p2party/wallet/core";
+import { composeTransfer, requestQrDataUrl } from "@p2party/wallet/receive";
 import { publicBridgeAvailable, receiveStatus } from "./balance.mjs";
 
 const el = (id) => document.getElementById(id);
@@ -21,13 +26,15 @@ export function installReceiveUI({
   function refreshChoices() {
     const previous = selector.value;
     selector.replaceChildren(
-      ...receivingSuites().map((id) => option(String(id), suiteName(id))),
+      ...receivingSuites(sitePolicy.wallet).map((id) =>
+        option(String(id), suiteName(id)),
+      ),
     );
     if (!selector.length)
       selector.replaceChildren(option("", "New receive requests are paused"));
     else if ([...selector.options].some((o) => o.value === previous))
       selector.value = previous;
-    el("create-receive").disabled = !receivingSuites().length;
+    el("create-receive").disabled = !receivingSuites(sitePolicy.wallet).length;
   }
   refreshChoices();
   const checkSuites = el("check-suites");
@@ -39,7 +46,8 @@ export function installReceiveUI({
       observeSuitePolicy(result);
       refreshChoices();
       observe();
-      const names = receivingSuites().map(suiteName).join(", ") || "none";
+      const names =
+        receivingSuites(sitePolicy.wallet).map(suiteName).join(", ") || "none";
       el("suite-observation").textContent =
         "Receiving at testnet height " +
         BigInt(result.forHeight) +
@@ -81,7 +89,7 @@ export function installReceiveUI({
     show("new-wallet-code", false);
     show("receive-kit", false);
     show("receive-start", true);
-    el("create-receive").disabled = !receivingSuites().length;
+    el("create-receive").disabled = !receivingSuites(sitePolicy.wallet).length;
   }
   function clearPublic() {
     if (publicUrl) URL.revokeObjectURL(publicUrl);
@@ -158,7 +166,9 @@ export function installReceiveUI({
     const used =
       result.verified &&
       (result.state === "received" || result.state === "spent");
-    const canReceive = receivingSuites().includes(account.suite);
+    const canReceive = receivingSuites(sitePolicy.wallet).includes(
+      account.suite,
+    );
     if (!canReceive)
       el("receive-observation").textContent +=
         " New receive requests using this suite are retired.";
@@ -256,7 +266,7 @@ export function installReceiveUI({
       const id = Number(el("receive-suite").value);
       const pending = await (wallet
         ? wallet.prepareReceive(id)
-        : prepareNewWallet(id));
+        : prepareNewWallet(id, sitePolicy.wallet));
       if (run !== ticket) {
         pending.cancel();
         return;
@@ -284,7 +294,8 @@ export function installReceiveUI({
     } finally {
       if (run === ticket) {
         creating = false;
-        el("create-receive").disabled = !receivingSuites().length;
+        el("create-receive").disabled = !receivingSuites(sitePolicy.wallet)
+          .length;
       }
     }
   });

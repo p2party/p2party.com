@@ -1,4 +1,4 @@
-import { operatorOrigin, type DoorInstance } from "p2party/room";
+import { operatorOrigin, type DoorInstance } from "@p2party/rooms";
 import directory from "../content/server-directory.json";
 
 /** The directory this release ships with (scripts/serverDirectory.mjs). */

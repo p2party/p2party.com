@@ -312,7 +312,13 @@ export default defineConfig((configEnv) => {
     },
     optimizeDeps: {
       // Pick up a newly vendored SDK without retaining its previous bundle.
-      exclude: ["p2party"],
+      exclude: [
+        "@p2party/rooms",
+        "@p2party/session",
+        "@p2party/net",
+        "@p2party/crypto",
+        "@p2party/protocol",
+      ],
     },
     build: {
       // The server build renders HTML and is never served, so it has no use

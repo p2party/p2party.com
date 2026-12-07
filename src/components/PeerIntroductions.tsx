@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { loadGroup } from "../lib/openPrivateGroup";
+import { forgetRetiredHandoffs } from "../lib/retiredHandoffs";
 import {
-  forgetRetiredHandoffs,
   GROUP_HANDOFF_KEY,
   isPrivateGroupInviteFragment,
   isRetiredRoomLink,
-} from "p2party/room";
+} from "@p2party/rooms";
 import { ROOM_PATH } from "../lib/roomRoutes";
 import {
   closePeerRoom,

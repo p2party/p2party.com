@@ -1,5 +1,5 @@
 /**
- * What p2party.com gives the SDK's room (`p2party/room`).
+ * What p2party.com gives the SDK's room (`@p2party/rooms`).
  *
  * The room protocol is the SDK's. Its cryptography module comes from this
  * site's self-hosted, integrity-pinned copy; post-quantum member keys use the
@@ -11,7 +11,7 @@
  * The services load on first use (roomServices.ts), so the landing page
  * carries only the data below.
  */
-import { configureRoom } from "p2party/room";
+import { configureRoom } from "@p2party/rooms";
 import { room as cryptoPolicy } from "../content/crypto-policy.json";
 import { compact } from "../../vendor/blind-rendezvous/profiles.json";
 import { hostedPilot, INVITE_ORIGIN } from "./siteServers";

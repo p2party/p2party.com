@@ -1,4 +1,4 @@
-import type { PrivateOptions } from "p2party/room";
+import type { PrivateOptions } from "@p2party/rooms";
 
 /** A new room's options: this browser's preferences, then the overrides. */
 export function roomConfiguration(

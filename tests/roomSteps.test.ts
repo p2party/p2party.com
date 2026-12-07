@@ -1,11 +1,10 @@
 import { expect, test } from "bun:test";
 import {
   AdmissionEnded,
-  connectionProblemWords,
-  roomStepWords,
   DoorAbsent,
   type ConnectionProblem,
-} from "p2party/room";
+} from "@p2party/rooms";
+import { connectionProblemWords, roomStepWords } from "../src/lib/roomWords";
 import { endWords, roomFailure, roomProblem } from "../src/lib/roomFailure";
 import { stepWords, wordsNoticeWords } from "../src/lib/roomSteps";
 

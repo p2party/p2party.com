@@ -25,7 +25,7 @@ if (!("localStorage" in globalThis))
     writable: true,
   });
 
-const { default: p2party } = await import("p2party");
+const { p2party } = await import("@p2party/session/identity");
 const {
   createRecoverableIdentity,
   getIdentityBackupStatus,

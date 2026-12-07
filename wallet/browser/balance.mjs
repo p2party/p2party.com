@@ -1,10 +1,10 @@
 import { writeSharedWalletBalance } from "../../src/lib/walletTotal.ts";
 import checkpoint from "../../public/wallet/snapshot/checkpoint.json" with { type: "json" };
-import { WalletError } from "../format.mjs";
-import { snapshotFingerprint } from "../snapshot.mjs";
-import prefix from "./checkpoint-history.json" with { type: "json" };
-import { catchUpSession } from "./catch-up.mjs";
-import { reconcileReceives } from "./reconcile.mjs";
+import { WalletError } from "@p2party/wallet/format";
+import { snapshotFingerprint } from "@p2party/wallet/snapshot";
+import prefix from "@p2party/wallet/checkpoint-history.json" with { type: "json" };
+import { catchUpSession } from "@p2party/wallet/catch-up";
+import { reconcileReceives } from "@p2party/wallet/reconcile";
 const evidenceByReport = new WeakMap();
 export function receiveStatus(report, account) {
   return (

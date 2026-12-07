@@ -4,9 +4,9 @@ import {
   BLIND_GROUP_INVITE_PREFIX,
   groupEntryLink,
   newGroupEntry,
-  describeProblem,
   IntroductionError,
-} from "p2party/room";
+} from "@p2party/rooms";
+import { describeProblem } from "../src/lib/roomWords";
 import {
   closePeerRoom,
   openPeerRoom,

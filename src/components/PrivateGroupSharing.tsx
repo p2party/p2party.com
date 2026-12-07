@@ -1,5 +1,5 @@
-import type { PrivateOptions } from "p2party/room";
-import type { LookupHint, IntroductionLookup } from "p2party/room";
+import type { PrivateOptions } from "@p2party/rooms";
+import type { LookupHint, IntroductionLookup } from "@p2party/rooms";
 import { IntroducersSee, LOOKUP_OFF, type Introducer } from "./RoomFacts";
 
 type Props = {

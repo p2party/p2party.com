@@ -16,7 +16,7 @@ if (!("localStorage" in globalThis))
     writable: true,
   });
 
-const { default: p2party } = await import("p2party");
+const { p2party } = await import("@p2party/session/identity");
 const { PAYLOAD_BYTES_PER_CELL } = await import("../src/protocol/wire");
 
 test("the landing page's cell payload is the SDK's", () => {

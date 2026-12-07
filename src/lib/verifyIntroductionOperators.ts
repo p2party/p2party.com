@@ -1,4 +1,4 @@
-import type { ServerDescriptor } from "p2party/session";
+import type { ServerDescriptor } from "@p2party/protocol";
 import { RoomRefusal } from "./inviteProblems";
 import {
   operatorFields,
@@ -8,7 +8,7 @@ import {
   type IntroductionOperator,
   type OperatorPair,
   cacheCheckedOperators,
-} from "p2party/room";
+} from "@p2party/rooms";
 
 type Proposed = Pick<IntroductionOperator, "origin" | "name">;
 function fromDescriptor(
@@ -36,7 +36,7 @@ export async function resolveOperators(
     proposed.some((p) => !operatorName(p.name) || !operatorOrigin(p.origin))
   )
     throw Error("Enter both operator names and two different HTTPS origins.");
-  const { loadDirectory } = await import("p2party/session");
+  const { loadDirectory } = await import("@p2party/net");
   const entries = await loadDirectory(
     proposed.map((p) => p.origin),
     signal,

@@ -3,7 +3,6 @@ import {
   openConnectionInvitation,
   operatorConsent,
   savedOperators,
-  connectionProblemWords,
   type ConnectionProblem,
   groupEntryLink,
   groupLookupBinding,
@@ -22,8 +21,6 @@ import {
   introductionContact,
   type GroupEntry,
   GroupReload,
-  type GroupHandoff,
-  type SeatHandoff,
   ROLLING_VERSION,
   PrivateGroupChatHistory,
   type GroupChatMessage,
@@ -49,11 +46,17 @@ import {
   type DynamicGroupState,
   createDynamicGroup,
   newDynamicGroupId,
+  type BlindService,
+} from "@p2party/rooms";
+import { connectionProblemWords } from "../lib/roomWords";
+import {
+  type GroupHandoff,
+  type SeatHandoff,
   freshRoomReload,
   roomReloadDeadline,
-  type BlindService,
-} from "p2party/room";
-import * as roomSdk from "p2party/session";
+} from "../lib/groupHandoff";
+import { ROOM_RELOAD, saveGroupHandoff } from "../lib/groupHandoff";
+import { reportWords } from "../lib/roomWords";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
 import { serverInstances } from "../lib/siteServers";
 import { stepWords, wordsNoticeWords, type EntryWay } from "../lib/roomSteps";
@@ -87,7 +90,7 @@ import {
 import { displayFileName } from "../lib/roomAttachment";
 import { shortPeerId } from "../lib/roomPeople";
 import { useRoomLookup } from "./useRoomLookup";
-import type { ServerDescriptor } from "p2party/session";
+import type { ServerDescriptor } from "@p2party/protocol";
 
 /**
  * How long an entry by link or by words keeps trying by itself before the
@@ -445,7 +448,8 @@ export function usePeerRoomSession({
       : joining && { joining, ...(!entry && door && { words: door }) };
     return !!(
       saved &&
-      vault.current?.handoff({
+      vault.current &&
+      saveGroupHandoff(vault.current, {
         ...saved,
         consentGeneration: sessionGeneration.current,
         discovery,
@@ -572,10 +576,10 @@ export function usePeerRoomSession({
           ? [sessionLookup.current.selected.url]
           : [],
         signal: controller.signal,
-        onStep: (message, problem) => {
+        onStep: (report) => {
           if (!controller.signal.aborted) {
-            setStep(message);
-            setProblem(problem);
+            setStep(reportWords(report));
+            setProblem(report.problem);
           }
         },
       })
@@ -823,7 +827,9 @@ export function usePeerRoomSession({
       if (version.current !== token) return;
       sessionGeneration.current = approvalGeneration;
       if (version.current !== token) return;
-      const restored = handoff ? await GroupReload.restore(handoff) : undefined;
+      const restored = handoff
+        ? await GroupReload.restore(handoff, ROOM_RELOAD)
+        : undefined;
       if (version.current !== token) {
         restored?.vault.close();
         return;
@@ -837,7 +843,9 @@ export function usePeerRoomSession({
       }
       if ((entry || door) && kept && !keptClaimed.current) {
         keptClaimed.current = true;
-        const saved = await GroupReload.restore(kept).catch(() => undefined);
+        const saved = await GroupReload.restore(kept, ROOM_RELOAD).catch(
+          () => undefined,
+        );
         if (version.current !== token) {
           saved?.vault.close();
           return;
@@ -949,9 +957,11 @@ export function usePeerRoomSession({
               return vault.current;
             }
             if (offline) return;
-            const store = await GroupReload.create(identity, cert).catch(
-              () => undefined,
-            );
+            const store = await GroupReload.create(
+              identity,
+              cert,
+              ROOM_RELOAD,
+            ).catch(() => undefined);
             if (version.current !== token) {
               store?.close();
               return;
@@ -1099,17 +1109,27 @@ export function usePeerRoomSession({
           onMessage: ({ from, text, id }) => {
             if (speaks()) return append(from, text, undefined, id);
           },
-          onFile: (from, progress, transferId) => {
+          onFile: async (from, progress, transferId) => {
             if (!speaks()) return;
             const file = progress?.file;
-            const saved = file
-              ? append(
-                  from,
-                  "",
-                  { file, mimeType: progress.mimeType },
-                  transferId,
-                )
-              : undefined;
+            let saved;
+            if (file) {
+              // The SDK removes the transfer's backing file when onFile settles.
+              // Stream it into a browser-owned Blob so the visible card can be
+              // opened or downloaded later, including before the first reload.
+              const blob = await new Response(file.stream()).blob();
+              if (!speaks()) return;
+              const kept = new File([blob], file.name, {
+                type: file.type,
+                lastModified: file.lastModified,
+              });
+              saved = append(
+                from,
+                "",
+                { file: kept, mimeType: progress.mimeType },
+                transferId,
+              );
+            }
             setReceiving((previous) => {
               if (!progress || file) {
                 if (!(from in previous)) return previous;
@@ -1132,7 +1152,7 @@ export function usePeerRoomSession({
             });
             return saved;
           },
-          onError: (_text, problem) => {
+          onError: (problem) => {
             if (speaks()) setNotice(connectionProblemWords[problem]);
           },
         });
@@ -1190,8 +1210,6 @@ export function usePeerRoomSession({
           own && vault.current ? vault.current : memorySeat();
         entering.current = true;
         const joined = await joinByLink({
-          sdk: roomSdk,
-          module: roomSdk,
           entry,
           room: (identity) => openRoom(entry.groupId, identity),
           seat: joinSeat.current,
@@ -1200,10 +1218,12 @@ export function usePeerRoomSession({
           lookupUrls: selectedLookup ? [selectedLookup.url] : [],
           patienceMs: ENTRY_PATIENCE_MS,
           signal: controller.signal,
-          onStep: (step, detail, problem) => {
+          onStep: (step, report) => {
             if (version.current !== token) return;
-            setStep(stepWords("link", step, detail, problem));
-            setProblem(problem);
+            setStep(
+              stepWords("link", step, reportWords(report), report?.problem),
+            );
+            setProblem(report?.problem);
           },
           introduce: (options) =>
             enterGroup({
@@ -1238,6 +1258,7 @@ export function usePeerRoomSession({
           vault.current = await GroupReload.create(
             first.identity,
             first.certificate,
+            ROOM_RELOAD,
           ).catch(() => undefined);
           if (version.current !== token) return;
         }
@@ -1249,8 +1270,6 @@ export function usePeerRoomSession({
         joinSeat.current ??= vault.current ?? memorySeat();
         entering.current = true;
         await enterThroughDoor({
-          sdk: roomSdk,
-          module: roomSdk,
           name: door.name,
           pin: door.pin,
           instances: await serverInstances(),
@@ -1271,9 +1290,11 @@ export function usePeerRoomSession({
           seatFor: joinSeat.current,
           patienceMs: ENTRY_PATIENCE_MS,
           signal: controller.signal,
-          onStep: (step, detail) => {
+          onStep: (step, report) => {
             if (version.current === token)
-              setStep(stepWords("words", step, detail));
+              setStep(
+                stepWords("words", step, reportWords(report), report?.problem),
+              );
           },
         });
         entering.current = false;

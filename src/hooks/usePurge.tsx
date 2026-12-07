@@ -1,6 +1,7 @@
+import { purge } from "@p2party/rooms";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { readSigningIdentityId } from "p2party/contact-verifier";
+import { readSigningIdentityId } from "@p2party/session/contact-verifier";
 
 import p2party from "../protocol/sdk";
 import { getIdentityBackupStatus } from "../protocol/identityBackup";
@@ -143,7 +144,7 @@ export const usePurge = (): PurgeAction => {
         setOutcome(
           await settlePurge(
             target,
-            p2party,
+            { purgeIdentity: p2party.purgeIdentity, purge },
             () => window.localStorage,
             removeAppFileCopies,
           ),

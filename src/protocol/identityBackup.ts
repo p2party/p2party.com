@@ -8,7 +8,7 @@ import type {
   IdentityDerivation,
   MnemonicValidation,
   RestoredIdentity,
-} from "p2party";
+} from "@p2party/session/identity";
 
 /**
  * The identity backup and restore surface, adapted for the app.

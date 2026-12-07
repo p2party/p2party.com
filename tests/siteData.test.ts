@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -18,34 +17,24 @@ describe("releases.json names the SDK this site is built with", () => {
     dependencies: Record<string, string>;
   };
   const installed = JSON.parse(
-    read("node_modules", "p2party", "package.json").toString(),
+    read("node_modules", "@p2party", "rooms", "package.json").toString(),
   ) as { version: string };
 
   test("its version is the one package.json depends on", () => {
-    const dependency = /^file:vendor\/p2party-(.+)\.tgz$/u.exec(
-      manifest.dependencies.p2party,
-    );
-    expect(dependency?.[1]).toBe(releases.sdk.version);
+    expect(manifest.dependencies["@p2party/rooms"]).toBe(releases.sdk.version);
     expect(installed.version).toBe(releases.sdk.version);
   });
 
   test("its download, CDN and release addresses name that version", () => {
     const { version } = releases.sdk;
     expect(releases.sdk.tarball).toBe(
-      `https://github.com/p2party/p2party-js/releases/download/v${version}/p2party-${version}.tgz`,
+      `https://github.com/p2party/p2party-js/releases/download/rooms-v${version}/p2party-rooms-${version}.tgz`,
     );
     expect(releases.sdk.release).toBe(
-      `https://github.com/p2party/p2party-js/releases/tag/v${version}`,
+      `https://github.com/p2party/p2party-js/releases/tag/rooms-v${version}`,
     );
     expect(releases.sdk.cdn).toBe(
-      `https://cdn.p2party.com/@${version}/p2party.min.js`,
-    );
-  });
-
-  test("its integrity value is the vendored browser bundle's SHA-512", () => {
-    const bundle = read("node_modules", "p2party", "lib", "index.min.js");
-    expect(releases.sdk.integrity).toBe(
-      `sha512-${createHash("sha512").update(bundle).digest("base64")}`,
+      `https://cdn.p2party.com/rooms@${version}/rooms.mjs`,
     );
   });
 
