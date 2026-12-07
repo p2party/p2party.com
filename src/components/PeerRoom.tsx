@@ -252,9 +252,9 @@ function useShown(id: number, room: PeerRoomSession) {
     composer: live
       ? {
           canSend: room.canSend,
-          // Someone alone waits for a guest; a member whose links dropped can
-          // keep writing while they return.
-          allowDraft: !alone,
+          // Keep the draft and its toolbar in place when the last peer leaves
+          // a conversation. Sending still requires a reachable recipient.
+          allowDraft: !alone || room.messageTotal > 0,
           maxLength: ROLLING_TEXT_BYTES,
           transferring: !!room.sending,
           sendText: room.sendText,

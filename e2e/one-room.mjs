@@ -666,6 +666,37 @@ try {
       await context.close();
   });
 
+  await run("last-member", async () => {
+    const { maker, link } = await create({ words: false });
+    const { guest } = await joinByLink(link);
+    await say(maker, guest, "Keep this message in place");
+    const log = guest.getByRole("log");
+    const row = log.getByText("Keep this message in place", { exact: true });
+    const before = await Promise.all([log.boundingBox(), row.boundingBox()]);
+    await button(maker, "Leave room").click();
+    const notice = guest.getByRole("status", { name: "Room host" }).filter({
+      hasText: /^Hosting transferred automatically to you$/u,
+    });
+    await notice.waitFor();
+    await members(guest, 1);
+    const position = () => Promise.all([log.boundingBox(), row.boundingBox()]);
+    assert.deepEqual(
+      await position(),
+      before,
+      "Handoff moved the conversation",
+    );
+    await notice.waitFor({ state: "hidden", timeout: 15_000 });
+    assert.deepEqual(
+      await position(),
+      before,
+      "Clearing the notice moved the conversation",
+    );
+    await guest
+      .getByRole("textbox", { name: "Message" })
+      .fill("A draft for later");
+    assert.ok(await button(guest, "Send message").isDisabled());
+  });
+
   await run("coordinator-reload", async () => {
     // In a room of two the coordinator reloads: it comes back as a member,
     // the other member manages invitations from then on (SDK 0.24.0), and the

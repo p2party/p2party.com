@@ -216,9 +216,8 @@ const RoomPage = ({ view }: { view: RoomView }) => {
       }
       className='room-stage relative flex min-h-0 flex-1 flex-col overflow-hidden lg:my-2'
     >
-      {/* Behind the whole room, not the transcript: notices, panels and a
-          growing composer change the transcript's height, and an image sized
-          from it would be redrawn on every line. */}
+      {/* Size the watermark from the stage so opening a panel or growing
+          the composer leaves it in place. */}
       {LOGO_TIGHT && (
         <img
           className='room-watermark'
