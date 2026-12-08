@@ -19,10 +19,15 @@ export interface ShareProps {
   /** A link the device's share sheet can take. Without one, the invitation
    * opens in its dialog. */
   inviteUrl?: string;
+  label?: string;
   setShowQRCode: Dispatch<SetStateAction<boolean>>;
 }
 
-const Share: FC<ShareProps> = ({ inviteUrl, setShowQRCode }) => {
+const Share: FC<ShareProps> = ({
+  inviteUrl,
+  label = "Invite people to this room",
+  setShowQRCode,
+}) => {
   const shareData: ShareData = {
     title: "p2party room",
     text: "Join my p2party room.",
@@ -41,11 +46,7 @@ const Share: FC<ShareProps> = ({ inviteUrl, setShowQRCode }) => {
   if (navigator.share && inviteUrl) {
     return (
       <Dropdown>
-        <DropdownButton
-          as={NavbarItem}
-          aria-label='Invite people to this room'
-          title='Invite people to this room'
-        >
+        <DropdownButton as={NavbarItem} aria-label={label} title={label}>
           <ShareIcon />
         </DropdownButton>
 
@@ -65,8 +66,8 @@ const Share: FC<ShareProps> = ({ inviteUrl, setShowQRCode }) => {
   } else {
     return (
       <NavbarItem
-        aria-label='Invite people to this room'
-        title='Invite people to this room'
+        aria-label={label}
+        title={label}
         onClick={() => setShowQRCode(true)}
       >
         <QrCodeIcon />

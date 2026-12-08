@@ -9,6 +9,7 @@ import { useNavigate } from "react-router";
 import { useHydrated } from "../hooks/useHydrated";
 import {
   BLIND_CHAT_PATH,
+  ROLLING_GROUP_INVITE_PREFIX,
   isBlindInvite,
   isRetiredRoomLink,
 } from "@p2party/rooms";
@@ -17,7 +18,11 @@ import { pastedInviteFragment, ROOM_PATH } from "../lib/roomRoutes";
 import { roomWords } from "../lib/roomWordCompletion";
 import { RoomAgreement } from "./alerts/ServerNotice";
 import RoomWordInput from "./room/RoomWordInput";
-import { RoomConnectionChoice, WORDS_ARRIVAL_FACT } from "./RoomFacts";
+import {
+  FastRoomReconnection,
+  RoomConnectionChoice,
+  WORDS_ARRIVAL_FACT,
+} from "./RoomFacts";
 
 /**
  * Join a room: paste its link, or type its two words and its four PIN words.
@@ -64,7 +69,14 @@ export function RoomEntry() {
       setError("");
       go(() => {
         if (isBlindInvite(fragment)) void navigate(BLIND_CHAT_PATH + fragment);
-        else window.location.hash = fragment;
+        else if (fragment.startsWith("#" + ROLLING_GROUP_INVITE_PREFIX)) {
+          // A saved client's link opens at the site root. Preserve its
+          // download flow even when someone pastes it on the room page.
+          const hostedCode =
+            !URL.canParse(text) || new URL(text).pathname === ROOM_PATH;
+          openPeerRoom({ kind: "join", fragment, hostedCode });
+          void navigate(ROOM_PATH);
+        } else window.location.hash = fragment;
       });
       return true;
     }
@@ -112,6 +124,7 @@ export function RoomEntry() {
             <RoomWordInput
               id={id + "-name"}
               kind='name'
+              acceptsLink
               value={name}
               onValueChange={setName}
               onPaste={paste}
@@ -132,6 +145,7 @@ export function RoomEntry() {
           </div>
         </div>
         <p>{WORDS_ARRIVAL_FACT}</p>
+        <FastRoomReconnection />
         <RoomConnectionChoice consentOnly />
         {error && <p role='alert'>{error}</p>}
         <RoomAgreement />

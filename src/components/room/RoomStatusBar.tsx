@@ -20,11 +20,13 @@ const DOT: Record<RoomStatusTone, string> = {
 const RoomStatusBar = ({
   status,
   onLeave,
+  controls,
   leaving = false,
   children,
 }: {
   status: RoomStatus | null;
   onLeave?: () => void;
+  controls?: ReactNode;
   /** The room is being told; the button waits for its answer. */
   leaving?: boolean;
   children?: ReactNode;
@@ -55,6 +57,7 @@ const RoomStatusBar = ({
         </p>
       )}
     </div>
+    {controls}
     {status && onLeave && (
       <Button
         outline

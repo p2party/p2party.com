@@ -36,3 +36,31 @@ export function readServerDirectory(value: unknown): DoorInstance[] {
     throw new Error("The server directory is malformed");
   return instances as DoorInstance[];
 }
+
+/** The same build-time directory is used for routing and consent. */
+export function configuredServerDirectory(): DoorInstance[] {
+  const configured = import.meta.env?.VITE_SERVER_DIRECTORY;
+  return readServerDirectory(configured ? JSON.parse(configured) : bundled);
+}
+
+/** Show the host and port the browser will actually contact. */
+export function signalingHosts(instances: readonly DoorInstance[]): string[] {
+  return [
+    ...new Set(
+      instances.flatMap(({ roles }) =>
+        roles.signal ? [new URL(roles.signal.url).host] : [],
+      ),
+    ),
+  ];
+}
+
+/**
+ * The signal-role instances of the signed directory. They ship with the site
+ * (scripts/serverDirectory.mjs verifies the operators' signed descriptors
+ * when it writes them), so no browser asks an operator for them: a member
+ * that never entered through an operator never contacts it. The same local
+ * directory supplies the hostnames shown before Join.
+ */
+export async function serverInstances(): Promise<DoorInstance[]> {
+  return configuredServerDirectory();
+}

@@ -7,8 +7,10 @@ import { RoomNotice } from "./room/RoomNotice";
 import { RoomPanelArea } from "./room/RoomPage";
 import { RoomPanel, RoomPanelText } from "./room/RoomPanel";
 import { PeerEntry } from "./room/PeerEntry";
+import { CallPlaybackSettings } from "./room/RoomCall";
 import { PeerInvitation } from "./room/PeerInvitation";
 import { RoomWords } from "./room/RoomWords";
+import { AlertTitle } from "./alert";
 import {
   FileProgressRow,
   PeerMessageRow,
@@ -20,10 +22,16 @@ import {
   type PeerRoomSessionOptions,
 } from "../hooks/usePeerRoomSession";
 import { showPeerRoom, type PeerRoomRequest } from "../lib/peerRoom";
-import { readRoomInvitation } from "../lib/roomInvitation";
+import {
+  readRoomInvitation,
+  supportsRoomEncoding,
+} from "../lib/roomInvitation";
+import { ROOM_PATH } from "../lib/roomRoutes";
+import { INVITE_ORIGIN } from "../lib/siteServers";
 import { peopleHere, roomTitle } from "../lib/roomPeople";
 import { roomStatus, type RoomStatus } from "../lib/roomStatus";
 import {
+  BLIND_GROUP_INVITE_PREFIX,
   rollingInviteExpired,
   rollingInviteLink,
   ROLLING_TEXT_BYTES,
@@ -193,9 +201,14 @@ function Notices({
   return null;
 }
 
-function useShown(id: number, room: PeerRoomSession) {
+function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
   const [qrOpen, setQrOpen] = useState(false);
+  const [playbackScope, setPlaybackScope] = useState<string | null>(null);
   const live = room.phase === "live";
+  const playbackSettings =
+    live && room.calls
+      ? (peer?: string) => setPlaybackScope(peer ?? "")
+      : undefined;
   const alone = room.members.length <= 1;
   const paged = !!room.history?.latest;
   // The invitation is the page while its maker is alone in an empty room; it
@@ -217,22 +230,50 @@ function useShown(id: number, room: PeerRoomSession) {
         : "Your room",
     tabTitle: room.active ? roomTitle(room.reachable) : IDLE_TITLE,
     status: statusOf(room),
+    calls:
+      live && room.calls
+        ? { ...room.calls, members: room.members, playbackSettings }
+        : undefined,
     leave: () => void room.leave(),
     leaving: room.leaving,
-    notices: <Notices room={room} inviting={inviting} />,
+    notices: (
+      <>
+        <Notices room={room} inviting={inviting} />
+        {live && room.calls && playbackScope !== null && (
+          <CallPlaybackSettings
+            session={room.calls.session}
+            members={room.members}
+            scope={playbackScope}
+            choose={setPlaybackScope}
+            close={() => setPlaybackScope(null)}
+          />
+        )}
+      </>
+    ),
     panels:
       !live || inviting ? (
         <RoomPanelArea>
           {live ? (
             <PeerInvitation room={room} onQr={setQrOpen} />
           ) : (
-            <PeerEntry room={room} />
+            <>
+              <PeerEntry room={room} />
+              {retryEntry &&
+                ["failed", "interrupted", "lookup-failed"].includes(
+                  room.phase,
+                ) && (
+                  <RoomPanel title='Use another invitation'>
+                    <RoomPanelText>
+                      Ask the host to choose “Create a room code” under Invite
+                      to room. Paste the code here, then send your reply to the
+                      host.
+                    </RoomPanelText>
+                    {retryEntry}
+                  </RoomPanel>
+                )}
+            </>
           )}
         </RoomPanelArea>
-      ) : room.canUseWords ? (
-        <div className='room-controls max-h-[25%] shrink-0 overflow-y-auto overscroll-contain'>
-          <RoomWords room={room} />
-        </div>
       ) : undefined,
     messages: (
       <>
@@ -277,6 +318,7 @@ function useShown(id: number, room: PeerRoomSession) {
     ),
     messageCount:
       room.messageTotal + room.receiving.length + (room.sending ? 1 : 0),
+    showLatest: room.history?.latest,
     messagesLabel: "Messages in this room",
     composer: live
       ? {
@@ -295,11 +337,13 @@ function useShown(id: number, room: PeerRoomSession) {
   };
   return {
     view,
+    hostLink: live && room.isHost ? room.shareUrl : undefined,
     people: live
       ? {
           summary: peopleHere(room.reachable),
           count: room.reachable + 1,
           members: room.members,
+          calls: view.calls,
           epoch: room.epoch,
           handoffReady: room.handoffReady,
           successor: room.successor,
@@ -318,7 +362,15 @@ function useShown(id: number, room: PeerRoomSession) {
         }
       : undefined,
     invitation:
-      live && room.isHost ? <PeerInvitation room={room} inDialog /> : undefined,
+      live && room.isHost ? (
+        <PeerInvitation room={room} inDialog />
+      ) : live && room.canUseWords ? (
+        <>
+          <AlertTitle>Room invitations</AlertTitle>
+          <RoomWords room={room} />
+        </>
+      ) : undefined,
+    invitationLabel: room.isHost ? undefined : "Room invitations",
     leave: room.active ? room.leave : undefined,
   };
 }
@@ -334,12 +386,14 @@ function useShow(id: number, shown: Parameters<typeof showPeerRoom>[1]) {
 function Session({
   id,
   options,
+  retryEntry,
 }: {
   id: number;
   options: PeerRoomSessionOptions;
+  retryEntry?: ReactNode;
 }) {
   const room = usePeerRoomSession(options);
-  useShow(id, useShown(id, room));
+  useShow(id, useShown(id, room, retryEntry));
   return null;
 }
 
@@ -380,11 +434,13 @@ function Notice({
 export default function PeerRoom({
   request,
   offline = false,
+  hostedEntry,
   onClose,
 }: {
   request: PeerRoomRequest & { id: number };
   /** The saved client: invitations travel by hand. */
   offline?: boolean;
+  hostedEntry?: ReactNode;
   onClose: () => void;
 }) {
   const { id } = request;
@@ -400,6 +456,22 @@ export default function PeerRoom({
     }
   }, [pasted, opened, offline]);
 
+  if (!supportsRoomEncoding())
+    return (
+      <Notice id={id} title='Update your browser to open this room'>
+        <RoomPanelText>
+          This browser lacks features required for encrypted rooms. Open the
+          invitation in a current version of Firefox, Chrome, Edge or Safari.
+          Joining with words and a PIN needs the same features.
+        </RoomPanelText>
+        {opened?.startsWith("#" + BLIND_GROUP_INVITE_PREFIX) && !offline && (
+          <CopyPrivateCode
+            value={new URL(ROOM_PATH + opened, INVITE_ORIGIN).href}
+            label='Copy room link'
+          />
+        )}
+      </Notice>
+    );
   if (request.kind === "retired")
     return (
       <Notice
@@ -416,6 +488,7 @@ export default function PeerRoom({
     return (
       <Session
         id={id}
+        retryEntry={request.kind === "door" ? hostedEntry : undefined}
         options={{
           offline,
           onClose,
@@ -440,29 +513,29 @@ export default function PeerRoom({
   if (!invitation)
     return (
       <Notice id={id} title='Join a room'>
-        <RoomPanelText>
-          {offline
-            ? "Paste the room code the host sent you."
-            : "Open the room link the host sent you, or paste it here."}
-        </RoomPanelText>
+        {offline && (
+          <RoomPanelText>Paste the room code the host sent you.</RoomPanelText>
+        )}
         {opened && !pasted && (
           <p className='vol-error' role='alert'>
             {offline
               ? "This code is incomplete. Ask the host for the full room code."
-              : "This link is incomplete. Ask the host to use Copy link and send you the full URL."}
+              : "This invitation could not be read. Paste the full link or enter the host’s room words and PIN."}
           </p>
         )}
-        <PastePrivateCode
-          label={offline ? "Room code" : "Room link"}
-          action={offline ? "Open room code" : "Open room link"}
-          problem={
-            offline ? "Paste the full room code." : "Paste the full room link."
-          }
-          accept={(value) => {
-            readRoomInvitation(value, offline);
-            setPasted(value);
-          }}
-        />
+        {offline ? (
+          <PastePrivateCode
+            label='Room code'
+            action='Open room code'
+            problem='Paste the full room code.'
+            accept={(value) => {
+              readRoomInvitation(value, offline);
+              setPasted(value);
+            }}
+          />
+        ) : (
+          hostedEntry
+        )}
       </Notice>
     );
   if (invitation.kind === "retired")
@@ -478,6 +551,7 @@ export default function PeerRoom({
       <Session
         key={pasted}
         id={id}
+        retryEntry={hostedEntry}
         options={{
           entry: invitation.entry,
           // The identity goes with the invitation the tab opened, never
@@ -488,7 +562,7 @@ export default function PeerRoom({
         }}
       />
     );
-  if (offline)
+  if (offline || request.hostedCode)
     return (
       <Session
         key={pasted}

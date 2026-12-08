@@ -14,7 +14,6 @@ import {
   GROUP_HANDOFF_KEY,
 } from "@p2party/rooms";
 import { SERVER_NOTICE_KEY } from "../src/lib/serverNotice.ts";
-import { ROOM_PATH } from "../src/lib/roomRoutes.ts";
 import { builtSite } from "./support/site.ts";
 
 const site = builtSite();
@@ -126,7 +125,10 @@ const withFixture = (page) =>
  * now (see support/consentPage.ts), on the room page where a room lives.
  */
 async function keep(page, kept) {
-  await page.goto(origin + ROOM_PATH);
+  // A bare /r/ opens the picker. Seed the vault on an actual room-page entry,
+  // after its invitation was read locally and before anyone contacts a server.
+  await page.goto(roomLink(card));
+  await joinButton(page).waitFor();
   await withFixture(page);
   await page.evaluate(async (kept) => {
     const c = window.consentFixture;
@@ -163,7 +165,7 @@ test(
     await join.waitFor();
     // The card says who sees what before anything is asked of a server.
     await page
-      .getByText(/p2party’s server sees your IP/u)
+      .getByText(/can see your IP when contacted/u)
       .first()
       .waitFor();
     expect(await contacts(page)).toEqual(QUIET);
@@ -199,7 +201,7 @@ test(
     await page.goto("about:blank");
     await page.goto(roomLink(changed));
     await join.waitFor();
-    await page.getByText("second.invalid", { exact: true }).waitFor();
+    await page.getByText(new URL(hostedStores()[0]).host + " and second.invalid", { exact: true }).waitFor();
     expect(await contacts(page)).toEqual(QUIET);
     await page.close();
   },
@@ -275,7 +277,7 @@ test(
     await reload(page);
     // The room's card says who sees what, and waits for a tap.
     await page
-      .getByText(/p2party’s server sees your IP/u)
+      .getByText(/can see your IP when contacted/u)
       .first()
       .waitFor();
     await expect(page.getByText(CLEARED).count()).resolves.toBe(0);

@@ -16,7 +16,7 @@
  * Bundles made without Vite (the standalone fixtures in e2e/) have no
  * import.meta.env and get the public servers.
  */
-import { operatorOrigin, type DoorInstance } from "@p2party/rooms";
+import { operatorOrigin } from "@p2party/rooms";
 import pilot from "../../vendor/rendezvous-pilot.json";
 import { resolveInviteOrigin } from "./resolveInviteOrigin";
 
@@ -40,16 +40,3 @@ export const hostedPilot = {
   ...pilot,
   stores: stores(import.meta.env?.VITE_INTRODUCTION_STORES),
 };
-
-/**
- * The signal-role instances of the signed directory. They ship with the site
- * (scripts/serverDirectory.mjs verifies the operators' signed descriptors
- * when it writes them), so no browser asks an operator for them: a member
- * that never entered through an operator never contacts it. Loaded when a
- * room first needs them, so pages without a room carry none of it.
- */
-export async function serverInstances(): Promise<DoorInstance[]> {
-  const configured = import.meta.env?.VITE_SERVER_DIRECTORY;
-  const { readServerDirectory, bundled } = await import("./serverDirectory");
-  return readServerDirectory(configured ? JSON.parse(configured) : bundled);
-}

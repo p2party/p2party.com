@@ -8,6 +8,13 @@ import {
 } from "@p2party/rooms";
 import { roomInviteFragment } from "./roomRoutes";
 
+/** Native byte encodings used to read invitations and authenticate a room. */
+export const supportsRoomEncoding = () =>
+  typeof Uint8Array.fromBase64 === "function" &&
+  typeof Uint8Array.prototype.toBase64 === "function" &&
+  typeof Uint8Array.fromHex === "function" &&
+  typeof Uint8Array.prototype.toHex === "function";
+
 /** What a pasted or opened invitation to a room kept by its members is. */
 export type RoomInvitation =
   /** A room link: an introduction brings the guest in. */

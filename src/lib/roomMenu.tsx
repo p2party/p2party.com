@@ -34,7 +34,7 @@ export const membersRoomMenu = (shown: PeerRoomShown | null): RoomMenu => ({
   people: shown?.people,
   invite: shown?.invitation
     ? {
-        label: "Invite to room",
+        label: shown.invitationLabel ?? "Invite to room",
         alert: (isOpen, setIsOpen) => (
           <InvitationAlert isOpen={isOpen} setIsOpen={setIsOpen}>
             {shown.invitation}

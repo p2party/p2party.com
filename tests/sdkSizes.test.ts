@@ -11,7 +11,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import releases from "../src/content/releases.json";
 import { GZIP_TOLERANCE, MEASURED } from "../scripts/sdkSizes.mjs";
 import sdkSizes from "../src/content/sdk-sizes.json";
 
@@ -68,7 +67,7 @@ describe("scripts/sdkSizes.mjs measures the vendored archive", () => {
       status: 0,
       stderr: "",
     });
-    expect(sdkSizes.version).toBe(releases.sdk.version);
+    expect(sdkSizes.version).toBe(JSON.parse(readFileSync(join(root, installed, "rooms/package.json"), "utf8")).version);
   });
 
   test("it runs from a path with a space and passes on the recorded sizes", () => {

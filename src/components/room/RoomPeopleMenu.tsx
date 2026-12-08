@@ -1,4 +1,10 @@
-import { UserGroupIcon } from "@heroicons/react/20/solid";
+import {
+  EllipsisHorizontalIcon,
+  SpeakerXMarkIcon,
+  UserGroupIcon,
+  VideoCameraSlashIcon,
+} from "@heroicons/react/20/solid";
+import { useSyncExternalStore } from "react";
 
 import {
   Dropdown,
@@ -22,14 +28,25 @@ const Actions = ({ actions }: { actions: readonly RoomAction[] }) =>
     </DropdownItem>
   ));
 
+const noState = () => undefined;
+const noSubscription = () => noState;
+
 /** The room's members by name, marking the visitor and the host. */
 function MemberList({
   people,
   className,
+  inMenu = false,
 }: {
   people: RoomPeople;
   className: string;
+  inMenu?: boolean;
 }) {
+  const call = people.calls;
+  useSyncExternalStore(
+    call?.session.subscribe ?? noSubscription,
+    call?.session.snapshot ?? noState,
+    noState,
+  );
   if (!people.members) return null;
   return (
     <ul
@@ -41,13 +58,68 @@ function MemberList({
       data-successor={people.successor}
       className={className}
     >
-      {people.members.map((member) => (
-        <li key={member.id}>
-          <bdi>{member.name}</bdi>
-          {member.you ? " · You" : ""}
-          {member.host ? " · Host" : ""}
-        </li>
-      ))}
+      {people.members.map((member) => {
+        const label = (
+          <span className='min-w-0 truncate'>
+            <bdi>{member.name}</bdi>
+            {member.you ? " · You" : ""}
+            {member.host ? " · Host" : ""}
+          </span>
+        );
+        if (member.you || !call?.playbackSettings)
+          return <li key={member.id}>{label}</li>;
+        const muted = !call.session.receiving("audio", member.id);
+        const hidden = !call.session.receiving("video", member.id);
+        const status = [
+          muted && "Audio muted for me",
+          hidden && "Video hidden for me",
+        ]
+          .filter(Boolean)
+          .join(". ");
+        const props = {
+          "aria-label": `Playback options for ${member.name}`,
+          "aria-description": status || undefined,
+          title: status || undefined,
+          onClick: () => call.playbackSettings?.(member.id),
+        };
+        const content = (
+          <>
+            {label}
+            <span className='ml-auto flex shrink-0 items-center gap-1'>
+              {muted && (
+                <SpeakerXMarkIcon className='size-4' aria-hidden='true' />
+              )}
+              {hidden && (
+                <VideoCameraSlashIcon className='size-4' aria-hidden='true' />
+              )}
+              <EllipsisHorizontalIcon
+                className='size-5 shrink-0'
+                aria-hidden='true'
+              />
+            </span>
+          </>
+        );
+        return (
+          <li key={member.id}>
+            {inMenu ? (
+              <DropdownItem
+                {...props}
+                className='flex min-h-11 w-full items-center justify-between gap-2'
+              >
+                {content}
+              </DropdownItem>
+            ) : (
+              <button
+                type='button'
+                className='flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded pr-2 text-left hover:bg-white/10 focus-visible:outline-2'
+                {...props}
+              >
+                {content}
+              </button>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -87,6 +159,15 @@ export function SidebarPeople({ people }: { people: RoomPeople }) {
         people={people}
         className='sidebar-members grid gap-1 pr-2 pb-2 pl-12 text-sm text-zinc-300'
       />
+      {people.calls?.playbackSettings && (
+        <button
+          type='button'
+          onClick={() => people.calls?.playbackSettings?.()}
+          className='ml-10 flex min-h-11 cursor-pointer items-center rounded px-2 text-left text-sm text-zinc-200 hover:bg-white/10 focus-visible:outline-2'
+        >
+          Incoming media
+        </button>
+      )}
       {people.note && (
         <p className='pr-2 pb-2 pl-12 text-xs text-zinc-400'>{people.note}</p>
       )}
@@ -120,13 +201,19 @@ export function NavbarPeople({ people }: { people: RoomPeople }) {
             <div className='text-sm/7 font-semibold text-zinc-800 dark:text-white'>
               {people.summary}
             </div>
-            <MemberList
-              people={people}
-              className='grid gap-0.5 text-sm text-zinc-700 dark:text-zinc-200'
-            />
           </div>
         </DropdownHeader>
 
+        <MemberList
+          people={people}
+          inMenu
+          className='col-span-full grid gap-0.5 text-sm text-zinc-700 dark:text-zinc-200'
+        />
+        {people.calls?.playbackSettings && (
+          <DropdownItem onClick={() => people.calls?.playbackSettings?.()}>
+            Incoming media
+          </DropdownItem>
+        )}
         {people.actions.length > 0 && <DropdownDivider />}
         <Actions actions={people.actions} />
       </DropdownMenu>

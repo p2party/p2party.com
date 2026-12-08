@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -12,17 +13,36 @@ import { GUIDE_PAGES } from "../src/pages/routeTable";
 const root = join(import.meta.dir, "..");
 const read = (...path: string[]) => readFileSync(join(root, ...path));
 
-describe("releases.json names the SDK this site is built with", () => {
+describe("the website SDK and the public release", () => {
   const manifest = JSON.parse(read("package.json").toString()) as {
     dependencies: Record<string, string>;
   };
   const installed = JSON.parse(
     read("node_modules", "@p2party", "rooms", "package.json").toString(),
-  ) as { version: string };
+  ) as { version: string; private?: boolean; p2party?: { pilot?: boolean } };
 
-  test("its version is the one package.json depends on", () => {
-    expect(manifest.dependencies["@p2party/rooms"]).toBe(releases.sdk.version);
-    expect(installed.version).toBe(releases.sdk.version);
+  test("the site uses the published SDK or a locally pinned archive with verified integrity", () => {
+    const dependency = manifest.dependencies["@p2party/rooms"];
+    const candidate = dependency.endsWith("-candidate.tgz");
+    if (candidate || installed.p2party?.pilot) {
+      if (!candidate) expect(installed.private).toBe(true);
+      const lock = JSON.parse(read("package-lock.json").toString()).packages[
+        "node_modules/@p2party/rooms"
+      ];
+      expect(dependency).toMatch(/^file:vendor\/p2party-rooms-[\w.-]+\.tgz$/u);
+      const digest = createHash("sha512").update(read(dependency.slice(5))).digest();
+      const suffix = candidate ? "candidate" : "swarm-pilot";
+      expect(dependency).toBe(
+        `file:vendor/p2party-rooms-${installed.version}-${digest.toString("hex").slice(0, 16)}-${suffix}.tgz`,
+      );
+      expect(lock.resolved).toBe(dependency);
+      expect(lock.version).toBe(installed.version);
+      expect(lock.integrity).toBe("sha512-" + digest.toString("base64"));
+    } else {
+      expect(dependency).toBe(releases.sdk.version);
+    }
+    if (candidate) expect(Bun.semver.order(installed.version, releases.sdk.version)).toBe(1);
+    else expect(installed.version).toBe(releases.sdk.version);
   });
 
   test("its download, CDN and release addresses name that version", () => {

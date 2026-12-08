@@ -325,12 +325,16 @@ const PrivacyPage = () => {
           any other visit to the room page. After Join, joining by link and
           joining by words may fetch different files, so this website may tell
           which way someone joined, though not which room. A room link contacts
-          the stores of section 3.8, and our signaling server only if its backup
-          way in is tried; joining by words contacts our signaling server.
+          the introduction stores in section 3.8. A guest who uses the link’s
+          signaling fallback, rejoins through signaling, or joins with words
+          lets the signaling server they contact associate their IP with the
+          room. Fast room reconnection is on by default for guest reloads.
+          Turn it off in Settings to try the blind introduction first.
         </Para>
         <Para>
-          Joining with words and a PIN is off unless the person managing
-          invitations turns it on. When it is on, our signaling server (section
+          New rooms on this site enable words and a PIN by default. The person
+          creating the room can turn this off before creating it. When enabled,
+          the signaling server holding the words (section
           3.1) sees the member who keeps the words available, and the IP address
           and time of everyone who joins with them. Your browser turns the words
           and PIN into keys and sends the server only a hash.

@@ -41,6 +41,7 @@ import {
   lookupConsent,
   type RoomLookupSession,
   verifyRoomLookup,
+  type RoomCalls,
   type DynamicGroupContact,
   type DynamicGroupInvite,
   type DynamicGroupState,
@@ -48,6 +49,7 @@ import {
   newDynamicGroupId,
   type BlindService,
 } from "@p2party/rooms";
+import { roomLink } from "../lib/roomRoutes";
 import { connectionProblemWords } from "../lib/roomWords";
 import {
   type GroupHandoff,
@@ -58,7 +60,7 @@ import {
 import { ROOM_RELOAD, saveGroupHandoff } from "../lib/groupHandoff";
 import { reportWords } from "../lib/roomWords";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
-import { serverInstances } from "../lib/siteServers";
+import { serverInstances } from "../lib/serverDirectory";
 import { stepWords, wordsNoticeWords, type EntryWay } from "../lib/roomSteps";
 import { useInvitationConsent, useServerNotices } from "./useServerNotice";
 import {
@@ -86,6 +88,7 @@ import {
   inviterOnlyPreference,
   addressLookupPreference,
   recoveryPreference,
+  fastReloadPreference,
 } from "../lib/roomConnection";
 import { displayFileName } from "../lib/roomAttachment";
 import { shortPeerId } from "../lib/roomPeople";
@@ -208,7 +211,7 @@ export function usePeerRoomSession({
   volunteer,
   offline = false,
   startOnOpen = false,
-  words = false,
+  words = !offline,
   door,
   onClose,
 }: PeerRoomSessionOptions) {
@@ -248,7 +251,8 @@ export function usePeerRoomSession({
   });
   const { discovery, lookup: networkHelp, inviterOnly } = config;
   const recovery = config.recovery === "blind";
-  const canIssueInvitation = offline || discovery === "blind";
+  const manualRoom = discovery === "exchange" && !volunteer;
+  const canIssueInvitation = offline || manualRoom || discovery === "blind";
   const invited = !!(entry || handoff);
   const route = useMemo(() => {
     const blind = config.discovery === "blind" || config.recovery === "blind";
@@ -392,6 +396,7 @@ export function usePeerRoomSession({
     [log, start, end],
   );
   const session = useRef<Session | null>(null);
+  const [calls, setCalls] = useState<RoomCalls | null>(null);
   /** A link to another member has been live since this page opened. */
   const [linkedOnce, setLinkedOnce] = useState(false);
   const version = useRef(0);
@@ -410,6 +415,7 @@ export function usePeerRoomSession({
       introduction.current?.abort();
       const handle = session.current;
       session.current = null;
+      setCalls(null);
       handle?.close();
       if (handle || working.current) volunteer?.channel.close();
       resumingFile.current?.abort();
@@ -703,14 +709,18 @@ export function usePeerRoomSession({
     offline,
     hostListener,
   ]);
-  const prepareInvite = async (group: Session, token: number) => {
+  const prepareInvite = async (
+    group: Session,
+    token: number,
+    byHand = discovery === "exchange",
+  ) => {
     if (!canIssueInvitation) return;
     setPending(null);
     setExpired(false);
     setBusy(true);
     setNotice("");
     try {
-      if (discovery === "blind") {
+      if (!byHand) {
         const service = getService.current;
         let card = newGroupEntry(
           group.groupId,
@@ -749,7 +759,10 @@ export function usePeerRoomSession({
         if (version.current === token) setInvitation(card);
         return;
       }
-      const card = await group.createInvite();
+      const view = group.view();
+      if (view?.invitation && !view.reusableInvitation)
+        throw Error("A single-use link is pending.");
+      const card = await group.createInvite(undefined, view?.invitation);
       if (version.current === token) {
         setExpired(false);
         setPending(card);
@@ -757,7 +770,9 @@ export function usePeerRoomSession({
     } catch {
       if (version.current === token)
         setNotice(
-          "Couldn’t make a link. Check that the room can reach its members, then try again.",
+          byHand
+            ? "Couldn’t make a room code. Check that the room can reach its members, then try again."
+            : "Couldn’t make a link. Check that the room can reach its members, then try again.",
         );
     } finally {
       if (version.current === token) {
@@ -916,15 +931,16 @@ export function usePeerRoomSession({
         version.current === token &&
         currentInvitationGeneration() === approvalGeneration &&
         hasServerConsent(introductionLookupConsent(afterIntroduction));
-      const doorOptions: DynamicGroupDoorOptions | undefined = offline
-        ? undefined
-        : {
-            instances: serverInstances,
-            onNotice: (notice) => {
-              if (version.current === token)
-                setNotice(wordsNoticeWords[notice]);
-            },
-          };
+      const doorOptions: DynamicGroupDoorOptions | undefined =
+        offline || manualRoom
+          ? undefined
+          : {
+              instances: serverInstances,
+              onNotice: (notice) => {
+                if (version.current === token)
+                  setNotice(wordsNoticeWords[notice]);
+              },
+            };
       /**
        * This browser's room, for one attempt of an entry (joinByLink and
        * enterThroughDoor make one per attempt, as the same identity) or for
@@ -943,6 +959,7 @@ export function usePeerRoomSession({
           founder: !isGuest && !restored,
           ...(roomDoor && { door: roomDoor }),
           recovery,
+          fastGuestReload: fastReloadPreference(),
           recoveryOperators: operators,
           verifyIntroducers: async (pair, signal) => {
             await checkPair(pair, signal);
@@ -1180,6 +1197,7 @@ export function usePeerRoomSession({
           throw new DOMException("A later attempt took over.", "AbortError");
         }
         session.current = group;
+        setCalls(group.calls);
         if (
           currentInvitationGeneration() !== approvalGeneration ||
           ((invited || operators) && !consent.every(hasServerConsent)) ||
@@ -1264,6 +1282,7 @@ export function usePeerRoomSession({
         entering.current = false;
         if (version.current !== token) return;
         session.current = joined.group;
+        setCalls(joined.group.calls);
         setOwn(joined.group.contact);
         setStep("");
       } else if (door) {
@@ -1407,11 +1426,11 @@ export function usePeerRoomSession({
     savedInvitation.checking,
     needsInvitationTap,
   ]);
-  const invite = async () => {
+  const invite = async (byHand = discovery === "exchange") => {
     const group = session.current;
     if (!group || working.current || !latest.current?.canInvite) return;
     working.current = true;
-    await prepareInvite(group, version.current);
+    await prepareInvite(group, version.current, byHand);
   };
   const admit = async (input: string) => {
     const group = session.current,
@@ -1443,6 +1462,12 @@ export function usePeerRoomSession({
     setNotice("");
     const revokingLink = latest.current?.reusableInvitation;
     try {
+      if (pending) {
+        group.cancelInvite(pending.id);
+        setPending(null);
+        setExpired(false);
+        return;
+      }
       group.cancelInvite();
       if (latest.current?.invitation) await group.setIntroduction(null);
       introduction.current?.abort();
@@ -1487,6 +1512,10 @@ export function usePeerRoomSession({
   };
   const coordinator = snapshot?.coordinator;
   const isHost = !!own && coordinator === own.identity;
+  const shareUrl = useMemo(
+    () => (invitation ? roomLink(groupEntryLink(invitation)) : undefined),
+    [invitation],
+  );
   const reusableLink = !!invitation && reusableGroupEntry(invitation);
   const openTicket =
     !!currentTicket && !!contactReady && currentTicket !== unusableTicket;
@@ -1616,13 +1645,18 @@ export function usePeerRoomSession({
     /** The operator whose relay carries this member's link, while it does. */
     operatorRelay: snapshot?.operatorRelay,
     /** Words and a PIN can be offered: this site knows a server to hold them. */
-    canUseWords: !offline,
+    canUseWords: !offline && !manualRoom,
     /** The room's link uses servers chosen in Settings; words use ours. */
     chosenServers:
       config.service?.kind === "operators" || config.service?.kind === "custom",
     /** How this visit comes in: by a link, or by words and a PIN. */
     enteringByWords: !!door,
     phase,
+    calls: calls && {
+      session: calls,
+      name: (id: string) => readableLabel(id, snapshot),
+      report: setNotice,
+    },
     isGuest,
     offline,
     offer,
@@ -1734,6 +1768,7 @@ export function usePeerRoomSession({
     cancelResume: () => resumingFile.current?.abort(),
 
     // Inviting.
+    shareUrl,
     invitation,
     reusableLink,
     /** The host can make a link or an invitation now. */
@@ -1745,6 +1780,15 @@ export function usePeerRoomSession({
       !busy &&
       !!snapshot?.canInvite &&
       isHost,
+    canIssueCode:
+      isHost &&
+      !offline &&
+      !pending &&
+      !busy &&
+      !!snapshot?.canInvite &&
+      (!currentTicket || !!snapshot.reusableInvitation) &&
+      (!invitation || reusableLink),
+    inviteByHand: () => void invite(true),
     linkInvitations: discovery === "blind",
     /** A link this tab no longer holds is still open to its guest. */
     openTicket: openTicket && isHost && !invitation && !busy,

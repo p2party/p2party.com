@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import type { RoomCalls } from "@p2party/rooms";
 import type { RoomStatus } from "./roomStatus";
 
 /**
@@ -20,6 +21,13 @@ export interface RoomView {
   tabTitle: string;
   /** The header's one line about the room. Null before the visitor is in. */
   status: RoomStatus | null;
+  calls?: {
+    session: RoomCalls;
+    members: readonly RoomMember[];
+    name: (id: string) => string;
+    report: (message: string) => void;
+    playbackSettings?: (peer?: string) => void;
+  };
   /** Leave the room. */
   leave?: () => void;
   /** Leaving waits for the room to confirm it. */
@@ -31,6 +39,7 @@ export interface RoomView {
   /** The transcript's rows, and how many, so the page can follow the newest. */
   messages: ReactNode;
   messageCount: number;
+  showLatest?: () => void;
   messagesLabel: string;
   /** Null hides the composer: nobody can write before they are in the room. */
   composer: RoomComposerView | null;
@@ -79,6 +88,7 @@ export interface RoomPeople {
   /** People a message would reach now, the visitor included. */
   count: number;
   members?: readonly RoomMember[];
+  calls?: RoomView["calls"];
   /** Member-list version, for tools that watch the room change. */
   epoch?: number;
   /** The room has agreed on who hosts next, and who. */

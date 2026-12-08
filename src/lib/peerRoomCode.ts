@@ -3,6 +3,21 @@
  * what Create shows before it, and the operator form in Settings. A page
  * that opens no such room requests none of it.
  */
-export { default as PeerRoom } from "../components/PeerRoom";
+import { createElement, lazy, Suspense, type ComponentProps } from "react";
+import Room from "../components/PeerRoom";
+import { installRoomByteEncoding } from "./roomByteEncoding";
+installRoomByteEncoding();
+const Recovery = lazy(async () => ({
+  default: (await import("../components/RoomEntry")).RoomEntry,
+}));
+export const PeerRoom = (props: ComponentProps<typeof Room>) =>
+  createElement(Room, {
+    ...props,
+    hostedEntry: createElement(
+      Suspense,
+      { fallback: null },
+      createElement(Recovery),
+    ),
+  });
 export { default as IntroductionOperatorSettings } from "../components/IntroductionOperatorSettings";
 export { prepareRoomCreation, previewRoomLookup } from "./roomCreation";

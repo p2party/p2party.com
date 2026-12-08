@@ -30,8 +30,8 @@ export interface VolunteerGroup {
 
 /**
  * A room kept by its members that this tab is asked to open. It is handed
- * over in memory, never in the address: a room link or a room's words are a
- * secret, and the address bar, history and synced tabs would keep them.
+ * over in memory. A live host also exposes its current guest invitation in
+ * the room URL. Words, PINs and reload credentials stay out of that URL.
  */
 export type PeerRoomRequest =
   | {
@@ -45,6 +45,8 @@ export type PeerRoomRequest =
   | {
       kind: "join";
       fragment: string;
+      /** A hand-carried offer opened on the hosted room page. */
+      hostedCode?: boolean;
       /** The identity this tab began joining with, before it reloaded. */
       seat?: SeatHandoff;
     }
@@ -65,10 +67,13 @@ export type PeerRoomRequest =
 /** What an open room shows: the page's view, and what its menu lists. */
 export interface PeerRoomShown {
   view: RoomView;
+  /** The public invitation the live host can copy from the address bar. */
+  hostLink?: string;
   /** Who is in the room, once the visitor is. */
   people?: RoomPeople;
   /** The invitation panel, for the menu's Invite to room. */
   invitation?: ReactNode;
+  invitationLabel?: string;
   /**
    * While the visitor is in the room: leave it, telling the others first.
    * Resolves true once this tab has left; false if the room has not

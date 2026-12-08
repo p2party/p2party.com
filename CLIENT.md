@@ -227,8 +227,23 @@ target. The apps run it in the platform WebView, so they require:
   system updates independently of the Android version; the one emulator run
   so far was on WebView 133.
 
-An older browser receives the same files: nothing is lowered, polyfilled or
-prefixed for it, and it is shown no notice. Compared with Vite's default target
+Older browsers receive the same files. In rooms, missing base64 and hex byte
+methods use the browser’s base64 codecs and the bundled hex helpers. Room
+admission reads binary frames with `Blob.arrayBuffer()`. When
+the browser lacks native Ed25519 or X25519, rooms use the SDK’s existing
+WebAssembly cryptography for that algorithm. The hosted signaling and
+introduction services also require TLS 1.3 with X25519MLKEM768. In the
+Chromium 131.0.6749.0 test build, the default TLS settings failed at the
+signaling socket. Enabling its built-in `PostQuantumKyber,UseMLKEM` features
+allowed a link join and two-way chat with Firefox on the hosted services.
+
+With the default Chromium 131 settings, the host can choose **Invite to room →
+Create a room code**. The guest opens the code, chooses **Join**, and sends the
+reply back to the host. **Admit guest** completes the existing SDK invitation
+exchange. The guest needs a working WebRTC path to the host and can use this
+flow even when the signaling and introduction services are unreachable.
+
+Compared with Vite's default target
 (Chrome and Edge 111, Firefox 114, Safari 16.4), the build of 2026-11-26
 differed only in CSS: no `-webkit-` prefixes for `backdrop-filter` and
 `text-decoration`, and no fallback for `light-dark()` colours. An older

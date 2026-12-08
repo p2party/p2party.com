@@ -1,3 +1,4 @@
+import releases from "../../content/releases.json";
 import sizes from "../../content/sdk-sizes.json";
 
 const LABELS: Record<string, string> = {
@@ -24,7 +25,9 @@ const aboutKib = (bytes: number) =>
 export function SdkSizes() {
   return (
     <table>
-      <caption className='sr-only'>Sizes of SDK {sizes.version}</caption>
+      <caption className={sizes.version === releases.sdk.version ? "sr-only" : undefined}>
+        {sizes.version === releases.sdk.version ? "Sizes of SDK" : "Sizes in the room website’s release candidate"} {sizes.version}
+      </caption>
       <thead>
         <tr>
           <th scope='col'>File</th>

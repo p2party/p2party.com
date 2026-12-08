@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { subscribeTimeline, timelineReport } from "@p2party/rooms";
 import { useCopy } from "../hooks/useCopy";
 import type { FormEvent } from "react";
@@ -81,6 +81,8 @@ export function PastePrivateCode({
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const fieldId = useId();
+  const errorId = fieldId + "-error";
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !value.trim()) return;
@@ -97,9 +99,12 @@ export function PastePrivateCode({
   };
   return (
     <form className='vol-paste' onSubmit={submit}>
-      <label className='vol-field'>
-        {label}
+      <div className='vol-field'>
+        <label htmlFor={fieldId}>{label}</label>
         <textarea
+          id={fieldId}
+          aria-invalid={failed || undefined}
+          aria-describedby={failed ? errorId : undefined}
           rows={2}
           spellCheck={false}
           autoCapitalize='none'
@@ -111,7 +116,7 @@ export function PastePrivateCode({
             setFailed(false);
           }}
         />
-      </label>
+      </div>
       <button
         className='ex-button'
         type='submit'
@@ -120,7 +125,7 @@ export function PastePrivateCode({
         {action}
       </button>
       {failed && (
-        <p className='vol-error' role='alert'>
+        <p className='vol-error' id={errorId} role='alert'>
           {problem}
         </p>
       )}

@@ -1,5 +1,9 @@
+import { configuredServerDirectory, signalingHosts } from "./serverDirectory";
+import { hostedPilot } from "./siteServers";
 import { resolveRoomLookup } from "../hooks/useRoomLookup";
 import {
+  linkDoorInstances,
+  type PrivateOptions,
   introductionLookup,
   introductionLookupConsent,
   LOOKUP_DIRECTORY_KEY,
@@ -11,6 +15,21 @@ import {
 import { openPeerRoom } from "./peerRoom";
 import { roomConfiguration } from "./roomConnection";
 import { acceptServerTerms } from "./serverNotice";
+
+/** Use the SDK's invitation-to-directory matching, also for custom operators. */
+export function linkSignalHosts(service: PrivateOptions["service"]) {
+  return signalingHosts(
+    linkDoorInstances(
+      {
+        service:
+          !service || service.kind === "reserved"
+            ? { kind: "custom", origins: hostedPilot.stores }
+            : service,
+      },
+      configuredServerDirectory(),
+    ),
+  );
+}
 
 /** The address lookup a new room would use, and whose terms that involves. */
 export async function previewRoomLookup(pair?: OperatorPair) {
@@ -60,12 +79,10 @@ async function previewNewRoom(pair?: OperatorPair) {
 export async function prepareRoomCreation() {
   const operators = savedOperators()?.operators;
   const preview = await previewNewRoom(operators);
+  const service = operators ? { kind: "operators" as const, operators } : undefined;
   return {
-    introducers: operators?.map(({ name, origin, store }) => ({
-      name,
-      origin,
-      store,
-    })),
+    service,
+    hosts: linkSignalHosts(service),
     lookupName: preview.session.selected?.name,
     /** The agreement beside Create covers every server this room uses. */
     open(words: boolean) {

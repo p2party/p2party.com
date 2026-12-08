@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { ArrowDownIcon } from "@heroicons/react/20/solid";
 
 import {
   captureMessageReadingAnchor,
@@ -12,6 +19,7 @@ import { LOGO_TIGHT } from "../../lib/logo";
 import RoomComposer from "../MessageInput/RoomComposer";
 import { RoomFileDrop } from "../MessageInput/FileButton";
 import RoomStatusBar from "./RoomStatusBar";
+import { RoomCallButtons, RoomCallPlayers } from "./RoomCall";
 import { RoomName } from "./RoomName";
 
 import type { ReactNode } from "react";
@@ -45,6 +53,10 @@ const RoomPage = ({ view }: { view: RoomView }) => {
   const readerScrollIntentUntilRef = useRef(0);
   const layoutCorrectionUntilRef = useRef(0);
   const readingAnchorRef = useRef<MessageReadingAnchor | null>(null);
+  const [readingFrom, setReadingFrom] = useState<{
+    key: string;
+    count: number;
+  } | null>(null);
 
   const scrollToMessageBottom = useCallback(() => {
     const messageList = messageListRef.current;
@@ -155,9 +167,16 @@ const RoomPage = ({ view }: { view: RoomView }) => {
         !stickToBottomRef.current && messageContentRef.current
           ? captureMessageReadingAnchor(messageList, messageContentRef.current)
           : null;
+      if (stickToBottomRef.current) setReadingFrom(null);
+      else
+        setReadingFrom((previous) =>
+          previous?.key === view.key
+            ? previous
+            : { key: view.key, count: view.messageCount },
+        );
       observedMessageGeometryRef.current = currentGeometry;
     },
-    [scrollToMessageBottom],
+    [scrollToMessageBottom, view.key, view.messageCount],
   );
 
   const markReaderScrollIntent = useCallback(() => {
@@ -187,6 +206,7 @@ const RoomPage = ({ view }: { view: RoomView }) => {
   // the room's own record of the message appears, so the new send and the
   // composer shrinking after it cannot stay hidden below history.
   const followSend = useCallback(() => {
+    setReadingFrom(null);
     readerScrollIntentUntilRef.current = 0;
     scrollToMessageBottom();
   }, [scrollToMessageBottom]);
@@ -231,12 +251,14 @@ const RoomPage = ({ view }: { view: RoomView }) => {
         {view.name !== undefined && (
           <RoomStatusBar
             status={view.status}
+            controls={view.calls && <RoomCallButtons {...view.calls} />}
             onLeave={view.leave}
             leaving={view.leaving}
           >
             <RoomName name={view.name} />
           </RoomStatusBar>
         )}
+        {view.calls && <RoomCallPlayers {...view.calls} />}
         {view.panels}
 
         {/* A notice overlays the conversation without resizing its scrollport. */}
@@ -293,6 +315,21 @@ const RoomPage = ({ view }: { view: RoomView }) => {
               {view.messages}
             </div>
           </div>
+          {readingFrom?.key === view.key &&
+            readingFrom.count < view.messageCount && (
+              <button
+                type='button'
+                className='absolute bottom-1 left-1/2 z-10 inline-flex min-h-11 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-4 text-sm font-medium whitespace-nowrap text-white shadow-md focus-visible:outline-2 dark:bg-zinc-100 dark:text-zinc-900'
+                onClick={() => {
+                  view.showLatest?.();
+                  followSend();
+                  messageListRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                <ArrowDownIcon className='size-4' aria-hidden='true' />
+                New messages
+              </button>
+            )}
         </div>
 
         {composer && (

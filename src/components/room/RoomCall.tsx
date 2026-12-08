@@ -1,0 +1,594 @@
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  PhoneIcon,
+  PhoneXMarkIcon,
+  VideoCameraIcon,
+  VideoCameraSlashIcon,
+  EllipsisHorizontalIcon,
+  AdjustmentsHorizontalIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
+  MicrophoneIcon,
+  UserGroupIcon,
+  PlayIcon,
+  ChevronRightIcon,
+  ArrowsPointingInIcon,
+  ArrowsPointingOutIcon,
+} from "@heroicons/react/24/outline";
+import type { RoomCallKind } from "@p2party/rooms";
+import type { RoomPeople, RoomView } from "../../lib/roomView";
+import {
+  Dialog,
+  DialogBody,
+  DialogActions,
+  DialogDescription,
+  DialogTitle,
+} from "../dialog";
+import { Button } from "../button";
+import { primeRoomPlayback } from "./callPlaybackActivation";
+import { VoiceWaveform } from "./VoiceWaveform";
+import {
+  RoomPlaybackElement,
+  type RoomPlayerEvents,
+} from "./RoomPlaybackElement";
+
+type Call = NonNullable<RoomView["calls"]>;
+const controls = [
+  { kind: "audio", label: "Voice call", on: PhoneIcon, off: PhoneXMarkIcon },
+  {
+    kind: "video",
+    label: "Video call",
+    on: VideoCameraIcon,
+    off: VideoCameraSlashIcon,
+  },
+] as const;
+export function RoomCallButtons({ session, report }: Call) {
+  const call = useSyncExternalStore(session.subscribe, session.snapshot);
+  return (
+    <div className='flex shrink-0 items-center'>
+      {controls.map(({ kind, label, on: On, off: Off }) => {
+        const enabled = call[kind],
+          Icon = enabled ? On : Off;
+        return (
+          <button
+            key={kind}
+            type='button'
+            aria-label={label}
+            aria-pressed={enabled}
+            disabled={call.pending.includes(kind)}
+            title={`${enabled ? "Turn off" : "Turn on"} ${label.toLowerCase()}`}
+            className='inline-flex size-10 cursor-pointer items-center justify-center rounded text-zinc-800 hover:bg-zinc-200 focus-visible:outline-2 disabled:cursor-wait dark:text-zinc-100 dark:hover:bg-zinc-700'
+            onClick={() => {
+              if (!enabled) primeRoomPlayback(kind, session);
+              void session.setEnabled(kind, !enabled).catch((err) => {
+                const device = kind === "audio" ? "microphone" : "camera";
+                report(
+                  err instanceof DOMException && err.name === "NotAllowedError"
+                    ? `Allow ${device} access in your browser to join this call.`
+                    : `The ${label.toLowerCase()} could not start. Check your ${device} and browser media support.`,
+                );
+              });
+            }}
+          >
+            <Icon className='size-5' aria-hidden='true' />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+function SelfPreview({ track }: { track: MediaStreamTrack }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useLayoutEffect(() => {
+    const player = ref.current;
+    if (!player) return;
+    player.srcObject = new MediaStream([track]);
+    void player.play().catch(() => {});
+    return () => {
+      player.pause();
+      player.srcObject = null;
+    };
+  }, [track]);
+  return (
+    <video
+      ref={ref}
+      aria-label='Your camera preview'
+      autoPlay
+      muted
+      playsInline
+      disableRemotePlayback
+      className='call-picture call-mirror'
+    />
+  );
+}
+
+type PlaybackPhase =
+  | "connecting"
+  | "playing"
+  | "blocked"
+  | "silent"
+  | "buffering"
+  | "stalled"
+  | "unavailable";
+
+function IncomingMedium({
+  session,
+  peer,
+  name,
+  kind,
+  url,
+  joined,
+  pending,
+}: {
+  session: Call["session"];
+  peer: string;
+  name: string;
+  kind: RoomCallKind;
+  url?: string;
+  joined: boolean;
+  pending: boolean;
+}) {
+  const player = useRef<HTMLMediaElement | null>(null);
+  const [observed, setObserved] = useState<{
+    url: string;
+    phase: PlaybackPhase;
+  }>();
+  const phase =
+    observed?.url === url ? (observed?.phase ?? "connecting") : "connecting";
+  const allowed = session.receiving(kind, peer);
+  const roomAllowed = session.receiving(kind);
+  const retry =
+    phase === "blocked" ||
+    phase === "silent" ||
+    phase === "stalled" ||
+    phase === "unavailable";
+  const audio = kind === "audio";
+  const medium = audio ? "Audio" : "Video";
+  const action = audio
+    ? allowed
+      ? "Mute audio"
+      : "Unmute audio"
+    : allowed
+      ? "Hide video"
+      : "Show video";
+
+  const mark = (el: HTMLMediaElement, next: PlaybackPhase) => {
+    if (!url || el !== player.current || el.src !== url) return;
+    session.setPlaying(peer, kind, next === "playing", url);
+    setObserved((prev) =>
+      prev?.url === url && prev.phase === next ? prev : { url, phase: next },
+    );
+  };
+  const progressed = (el: HTMLMediaElement) => {
+    if (audio && (el.muted || el.volume === 0)) {
+      mark(el, "silent");
+      return;
+    }
+    if (
+      !el.paused &&
+      !el.ended &&
+      el.readyState >= 2 &&
+      el.currentTime > 0 &&
+      (audio || (el as HTMLVideoElement).videoWidth > 0)
+    )
+      mark(el, "playing");
+  };
+  function play(el: HTMLMediaElement) {
+    const src = el.src;
+    void el.play().catch((err: unknown) => {
+      if (el !== player.current || el.src !== src || !el.paused) return;
+      const cause = err instanceof DOMException ? err.name : "";
+      if (cause !== "AbortError")
+        mark(el, cause === "NotSupportedError" ? "unavailable" : "blocked");
+    });
+  }
+  useLayoutEffect(() => {
+    const el = player.current;
+    if (!el || !url) return;
+    el.setAttribute("disableremoteplayback", "");
+    const unbind = session.bindPlayback(peer, kind, url, el);
+    el.src = url;
+    // iOS may wait for play before opening a ManagedMediaSource. Show a tap
+    // target even if canplay has never fired and the initial play is blocked.
+    void el.play().catch((err: unknown) => {
+      if (el !== player.current || el.src !== url || !el.paused) return;
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setObserved({
+        url,
+        phase:
+          err instanceof DOMException && err.name === "NotSupportedError"
+            ? "unavailable"
+            : "blocked",
+      });
+    });
+    return () => {
+      unbind?.();
+      session.setPlaying(peer, kind, false, url);
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    };
+  }, [url, peer, kind, session]);
+
+  let status: string;
+  if (!roomAllowed)
+    status = audio ? "Room muted for you" : "Room video hidden for you";
+  else if (!allowed) status = audio ? "Muted for you" : "Hidden for you";
+  else if (pending) status = "Waiting for permission";
+  else if (!joined)
+    status = audio ? "Join voice to listen" : "Join video to watch";
+  else if (!url)
+    status = audio ? "Waiting for their audio" : "Waiting for their video";
+  else
+    status = {
+      connecting: "Connecting",
+      playing: "Playing",
+      blocked: "Tap Play to start",
+      silent: "Muted in player",
+      buffering: "Buffering",
+      stalled: "Playback stalled",
+      unavailable: "Playback unavailable",
+    }[phase];
+  const handlers: RoomPlayerEvents = {
+    volumechange: progressed,
+    playing: progressed,
+    timeupdate: progressed,
+    canplay: (el) => {
+      if (url && el.src === url && el.paused) play(el);
+    },
+    waiting: (el) => mark(el, "buffering"),
+    stalled: (el) => mark(el, "stalled"),
+    pause: (el) => mark(el, "blocked"),
+    ended: (el) => mark(el, "unavailable"),
+    error: (el) => mark(el, "unavailable"),
+  };
+  const Icon = audio
+    ? allowed
+      ? SpeakerWaveIcon
+      : SpeakerXMarkIcon
+    : allowed
+      ? EyeIcon
+      : EyeSlashIcon;
+  return (
+    <>
+      <div className={`call-channel call-${kind}`}>
+        {audio && (
+          <span className='call-wave'>
+            <VoiceWaveform
+              session={session}
+              peer={peer}
+              player={player}
+              active={allowed && joined && !!url && phase === "playing"}
+            />
+          </span>
+        )}
+        <span className='call-channel-status' title={status}>
+          <span className='sr-only'>{medium}: </span>
+          {status}
+        </span>
+        <button
+          type='button'
+          className='call-icon call-quick'
+          aria-label={`${action} from ${name} for me`}
+          title={`${action} for me · ${status}`}
+          aria-description={status}
+          aria-pressed={!allowed}
+          disabled={!roomAllowed}
+          onClick={() => session.setReceiving(kind, !allowed, peer)}
+        >
+          <Icon aria-hidden='true' />
+        </button>
+        {url && retry && allowed && (
+          <button
+            type='button'
+            className='call-retry'
+            aria-label={`${phase === "silent" ? "Unmute player" : `Play ${kind}`} from ${name}`}
+            onClick={() => {
+              const el = player.current;
+              if (!el) return;
+              if (audio && phase === "silent") {
+                el.muted = false;
+                if (el.volume === 0) el.volume = 1;
+              }
+              play(el);
+            }}
+          >
+            <PlayIcon aria-hidden='true' />
+            {phase === "silent" ? "Unmute audio" : `Resume ${kind}`}
+          </button>
+        )}
+      </div>
+      <RoomPlaybackElement
+        room={session}
+        kind={kind}
+        player={player}
+        label={
+          url && allowed
+            ? `${audio ? "Voice" : "Video"} from ${name}`
+            : undefined
+        }
+        controls={phase === "blocked" || phase === "silent"}
+        className={!url || !allowed || audio ? "hidden" : "call-picture"}
+        handlers={handlers}
+      />
+    </>
+  );
+}
+
+export function RoomCallPlayers({ session, members, playbackSettings }: Call) {
+  const call = useSyncExternalStore(session.subscribe, session.snapshot);
+  const [details, setDetails] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const peers = members.filter((member) => !member.you);
+  if (!peers.length && !call.audio && !call.video && !call.pending.length)
+    return null;
+  const preview = session.cameraPreview;
+  const cameras = new Set(
+    call.streams
+      .filter((stream) => stream.kind === "video")
+      .map((stream) => stream.peer),
+  );
+  const cameraCount = cameras.size + (preview ? 1 : 0);
+  const lead = peers.find((member) => cameras.has(member.id))?.id;
+  const duet = peers.length === 1 && !!preview && cameras.has(peers[0].id);
+  const counts = (["audio", "video"] as const)
+    .filter((kind) => call[kind])
+    .map((kind) => {
+      const receiving = Math.min(peers.length, call.sendingTo[kind]);
+      const playing = Math.min(receiving, call.playingFor[kind]);
+      const unconfirmed = receiving - playing;
+      const full = `${playing} of ${peers.length} playing your ${kind} · ${peers.length - receiving} not receiving${unconfirmed ? ` · ${unconfirmed} unconfirmed` : ""}`;
+      return { kind, playing, full };
+    });
+  return (
+    <section
+      className='call-stage'
+      aria-label='Room call'
+      hidden={!call.audio && !call.video && !call.pending.length}
+      data-duet={duet || undefined}
+      data-cameras={cameraCount}
+      data-compact={compact || undefined}
+    >
+      <header className='call-stage-bar'>
+        <h2>Room call</h2>
+        <span
+          className='call-members-total'
+          aria-label={`${peers.length + 1} participants`}
+        >
+          <UserGroupIcon aria-hidden='true' />
+          {peers.length + 1}
+        </span>
+        <button
+          type='button'
+          className='call-icon call-layout'
+          aria-label={compact ? "Expand call view" : "Compact call view"}
+          title={compact ? "Expand call view" : "Compact call view"}
+          aria-pressed={compact}
+          onClick={() => setCompact((wasCompact) => !wasCompact)}
+        >
+          {compact ? (
+            <ArrowsPointingOutIcon aria-hidden='true' />
+          ) : (
+            <ArrowsPointingInIcon aria-hidden='true' />
+          )}
+        </button>
+        {playbackSettings && (
+          <button
+            type='button'
+            className='call-icon call-settings'
+            aria-label='Room playback settings'
+            title='Room playback settings'
+            onClick={() => playbackSettings()}
+          >
+            <AdjustmentsHorizontalIcon aria-hidden='true' />
+          </button>
+        )}
+      </header>
+      <ul className='call-stage-grid' aria-label='Call participants'>
+        {peers.map((member) => {
+          const streams = call.streams.filter(
+            (stream) => stream.peer === member.id,
+          );
+          const camera = cameras.has(member.id);
+          return (
+            <li
+              key={member.id}
+              aria-label={member.name}
+              className={`call-tile call-peer ${camera ? "call-with-picture" : "call-without-picture"}`}
+              data-lead={member.id === lead || undefined}
+            >
+              <figure>
+                <figcaption className='call-caption'>
+                  {!camera && (
+                    <span className='call-avatar' aria-hidden='true'>
+                      {Array.from(member.name.trim())[0]?.toLocaleUpperCase()}
+                    </span>
+                  )}
+                  <span className='call-peer-name'>
+                    <bdi>{member.name}</bdi>
+                  </span>
+                  {playbackSettings && (
+                    <button
+                      type='button'
+                      className='call-icon call-more'
+                      title={`Playback options for ${member.name}`}
+                      aria-label={`Playback options for ${member.name}`}
+                      onClick={() => playbackSettings(member.id)}
+                    >
+                      <EllipsisHorizontalIcon aria-hidden='true' />
+                    </button>
+                  )}
+                </figcaption>
+                {(["audio", "video"] as const).map((kind) => (
+                  <IncomingMedium
+                    key={kind}
+                    session={session}
+                    peer={member.id}
+                    name={member.name}
+                    kind={kind}
+                    joined={call[kind]}
+                    pending={call.pending.includes(kind)}
+                    url={streams.find((stream) => stream.kind === kind)?.url}
+                  />
+                ))}
+              </figure>
+            </li>
+          );
+        })}
+        <li
+          aria-label='You'
+          className={`call-tile call-self ${preview ? "call-with-picture" : "call-without-picture"}`}
+        >
+          {preview && <SelfPreview track={preview} />}
+          <span className='call-self-name'>You</span>
+        </li>
+      </ul>
+      <footer className='call-stage-foot'>
+        <span
+          className='call-local-mic'
+          data-live={call.audio || undefined}
+          aria-label={call.audio ? "Microphone on" : "Microphone off"}
+        >
+          <MicrophoneIcon aria-hidden='true' />
+          {call.audio ? "Mic on" : "Mic off"}
+          <VoiceWaveform session={session} active={call.audio} />
+        </span>
+        {counts.length > 0 && (
+          <button
+            type='button'
+            className='call-counts'
+            aria-label='Your playback details'
+            title='Your playback details'
+            onClick={() => setDetails(true)}
+          >
+            {counts.map(({ kind, playing, full }) => {
+              const Icon = kind === "audio" ? SpeakerWaveIcon : EyeIcon;
+              return (
+                <span key={kind} aria-label={full} role='img' title={full}>
+                  <Icon aria-hidden='true' />
+                  <span className='call-count-label'>
+                    {kind === "audio" ? "Hearing" : "Viewing"}
+                  </span>
+                  {playing}
+                  <span className='call-denominator'>/{peers.length}</span>
+                </span>
+              );
+            })}
+            <ChevronRightIcon aria-hidden='true' />
+          </button>
+        )}
+      </footer>
+      {details && (
+        <Dialog open onClose={() => setDetails(false)} size='sm'>
+          <DialogTitle>Your playback details</DialogTitle>
+          <DialogBody>
+            <div className='grid gap-3 text-sm'>
+              {counts.map(({ kind, full }) => (
+                <p key={kind}>{full}</p>
+              ))}
+              {!counts.length && <p>Your microphone and camera are off.</p>}
+            </div>
+          </DialogBody>
+          <DialogActions>
+            <Button onClick={() => setDetails(false)}>Done</Button>
+          </DialogActions>
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+/** Listening and viewing preferences live on the SDK call, independently from the capture buttons. */
+export function CallPlaybackSettings({
+  session,
+  members,
+  scope,
+  choose,
+  close,
+}: {
+  session: Call["session"];
+  members: NonNullable<RoomPeople["members"]>;
+  scope: string;
+  choose: (scope: string) => void;
+  close: () => void;
+}) {
+  useSyncExternalStore(session.subscribe, session.snapshot);
+  const peer = scope || undefined;
+  const absent = !!peer && !members.some((member) => member.id === peer);
+  return (
+    <Dialog open onClose={close} size='sm'>
+      <DialogTitle>Incoming media</DialogTitle>
+      <DialogDescription>
+        Choose whose audio and video play on this device.
+      </DialogDescription>
+      <DialogBody>
+        <label className='grid gap-1 text-sm font-medium'>
+          Apply to
+          <select
+            value={scope}
+            onChange={(e) => choose(e.target.value)}
+            className='min-h-11 w-full rounded border border-zinc-400 bg-white px-2 text-zinc-950 dark:bg-zinc-900 dark:text-white'
+          >
+            <option value=''>Everyone in this room</option>
+            {absent && <option value={scope}>Participant who left</option>}
+            {members
+              .filter((m) => !m.you)
+              .map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+          </select>
+        </label>
+        <fieldset className='mt-3 space-y-1' disabled={absent}>
+          <legend className='sr-only'>Playback for me</legend>
+          {controls.map(({ kind }) => {
+            const roomBlocked = !!peer && !session.receiving(kind);
+            const label =
+              kind === "audio"
+                ? peer
+                  ? "Mute audio for me"
+                  : "Mute all incoming audio"
+                : peer
+                  ? "Hide video for me"
+                  : "Hide all incoming video";
+            return (
+              <div key={kind}>
+                <label className='flex min-h-11 cursor-pointer items-center gap-3 text-sm has-disabled:cursor-default'>
+                  <input
+                    type='checkbox'
+                    className='size-5 accent-indigo-600'
+                    checked={!session.receiving(kind, peer)}
+                    disabled={roomBlocked}
+                    aria-describedby={
+                      roomBlocked ? `incoming-room-${kind}` : undefined
+                    }
+                    onChange={(e) =>
+                      session.setReceiving(kind, !e.target.checked, peer)
+                    }
+                  />
+                  {label}
+                </label>
+                {roomBlocked && (
+                  <p
+                    id={`incoming-room-${kind}`}
+                    className='pl-8 text-xs text-zinc-500 dark:text-zinc-400'
+                  >
+                    {kind === "audio"
+                      ? "Room audio is muted for you."
+                      : "Room video is hidden for you."}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </fieldset>
+      </DialogBody>
+      <DialogActions>
+        <Button onClick={close}>Done</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}

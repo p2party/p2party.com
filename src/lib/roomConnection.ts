@@ -34,6 +34,29 @@ export function addressLookupPreference() {
     return tabLookup ?? true;
   }
 }
+const fastReloadKey = "p2party.private-group.fast-reload.v1";
+let tabFastReload: boolean | undefined;
+export function fastReloadPreference() {
+  if (tabFastReload !== undefined) return tabFastReload;
+  try {
+    return (
+      typeof window !== "undefined" &&
+      window.localStorage.getItem(fastReloadKey) !== "off"
+    );
+  } catch {
+    // When the saved choice cannot be read, use the blind introduction first.
+    return false;
+  }
+}
+export function selectFastReload(on: boolean) {
+  tabFastReload = on;
+  try {
+    localStorage.setItem(fastReloadKey, on ? "on" : "off");
+  } catch {
+    // The current tab still records the choice.
+  }
+  window.dispatchEvent(new Event(key));
+}
 const recoveryKey = "p2party.private-group.recovery.v1";
 let tabRecovery: boolean | undefined;
 /** Settings' default for new rooms: reconnect through the introduction servers. */
@@ -112,12 +135,14 @@ export function onRoomConnection(listener: () => void) {
       event.key === topologyKey ||
       event.key === lookupKey ||
       event.key === recoveryKey ||
+      event.key === fastReloadKey ||
       event.key === null
     ) {
       tabPreference = undefined;
       tabInviterOnly = undefined;
       tabLookup = undefined;
       tabRecovery = undefined;
+      tabFastReload = undefined;
       listener();
     }
   };

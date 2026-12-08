@@ -6,9 +6,9 @@ import { RoomFactsLine } from "../PrivateGroupSharing";
 import { InviteQr } from "./InviteQr";
 import { RoomInvitation } from "./RoomInvitation";
 import { RoomWords } from "./RoomWords";
-import { groupEntryLink, rollingInviteLink } from "@p2party/rooms";
-import { roomLink } from "../../lib/roomRoutes";
+import { rollingInviteLink } from "@p2party/rooms";
 
+import { roomLink } from "../../lib/roomRoutes";
 import { useCopy } from "../../hooks/useCopy";
 
 import type { PeerRoomSession } from "../../hooks/usePeerRoomSession";
@@ -17,9 +17,8 @@ const clockTime = (time: number) => new Date(time).toLocaleTimeString();
 
 /**
  * The invitation of a room kept by its members, in the room page's own
- * invitation panel. The host of a room on p2party.com shares a link; in the
- * saved client an invitation goes to one guest by hand and their reply comes
- * back the same way.
+ * invitation panel. A hosted room can share a link or use the saved
+ * client's room-code and reply exchange with an individual guest.
  */
 export function PeerInvitation({
   room,
@@ -43,17 +42,23 @@ export function PeerInvitation({
   // What a guest's arrival is doing shows at the foot of the panel, so it
   // never moves the link or the code the host is showing.
   const feedback =
-    (invitation && room.step) ||
+    (!pending && invitation && room.step) ||
     (result === "copied"
       ? pending
         ? "Room code copied."
         : "Link copied."
       : "");
-  const shared = invitation
-    ? roomLink(groupEntryLink(invitation))
-    : pending
-      ? rollingInviteLink(pending)
-      : "";
+  const code = pending ? rollingInviteLink(pending) : "";
+  const shared = pending
+    ? room.offline
+      ? code
+      : roomLink(code)
+    : (room.shareUrl ?? "");
+  const codeButton = room.linkInvitations && room.canIssueCode && (
+    <Button outline onClick={room.inviteByHand}>
+      Create a room code
+    </Button>
+  );
   const copyShared = () => void copy(shared);
 
   if (pending)
@@ -64,7 +69,11 @@ export function PeerInvitation({
         actions={
           room.staleInvite ? (
             room.canReinvite ? (
-              <Button color='orange' disabled={room.busy} onClick={room.invite}>
+              <Button
+                color='orange'
+                disabled={room.busy}
+                onClick={room.inviteByHand}
+              >
                 Create a new room code
               </Button>
             ) : (
@@ -160,6 +169,7 @@ export function PeerInvitation({
                   : "Send a room code to one guest at a time, then enter their reply here."
                 : "Inviting is paused while the room reconnects."}
         </p>
+        {codeButton}
         {room.canUseWords && <RoomWords room={room} />}
       </RoomInvitation>
     );
@@ -192,6 +202,7 @@ export function PeerInvitation({
           : `Share this link privately. The first person to open it can join. It expires at ${clockTime(invitation.expires)}.`}
       </p>
       <RoomFactsLine config={room.config} />
+      {codeButton}
       {room.canUseWords && <RoomWords room={room} />}
       {manual && (
         <div className='site-tokens mt-3'>

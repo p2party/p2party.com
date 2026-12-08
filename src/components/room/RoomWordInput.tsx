@@ -7,6 +7,7 @@ interface Props {
   value: string;
   onValueChange: (value: string) => void;
   kind: "name" | "pin";
+  acceptsLink?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
   onPaste?: ClipboardEventHandler<HTMLInputElement>;
   placeholder?: string;
@@ -20,6 +21,7 @@ export default function RoomWordInput({
   value,
   onValueChange,
   kind,
+  acceptsLink,
   inputRef,
   ...props
 }: Props) {
@@ -32,7 +34,9 @@ export default function RoomWordInput({
   const restoreCaret = useRef<number | null>(null);
   const maxWords = kind === "name" ? 2 : 5;
   const offer =
-    caret && roomWordCompletion(value, caret[0], caret[1], maxWords);
+    value.length <= 160 &&
+    caret &&
+    roomWordCompletion(value, caret[0], caret[1], maxWords);
 
   function track(element: HTMLInputElement) {
     if (composing.current || element !== document.activeElement) return;
@@ -75,7 +79,7 @@ export default function RoomWordInput({
         autoCorrect='off'
         autoCapitalize='none'
         spellCheck={false}
-        maxLength={kind === "pin" ? 150 : 160}
+        maxLength={acceptsLink ? undefined : kind === "pin" ? 150 : 160}
         onFocus={(event) => track(event.currentTarget)}
         onClick={(event) => track(event.currentTarget)}
         onSelect={(event) => {

@@ -37,6 +37,7 @@ export function RoomToolbar({
         {menu.invite && (
           <>
             <Share
+              label={menu.invite.label}
               inviteUrl={menu.invite.shareUrl}
               setShowQRCode={setShowInvite}
             />

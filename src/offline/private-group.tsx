@@ -1,3 +1,4 @@
+import { installRoomByteEncoding } from "../lib/roomByteEncoding";
 import "../lib/roomEnvironment";
 import { createRoot } from "react-dom/client";
 
@@ -17,6 +18,7 @@ import { isPrivateGroupInviteFragment } from "@p2party/rooms";
 import { membersRoomMenu } from "../lib/roomMenu";
 
 // An invitation opened with this file is read once and leaves the address.
+installRoomByteEncoding();
 if (isPrivateGroupInviteFragment(location.hash)) {
   openPeerRoom({ kind: "join", fragment: location.hash });
   history.replaceState(null, "", location.href.split("#")[0]);

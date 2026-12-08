@@ -331,23 +331,31 @@ export default defineConfig((configEnv) => {
       target: BROWSER_TARGET,
       rolldownOptions: {
         output: {
-          // No manual chunking. Two attempts at steering it (under Rollup,
-          // before Vite 8) made things worse: `{ p2party: ["p2party"] }` let
-          // Rollup group the CommonJS interop helpers into the SDK chunk, and
-          // since the entry imports those helpers every page did
-          // `import{g,c}from"./p2party-*.js"` and dragged 406 KB of WebRTC and
-          // cryptography onto a blog post. A path predicate moved the helpers
-          // *and* grew the chunk to 519 KB.
-          //
-          // Left alone, Rolldown puts a module in a chunk reachable from the
-          // things that actually import it, which is the property that matters
-          // here: the SDK is imported only by the room routes and by one
-          // deferred call on the landing page.
-          //
-          // React and Redux must stay together wherever they land: react-dom
-          // mutates react's internals at import time, and separating them
-          // across chunks renders a blank page with "Cannot set properties of
-          // undefined (setting 'Activity')".
+          // Room views share file handling, connection choices and identity verification.
+          // Keep related modules in one request. The initial group keeps React and
+          // its consumers together and includes only the original static entry graph.
+          // Lazy SDKs, media and UI libraries retain their own loading boundaries.
+          ...(!configEnv.isSsrBuild &&
+            configEnv.mode !== "native" && {
+              codeSplitting: {
+                includeDependenciesRecursively: false,
+                groups: [
+                  { name: "index", tags: ["$initial"] },
+                  {
+                    name: "contact-signatures",
+                    test: /\/(?:node_modules\/@p2party\/session\/lib\/contact(?:(?:Signature|Verifier)-[^/]+|-verifier)\.mjs|src\/protocol\/contactSigning\.ts)$/u,
+                  },
+                  {
+                    name: "file-actions",
+                    test: /\/src\/(?:lib\/roomAttachment|protocol\/nativeFiles)\.ts$/u,
+                  },
+                  {
+                    name: "room-preferences",
+                    test: /\/src\/(?:lib\/(?:roomConnection|volunteerPreference)\.ts|content\/server-directory\.json)$/u,
+                  },
+                ],
+              },
+            }),
         },
       },
     },

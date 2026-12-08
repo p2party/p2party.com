@@ -65,14 +65,14 @@ describe("the words switch, for every member", () => {
     const { disabled, text } = shown(room(true, false));
     expect(disabled).toBe(false);
     expect(text).toContain(
-      "Let people join with words and a PIN Our server will see you and anyone who joins that way.",
+      "With words enabled, the signaling service (signaling.p2party.com) can see your IP and the IP of anyone joining with them.",
     );
-    expect(text).not.toContain("held at our signaling server");
+    expect(text).not.toContain("even when the link uses different");
   });
 
   test("with servers chosen in Settings, it says where the words are held", () => {
     expect(shown(room(true, false, true)).text).toContain(
-      "The words are held at our signaling server.",
+      "Words use this service even when the link uses different introduction servers.",
     );
   });
 

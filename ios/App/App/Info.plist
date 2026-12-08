@@ -25,7 +25,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>P2Party records audio only while you hold the record button, so you can send a voice message to the room you are in.</string>
+	<string>P2Party uses your microphone when you turn on a voice call or hold the record button to send a voice message in your room.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>P2Party uses your camera when you turn on video in your room. You can turn it off in the room header.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>P2Party adds an image to your photo library only when you choose Save Image in the preview of a received image or a room QR code.</string>
 	<key>UIApplicationSceneManifest</key>

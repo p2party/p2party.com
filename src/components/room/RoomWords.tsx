@@ -8,8 +8,7 @@ import type { PeerRoomSession } from "../../hooks/usePeerRoomSession";
  * the words available while they are here; anyone else can turn it off while
  * it is on, and otherwise sees why they cannot turn it on.
  *
- * Folded into one line until opened, so the messages keep the height: the
- * line says whether the words work. The browser keeps it open or closed.
+ * The invitation panel shows the current state before the details are opened.
  */
 export function RoomWords({ room }: { room: PeerRoomSession }) {
   const { words } = room;
@@ -27,8 +26,6 @@ export function RoomWords({ room }: { room: PeerRoomSession }) {
       </summary>
       <fieldset>
         <legend className='sr-only'>Words and PIN</legend>
-        {/* What it is opened for first: above the messages it shares a
-            height budget with the room's notices. */}
         {words.on && !words.stale && words.name && words.pin && (
           <dl className='room-words-values'>
             <dt>Words</dt>

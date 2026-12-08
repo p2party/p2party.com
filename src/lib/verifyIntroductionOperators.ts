@@ -8,6 +8,7 @@ import {
   type IntroductionOperator,
   type OperatorPair,
   cacheCheckedOperators,
+  loadRoomDirectory,
 } from "@p2party/rooms";
 
 type Proposed = Pick<IntroductionOperator, "origin" | "name">;
@@ -36,8 +37,7 @@ export async function resolveOperators(
     proposed.some((p) => !operatorName(p.name) || !operatorOrigin(p.origin))
   )
     throw Error("Enter both operator names and two different HTTPS origins.");
-  const { loadDirectory } = await import("@p2party/net");
-  const entries = await loadDirectory(
+  const entries = await loadRoomDirectory(
     proposed.map((p) => p.origin),
     signal,
   );

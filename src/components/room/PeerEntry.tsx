@@ -1,8 +1,13 @@
+import { linkSignalHosts } from "../../lib/roomCreation";
 import { lazy, Suspense, useId } from "react";
 
 import { RoomAgreement } from "../alerts/ServerNotice";
 import { PrivateGroupSharing } from "../PrivateGroupSharing";
-import { ConnectionChoices, RoomConnectionChoice } from "../RoomFacts";
+import {
+  ConnectionChoices,
+  RoomConnectionChoice,
+  FastRoomReconnection,
+} from "../RoomFacts";
 import { ConnectionReport, CopyPrivateCode } from "../VolunteerControls";
 import { RoomPanel, RoomPanelAction, RoomPanelText } from "./RoomPanel";
 import { memberLabel } from "../../hooks/usePeerRoomSession";
@@ -51,6 +56,9 @@ function BeforeTheRoom({
         id={id}
       />
       {children}
+      {room.isGuest && !room.offline && !room.offer && (
+        <FastRoomReconnection hosts={linkSignalHosts(room.config.service)} />
+      )}
       {room.isGuest && <RoomAgreement action='Join' offline={room.offline} />}
       <RoomPanelAction
         aria-describedby={id + "-data"}

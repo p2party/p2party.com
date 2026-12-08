@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test";
 const read = (relative: string) =>
   readFileSync(new URL(relative, import.meta.url), "utf8");
 
-describe("native microphone permissions", () => {
+describe("native room media permissions", () => {
   // Capacitor 8's BridgeWebChromeClient.onPermissionRequest asks the activity
   // for MODIFY_AUDIO_SETTINGS *and* RECORD_AUDIO together, and its callback
   // grants the WebView request only if every permission in that batch comes
@@ -21,10 +21,18 @@ describe("native microphone permissions", () => {
   test.each([
     "android.permission.INTERNET",
     "android.permission.RECORD_AUDIO",
+    "android.permission.CAMERA",
     "android.permission.MODIFY_AUDIO_SETTINGS",
   ])("the Android manifest declares %s", (permission) => {
     expect(read("../android/app/src/main/AndroidManifest.xml")).toContain(
       `<uses-permission android:name="${permission}" />`,
+    );
+  });
+
+  test("the iPhone camera prompt names the user's video toggle", () => {
+    const plist = read("../ios/App/App/Info.plist");
+    expect(plist).toMatch(
+      /<key>NSCameraUsageDescription<\/key>\s*<string>[^<]*turn on video[^<]*<\/string>/u,
     );
   });
 

@@ -25,6 +25,7 @@ const scriptEntry = fileURLToPath(
   new URL("src/offline/private-group.tsx", dir),
 );
 const result = await build({
+  loader: { ".mp4": "dataurl" },
   entryPoints: [scriptEntry],
   bundle: true,
   minify: true,

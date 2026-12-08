@@ -24,7 +24,7 @@ export default function RoomSetupAlert({
 function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
   const [creation, setCreation] = useState<RoomCreation>();
   const [error, setError] = useState("");
-  const [words, setWords] = useState(false);
+  const [words, setWords] = useState(true);
   useEffect(() => {
     let active = true;
     // The room this opens is the chunk that knows the servers.
@@ -61,14 +61,17 @@ function OpenRoomSetup({ setIsOpen }: Pick<RoomSetupAlertProps, "setIsOpen">) {
         </Button>
       </div>
       <AlertBody className='space-y-4'>
-        <CreateFacts
-          introducers={creation?.introducers}
-          lookupName={creation?.lookupName}
-        />
+        {creation && (
+          <CreateFacts
+            service={creation.service}
+            hosts={creation.hosts}
+            lookupName={creation.lookupName}
+          />
+        )}
         <WordsChoice
           checked={words}
           change={setWords}
-          chosenServers={!!creation?.introducers}
+          chosenServers={!!creation?.service}
         />
         <RoomConnectionChoice consentOnly />
         {error && (

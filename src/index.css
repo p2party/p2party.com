@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./pages/site.css";
+@import "./components/room/call-stage.css";
 @import "./components/protocol-walkthrough/walkthrough.css";
 @import "./pages/explorer.css";
 
@@ -85,6 +86,10 @@ html[data-route-pending] #site-content {
 }
 
 @layer components {
+  .room-opening {
+    @apply fixed inset-0 z-[90] grid place-items-center bg-white text-lg font-semibold text-zinc-950 dark:bg-black dark:text-white;
+  }
+
   .blog-prose {
     overflow-wrap: anywhere;
     color: color-mix(in srgb, currentColor 78%, transparent);

@@ -1,6 +1,11 @@
+import { linkSignalHosts } from "../lib/roomCreation";
 import type { PrivateOptions } from "@p2party/rooms";
 import type { LookupHint, IntroductionLookup } from "@p2party/rooms";
-import { IntroducersSee, LOOKUP_OFF, type Introducer } from "./RoomFacts";
+import {
+  IntroductionServers,
+  LinkSignalingFact,
+  LOOKUP_OFF,
+} from "./RoomFacts";
 
 type Props = {
   config: PrivateOptions;
@@ -13,29 +18,19 @@ type Props = {
   id: string;
 };
 
-/** Who introduces visitors: the invitation's servers, or ours by default. */
-function introducers(config: PrivateOptions): Introducer[] | undefined {
-  const { discovery, recovery, service } = config;
-  if (
-    (discovery === "blind" || recovery === "blind") &&
-    service?.kind === "operators"
-  )
-    return service.operators.map(({ name, origin, store }) => ({
-      name,
-      origin,
-      store,
-    }));
-  if (discovery === "blind" && service?.kind === "custom")
-    return service.origins.map((origin) => ({ name: new URL(origin).host }));
-}
-
 /** The host's one line beside the link. */
 export function RoomFactsLine({ config }: { config: PrivateOptions }) {
-  const names = introducers(config);
   return (
     <p className='room-facts-line'>
-      <IntroducersSee names={names} /> your IP while your room’s link works;
-      members see each other’s IP.
+      {(config.discovery === "blind" || config.recovery === "blind") && (
+        <>
+          <IntroductionServers service={config.service} />
+          {config.discovery === "blind" && (
+            <LinkSignalingFact hosts={linkSignalHosts(config.service)} host />
+          )}{" "}
+        </>
+      )}
+      Direct peers can see each other’s IP.
     </p>
   );
 }
@@ -54,7 +49,6 @@ export function PrivateGroupSharing({
   id,
 }: Props) {
   const { discovery, recovery } = config;
-  const names = introducers(config);
   const introduced = discovery === "blind";
   const reconnects = !introduced && recovery === "blind";
   const lookup = !!selectedLookup || !!afterIntroduction;
@@ -73,22 +67,22 @@ export function PrivateGroupSharing({
           <li>The volunteer sees both IPs while passing the invitation on.</li>
         ) : introduced ? (
           <li>
-            <IntroducersSee names={names} /> your IP and whose room you join
-            {afterIntroduction ? "; a VPN may not hide it." : "."}
+            <IntroductionServers service={config.service} />
+            <LinkSignalingFact hosts={linkSignalHosts(config.service)} />
           </li>
         ) : reconnects ? (
           <li>
-            <IntroducersSee names={names} /> your IP if you reconnect through
-            it.
+            <IntroductionServers service={config.service} />
           </li>
         ) : (
           <li>Anyone who reads the invitation or reply sees your IP.</li>
         )}
         {selectedLookup ? (
           <li>
-            <bdi>{selectedLookup.name}</bdi>’s address lookup also sees your IP.
+            <bdi>{selectedLookup.name}</bdi>’s address lookup can see your IP
+            when used.
           </li>
-        ) : afterIntroduction && !introduced ? (
+        ) : afterIntroduction ? (
           <li>
             <bdi>{afterIntroduction.name}</bdi>’s address lookup also sees your
             IP.

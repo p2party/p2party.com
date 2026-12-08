@@ -1,4 +1,10 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { PrivateOptions } from "@p2party/rooms";
+import {
+  configuredServerDirectory,
+  signalingHosts,
+} from "../lib/serverDirectory";
+import { hostedPilot } from "../lib/siteServers";
+import { useId, useSyncExternalStore, type ReactNode } from "react";
 import {
   onRoomConnection,
   requiresDirectConsent,
@@ -7,6 +13,8 @@ import {
   selectInviterOnly,
   addressLookupPreference,
   selectAddressLookup,
+  fastReloadPreference,
+  selectFastReload,
 } from "../lib/roomConnection";
 
 /**
@@ -14,72 +22,71 @@ import {
  * it. Each fact has one phrasing here; screens pick the facts that apply and
  * show them as plain lines.
  */
-export const DEFAULT_SERVER = "p2party’s server";
+type Service = PrivateOptions["service"];
 
-/** Who introduces visitors, as an invitation names them. */
-export type Introducer = { name: string; origin?: string; store?: string };
+const alternatives = new Intl.ListFormat("en", { type: "disjunction" });
+const list = new Intl.ListFormat("en", { type: "conjunction" });
+const wordsHosts = signalingHosts(configuredServerDirectory());
+const wordsServers = wordsHosts.length
+  ? `the signaling service (${list.format(wordsHosts)})`
+  : "the signaling service";
 
-/**
- * The introducers named in an invitation, or ours when it names none.
- * Chosen operators show their origins too, before anyone contacts them.
- */
-export function IntroducerName({ names }: { names?: readonly Introducer[] }) {
-  if (!names?.length) return <>{DEFAULT_SERVER}</>;
+export function IntroductionServers({ service }: { service?: Service }) {
+  const names =
+    service?.kind === "operators"
+      ? service.operators.map(
+          ({ name, origin, store }) =>
+            `${name} (${origin}${store !== origin ? ", " + store : ""})`,
+        )
+      : (service?.kind === "custom" ? service.origins : hostedPilot.stores).map(
+          (origin) => new URL(origin).host,
+        );
   return (
     <>
-      {names.map(({ name, origin, store }, i) => (
-        <span key={i}>
-          {i > 0 && " and "}
-          <bdi>{name}</bdi>
-          {origin && (
-            <>
-              {" ("}
-              <bdi>{origin}</bdi>
-              {store && store !== origin && (
-                <>
-                  {", "}
-                  <bdi>{store}</bdi>
-                </>
-              )}
-              {")"}
-            </>
-          )}
-        </span>
-      ))}
+      Introduction servers <bdi>{list.format(names)}</bdi> can see your IP when
+      contacted.
     </>
   );
 }
 
-/** "p2party's server sees" or "Alpha (…) and Beta (…) see". */
-export function IntroducersSee({ names }: { names?: readonly Introducer[] }) {
+export function LinkSignalingFact({
+  hosts,
+  host = false,
+}: {
+  hosts: readonly string[];
+  host?: boolean;
+}) {
+  if (!hosts.length) return null;
   return (
     <>
-      <IntroducerName names={names} />
-      {names && names.length > 1 ? " see" : " sees"}
+      {" "}
+      If {host ? "you keep the link open through" : "you join through"}{" "}
+      <bdi>{alternatives.format(hosts)}</bdi>, that signaling server can link
+      your IP to the room.
     </>
   );
 }
 
 export const ENCRYPTED_AND_PEERS =
-  "Messages and files are end-to-end encrypted; members see each other’s IP.";
+  "Messages and files are end-to-end encrypted. Direct peers can see each other’s IP.";
 export const LOOKUP_OFF =
   "Address lookup is off; some networks may not connect.";
 
 /** Create: two lines, then the agreement at the button. */
 export function CreateFacts({
-  introducers,
+  service,
+  hosts,
   lookupName,
 }: {
-  introducers?: readonly Introducer[];
+  service?: Service;
+  hosts: readonly string[];
   lookupName?: string;
 }) {
   return (
     <div className='room-facts'>
       <p>
-        {/* The coordinator keeps the link's backup way open at our server
-            for as long as the link works, not only while someone joins. */}
-        <IntroducersSee names={introducers} /> your IP while your room’s link
-        works.
+        <IntroductionServers service={service} />
+        <LinkSignalingFact hosts={hosts} host />
         {lookupName && (
           <>
             {" "}
@@ -96,28 +103,25 @@ export function CreateFacts({
  * What turning on words and a PIN discloses, in one phrasing (the owner's,
  * plan 08): the member who turns them on keeps them available at our server.
  */
-export const WORDS_FACT =
-  "Our server will see you and anyone who joins that way.";
+export const WORDS_FACT = `With words enabled, ${wordsServers} can see your IP and the IP of anyone joining with them.`;
 
 /** What words and a PIN that are on disclose, to a member who did not turn
  * them on. */
-const WORDS_ON_FACT =
-  "Our server sees the person managing invitations and anyone who joins that way. Anyone here can turn it off.";
+const WORDS_ON_FACT = `With words enabled, ${wordsServers} can see the IPs of the host and anyone joining with words. Anyone here can turn it off.`;
 
 /** Why a member who does not manage invitations cannot turn them on. */
 const WORDS_OFF_REASON = "Only the person managing invitations can turn it on.";
 
 /** Where the words are held when the room's link uses servers the person
  * chose: words and a PIN always use ours. */
-const WORDS_HELD = "The words are held at our signaling server.";
+const WORDS_HELD =
+  "Words use this service even when the link uses different introduction servers.";
 
 /** What coming in by words and a PIN discloses, in one phrasing. */
-export const WORDS_ARRIVAL_FACT =
-  "When you join with words and a PIN, our server sees your IP; a VPN may not hide it.";
+export const WORDS_ARRIVAL_FACT = `Joining with words and a PIN lets ${wordsServers} link your IP to the room.`;
 
 /**
- * Joining by words and a PIN, at Create and beside the room's link. Off by
- * default. Only the person managing invitations may turn it on, because they
+ * Joining by words and a PIN, at Create and beside the room's link. Only the person managing invitations may turn it on, because they
  * then keep the words available at our server; anyone in the room may turn
  * it off (the SDK enforces both).
  */
@@ -223,6 +227,45 @@ export function ConnectionChoices({
   );
 }
 
+export function FastRoomReconnection({
+  hosts = [],
+}: { hosts?: readonly string[] } = {}) {
+  const id = useId();
+  const enabled = useSyncExternalStore(
+    onRoomConnection,
+    fastReloadPreference,
+    () => true,
+  );
+  return (
+    <label className='flex items-start gap-2 text-sm'>
+      <input
+        type='checkbox'
+        aria-labelledby={id + "-label"}
+        aria-describedby={id + "-description"}
+        className='mt-1'
+        checked={enabled}
+        onChange={(event) => selectFastReload(event.target.checked)}
+      />
+      <span>
+        <b id={id + "-label"} className='block'>
+          Fast room reconnection
+        </b>
+        <span id={id + "-description"}>
+          When you reload as a guest, a signaling server you contact
+          {hosts.length > 0 && (
+            <>
+              {" "}
+              (<bdi>{alternatives.format(hosts)}</bdi>)
+            </>
+          )}{" "}
+          can link your IP to this room. Turn this off to try the blind
+          introduction first.
+        </span>
+      </span>
+    </label>
+  );
+}
+
 /**
  * The connection choices, once, in Settings. Create and Join pass
  * consentOnly: they show nothing unless this browser must allow direct
@@ -255,6 +298,7 @@ export function RoomConnectionChoice({
       lookup={{ checked: lookup, change: selectAddressLookup }}
     >
       {needsConsent && <DirectConsent />}
+      <FastRoomReconnection />
     </ConnectionChoices>
   );
 }

@@ -1,4 +1,5 @@
 /** Keep a room reload claim with the tab that owns it. */
+import { isWordsSeat, type PeerRoomRequest } from "./peerRoom";
 import {
   BLIND_GROUP_INVITE_PREFIX,
   GROUP_HANDOFF_KEY,
@@ -53,6 +54,16 @@ export type SeatHandoff = TabHandoff & {
   joining: { version: typeof ROLLING_VERSION; link: string; until: number };
 };
 type SavedHandoff = GroupHandoff | SeatHandoff;
+export function requestForHandoff(handoff: SavedHandoff): PeerRoomRequest {
+  if ("state" in handoff) return { kind: "restore", handoff };
+  if (isWordsSeat(handoff))
+    return { kind: "door", ...handoff.words, seat: handoff };
+  return {
+    kind: "join",
+    fragment: new URL(handoff.joining.link).hash,
+    seat: handoff,
+  };
+}
 /** What the vault and the tab add to a handoff. */
 type TabFields = keyof VaultClaim | "path" | "historyKey";
 const formatOf = (h: Partial<GroupHandoff & SeatHandoff>) =>

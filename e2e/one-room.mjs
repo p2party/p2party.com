@@ -24,10 +24,19 @@
 // page is in the room.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, webkit } from "playwright";
 import { downloadHash } from "./private-group-browser.mjs";
+import {
+  inspectIdlePanel,
+  inspectTwoPersonStage,
+  inspectVoiceStage,
+  blockRoomBeforeArrival,
+  restoreRoomAudio,
+  exerciseIncomingSettings,
+  watchCallEncoders,
+} from "./room-call-playback.mjs";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:5840").origin;
 const stack =
@@ -42,6 +51,9 @@ const [width, height] = (process.env.VIEWPORT ?? "390x700")
 const shots = process.env.SHOTS;
 const only = process.env.SCENARIOS?.split(",");
 const debug = !!process.env.DEBUG;
+const frontendPermissions = /^Permissions-Policy: (.+)$/m.exec(
+  readFileSync(new URL("../docs/deployment.md", import.meta.url), "utf8"),
+)[1];
 const tag = `${process.env.BROWSER ?? "chromium"}-${width}x${height}`;
 const STORES = [
   "https://validator-1.p2party.com",
@@ -52,17 +64,19 @@ const STORES = [
 const LOOKUP = "stun:stun.p2party.com:3478";
 if (shots) mkdirSync(shots, { recursive: true });
 
-const browser = await engine.launch(
+const launchOptions =
   engine === chromium && stack
     ? {
         args: [
           "--no-proxy-server",
+          "--use-fake-device-for-media-stream",
+          "--use-fake-ui-for-media-stream",
           "--allow-loopback-in-peer-connection",
           "--disable-features=WebRtcHideLocalIpsWithMdns",
         ],
       }
-    : {},
-);
+    : {};
+const browser = await engine.launch(launchOptions);
 const timings = [];
 const contexts = [];
 
@@ -72,13 +86,34 @@ const contexts = [];
  * `window.cutRoomLink()` ends that link with whatever it still holds: the
  * room can act before this tab learns of it.
  */
-async function visitor({ stores = true, hold = 0 } = {}) {
-  const context = await browser.newContext({
+async function visitor({
+  stores = true,
+  hold = 0,
+  peerBrowser = browser,
+} = {}) {
+  const context = await peerBrowser.newContext({
     viewport: { width, height },
     acceptDownloads: true,
     ignoreHTTPSErrors: Boolean(stack),
   });
   contexts.push(context);
+  if (stack && only?.some((n) => n.startsWith("room-calls"))) {
+    await context.route(
+      (url) => url.origin === origin,
+      async (route) => {
+        if (route.request().resourceType() !== "document")
+          return route.continue();
+        const response = await route.fetch();
+        return route.fulfill({
+          response,
+          headers: {
+            ...response.headers(),
+            "permissions-policy": frontendPermissions,
+          },
+        });
+      },
+    );
+  }
   if (engine === chromium)
     await context
       .grantPermissions(["local-network-access"], { origin })
@@ -107,9 +142,64 @@ async function visitor({ stores = true, hold = 0 } = {}) {
   await context.addInitScript(() => {
     // Every peer connection the page makes: the ICE servers it names, and
     // whether a room link's channel opened on it.
+    window.__callTracks = [];
+    window.__callCaptures = 0;
+    if (navigator.mediaDevices?.getUserMedia) {
+      const capture = navigator.mediaDevices.getUserMedia.bind(
+        navigator.mediaDevices,
+      );
+      navigator.mediaDevices.getUserMedia = async (constraints) => {
+        window.__callCaptures++;
+        const stream = await capture(constraints);
+        window.__callTracks.push(...stream.getTracks());
+        return stream;
+      };
+    }
+    // Keep counters only. ICE addresses and descriptions never enter the evidence.
+    const mediaIce = (window.__callIce = {
+      descriptions: 0,
+      candidates: 0,
+      tracks: 0,
+      transceivers: 0,
+    });
+    const isMediaDescription = (sdp) => /^m=(audio|video) /m.test(sdp ?? "");
     window.__peers = [];
     const RTC = window.RTCPeerConnection;
     window.RTCPeerConnection = class extends RTC {
+      async setLocalDescription(...args) {
+        const result = await super.setLocalDescription(...args);
+        if (isMediaDescription(this.localDescription?.sdp))
+          mediaIce.descriptions++;
+        return result;
+      }
+      async setRemoteDescription(...args) {
+        const result = await super.setRemoteDescription(...args);
+        if (isMediaDescription(this.remoteDescription?.sdp))
+          mediaIce.descriptions++;
+        return result;
+      }
+      addIceCandidate(candidate, ...rest) {
+        const mediaSection = this.remoteDescription?.sdp
+          .split(/(?=^m=)/m)
+          .find(
+            (section, i) =>
+              candidate &&
+              (candidate.sdpMid != null
+                ? section.split(/\r?\n/).includes("a=mid=" + candidate.sdpMid)
+                : typeof candidate.sdpMLineIndex === "number" &&
+                  i === candidate.sdpMLineIndex + 1),
+          );
+        if (isMediaDescription(mediaSection)) mediaIce.candidates++;
+        return super.addIceCandidate(candidate, ...rest);
+      }
+      addTrack(...args) {
+        mediaIce.tracks++;
+        return super.addTrack(...args);
+      }
+      addTransceiver(...args) {
+        mediaIce.transceivers++;
+        return super.addTransceiver(...args);
+      }
       constructor(config, ...rest) {
         super(config, ...rest);
         const peer = {
@@ -316,7 +406,20 @@ function assertPlain(lines) {
 
 /** The room's words section, opened: it starts folded to one line. */
 async function wordsSection(page) {
-  const section = page.locator("details.room-words").first();
+  const section = page.locator("details.room-words:visible").first();
+  if (!(await section.isVisible())) {
+    const invitations = page.getByRole("button", {
+      name: /^(Room invitations|Invite to room)$/u,
+    });
+    const visibleInvitation = invitations.filter({ visible: true }).first();
+    if (!(await visibleInvitation.isVisible()))
+      await page
+        .getByRole("button", { name: "Open room menu" })
+        .filter({ visible: true })
+        .first()
+        .click();
+    await visibleInvitation.click();
+  }
   await within(page, section.waitFor());
   if (!(await section.evaluate((details) => details.open)))
     await section.locator("summary").click();
@@ -332,12 +435,16 @@ async function create({ words }, page) {
   const toggle = dialog.getByRole("checkbox", {
     name: /join with words and a PIN/u,
   });
-  assert.equal(await toggle.isChecked(), false, "The switch starts off");
-  if (words) await toggle.check();
+  assert.equal(await toggle.isChecked(), true, "New rooms offer words and PIN");
+  await toggle.setChecked(words);
   await shot(maker, "create");
   await button(dialog, "Create room").click();
-  await maker.waitForURL(origin + "/r/");
+  await maker.waitForURL((url) => url.pathname === "/r/");
   const link = new URL(await copy(maker, "Copy link"));
+  await maker.waitForFunction(
+    (fragment) => location.hash === fragment,
+    link.hash,
+  );
   let name, pin;
   if (words) {
     const panel = await wordsSection(maker);
@@ -362,6 +469,17 @@ async function joinByLink(link, options = {}, page) {
   const guest = page ?? (await visitor(options));
   await guest.goto(origin + link.pathname + link.hash);
   await button(guest, "Join").waitFor();
+  if (options.fastReload !== undefined) {
+    const fast = guest.getByRole("checkbox", {
+      name: /fast room reconnection/i,
+    });
+    assert.equal(await fast.isChecked(), true);
+    await fast.setChecked(options.fastReload);
+  }
+  if (options.displayName) {
+    const field = guest.getByLabel("Your display name (optional)");
+    if (await field.isVisible()) await field.fill(options.displayName);
+  }
   await shot(guest, options.stores === false ? "join-blocked" : "join");
   const started = Date.now();
   await button(guest, "Join").click();
@@ -395,6 +513,49 @@ async function joinByWords(
   return { guest, ms: Date.now() - started };
 }
 
+const allowTestCapture = async (participants) => {
+  if (engine === webkit)
+    await Promise.all(
+      participants.map((p) =>
+        p.context().grantPermissions(["camera", "microphone"], { origin }),
+      ),
+    );
+};
+const captureStats = (page) =>
+  page.evaluate(() =>
+    (window.__callTracks ?? []).map((t) => [t.kind, t.readyState]),
+  );
+const media = (page, kind, old) =>
+  page
+    .waitForFunction(
+      ({ kind, old }) => {
+        const el = document.querySelector(
+          kind === "video"
+            ? 'video[aria-label^="Video from "]'
+            : 'audio[aria-label^="Voice from "]',
+        );
+        if (
+          !el ||
+          el.currentSrc === old ||
+          el.paused ||
+          el.currentTime < 0.15 ||
+          (kind === "video" &&
+            (!el.videoWidth || !el.getVideoPlaybackQuality().totalVideoFrames))
+        )
+          return null;
+        return {
+          seconds: el.currentTime,
+          frames:
+            kind === "video"
+              ? el.getVideoPlaybackQuality().totalVideoFrames
+              : undefined,
+        };
+      },
+      { kind, old },
+      { timeout: 55_000 },
+    )
+    .then((v) => v.jsonValue());
+
 const run = async (name, body) => {
   if (only && !only.includes(name)) return;
   const started = Date.now();
@@ -405,15 +566,238 @@ const run = async (name, body) => {
 try {
   const { maker, link, name, pin } = await create({ words: true });
 
+  // The local Chromium and WebKit harnesses use synthetic devices. Verify decoded playback in
+  // the actual room UI, and count calls to the browser capture API independently of that UI.
+  if (stack)
+    await run("room-calls", async () => {
+      const room = await create({ words: true });
+      const maker = room.maker;
+      const { guest } =
+        engine === webkit
+          ? await joinByWords(room.name, room.pin)
+          : await joinByLink(room.link);
+      const participants = [maker, guest];
+      for (const p of participants) {
+        for (const label of ["Voice call", "Video call"])
+          assert.equal(
+            await button(p, label).getAttribute("aria-pressed"),
+            "false",
+          );
+        assert.equal(await p.evaluate(() => window.__callCaptures), 0);
+        assert.deepEqual(await captureStats(p), []);
+      }
+      const callIce = () =>
+        Promise.all(
+          participants.map((p) => p.evaluate(() => ({ ...window.__callIce }))),
+        );
+      const noMediaIce = participants.map(() => ({
+        descriptions: 0,
+        candidates: 0,
+        tracks: 0,
+        transceivers: 0,
+      }));
+      const beforeToggleIce = await callIce();
+      assert.deepEqual(beforeToggleIce, noMediaIce);
+      const textConnections = await Promise.all(participants.map(peerCount));
+      await allowTestCapture(participants);
+      await button(maker, "Voice call").click();
+      assert.deepEqual(await captureStats(guest), []);
+      await button(guest, "Voice call").click();
+      const audio = await Promise.all(
+        participants.map((p) => media(p, "audio")),
+      );
+      await inspectVoiceStage(maker);
+      for (const p of participants)
+        assert.deepEqual(await captureStats(p), [["audio", "live"]]);
+      await Promise.all(
+        participants.map((p) => button(p, "Video call").click()),
+      );
+      const video = await Promise.all(
+        participants.map((p) => media(p, "video")),
+      );
+      await inspectTwoPersonStage(maker);
+      assert.deepEqual(
+        await Promise.all(participants.map(peerCount)),
+        textConnections,
+      );
+      assert.deepEqual(await callIce(), noMediaIce);
+      await button(guest, "Video call").click();
+      await maker.waitForFunction(
+        () => !document.querySelector('video[aria-label^="Video from "]'),
+      );
+      assert.deepEqual(await captureStats(guest), [
+        ["audio", "live"],
+        ["video", "ended"],
+      ]);
+      const before = await Promise.all(
+        participants.map((p) =>
+          p.locator('audio[aria-label^="Voice from "]').getAttribute("src"),
+        ),
+      );
+      // Leave the negotiated peer-recovery channel available while ending the original room channel.
+      await guest.waitForFunction(() =>
+        window.__peers.some((p) => p.room && p.recovery?.readyState === "open"),
+      );
+      const callCut = Date.now();
+      await guest.evaluate(() =>
+        window.__peers
+          .find((p) => p.room && p.channel.readyState === "open")
+          .channel.close(),
+      );
+      const returned = await Promise.all(
+        participants.map((p, i) => media(p, "audio", before[i])),
+      );
+      timings.push({
+        path: "room channel loss to two-way audio",
+        ms: Date.now() - callCut,
+      });
+      for (const p of participants) {
+        assert.equal(
+          await button(p, "Voice call").getAttribute("aria-pressed"),
+          "true",
+        );
+      }
+      await Promise.all(
+        participants.map((p) => button(p, "Voice call").click()),
+      );
+      await button(maker, "Video call").click();
+      for (const p of participants)
+        assert((await captureStats(p)).every((t) => t[1] === "ended"));
+      const afterReconnectIce = await callIce();
+      assert.deepEqual(afterReconnectIce, noMediaIce);
+      const evidence = {
+        beforeToggleIce,
+        afterReconnectIce,
+        additionalCallConnections: 0,
+        initialCaptureRequests: 0,
+        source: `${engine.name()} synthetic camera and microphone`,
+        audio,
+        video,
+        afterRoomChannelReconnect: returned,
+        allCaptureTracksEnded: true,
+      };
+      console.log("Room call playback", JSON.stringify(evidence));
+      if (process.env.ROOM_CALL_REPORT)
+        writeFileSync(
+          process.env.ROOM_CALL_REPORT,
+          JSON.stringify(evidence, null, 2) + "\n",
+        );
+      await Promise.all(participants.map((p) => p.context().close()));
+    });
+
+  if (stack)
+    await run("room-calls-forwarded", async () => {
+      const room = await create({ words: true });
+      await blockRoomBeforeArrival(room.maker);
+      const guests = [await visitor(), await visitor()];
+      for (const p of guests)
+        await p.addInitScript(() =>
+          localStorage.setItem(
+            "p2party.private-group.connections.v1",
+            "inviter",
+          ),
+        );
+      await joinByLink(room.link, { displayName: "Mira" }, guests[0]);
+      await guests[1].goto(origin + "/rooms/");
+      await joinByWords(room.name, room.pin, {
+        page: guests[1],
+        expectIn: false,
+      });
+      await inRoom(guests[1]);
+      await members(room.maker, 3);
+      await say(
+        guests[0],
+        guests[1],
+        "Everyone made it. I’m ready when you are.",
+      );
+      const graph = () =>
+        Promise.all(
+          [room.maker, ...guests].map((p) =>
+            p.evaluate(
+              () =>
+                window.__peers.filter(
+                  (e) => e.room && e.channel?.readyState === "open",
+                ).length,
+            ),
+          ),
+        );
+      assert.deepEqual(await graph(), [2, 1, 1]);
+      await allowTestCapture([room.maker, ...guests]);
+      await inspectIdlePanel([room.maker, ...guests]);
+      await watchCallEncoders([room.maker, ...guests]);
+      for (const label of ["Voice call", "Video call"])
+        await Promise.all(guests.map((p) => button(p, label).click()));
+      const audio = await Promise.all(guests.map((p) => media(p, "audio"))),
+        video = await Promise.all(guests.map((p) => media(p, "video")));
+      const degrees = await graph();
+      assert.deepEqual(degrees, [2, 1, 1]);
+      assert.deepEqual(await captureStats(room.maker), []);
+      assert.equal(
+        await room.maker
+          .locator(
+            'video[aria-label^="Video from "],audio[aria-label^="Voice from "]',
+          )
+          .count(),
+        0,
+      );
+      await button(room.maker, "Voice call").click();
+      await restoreRoomAudio(room.maker, guests);
+      const conference = await Promise.all(
+        [room.maker, ...guests].map((p) =>
+          p
+            .waitForFunction(
+              () => {
+                const playing = [
+                  ...document.querySelectorAll(
+                    'audio[aria-label^="Voice from "]',
+                  ),
+                ].filter((a) => !a.paused && a.currentTime > 0.15);
+                return playing.length === 2 ? playing.length : null;
+              },
+              null,
+              { timeout: 45_000 },
+            )
+            .then((v) => v.jsonValue()),
+        ),
+      );
+      assert.deepEqual(await graph(), degrees);
+      const incomingPlayback = await exerciseIncomingSettings(
+        room.maker,
+        guests,
+        say,
+      );
+      assert.deepEqual(await graph(), degrees);
+      const evidence = {
+        browser: engine.name(),
+        viewport: { width, height },
+        paths: ["private link introduction", "server words and PIN"],
+        webRTCLinksPerMember: degrees,
+        coordinatorCaptureRequests: 0,
+        coordinatorPlayersBeforeOptIn: 0,
+        voiceStreamsPerMemberAfterAllThreeOptedIn: conference,
+        incomingPlayback,
+        audio,
+        video,
+      };
+      console.log("Forwarded room call", JSON.stringify(evidence));
+      if (process.env.ROOM_CALL_ROUTED_REPORT)
+        writeFileSync(
+          process.env.ROOM_CALL_ROUTED_REPORT,
+          JSON.stringify(evidence, null, 2) + "\n",
+        );
+      for (const p of [...guests, room.maker]) await p.context().close();
+    });
+
   await run("room-link", async () => {
     const shared = await create({ words: false });
     const guest = await visitor();
-    await guest.goto(origin + "/r/");
+    await guest.goto(origin + "/r/#p2party-group-blind-v5.incomplete");
     await guest.getByRole("heading", { name: "Join a room" }).waitFor();
+    await guest.getByLabel("Four-word PIN").waitFor();
     await guest
-      .getByRole("textbox", { name: "Room link" })
+      .getByRole("combobox", { name: "Link or room name" })
       .fill(shared.link.href);
-    await button(guest, "Open room link").click();
+    await button(guest, "Join room").click();
     await button(guest, "Join").click();
     await inRoom(guest);
     await say(guest, shared.maker, "joined using the shared URL");
@@ -422,6 +806,102 @@ try {
       shared.maker.context().close(),
     ]);
   });
+
+  await run("manual-room-code", async () => {
+    const shared = await create({ words: true });
+    const host = shared.maker;
+    const legacy = process.env.ROOM_LEGACY_CHROMIUM
+      ? await chromium.launch({
+          ...launchOptions,
+          executablePath: process.env.ROOM_LEGACY_CHROMIUM,
+        })
+      : undefined;
+    const guest = await visitor({
+      stores: false,
+      peerBrowser: legacy ?? browser,
+    });
+    const operatorRequests = [];
+    await guest.context().routeWebSocket(/.*/, (ws) => {
+      operatorRequests.push("WebSocket");
+      ws.close();
+    });
+    guest.on("request", (request) => {
+      if (
+        /^\/(?:service|p2party\/prototype-v2)\//.test(
+          new URL(request.url()).pathname,
+        )
+      )
+        operatorRequests.push("operator request");
+    });
+    try {
+      await button(host, "Create a room code").click();
+      const cancelled = await copy(host, "Copy room code");
+      await button(host, "Cancel room code").click();
+      assert.equal(await copy(host, "Copy link"), shared.link.href);
+      await button(host, "Create a room code").click();
+      const code = await copy(host, "Copy room code");
+      assert.notEqual(code, cancelled);
+      assert.equal(new URL(code).pathname, "/r/");
+      await guest.goto(origin + "/r/#p2party-group-blind-v5.incomplete");
+      await guest
+        .getByRole("combobox", { name: "Link or room name" })
+        .fill(code);
+      await button(guest, "Join room").click();
+      await button(guest, "Join").waitFor();
+      assert.equal(await peerCount(guest), 0);
+      await button(guest, "Join").click();
+      const reply = await copy(guest, "Copy reply");
+      await host.getByLabel("Guest reply", { exact: true }).fill("incomplete");
+      await button(host, "Admit guest").click();
+      await host.getByText(/Use the complete reply/).waitFor();
+      await host.getByLabel("Guest reply", { exact: true }).fill(reply);
+      await button(host, "Admit guest").click();
+      await members(host, 2);
+      await inRoom(guest);
+      await say(host, guest, "From the original host");
+      await say(guest, host, "Admitted by room code");
+      assert.equal(host.url(), shared.link.href);
+      assert.deepEqual(operatorRequests, []);
+      const next = await joinByLink(shared.link);
+      await say(next.guest, host, "Joined with the original link");
+      await members(host, 3);
+      await next.guest.context().close();
+    } finally {
+      await guest.context().close();
+      await host.context().close();
+      await legacy?.close();
+    }
+  });
+
+  if (process.env.ROOM_LEGACY_CHROMIUM)
+    await run("legacy-room-link", async () => {
+      const shared = await create({ words: true });
+      const legacy = await chromium.launch({
+        ...launchOptions,
+        executablePath: process.env.ROOM_LEGACY_CHROMIUM,
+      });
+      try {
+        const { guest } = await joinByLink(
+          shared.link,
+          {},
+          await visitor({ peerBrowser: legacy }),
+        );
+        await say(guest, shared.maker, "Joined from an older browser");
+        await say(shared.maker, guest, "Received on the older browser");
+        const byWords = await visitor({ peerBrowser: legacy });
+        await byWords.goto(origin + "/rooms/");
+        await joinByWords(shared.name, shared.pin, { page: byWords });
+        await inRoom(byWords);
+        await say(
+          byWords,
+          shared.maker,
+          "Joined by words from an older browser",
+        );
+      } finally {
+        await legacy.close();
+        await shared.maker.context().close();
+      }
+    });
 
   await run("link-stores", async () => {
     const { guest, ms } = await joinByLink(link);
@@ -815,6 +1295,95 @@ try {
       );
   });
 
+  for (const scenario of [
+    "guest",
+    "guest-blind",
+    "guest-door-unavailable",
+    "host",
+  ])
+    await run(scenario + "-return-after-reload", async () => {
+      const { maker, link } = await create({ words: true });
+      const { guest } = await joinByLink(link, {
+        fastReload: scenario !== "guest-blind",
+      });
+      const [returning, remaining] =
+        scenario === "host" ? [maker, guest] : [guest, maker];
+      await say(returning, remaining, "before " + scenario + " reload");
+      let knocks = 0,
+        reservations = 0;
+      returning.on("request", (req) => {
+        if (new URL(req.url()).pathname === "/service/reserve") reservations++;
+      });
+      returning.on("websocket", (ws) =>
+        ws.on("framesent", ({ payload }) => {
+          if (typeof payload === "string" && payload.includes('"doorKnock"'))
+            knocks++;
+        }),
+      );
+      if (scenario === "guest-door-unavailable") {
+        await returning.context().routeWebSocket(/.*/, (ws) => ws.close());
+      }
+      const started = Date.now();
+      await returning.reload();
+      await say(remaining, returning, "received after " + scenario + " reload");
+      timings.push({
+        path: scenario + " reload to incoming message delivered",
+        ms: Date.now() - started,
+      });
+      await say(returning, remaining, "back after " + scenario + " reload");
+      await members(returning, 2);
+      if (scenario === "guest") {
+        assert.ok(knocks > 0, "return through the enabled signaling door");
+        assert.equal(
+          reservations,
+          0,
+          "a successful fast return needs no blind booking",
+        );
+      } else if (scenario === "guest-blind") {
+        assert.ok(reservations > 0, "opt-out uses a blind introduction");
+        assert.equal(
+          knocks,
+          0,
+          "a successful blind return needs no signaling knock",
+        );
+      } else if (scenario === "guest-door-unavailable") {
+        assert.ok(reservations > 0, "a missing signaling door falls back");
+      }
+      await Promise.all([maker.context().close(), guest.context().close()]);
+    });
+
+  await run("operator-return", async () => {
+    const { maker, link } = await create({ words: true });
+    const { guest } = await joinByLink(link);
+    await say(guest, maker, "before complete peer connection loss");
+    for (const p of [maker, guest])
+      await p.evaluate(() => {
+        window.__beforeLoss = window.__peers.filter(
+          ({ channel }) => channel?.readyState === "open",
+        );
+        if (window.__beforeLoss.length !== 1)
+          throw Error("Expected one open room channel");
+      });
+    const started = Date.now();
+    await Promise.all(
+      [maker, guest].map((p) =>
+        p.evaluate(() => {
+          const { pc } = window.__beforeLoss[0];
+          pc.close();
+          pc.dispatchEvent(new Event("connectionstatechange"));
+        }),
+      ),
+    );
+    await say(guest, maker, "first message after complete connection loss");
+    timings.push({
+      path: "complete peer loss to guest message delivered",
+      ms: Date.now() - started,
+    });
+    await say(maker, guest, "reply after complete connection loss");
+    await members(maker, 2);
+    await Promise.all([guest.context().close(), maker.context().close()]);
+  });
+
   await run("background-return", async () => {
     const { maker, link } = await create({ words: false });
     const { guest } = await joinByLink(link);
@@ -857,6 +1426,7 @@ try {
         window.__beforeSleep.channel.send = () => {};
       });
     await guest.waitForTimeout(3100);
+    const woke = Date.now();
     await guest.evaluate(() => {
       delete document.visibilityState;
       document.dispatchEvent(new Event("visibilitychange"));
@@ -870,6 +1440,10 @@ try {
       { timeout: 15_000 },
     );
     await say(guest, maker, "from the tab that resumed");
+    timings.push({
+      path: "wake with stale channel to guest message delivered",
+      ms: Date.now() - woke,
+    });
     await say(maker, guest, "reply on the replacement connection");
     await members(guest, 2);
   });

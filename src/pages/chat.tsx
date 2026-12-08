@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
+import { useLocation } from "react-router";
+import { ROOM_PATH } from "../lib/roomRoutes";
 import RoomPage from "../components/room/RoomPage";
 import { useRoomLayout } from "../components/custom/ChatLayout";
 import { usePeerRoomShown, type PeerRoomRequest } from "../lib/peerRoom";
@@ -47,6 +50,29 @@ const BEFORE_SCRIPT: RoomView = {
 export default function RoomChat() {
   const { membersRoom } = useRoomLayout();
   const shown = usePeerRoomShown();
+  const { key } = useLocation();
+  const hostLink = shown?.hostLink;
+  const ready = !!shown;
+  useEffect(() => {
+    // replaceState keeps this same router entry and does not start a guest join.
+    if (!ready || location.pathname !== ROOM_PATH) return;
+    const state = history.state;
+    if (location.hash && !state?.roomHostAddress) return;
+    const url = hostLink && new URL(hostLink);
+    if (url && url.origin === location.origin && url.hash !== location.hash) {
+      history.replaceState(
+        { ...state, roomHostAddress: true },
+        "",
+        url.pathname + url.hash,
+      );
+    } else if (!url && state?.roomHostAddress) {
+      history.replaceState(
+        { ...state, roomHostAddress: false },
+        "",
+        ROOM_PATH + location.search,
+      );
+    }
+  }, [key, hostLink, ready]);
   return membersRoom ? (
     <RoomPage
       key={membersRoom.id}

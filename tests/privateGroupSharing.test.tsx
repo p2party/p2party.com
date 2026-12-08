@@ -38,10 +38,14 @@ test("a hosted invite says, in three lines at most, who can match the guest to t
   });
   const said = lines(view);
   expect(said.length).toBeLessThanOrEqual(3);
-  expect(wordCount(said.join(" "))).toBeLessThanOrEqual(25);
+  expect(wordCount(said.join(" "))).toBeLessThanOrEqual(60);
   expect(said[0]).toBe("Members see your IP and messages.");
-  expect(said[1]).toContain("p2party’s server sees your IP and whose room");
-  expect(said[1]).toContain("a VPN may not hide it");
+  expect(said[1]).toContain(
+    "validator-1.p2party.com and validator-2.p2party.com can see your IP when contacted.",
+  );
+  expect(said[1]).toContain(
+    "If you join through signaling.p2party.com, that signaling server can link your IP to the room.",
+  );
   for (const line of said)
     expect(line).not.toMatch(
       /STUN|stun:|operator|coordinator|peer-hosted|testnet/iu,
@@ -76,7 +80,7 @@ test("hand-carried offers and recovery name only the enabled services", () => {
   expect(view.join(" ")).not.toContain("whose room");
   const recover = lines(sharing({ ...offline, recovery: "blind" }));
   expect(recover).toContain(
-    "p2party’s server sees your IP if you reconnect through it.",
+    "Introduction servers validator-1.p2party.com and validator-2.p2party.com can see your IP when contacted.",
   );
   expect(recover.join(" ")).not.toContain("reads the invitation");
 });
@@ -91,8 +95,10 @@ test("chosen stores and operators are named by the invitation, not by us", () =>
     },
   });
   const view = lines(sharing(custom)).join(" ");
-  expect(view).toContain("alpha.example:9443 and beta.example see your IP");
-  expect(view).not.toContain("p2party’s server");
+  expect(view).toContain(
+    "alpha.example:9443 and beta.example can see your IP when contacted",
+  );
+  expect(view).not.toContain("signaling.p2party.com");
   const pair = roomConfiguration("blind", {
     service: {
       kind: "operators",
@@ -114,12 +120,12 @@ test("chosen stores and operators are named by the invitation, not by us", () =>
   });
   // Chosen operators show their names and origins before anyone contacts them.
   expect(lines(sharing(pair)).join(" ")).toContain(
-    "Alpha (https://alpha.example) and Beta (https://beta.example) see your IP and whose room you join",
+    "Alpha (https://alpha.example) and Beta (https://beta.example) can see your IP when contacted",
   );
   expect(renderToStaticMarkup(<RoomFactsLine config={pair} />)).toContain(
-    "see your IP while your room’s link works; members see each other’s IP.",
+    "Direct peers can see each other’s IP.",
   );
   expect(
     renderToStaticMarkup(<RoomFactsLine config={roomConfiguration("blind")} />),
-  ).toContain("p2party’s server sees your IP while your room’s link works");
+  ).toContain("signaling.p2party.com");
 });
