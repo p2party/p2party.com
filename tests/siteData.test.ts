@@ -30,7 +30,9 @@ describe("the website SDK and the public release", () => {
         "node_modules/@p2party/rooms"
       ];
       expect(dependency).toMatch(/^file:vendor\/p2party-rooms-[\w.-]+\.tgz$/u);
-      const digest = createHash("sha512").update(read(dependency.slice(5))).digest();
+      const digest = createHash("sha512")
+        .update(read(dependency.slice(5)))
+        .digest();
       const suffix = candidate ? "candidate" : "swarm-pilot";
       expect(dependency).toBe(
         `file:vendor/p2party-rooms-${installed.version}-${digest.toString("hex").slice(0, 16)}-${suffix}.tgz`,
@@ -41,7 +43,8 @@ describe("the website SDK and the public release", () => {
     } else {
       expect(dependency).toBe(releases.sdk.version);
     }
-    if (candidate) expect(Bun.semver.order(installed.version, releases.sdk.version)).toBe(1);
+    if (candidate)
+      expect(Bun.semver.order(installed.version, releases.sdk.version)).toBe(1);
     else expect(installed.version).toBe(releases.sdk.version);
   });
 

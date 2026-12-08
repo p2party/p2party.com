@@ -12,22 +12,29 @@ import type { ComponentProps, ReactNode } from "react";
 export function RoomPanel({
   title,
   children,
+  page = false,
 }: {
   title: string;
   children: ReactNode;
+  page?: boolean;
 }) {
   const headingId = useId();
+  const Heading = page ? "h1" : "h2";
   return (
     <section
       aria-labelledby={headingId}
-      className='room-panel site-tokens shadow-brutal-sm mx-3 my-3 border-2 border-zinc-950 bg-white p-5 sm:p-6 lg:mx-0 dark:border-zinc-200 dark:bg-zinc-950'
+      className={
+        page
+          ? "room-panel site-tokens mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-10"
+          : "room-panel site-tokens shadow-brutal-sm mx-3 my-3 border-2 border-zinc-950 bg-white p-5 sm:p-6 lg:mx-0 dark:border-zinc-200 dark:bg-zinc-950"
+      }
     >
-      <h2
+      <Heading
         id={headingId}
         className='text-2xl font-extrabold tracking-tight text-zinc-950 dark:text-white'
       >
         {title}
-      </h2>
+      </Heading>
       {children}
     </section>
   );

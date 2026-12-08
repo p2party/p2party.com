@@ -36,6 +36,52 @@ const words = (html: string): string =>
     .trim();
 
 describe("a room whose creator is alone", () => {
+  test("a guest sees one join page with no empty call header or transcript", () => {
+    const html = renderToString(
+      <RoomPage
+        view={{
+          key: "",
+          name: "Room",
+          tabTitle: "Room",
+          status: null,
+          entryPage: <h1>Join this room</h1>,
+          messages: null,
+          messageCount: 0,
+          messagesLabel: "Messages",
+          composer: null,
+        }}
+      />,
+    );
+    expect(html).toContain("<h1>Join this room</h1>");
+    expect(html).not.toContain("<header");
+    expect(html).not.toContain("room-stage");
+    expect(html).not.toContain("room-transcript");
+  });
+
+  test.each(["Room", "Your room"])(
+    "the toolbar omits the generic title %s",
+    (name) => {
+      const html = renderToString(
+        <RoomPage
+          view={{
+            key: "",
+            name,
+            tabTitle: name,
+            status: { text: "Reconnecting…", tone: "pending" },
+            messages: null,
+            messageCount: 0,
+            messagesLabel: "Messages",
+            composer: null,
+          }}
+        />,
+      );
+      expect(html).toContain(`<h1 class="sr-only">${name}</h1>`);
+      const header = html.match(/<header[^>]*>([\s\S]*?)<\/header>/u)?.[1];
+      expect(header).toContain("Reconnecting…");
+      expect(header).not.toContain("<h1");
+    },
+  );
+
   test("the message box is there with no one to send to, and says why", () => {
     // The room gives the page this: a composer that cannot send.
     const html = renderToString(

@@ -37,6 +37,7 @@ function BeforeTheRoom({
   const inviter = room.offer?.coordinator.name;
   return (
     <RoomPanel
+      page={room.isGuest}
       title={
         !room.isGuest
           ? "Create a room"
@@ -76,7 +77,7 @@ function Setup({ room }: { room: PeerRoomSession }) {
   const { offer } = room;
   if (offer && room.expired)
     return (
-      <RoomPanel title='Room code expired'>
+      <RoomPanel title='Room code expired' page={room.isGuest}>
         <RoomPanelText role='status'>
           This room code has expired. Ask the host for a new one.
         </RoomPanelText>

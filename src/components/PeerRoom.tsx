@@ -220,6 +220,7 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
     (!!room.pending ||
       (alone && room.messageTotal === 0) ||
       (qrOpen && !!room.invitation));
+  const entryPage = room.isGuest && room.phase === "setup";
   const view: RoomView = {
     key: id + "/" + (room.history?.start ?? ""),
     name:
@@ -250,8 +251,9 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
         )}
       </>
     ),
+    entryPage: entryPage ? <PeerEntry room={room} /> : undefined,
     panels:
-      !live || inviting ? (
+      !entryPage && (!live || inviting) ? (
         <RoomPanelArea>
           {live ? (
             <PeerInvitation room={room} onQr={setQrOpen} />

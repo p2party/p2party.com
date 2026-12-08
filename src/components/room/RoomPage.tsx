@@ -43,7 +43,7 @@ export const RoomPanelArea = ({ children }: { children: ReactNode }) => (
  * message unless the reader has scrolled away; the composer is last. What
  * fills it comes from a RoomView (lib/roomView).
  */
-const RoomPage = ({ view }: { view: RoomView }) => {
+const Conversation = ({ view }: { view: RoomView }) => {
   const { composer } = view;
   const messageListRef = useRef<HTMLDivElement>(null);
   const messageContentRef = useRef<HTMLDivElement>(null);
@@ -227,6 +227,7 @@ const RoomPage = ({ view }: { view: RoomView }) => {
     [followSend, sendFiles],
   );
 
+  const genericName = view.name === "Room" || view.name === "Your room";
   return (
     <RoomFileDrop
       handleFiles={
@@ -248,16 +249,18 @@ const RoomPage = ({ view }: { view: RoomView }) => {
         />
       )}
       <div className='relative z-10 flex min-h-0 flex-1 flex-col'>
-        {view.name !== undefined && (
-          <RoomStatusBar
-            status={view.status}
-            controls={view.calls && <RoomCallButtons {...view.calls} />}
-            onLeave={view.leave}
-            leaving={view.leaving}
-          >
-            <RoomName name={view.name} />
-          </RoomStatusBar>
-        )}
+        {genericName && <h1 className='sr-only'>{view.name}</h1>}
+        {view.name !== undefined &&
+          (!genericName || view.status || view.calls) && (
+            <RoomStatusBar
+              status={view.status}
+              controls={view.calls && <RoomCallButtons {...view.calls} />}
+              onLeave={view.leave}
+              leaving={view.leaving}
+            >
+              {!genericName && <RoomName name={view.name} />}
+            </RoomStatusBar>
+          )}
         {view.calls && <RoomCallPlayers {...view.calls} />}
         {view.panels}
 
@@ -348,4 +351,10 @@ const RoomPage = ({ view }: { view: RoomView }) => {
   );
 };
 
-export default RoomPage;
+export default function RoomPage({ view }: { view: RoomView }) {
+  return view.entryPage ? (
+    <div className='min-h-0 flex-1 overflow-y-auto'>{view.entryPage}</div>
+  ) : (
+    <Conversation view={view} />
+  );
+}

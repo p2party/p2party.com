@@ -201,7 +201,11 @@ test(
     await page.goto("about:blank");
     await page.goto(roomLink(changed));
     await join.waitFor();
-    await page.getByText(new URL(hostedStores()[0]).host + " and second.invalid", { exact: true }).waitFor();
+    await page
+      .getByText(new URL(hostedStores()[0]).host + " and second.invalid", {
+        exact: true,
+      })
+      .waitFor();
     expect(await contacts(page)).toEqual(QUIET);
     await page.close();
   },

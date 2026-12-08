@@ -67,7 +67,11 @@ describe("scripts/sdkSizes.mjs measures the vendored archive", () => {
       status: 0,
       stderr: "",
     });
-    expect(sdkSizes.version).toBe(JSON.parse(readFileSync(join(root, installed, "rooms/package.json"), "utf8")).version);
+    expect(sdkSizes.version).toBe(
+      JSON.parse(
+        readFileSync(join(root, installed, "rooms/package.json"), "utf8"),
+      ).version,
+    );
   });
 
   test("it runs from a path with a space and passes on the recorded sizes", () => {

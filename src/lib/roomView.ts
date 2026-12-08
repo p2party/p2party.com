@@ -36,6 +36,8 @@ export interface RoomView {
   notices?: ReactNode;
   /** What stands before the conversation: join, invitation, not joined. */
   panels?: ReactNode;
+  /** Before joining, the consent form occupies the whole room page. */
+  entryPage?: ReactNode;
   /** The transcript's rows, and how many, so the page can follow the newest. */
   messages: ReactNode;
   messageCount: number;

@@ -79,7 +79,9 @@ async function previewNewRoom(pair?: OperatorPair) {
 export async function prepareRoomCreation() {
   const operators = savedOperators()?.operators;
   const preview = await previewNewRoom(operators);
-  const service = operators ? { kind: "operators" as const, operators } : undefined;
+  const service = operators
+    ? { kind: "operators" as const, operators }
+    : undefined;
   return {
     service,
     hosts: linkSignalHosts(service),

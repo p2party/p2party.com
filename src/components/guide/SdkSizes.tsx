@@ -25,8 +25,15 @@ const aboutKib = (bytes: number) =>
 export function SdkSizes() {
   return (
     <table>
-      <caption className={sizes.version === releases.sdk.version ? "sr-only" : undefined}>
-        {sizes.version === releases.sdk.version ? "Sizes of SDK" : "Sizes in the room website’s release candidate"} {sizes.version}
+      <caption
+        className={
+          sizes.version === releases.sdk.version ? "sr-only" : undefined
+        }
+      >
+        {sizes.version === releases.sdk.version
+          ? "Sizes of SDK"
+          : "Sizes in the room website’s release candidate"}{" "}
+        {sizes.version}
       </caption>
       <thead>
         <tr>
