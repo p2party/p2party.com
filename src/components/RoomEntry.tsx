@@ -155,7 +155,9 @@ export function RoomEntry() {
                 ? "The room hasn’t confirmed that you left. You can leave anyway."
                 : "You’re in a room in this tab. Joining another leaves it, and the others are told."}
             </p>
-            <RoomAgreement action={unconfirmed ? "Leave anyway and join" : "Leave and join"} />
+            <RoomAgreement
+              action={unconfirmed ? "Leave anyway and join" : "Leave and join"}
+            />
             <button
               className='ex-button'
               type='button'
