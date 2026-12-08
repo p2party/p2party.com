@@ -20,7 +20,10 @@ export function RoomWords({ room }: { room: PeerRoomSession }) {
         ? "On"
         : "Off";
   return (
-    <details className='room-words'>
+    <details
+      className='room-words'
+      open={room.isHost && words.on && !words.stale}
+    >
       <summary>
         Words and PIN <span className='room-words-state'>{state}</span>
       </summary>

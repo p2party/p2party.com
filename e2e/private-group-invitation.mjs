@@ -129,8 +129,8 @@ try {
     true,
   );
   await host.goto(origin);
-  await button(host, "Create a room").click();
-  await button(host.getByRole("dialog"), "Create room").click();
+  await host.getByRole("link", { name: "Open rooms", exact: true }).click();
+  await button(host, "Create room").click();
   // Create opens the room on its own page, with the invitation in it.
   await host.waitForURL(origin + "/r/");
   const link = await copy(host, "Copy link");
@@ -258,6 +258,7 @@ try {
       "The guest device must have the requested clock offset",
     );
   }
+  await guest.getByRole("link", { name: "Open rooms", exact: true }).click();
   await button(guest, "Join a room").click();
   const words = guest.getByLabel("Link or room name", { exact: true });
   await words.evaluate((field, value) => {
@@ -272,7 +273,7 @@ try {
     );
   }, scanned);
   // A pasted link opens the room page, and leaves the address at once.
-  await guest.waitForURL(origin + "/r/");
+  await guest.waitForURL((u) => u.pathname === "/r/");
   const join = guest
     .getByRole("main")
     .getByRole("region", { name: "Join this room", exact: true });
@@ -413,7 +414,7 @@ try {
     );
     console.log(engine + " connection report\n" + report);
   }
-  assert.equal(guest.url(), origin + "/r/");
+  assert.equal(new URL(guest.url()).pathname, "/r/");
   console.log(
     hostEngine +
       " and Chromium exchanged messages and a file after a gateway outage and a lost reservation reply.",

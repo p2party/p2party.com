@@ -262,8 +262,8 @@ try {
         await page.setViewportSize({ width, height });
         await page.evaluate(() => window.scrollTo(0, 0));
         for (const target of [
-          page.getByRole("button", { name: "Create a room", exact: true }),
-          page.getByRole("button", { name: "Join a room", exact: true }),
+          page.getByRole("link", { name: "Open rooms", exact: true }),
+          page.getByRole("link", { name: "Your identity", exact: true }),
         ]) {
           const box = await target.first().boundingBox();
           assert(

@@ -24,9 +24,14 @@
 // page is in the room.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
-import { chromium, webkit } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 import { downloadHash } from "./private-group-browser.mjs";
 import {
   inspectIdlePanel,
@@ -448,8 +453,9 @@ async function wordsSection(page) {
 async function create({ words }, page) {
   const maker = page ?? (await visitor());
   await maker.goto(origin);
-  await button(maker, "Create a room").click();
-  const dialog = maker.getByRole("dialog");
+  await maker.getByRole("link", { name: "Open rooms" }).click();
+  await maker.waitForURL(origin + "/r/");
+  const dialog = maker.getByRole("region", { name: "Rooms", exact: true });
   const toggle = dialog.getByRole("checkbox", {
     name: /join with words and a PIN/u,
   });
@@ -586,6 +592,79 @@ const run = async (name, body) => {
 
 try {
   const { maker, link, name, pin } = await create({ words: true });
+
+  await run("join-reliability", async () => {
+    const trials = Number(process.env.JOIN_TRIALS ?? 10);
+    assert.ok(Number.isInteger(trials) && trials > 0 && trials <= 100);
+    const report = process.env.JOIN_REPORT;
+    const secondary = await firefox.launch();
+    const rows = [];
+    try {
+      for (let i = 0; i < trials; i++) {
+        const path = ["blind", "link", "words", "blocked-stores"][i % 4];
+        const engineName = i % 8 < 4 ? "chromium" : "firefox";
+        const host = await visitor();
+        const guest = await visitor({
+          peerBrowser: engineName === "firefox" ? secondary : browser,
+          stores: path !== "blocked-stores",
+        });
+        let started;
+        let admitted;
+        let phase = "create";
+        const row = { trial: i + 1, path, guest: engineName };
+        try {
+          const room = await create({ words: true }, host);
+          if (path === "blind") {
+            // A successful delivery must have used the private introduction.
+            await guest.routeWebSocket(/.*/, (ws) => ws.close());
+          }
+          phase = "open invitation";
+          if (path === "words") {
+            await guest.goto(origin + "/r/");
+            await button(guest, "Join a room").click();
+            await guest.getByLabel("Link or room name").fill(room.name);
+            await guest.getByLabel("Four-word PIN").fill(room.pin);
+          } else {
+            await guest.goto(origin + room.link.pathname + room.link.hash);
+            await button(guest, "Join").waitFor();
+            assert.equal(new URL(guest.url()).hash === room.link.hash, true);
+          }
+          phase = "admission";
+          started = Date.now();
+          await button(guest, path === "words" ? "Join room" : "Join").click();
+          await inRoom(guest);
+          admitted = Date.now() - started;
+          phase = "guest to host";
+          await say(guest, host, "Guest message " + i);
+          phase = "host to guest";
+          await say(host, guest, "Host reply " + i);
+          Object.assign(row, {
+            ok: true,
+            admitted,
+            twoWay: Date.now() - started,
+          });
+        } catch {
+          Object.assign(row, {
+            ok: false,
+            phase,
+            admitted,
+            elapsed: started && Date.now() - started,
+          });
+        } finally {
+          if (report) appendFileSync(report, JSON.stringify(row) + "\n");
+          rows.push(row);
+          await Promise.all([host.context().close(), guest.context().close()]);
+        }
+      }
+    } finally {
+      await secondary.close();
+    }
+    assert.equal(
+      rows.filter((row) => row.ok).length,
+      trials,
+      "Every guest must deliver and receive a message",
+    );
+  });
 
   // The local Chromium and WebKit harnesses use synthetic devices. Verify decoded playback in
   // the actual room UI, and count calls to the browser capture API independently of that UI.
@@ -1082,6 +1161,37 @@ try {
     ]);
   });
 
+  await run("navigate-away-host", async () => {
+    const room = await create({ words: true });
+    const guest = await visitor();
+    try {
+      await guest.goto(room.link.href);
+      await button(guest, "Join").waitFor();
+      await guest.reload();
+      await button(guest, "Join").waitFor();
+      assert.equal(new URL(guest.url()).hash === room.link.hash, true);
+      await button(guest, "Join").click();
+      await inRoom(guest);
+      await say(guest, room.maker, "Hello before you leave");
+      await guest.waitForTimeout(500);
+      await room.maker
+        .getByRole("link", { name: "Protocol", exact: true })
+        .filter({ visible: true })
+        .first()
+        .click();
+      await members(guest, 1);
+      await guest
+        .locator('ul[aria-label="Room members"] li')
+        .getByText(/Host/)
+        .waitFor();
+      assert.equal(new URL(room.maker.url()).pathname, "/protocol/");
+    } finally {
+      await Promise.all([
+        guest.context().close(),
+        room.maker.context().close(),
+      ]);
+    }
+  });
   await run("manual-room-code", async () => {
     const shared = await create({ words: true });
     const host = shared.maker;
@@ -1303,22 +1413,21 @@ try {
   });
 
   await run("leave-to-join", async () => {
-    // A member of this room types another room's words: the form asks first,
-    // then leaves properly, and this room sees one member fewer. (Leaving
-    // also changes this room's words, which every member could read.)
     const member = await joinByLink(link);
     const size = await maker
       .locator('ul[aria-label="Room members"] li')
       .count();
     const other = await create({ words: true });
-    await joinByWords(other.name, other.pin, { page: member.guest });
-    const ask = member.guest.getByRole("alertdialog", {
-      name: "Leave your room?",
-    });
-    await ask.waitFor();
-    await shot(member.guest, "leave-to-join");
-    await ask.getByRole("button", { name: "Leave and join" }).click();
-    await member.guest.waitForURL(origin + "/r/");
+    await member.guest
+      .getByRole("link", { name: "Protocol", exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await members(maker, size - 1);
+    await member.guest.goto(origin + "/rooms/");
+    await member.guest.getByLabel("Link or room name").fill(other.name);
+    await member.guest.getByLabel("Four-word PIN").fill(other.pin);
+    await button(member.guest, "Join room").click();
     await inRoom(member.guest);
     await members(maker, size - 1);
     await say(member.guest, other.maker, "hello from the next room");

@@ -15,8 +15,8 @@ const afterTrying: Partial<
   Record<ConnectionProblem, string | Record<EntryWay, string>>
 > = {
   "door-absent": {
-    words: "Nobody let you in. Check the words and PIN, then try again.",
-    link: "Nobody let you in. Check that someone in the room has it open, then try again.",
+    words: "The room didn’t respond. Check the words and PIN, then try again.",
+    link: "The link timed out. Try again or join with the host’s words and PIN.",
   },
   introduction:
     "The introduction service could not be reached. Check your connection, then try again.",

@@ -26,7 +26,7 @@ export async function signingPreference() {
 
 /** The discovery module and the WASM it was built against, both pinned in
  * vendor/blind-rendezvous/provenance.json, load together. */
-export async function loadBlindRendezvous() {
+async function fetchBlindRendezvous() {
   const [module, wasm] = await Promise.all([
     import("../../vendor/blind-rendezvous/trial.mjs"),
     import("../../vendor/blind-rendezvous/provenance.json")
@@ -40,4 +40,13 @@ export async function loadBlindRendezvous() {
       }),
   ]);
   return { module, wasm };
+}
+
+let blindAssets: ReturnType<typeof fetchBlindRendezvous> | undefined;
+export function loadBlindRendezvous() {
+  blindAssets ??= fetchBlindRendezvous().catch((error: unknown) => {
+    blindAssets = undefined;
+    throw error;
+  });
+  return blindAssets;
 }

@@ -1,5 +1,9 @@
 # Web client changelog
 
+## December 8 · Room entry
+
+The homepage links to the room entry page and the existing identity controls. Hosts see their room words and PIN. Reusable invitations survive a guest refresh before admission, and guests can try another entry method during a slow join.
+
 ## December 8 · Room calls and faster guest reloads
 
 Rooms now offer microphone and camera controls, a camera grid with self-view, microphone activity and peer playback counts. Incoming audio and video can be switched off locally by participant or room. The host can copy the link from the address bar. New rooms also offer words and a PIN by default.

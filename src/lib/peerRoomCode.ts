@@ -7,6 +7,8 @@ import { createElement, lazy, Suspense, type ComponentProps } from "react";
 import Room from "../components/PeerRoom";
 import { installRoomByteEncoding } from "./roomByteEncoding";
 installRoomByteEncoding();
+
+export { shareableRoomInvitation } from "./roomInvitation";
 const Recovery = lazy(async () => ({
   default: (await import("../components/RoomEntry")).RoomEntry,
 }));

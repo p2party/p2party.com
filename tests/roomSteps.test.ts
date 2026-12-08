@@ -54,11 +54,11 @@ test("once the page has stopped, it never says it keeps trying", () => {
 test("a words join that nobody answered, a mistyped PIN included, says to check them", () => {
   expect(roomFailure(new DoorAbsent(), "words")).toEqual({
     problem: "door-absent",
-    words: "Nobody let you in. Check the words and PIN, then try again.",
+    words: "The room didn’t respond. Check the words and PIN, then try again.",
     retry: true,
   });
   expect(roomFailure(new DoorAbsent(), "link").words).toStartWith(
-    "Nobody let you in.",
+    "The link timed out.",
   );
 });
 

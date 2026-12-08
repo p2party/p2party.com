@@ -117,8 +117,8 @@ try {
     );
     await button(host, "Done").click();
   }
-  await button(host, "Create a room").click();
-  await button(host.getByRole("dialog"), "Create room").click();
+  await host.getByRole("link", { name: "Open rooms", exact: true }).click();
+  await button(host, "Create room").click();
   // Create opens the room's page. Its invitation is on the page while the
   // host is alone, and behind Invite to room in the menu afterwards.
   await host.waitForURL(origin + "/r/");

@@ -204,8 +204,8 @@ function assertPlain(lines) {
 async function room() {
   const host = await visitor();
   await host.goto(origin);
-  await button(host, "Create a room").click();
-  await button(host.getByRole("dialog"), "Create room").click();
+  await host.getByRole("link", { name: "Open rooms", exact: true }).click();
+  await button(host, "Create room").click();
   await host.waitForURL(origin + "/r/");
   return { host, link: new URL(await copy(host, "Copy link")) };
 }

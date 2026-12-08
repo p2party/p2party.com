@@ -3,9 +3,14 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router";
 import { ROOM_PATH } from "../lib/roomRoutes";
+import { RoomStart } from "../components/RoomStart";
 import RoomPage from "../components/room/RoomPage";
 import { useRoomLayout } from "../components/custom/ChatLayout";
-import { usePeerRoomShown, type PeerRoomRequest } from "../lib/peerRoom";
+import {
+  usePeerRoomEntry,
+  usePeerRoomShown,
+  type PeerRoomRequest,
+} from "../lib/peerRoom";
 
 import type { RoomView } from "../lib/roomView";
 
@@ -49,6 +54,7 @@ const BEFORE_SCRIPT: RoomView = {
  */
 export default function RoomChat() {
   const { membersRoom } = useRoomLayout();
+  const { examined } = usePeerRoomEntry();
   const shown = usePeerRoomShown();
   const { key } = useLocation();
   const hostLink = shown?.hostLink;
@@ -78,6 +84,8 @@ export default function RoomChat() {
       key={membersRoom.id}
       view={shown?.view ?? openingView(membersRoom.kind)}
     />
+  ) : examined ? (
+    <RoomStart />
   ) : (
     <RoomPage view={BEFORE_SCRIPT} />
   );

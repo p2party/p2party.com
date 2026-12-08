@@ -125,7 +125,7 @@ try {
   await writeFile(join(dir, "started"), String(start));
   phase = "open cold founder page";
   await pages[0].goto(app);
-  await button(pages[0], "Create a room").click();
+  await pages[0].getByRole("link", { name: "Open rooms", exact: true }).click();
   await button(pages[0], "Create room").click();
   await button(pages[0], "Copy link").click();
   const copied = await pages[0].evaluate(() => window.__copy);

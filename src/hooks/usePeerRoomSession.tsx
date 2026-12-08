@@ -803,6 +803,12 @@ export function usePeerRoomSession({
         (!explicitJoin && savedInvitation.readStatus() !== "accepted"))
     )
       return;
+    // Load the pinned introduction assets while this entry prepares the room
+    // and books its opening. Loading them contacts only the website.
+    if (!offline && (entry || (!isGuest && config.discovery === "blind")))
+      void import("../lib/roomServices")
+        .then((s) => s.loadBlindRendezvous())
+        .catch(() => {});
     const attempt = beginConnectionTimeline("members");
     timeline.current = attempt;
     if (!offline && requiresDirectConsent()) {

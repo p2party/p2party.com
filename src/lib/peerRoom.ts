@@ -120,6 +120,18 @@ export function closePeerRoom() {
   changed();
 }
 
+/** A route change ends this tab’s session. Give the room a chance to certify
+ * the departure before closing the transport. A later room owns its own id. */
+export async function leavePeerRoomPage() {
+  const id = entry.request?.id;
+  if (id === undefined) return;
+  try {
+    await shown?.leave?.();
+  } finally {
+    if (entry.request?.id === id) closePeerRoom();
+  }
+}
+
 /** The address was checked and names no room to reopen. */
 export function peerRoomExamined() {
   if (entry.examined) return;

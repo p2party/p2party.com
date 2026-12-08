@@ -174,7 +174,8 @@ try {
 
   await host.goto(app.origin);
   const setupCalls = a.calls.length;
-  await button(host, "Create a room").click();
+  await host.getByRole("link", { name: "Open rooms", exact: true }).click();
+  await host.getByText("Connection privacy", { exact: true }).click();
   await disclosed(host, "Create room");
   assert.equal(a.calls.length, setupCalls);
   await button(host, "Create room").click();

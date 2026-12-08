@@ -136,7 +136,7 @@ export function SidebarLayout({
 
         {/* Content */}
         <main className='flex min-h-0 flex-1 flex-col overflow-hidden lg:min-w-0 lg:py-2 lg:pr-2 lg:pl-64'>
-          <div className='flex min-h-0 grow flex-col bg-white lg:border-2 lg:border-zinc-950 lg:px-10 lg:py-2 dark:bg-black dark:lg:border-zinc-200'>
+          <div className='flex min-h-0 grow flex-col bg-white lg:border-2 lg:border-zinc-950 lg:px-10 lg:pb-2 dark:bg-black dark:lg:border-zinc-200'>
             <div className='mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col'>
               {children}
             </div>

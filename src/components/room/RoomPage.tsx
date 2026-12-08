@@ -235,7 +235,7 @@ const Conversation = ({ view }: { view: RoomView }) => {
           ? handleFiles
           : undefined
       }
-      className='room-stage relative flex min-h-0 flex-1 flex-col overflow-hidden lg:my-2'
+      className='room-stage relative flex min-h-0 flex-1 flex-col overflow-hidden'
     >
       {/* Size the watermark from the stage so opening a panel or growing
           the composer leaves it in place. */}

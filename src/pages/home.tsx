@@ -1,19 +1,12 @@
 "use client";
 
-import { useHydrated } from "../hooks/useHydrated";
-
-import { useState, lazy, Suspense } from "react";
-
 import { documentHref } from "../lib/nativeShell";
 import { releases } from "../lib/releases";
-import { RoomEntry } from "../components/RoomEntry";
-import { ArrowUpRightIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
+import { ArrowUpRightIcon } from "@heroicons/react/20/solid";
 import { Link } from "../components/link";
 import HeroDemo from "../components/custom/HeroDemo";
 import { prefetchCryptoModule } from "../protocol/wasm";
 import { prefetchRoute } from "../lib/routePrefetch";
-
-const RoomSetupAlert = lazy(() => import("../components/RoomSetupAlert"));
 
 const roomSteps = [
   {
@@ -31,9 +24,6 @@ const roomSteps = [
 ];
 
 const HomePage = () => {
-  const hydrated = useHydrated();
-  const [roomSetupOpen, setRoomSetupOpen] = useState(false);
-  const [joinOpen, setJoinOpen] = useState(false);
   // Pointing at or focusing the button that makes a room fetches what making
   // one needs: the room's code, with the SDK that loads the cryptography
   // module, and the module itself. Nothing of it runs until the room opens.
@@ -56,34 +46,18 @@ const HomePage = () => {
             to make watching expensive.
           </p>
           <div className='home-actions'>
-            <button
-              type='button'
+            <Link
+              href='/r/'
               className='home-create'
-              disabled={!hydrated}
-              onClick={() => setRoomSetupOpen(true)}
               onPointerEnter={aboutToMakeRoom}
               onFocus={aboutToMakeRoom}
               onTouchStart={aboutToMakeRoom}
             >
-              Create a room <ArrowUpRightIcon aria-hidden='true' />
-            </button>
-            <button
-              type='button'
-              className='home-join'
-              disabled={!hydrated}
-              aria-expanded={joinOpen}
-              aria-controls='home-join-form'
-              onClick={() => setJoinOpen(!joinOpen)}
-            >
-              Join a room <ChevronDownIcon aria-hidden='true' />
-            </button>
-          </div>
-          <div
-            id='home-join-form'
-            className='home-join-form'
-            hidden={!joinOpen}
-          >
-            {joinOpen && <RoomEntry />}
+              Open rooms <ArrowUpRightIcon aria-hidden='true' />
+            </Link>
+            <Link href='/rooms/#chat-identity' className='home-join'>
+              Your identity
+            </Link>
           </div>
         </div>
         <HeroDemo />
@@ -111,14 +85,6 @@ const HomePage = () => {
           </a>
         </div>
       </section>
-      <Suspense>
-        {/* Mounted on demand: the chunk (and the SDK it needs to make a room)
-            is fetched when someone actually asks for a room, not on the chance
-            that they might. */}
-        {roomSetupOpen && (
-          <RoomSetupAlert isOpen={roomSetupOpen} setIsOpen={setRoomSetupOpen} />
-        )}
-      </Suspense>
       <div className='home-purpose mb-14 w-full max-w-6xl'>
         <section aria-labelledby='home-goals'>
           <h2 id='home-goals'>What you can use today</h2>

@@ -9,7 +9,8 @@ import {
   IdentityBackupAlert,
   RestoreIdentityAlert,
 } from "../alerts/DeferredIdentityAlerts";
-import RoomSetupAlert from "../RoomSetupAlert";
+import { useLocation } from "react-router";
+import { ROOM_PATH } from "../../lib/roomRoutes";
 import IdentityDropdown from "./IdentityDropdown";
 import DeleteDropdown from "./DeleteDropdown";
 
@@ -28,7 +29,7 @@ const NavBar = ({ menu }: { menu: RoomMenu }) => {
   const waitingForGuest = menu.people?.count === 1;
 
   const [showSettings, setShowSettings] = useState(false);
-  const [showRoomSetup, setShowRoomSetup] = useState(false);
+  const { pathname } = useLocation();
   const [showIdentityBackup, setShowIdentityBackup] = useState(false);
   const [showIdentityRestore, setShowIdentityRestore] = useState(false);
 
@@ -36,12 +37,9 @@ const NavBar = ({ menu }: { menu: RoomMenu }) => {
     <RoomToolbar
       menu={menu}
       before={
-        !menu.inRoom && (
-          <NavbarItem
-            aria-label='New room'
-            title='New room'
-            onClick={() => setShowRoomSetup(true)}
-          >
+        !menu.inRoom &&
+        pathname !== ROOM_PATH && (
+          <NavbarItem aria-label='New room' title='New room' href={ROOM_PATH}>
             <PlusIcon />
           </NavbarItem>
         )
@@ -85,7 +83,6 @@ const NavBar = ({ menu }: { menu: RoomMenu }) => {
         <DeleteDropdown />
       </div>
       <SettingsAlert isOpen={showSettings} setIsOpen={setShowSettings} />
-      <RoomSetupAlert isOpen={showRoomSetup} setIsOpen={setShowRoomSetup} />
     </RoomToolbar>
   );
 };

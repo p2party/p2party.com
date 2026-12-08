@@ -772,28 +772,20 @@ describe("the landing page says what p2party is before anything else", () => {
           /interrupted file transfer/.test(attribute(item, "aria-label") ?? ""),
       ),
     ).toBe(true);
-    const buttons = content.filter((element) => element.tagName === "button");
-    expect(buttons.slice(0, 2).map((button) => text(button).trim())).toEqual([
-      "Create a room",
-      "Join a room",
-    ]);
-    expect(attribute(buttons[1], "aria-expanded")).toBe("false");
-    expect(
-      buttons.some((item) => text(item).includes("Host a private group")),
-    ).toBe(false);
-    expect(content.indexOf(intro)).toBeLessThan(content.indexOf(buttons[0]));
-    expect(
-      inMain.findIndex(
-        (element) => element.tagName === "a" && /wallet/iu.test(text(element)),
-      ),
-    ).toBeGreaterThan(inMain.indexOf(buttons[1]));
     const links = content.filter((element) => element.tagName === "a");
-    expect(links.map((link) => attribute(link, "href"))).toEqual([
-      "/protocol/#how-browsers-agree-on-keys",
+    const actions = links.slice(1, 3);
+    expect(
+      actions.map((link) => [text(link).trim(), attribute(link, "href")]),
+    ).toEqual([
+      ["Open rooms", "/r/"],
+      ["Your identity", "/rooms/#chat-identity"],
+    ]);
+    expect(content.indexOf(intro)).toBeLessThan(content.indexOf(actions[0]));
+    expect(links.slice(3).map((link) => attribute(link, "href"))).toEqual([
       "/protocol/#private-groups",
       "/protocol/#the-public-testnet",
     ]);
-    for (const link of links) {
+    for (const link of [links[0], ...links.slice(3)]) {
       const [path, fragment] = attribute(link, "href")!.split("#");
       const targetDoc = parse(
         site.read(path.slice(1) + "index.html"),
@@ -1809,7 +1801,7 @@ describe("the room pages are part of the same site", () => {
         "/protocol/",
         "/roadmap/",
         "/blog/",
-        "/rooms/",
+        "/r/",
       ]);
     },
   );

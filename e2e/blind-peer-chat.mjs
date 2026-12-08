@@ -198,11 +198,12 @@ try {
     guest = await visitor(390, guestEngine);
   await host.page.goto(app);
   await host.page
-    .getByRole("button", { name: "Create a room", exact: true })
+    .getByRole("link", { name: "Open rooms", exact: true })
     .click();
-  const dialog = host.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Create room" }).waitFor();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await host.page
+    .getByRole("button", { name: "Create room", exact: true })
+    .waitFor();
+  await host.page.goBack();
   await host.page
     .getByRole("link", { name: /How browsers find each other/ })
     .click();

@@ -201,6 +201,24 @@ function Notices({
   return null;
 }
 
+function SlowLinkHelp({ children }: { children: ReactNode }) {
+  const [delayed, setDelayed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDelayed(true), 5000);
+    return () => clearTimeout(timer);
+  }, []);
+  return delayed ? (
+    <details className='room-start-privacy'>
+      <summary>Other ways to join</summary>
+      <RoomPanelText>
+        Use the host’s words and PIN. If the signaling service is unreachable,
+        ask the host for a room code and paste it here.
+      </RoomPanelText>
+      {children}
+    </details>
+  ) : null;
+}
+
 function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
   const [qrOpen, setQrOpen] = useState(false);
   const [playbackScope, setPlaybackScope] = useState<string | null>(null);
@@ -260,15 +278,17 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
           ) : (
             <>
               <PeerEntry room={room} />
+              {retryEntry && room.entryReusable && room.phase === "opening" && (
+                <SlowLinkHelp>{retryEntry}</SlowLinkHelp>
+              )}
               {retryEntry &&
                 ["failed", "interrupted", "lookup-failed"].includes(
                   room.phase,
                 ) && (
                   <RoomPanel title='Use another invitation'>
                     <RoomPanelText>
-                      Ask the host to choose “Create a room code” under Invite
-                      to room. Paste the code here, then send your reply to the
-                      host.
+                      Enter the host’s two room words and four-word PIN, or
+                      paste a new invitation.
                     </RoomPanelText>
                     {retryEntry}
                   </RoomPanel>

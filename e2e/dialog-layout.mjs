@@ -21,12 +21,11 @@ import {Button} from './src/components/button';
 import {Input} from './src/components/input';
 import {Dropdown,DropdownButton,DropdownMenu,DropdownItem} from './src/components/dropdown';
 import SettingsAlert from './src/components/alerts/SettingsAlert';
-import RoomSetupAlert from './src/components/RoomSetupAlert';
 import IdentityBackupAlert from './src/components/alerts/IdentityBackupAlert';
 import RestoreIdentityAlert from './src/components/alerts/RestoreIdentityAlert';
 import {MemoryRouter} from 'react-router';
 import {useVisualViewport} from './src/hooks/useVisualViewport';
-const extraDialogs={'Room setup':RoomSetupAlert,'Identity backup':IdentityBackupAlert,'Identity restore':RestoreIdentityAlert};
+const extraDialogs={'Identity backup':IdentityBackupAlert,'Identity restore':RestoreIdentityAlert};
 function Fixture(){
  useVisualViewport();
  const [kind,setKind]=useState('');const [nested,setNested]=useState(false);const [specific,setSpecific]=useState('');
@@ -448,12 +447,6 @@ try {
               for (const [name, title, actions, close] of [
                 ["Settings", "Settings", ["Done"], "Done"],
                 [
-                  "Room setup",
-                  "Create a room",
-                  ["Cancel", "Create room"],
-                  "Cancel",
-                ],
-                [
                   "Identity backup",
                   "Account",
                   ["Back", "Create account"],
@@ -473,22 +466,7 @@ try {
                 await actual
                   .getByRole("heading", { name: title, exact: true })
                   .waitFor();
-                if (name === "Room setup") {
-                  for (const label of actions)
-                    result.checks.push({
-                      phase: "actual-initial-" + name,
-                      label,
-                      ...(await reachable(
-                        actual.getByRole("button", {
-                          name: label,
-                          exact: true,
-                        }),
-                      )),
-                    });
-                  // One button, no room-type choice and no words to type.
-                  await expect(actual.getByRole("textbox")).toHaveCount(0);
-                  await expect(actual.getByRole("switch")).toHaveCount(0);
-                }
+
                 if (name === "Identity backup") {
                   const begin = actual.getByRole("button", {
                     name: /^Create (?:a new )?account$/,

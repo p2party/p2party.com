@@ -1,5 +1,6 @@
 import {
   readGroupEntry,
+  reusableGroupEntry,
   type GroupEntry,
   BLIND_GROUP_INVITE_PREFIX,
   isRetiredRoomLink,
@@ -43,4 +44,14 @@ export function readRoomInvitation(
     return { kind: "link", entry: readGroupEntry(input) };
   }
   return { kind: "by-hand", offer: readRollingInvite(input) };
+}
+
+/** Only a valid, reusable room invitation belongs in a shareable address. */
+export function shareableRoomInvitation(fragment: string) {
+  try {
+    const invite = readRoomInvitation(fragment, false);
+    return invite.kind === "link" && reusableGroupEntry(invite.entry);
+  } catch {
+    return false;
+  }
 }

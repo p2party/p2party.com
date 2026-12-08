@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { loadGroup } from "../lib/openPrivateGroup";
 import { forgetRetiredHandoffs } from "../lib/retiredHandoffs";
@@ -10,6 +10,7 @@ import {
 import { ROOM_PATH } from "../lib/roomRoutes";
 import {
   closePeerRoom,
+  leavePeerRoomPage,
   openPeerRoom,
   peerRoomExamined,
   peerRoomEntry,
@@ -33,15 +34,18 @@ const isRoomPage = (pathname: string) =>
  * The rooms and introductions a visitor opens: a room kept by its members,
  * and volunteering to introduce two people.
  *
- * It reads every address the site opens. A room link is taken out of the
- * address at once and handed to the room page in memory. The room itself
- * lives here, above the pages, so it stays open while the visitor reads
- * another page of the site; the room page shows it.
+ * It reads every address the site opens. A reusable room link stays in the URL fragment. Other codes are handed to the room page in memory. Leaving the room route tells its peers before closing the session.
  */
 export default function PeerIntroductions() {
   const { pathname, key } = useLocation();
   const navigate = useNavigate();
   const onRoomPage = isRoomPage(pathname);
+  const previousRoomPage = useRef(onRoomPage);
+  useEffect(() => {
+    const leaving = previousRoomPage.current && !onRoomPage;
+    previousRoomPage.current = onRoomPage;
+    if (leaving) void leavePeerRoomPage().catch(() => {});
+  }, [onRoomPage]);
   const { request } = usePeerRoomEntry();
   const showing = usePeerRoomShowing();
   const [volunteering, setVolunteering] = useState<{
@@ -66,7 +70,16 @@ export default function PeerIntroductions() {
       const roomPage = isRoomPage(pathname);
       const hostAddress =
         invited && roomPage && window.history.state?.roomHostAddress === true;
-      if (hostAddress && peerRoomEntry().request) return;
+      const current = peerRoomEntry().request;
+      if (hostAddress && current) return;
+      const guestAddress =
+        invited && roomPage && window.history.state?.roomGuestAddress === true;
+      if (
+        guestAddress &&
+        (current?.kind === "restore" ||
+          (current?.kind === "join" && current.fragment === hash))
+      )
+        return;
       // A reload out of a room of an earlier release: its record cannot be
       // restored, and the room page says why.
       if (!hash && !peerRoomEntry().request && forgetRetiredHandoffs()) {
@@ -86,7 +99,8 @@ export default function PeerIntroductions() {
             // that was still joining, by a link or by words, joins again as
             // the identity it had.
             openPeerRoom(requestForHandoff(handoff));
-            if (hash) void navigate(ROOM_PATH, { replace: true });
+            if (hash && !guestAddress)
+              void navigate(ROOM_PATH, { replace: true });
             return;
           }
         }
@@ -117,13 +131,28 @@ export default function PeerIntroductions() {
         isRetiredRoomLink(hash) ||
         (roomPage && hash && !peerRoomEntry().request)
       ) {
-        // Read a guest link in memory and clear the address. An unknown
-        // fragment opens the same form with recovery options.
+        // Keep a reusable invitation in the fragment so copying or reloading
+        // the page during admission still opens the same room.
+        if (invited) {
+          const { shareableRoomInvitation } = await loadGroup();
+          if (!active || reading !== attempt || location.hash !== hash) return;
+          if (shareableRoomInvitation(hash)) {
+            if (!roomPage) {
+              void navigate(ROOM_PATH + hash, { replace: true });
+              return;
+            }
+            history.replaceState(
+              { ...history.state, roomGuestAddress: true },
+              "",
+            );
+            openPeerRoom({ kind: "join", fragment: hash, hostedCode: true });
+            return;
+          }
+        }
         openPeerRoom({ kind: "join", fragment: hash, hostedCode: roomPage });
         void navigate(ROOM_PATH, { replace: true });
       } else if (roomPage && !peerRoomEntry().request) {
         peerRoomExamined();
-        void navigate("/rooms/", { replace: true });
       } else peerRoomExamined();
     };
     const read = () => void readLocation();
@@ -167,8 +196,10 @@ export default function PeerIntroductions() {
             key={request.id}
             request={request}
             onClose={() => {
+              if (peerRoomEntry().request?.id !== request.id) return;
               closePeerRoom();
-              if (onRoomPage) void navigate("/");
+              if (isRoomPage(window.location.pathname))
+                void navigate(ROOM_PATH, { replace: true });
             }}
           />
         )}

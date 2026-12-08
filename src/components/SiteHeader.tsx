@@ -1,7 +1,6 @@
 import { Link } from "./link";
 import { SiteBrand } from "./SiteBrand";
 import { AccountMenu } from "./SharedWalletBalance";
-import { usePeerRoomEntry } from "../lib/peerRoom";
 import { ROOM_PATH } from "../lib/roomRoutes";
 import type { ReactNode } from "react";
 
@@ -12,7 +11,7 @@ const SITE_SECTIONS = [
   ["Protocol", "/protocol/"],
   ["Roadmap", "/roadmap/"],
   ["Blog", "/blog/"],
-  ["Rooms", "/rooms/"],
+  ["Rooms", ROOM_PATH],
 ] as const;
 
 export function SiteSections({
@@ -22,19 +21,8 @@ export function SiteSections({
   path: string;
   onNavigate?: () => void;
 }) {
-  const section = path === "/r" ? "/rooms" : path;
-  // A room this tab has open stays open while the visitor reads other
-  // pages. From them, the rooms link leads back to it.
-  const { request } = usePeerRoomEntry();
-  const sections =
-    request && path !== "/r"
-      ? SITE_SECTIONS.map(([label, href]) =>
-          href === "/rooms/"
-            ? (["Your room", ROOM_PATH] as const)
-            : ([label, href] as const),
-        )
-      : SITE_SECTIONS;
-  return sections.map(([label, href]) => (
+  const section = path === "/rooms" ? "/r" : path;
+  return SITE_SECTIONS.map(([label, href]) => (
     <Link
       key={href}
       href={href}

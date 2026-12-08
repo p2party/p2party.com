@@ -6,6 +6,10 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## December 8 · Room calls and guest reconnection
 
+## 8 December · Joining a room
+
+Open **Rooms** from the homepage to create a room or join with its words and PIN. The host can see both beside the invitation. Navigating away in the same tab leaves the room and tells the other members. A reusable link stays in the guest’s address bar while joining. The signaling and introduction servers prefer hybrid TLS 1.3 and now also accept X25519. This allows browsers that previously reported a TLS mismatch to reach the room services.
+
 You can turn on your microphone or camera inside a room, see yourself and check how many peers report playback. Silence a participant or the entire room on your device. A guest who reloads can try the named signaling server early. See the [iPhone call and reconnection measurements](/blog/a-room-call-from-cellular-to-wifi/).
 
 A host returning to a two-person room now uses the invitation ticket for its current connection. First message delivery after host reload took 2.24–3.43 seconds across Chromium, WebKit and Firefox with public signaling servers. [Host reload measurements](/blog/a-room-call-from-cellular-to-wifi/#when-the-host-reloads)

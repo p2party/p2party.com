@@ -9,6 +9,7 @@ import { useNavigate } from "react-router";
 import { useHydrated } from "../hooks/useHydrated";
 import {
   BLIND_CHAT_PATH,
+  BLIND_GROUP_INVITE_PREFIX,
   ROLLING_GROUP_INVITE_PREFIX,
   isBlindInvite,
   isRetiredRoomLink,
@@ -69,6 +70,8 @@ export function RoomEntry() {
       setError("");
       go(() => {
         if (isBlindInvite(fragment)) void navigate(BLIND_CHAT_PATH + fragment);
+        else if (fragment.startsWith("#" + BLIND_GROUP_INVITE_PREFIX))
+          void navigate(ROOM_PATH + fragment);
         else if (fragment.startsWith("#" + ROLLING_GROUP_INVITE_PREFIX)) {
           // A saved client's link opens at the site root. Preserve its
           // download flow even when someone pastes it on the room page.

@@ -134,8 +134,14 @@ export function takeGroupHandoff(
         return (
           fragment.startsWith("#" + BLIND_GROUP_INVITE_PREFIX) &&
           linkOf(h) === roomPublicOrigin() + "/" + fragment &&
-          !!h.historyKey &&
-          navigation?.entries().some((entry) => entry.key === h.historyKey)
+          ((!!h.historyKey &&
+            navigation
+              ?.entries()
+              .some((entry) => entry.key === h.historyKey)) ||
+            (!h.historyKey &&
+              h.path === path &&
+              isDocumentReload() &&
+              window.history.state?.roomGuestAddress === true))
         );
       }
       return (

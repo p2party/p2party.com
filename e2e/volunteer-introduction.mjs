@@ -98,7 +98,7 @@ async function openLink(visitor, invitation, paste) {
   assert.equal(url.pathname, "/");
   assert.ok(url.hash.length > 100 && !url.search);
   if (paste) {
-    await visitor.page.goto(origin);
+    await visitor.page.goto(new URL("/r/", origin).href);
     await visitor.page
       .getByRole("button", { name: "Join a room", exact: true })
       .click();

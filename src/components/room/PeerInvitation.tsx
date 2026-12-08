@@ -201,9 +201,12 @@ export function PeerInvitation({
           ? "Anyone with this link can join until you revoke it. Keep this tab open so they can."
           : `Share this link privately. The first person to open it can join. It expires at ${clockTime(invitation.expires)}.`}
       </p>
-      <RoomFactsLine config={room.config} />
-      {codeButton}
       {room.canUseWords && <RoomWords room={room} />}
+      {codeButton}
+      <details className='room-start-privacy'>
+        <summary>Connection privacy</summary>
+        <RoomFactsLine config={room.config} />
+      </details>
       {manual && (
         <div className='site-tokens mt-3'>
           <SelectToCopy value={shared} />
