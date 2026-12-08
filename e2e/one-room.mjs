@@ -131,7 +131,7 @@ async function visitor({
       },
     );
   }
-  if (engine === chromium)
+  if (peerBrowser.browserType() === chromium)
     await context
       .grantPermissions(["local-network-access"], { origin })
       .catch(() => {});
@@ -740,7 +740,7 @@ try {
                 value: undefined,
               }),
             );
-          if (engine === webkit) {
+          if (engine === webkit && !crossBrowser) {
             await guest.goto(origin + "/r/");
             await guest
               .getByLabel(/^(Link or room name|Room words)$/)
