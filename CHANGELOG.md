@@ -1,5 +1,9 @@
 # Web client changelog
 
+## December 8 · Incoming room calls
+
+When a member shares a camera or microphone, peers see Watch or Listen. Accepting plays only that member’s selected medium and leaves local capture off. The call panel follows the room’s light or dark theme, and the message input aligns with the room header.
+
 ## December 8 · Room entry
 
 The homepage links to the room entry page and the existing identity controls. Hosts see their room words and PIN. Reusable invitations survive a guest refresh before admission, and guests can try another entry method during a slow join.

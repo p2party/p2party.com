@@ -406,6 +406,17 @@
       "date": "2026-12-08",
       "author": "p2party",
       "commitAnchors": ["7b278ae", "18e2865"]
+    },
+    {
+      "order": 34,
+      "slug": "watch-a-room-call",
+      "href": "/blog/watch-a-room-call",
+      "file": "34-watch-a-room-call.md",
+      "title": "Watch a room call with your camera off",
+      "description": "How a room separates an invitation to watch from permission to open a camera.",
+      "date": "2026-12-08",
+      "author": "p2party",
+      "commitAnchors": ["0ae8c6b", "32eead9"]
     }
   ]
 }
