@@ -1,3 +1,4 @@
+import { useCallFullscreen } from "./useCallFullscreen";
 import {
   useCallback,
   useLayoutEffect,
@@ -20,6 +21,9 @@ import {
   UserGroupIcon,
   PlayIcon,
   ChevronRightIcon,
+  MinusIcon,
+  WindowIcon,
+  Squares2X2Icon,
   ArrowsPointingInIcon,
   ArrowsPointingOutIcon,
 } from "@heroicons/react/24/outline";
@@ -129,6 +133,7 @@ function IncomingMedium({
   qualityPaused,
   joined,
   pending,
+  visible,
 }: {
   session: Call["session"];
   peer: string;
@@ -139,6 +144,7 @@ function IncomingMedium({
   qualityPaused?: boolean;
   joined: boolean;
   pending: boolean;
+  visible: boolean;
 }) {
   const player = useRef<HTMLMediaElement | null>(null);
   const [observed, setObserved] = useState<{
@@ -171,7 +177,12 @@ function IncomingMedium({
   );
   const mark = (el: HTMLMediaElement, next: PlaybackPhase) => {
     if (!url || el !== player.current || !currentSource(el)) return;
-    session.setPlaying(peer, kind, next === "playing", url);
+    session.setPlaying(
+      peer,
+      kind,
+      next === "playing" && (audio || visible),
+      url,
+    );
     setObserved((prev) =>
       prev?.url === url && prev.phase === next ? prev : { url, phase: next },
     );
@@ -235,6 +246,13 @@ function IncomingMedium({
       el.load();
     };
   }, [url, mediaStream, peer, kind, session, currentSource]);
+
+  useLayoutEffect(() => {
+    const el = player.current;
+    if (kind !== "video" || !url || !el) return;
+    if (!visible) session.setPlaying(peer, kind, false, url);
+    else if (el.paused) void el.play().catch(() => {});
+  }, [visible, kind, peer, session, url]);
 
   let status: string;
   if (!roomAllowed)
@@ -342,10 +360,19 @@ function IncomingMedium({
   );
 }
 
-export function RoomCallPlayers({ session, members, playbackSettings }: Call) {
+export function RoomCallPlayers(props: Call) {
+  const { session, members, playbackSettings } = props;
   const call = useSyncExternalStore(session.subscribe, session.snapshot);
   const [details, setDetails] = useState(false);
   const [compact, setCompact] = useState(false);
+  const [minimized, setMinimized] = useState(false);
+  const stage = useRef<HTMLElement>(null);
+  const expandControl = useRef<HTMLButtonElement>(null);
+  const full = useCallFullscreen(
+    call.audio || call.video || call.pending.length > 0,
+    stage,
+    expandControl,
+  );
   const peers = members.filter((member) => !member.you);
   if (!peers.length && !call.audio && !call.video && !call.pending.length)
     return null;
@@ -369,12 +396,17 @@ export function RoomCallPlayers({ session, members, playbackSettings }: Call) {
     });
   return (
     <section
+      ref={stage}
+      role={full.expanded ? "dialog" : undefined}
+      aria-modal={full.expanded || undefined}
       className='call-stage'
       aria-label='Room call'
       hidden={!call.audio && !call.video && !call.pending.length}
       data-duet={duet || undefined}
       data-cameras={cameraCount}
-      data-compact={compact || undefined}
+      data-compact={(compact && !full.expanded && !minimized) || undefined}
+      data-minimized={minimized || undefined}
+      data-expanded={full.expanded || undefined}
     >
       <header className='call-stage-bar'>
         <h2>Room call</h2>
@@ -385,20 +417,60 @@ export function RoomCallPlayers({ session, members, playbackSettings }: Call) {
           <UserGroupIcon aria-hidden='true' />
           {peers.length + 1}
         </span>
-        <button
-          type='button'
-          className='call-icon call-layout'
-          aria-label={compact ? "Expand call view" : "Compact call view"}
-          title={compact ? "Expand call view" : "Compact call view"}
-          aria-pressed={compact}
-          onClick={() => setCompact((wasCompact) => !wasCompact)}
-        >
-          {compact ? (
-            <ArrowsPointingOutIcon aria-hidden='true' />
-          ) : (
-            <ArrowsPointingInIcon aria-hidden='true' />
+        {full.expanded && <RoomCallButtons {...props} />}
+        <div className='call-view-controls'>
+          {!minimized && !full.expanded && (
+            <button
+              type='button'
+              className='call-icon'
+              aria-label={compact ? "Expand call view" : "Compact call view"}
+              title={compact ? "Expand call view" : "Compact call view"}
+              aria-pressed={compact}
+              onClick={() => setCompact(!compact)}
+            >
+              <Squares2X2Icon aria-hidden='true' />
+            </button>
           )}
-        </button>
+          <button
+            type='button'
+            className='call-icon'
+            aria-label={minimized ? "Restore call" : "Minimize call"}
+            aria-expanded={!minimized}
+            title={minimized ? "Restore call" : "Minimize call"}
+            onClick={(e) => {
+              if (full.expanded) full.close();
+              setMinimized(!minimized);
+              e.currentTarget.focus();
+            }}
+          >
+            {minimized ? (
+              <WindowIcon aria-hidden='true' />
+            ) : (
+              <MinusIcon aria-hidden='true' />
+            )}
+          </button>
+          <button
+            type='button'
+            ref={expandControl}
+            className='call-icon'
+            aria-label={full.expanded ? "Exit full screen" : "Full screen call"}
+            title={full.expanded ? "Exit full screen" : "Full screen call"}
+            aria-pressed={full.expanded}
+            onClick={() => {
+              if (full.expanded) full.close();
+              else {
+                setMinimized(false);
+                full.open();
+              }
+            }}
+          >
+            {full.expanded ? (
+              <ArrowsPointingInIcon aria-hidden='true' />
+            ) : (
+              <ArrowsPointingOutIcon aria-hidden='true' />
+            )}
+          </button>
+        </div>
         {playbackSettings && (
           <button
             type='button'
@@ -411,7 +483,13 @@ export function RoomCallPlayers({ session, members, playbackSettings }: Call) {
           </button>
         )}
       </header>
-      <ul className='call-stage-grid' aria-label='Call participants'>
+      <ul
+        className='call-stage-grid'
+        aria-label='Call participants'
+        inert={minimized || undefined}
+        aria-hidden={minimized || undefined}
+        tabIndex={minimized ? -1 : 0}
+      >
         {peers.map((member) => {
           const streams = call.streams.filter(
             (stream) => stream.peer === member.id,
@@ -456,6 +534,7 @@ export function RoomCallPlayers({ session, members, playbackSettings }: Call) {
                       name={member.name}
                       kind={kind}
                       joined={call[kind]}
+                      visible={!minimized}
                       pending={call.pending.includes(kind)}
                       url={stream?.url}
                       mediaStream={stream?.mediaStream}

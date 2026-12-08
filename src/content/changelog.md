@@ -10,6 +10,8 @@ You can turn on your microphone or camera inside a room, see yourself and check 
 
 A host returning to a two-person room now uses the invitation ticket for its current connection. First message delivery after host reload took 2.24–3.43 seconds across Chromium, WebKit and Firefox with public signaling servers. [Host reload measurements](/blog/a-room-call-from-cellular-to-wifi/#when-the-host-reloads)
 
+The call gallery scrolls when the tiles outgrow the room. Open the whole gallery in full screen, or minimize it to chat while the microphone, camera and incoming audio keep running. Restore returns to the same call.
+
 ## December 7 · The site uses the published SDK packages
 
 Rooms and account recovery now use the scoped SDK packages. The wallet uses the same wallet and ledger-client packages available to other applications. Each SDK package has its own version and release checksum. [The packages are on npm](/blog/the-packages-are-on-npm/) · [Developer guide](/developers/)

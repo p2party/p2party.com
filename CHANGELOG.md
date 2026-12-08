@@ -4,6 +4,8 @@
 
 Rooms now offer microphone and camera controls, a camera grid with self-view, microphone activity and peer playback counts. Incoming audio and video can be switched off locally by participant or room. The host can copy the link from the address bar. New rooms also offer words and a PIN by default.
 
+The call gallery scrolls when the tiles outgrow the room. Open the whole gallery in full screen, or minimize it to chat while the microphone, camera and incoming audio keep running. Restore returns to the same call.
+
 Fast guest reconnection lets a returning browser try the named signaling server early. A physical iPhone guest received a message 3.09 seconds after reloading. During a separate cellular-to-Wi-Fi switch, the participant confirmed that audio and video resumed automatically. [Field note](/blog/a-room-call-from-cellular-to-wifi/)
 
 A two-person room now uses the existing signed standby authority when its host closes the peer transport. A host that reloads verifies the successor’s invitation and can exchange messages again. In four desktop trials using public signaling servers, first delivery took 2.24 to 3.43 seconds. [SDK measurements](https://github.com/p2party/p2party-js/blob/43010a6/docs/benchmarks.md)

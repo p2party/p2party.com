@@ -743,6 +743,141 @@ try {
     });
 
   if (stack)
+    await run("room-calls-viewport", async () => {
+      // iPhone Safari can withhold native fullscreen. Exercise the viewport
+      // fallback in the room itself without depending on other participants.
+      await maker.evaluate(() =>
+        Object.defineProperty(document, "fullscreenEnabled", { value: false }),
+      );
+      await allowTestCapture([maker]);
+      await button(maker, "Video call").click();
+      const stage = maker.locator(".call-stage");
+      const action = (name) => stage.getByRole("button", { name, exact: true });
+      await action("Full screen call").click();
+      await maker.waitForFunction(() => {
+        const s = document.querySelector(".call-stage[data-expanded]");
+        if (!s || document.fullscreenElement) return false;
+        const r = s.getBoundingClientRect();
+        return (
+          Math.abs(r.width - innerWidth) < 2 &&
+          Math.abs(r.height - innerHeight) < 2 &&
+          s.contains(document.elementFromPoint(2, 2))
+        );
+      });
+      await maker.keyboard.press("Escape");
+      await action("Full screen call").waitFor();
+      await action("Minimize call").click();
+      assert.equal(await stage.locator(".call-stage-grid").isVisible(), false);
+      await action("Restore call").click();
+      assert.equal(await stage.locator(".call-stage-grid").isVisible(), true);
+      await maker.waitForFunction(() => {
+        const video = document.querySelector(
+          'video[aria-label="Your camera preview"]',
+        );
+        return video?.srcObject
+          ?.getVideoTracks()
+          .some((track) => track.readyState === "live");
+      });
+      await button(maker, "Video call").click();
+    });
+
+  if (stack)
+    await run("room-calls-five", async () => {
+      const room = await create({ words: true });
+      const people = [room.maker];
+      for (let n = 1; n <= 4; n++) {
+        const { guest } = await joinByLink(room.link, {
+          displayName: `Camera ${n}`,
+        });
+        people.push(guest);
+        await members(room.maker, n + 1);
+      }
+      const host = room.maker;
+      await allowTestCapture(people);
+      for (const p of people) await button(p, "Video call").click();
+      await button(host, "Voice call").click();
+      await button(people[1], "Voice call").click();
+      await media(host, "audio");
+      await host.waitForFunction(
+        () => {
+          const players = [...document.querySelectorAll(".call-stage video")];
+          return (
+            players.length === 5 &&
+            players.every((v) => !v.paused && v.videoWidth && v.currentTime > 0)
+          );
+        },
+        null,
+        { timeout: 90000 },
+      );
+      const stage = host.locator(".call-stage");
+      const action = (name) => stage.getByRole("button", { name, exact: true });
+      // Exercise both desktop and narrow galleries using these same live streams.
+      for (const viewport of [
+        { width: 1280, height: 800 },
+        { width: 390, height: 700 },
+      ]) {
+        await host.setViewportSize(viewport);
+        const grid = stage.locator(".call-stage-grid");
+        const bounds = await grid.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+          el.scrollLeft = el.scrollWidth;
+          const tile = el.lastElementChild.getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          return {
+            reachable:
+              tile.right > box.left &&
+              tile.left < box.right &&
+              tile.bottom <= box.bottom + 2,
+            overflow: document.documentElement.scrollWidth > innerWidth,
+          };
+        });
+        assert.deepEqual(bounds, { reachable: true, overflow: false });
+        await action("Full screen call").click();
+        await host.waitForFunction(() => {
+          const stage = document.querySelector(".call-stage[data-expanded]");
+          if (!stage) return false;
+          const r = stage.getBoundingClientRect();
+          return (
+            Math.abs(r.top) < 2 &&
+            Math.abs(r.left) < 2 &&
+            Math.abs(r.width - innerWidth) < 2 &&
+            Math.abs(r.height - innerHeight) < 2 &&
+            stage.contains(document.elementFromPoint(2, 2))
+          );
+        });
+        await action("Minimize call").click();
+        await action("Restore call").waitFor();
+        assert.equal(await grid.isVisible(), false);
+        const before = await host
+          .locator(".call-stage audio")
+          .first()
+          .evaluate((el) => el.currentTime);
+        await host.waitForFunction(
+          (before) =>
+            document.querySelector(".call-stage audio").currentTime >
+            before + 0.1,
+          before,
+        );
+        await say(
+          host,
+          people[1],
+          `Chat with minimized gallery ${viewport.width}`,
+        );
+        await action("Restore call").click();
+        assert.equal(await stage.locator("video").count(), 5);
+        assert.equal(
+          (await captureStats(host)).filter(([, state]) => state === "live")
+            .length,
+          2,
+        );
+        await action("Full screen call").click();
+        await host.keyboard.press("Escape");
+        await action("Full screen call").waitFor();
+      }
+      await Promise.all(people.map((p) => p.context().close()));
+    });
+
+  if (stack)
     await run("room-calls-forwarded", async () => {
       const room = await create({ words: true });
       await blockRoomBeforeArrival(room.maker);
