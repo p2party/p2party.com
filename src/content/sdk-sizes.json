@@ -1,10 +1,10 @@
 {
-  "version": "0.1.5",
+  "version": "0.1.6",
   "files": [
     {
       "path": "rooms/lib/rooms.mjs",
-      "bytes": 11397,
-      "gzip": 3825
+      "bytes": 11443,
+      "gzip": 3838
     },
     {
       "path": "crypto/lib/libcrypto.wasm",

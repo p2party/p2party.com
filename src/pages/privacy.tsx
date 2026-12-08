@@ -112,7 +112,7 @@ const PrivacyPage = () => {
           3.3 Peer connections
         </h3>
         <Para>
-          Your browser sends messages, files and voice over WebRTC to the
+          Your browser sends messages, files, voice and video over WebRTC to the
           members it links to. Those members can see your network address. Every
           member links to the person managing invitations and, where settings
           allow, to other members. A member can forward room traffic for members
@@ -158,6 +158,13 @@ const PrivacyPage = () => {
           else. The author signs each text and each file’s description. Your
           peers store the conversation on their devices. A network observer
           cannot read its content.
+        </Para>
+        <Para>
+          In rooms with adaptive call quality enabled, compatible peers encrypt
+          each audio or video frame with a key sealed for that recipient. Packet
+          sizes and timing may reveal when someone speaks or moves. You can turn
+          adaptive call quality off in room settings. Calls sent through another
+          room member use the padded room channel.
         </Para>
         <Para>
           Where the keys come from: a room link names the room’s founding

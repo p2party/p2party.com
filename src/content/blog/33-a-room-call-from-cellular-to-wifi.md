@@ -40,3 +40,7 @@ We fixed both in the rooms SDK. With public signaling servers and a Chromium gue
 ## A browser can also carry a piece of a file
 
 In a separate transfer experiment, the sender closed their browser after two storage operators signed receipts for their shares. A browser helper supplied 16 MiB during pickup of a 41,940,481-byte file. We checked the exported file against an independent SHA-512 digest. The pickup link carries the decryption key, so anyone it reaches can read the file. A volunteer uses a different link to help serve encrypted pieces. The SDK and demo are available for experiments. A public transfer service is still on the roadmap. [Transfer demo and instructions](https://github.com/p2party/p2party-js/tree/transfers-v0.1.0/packages/transfers)
+
+## Calling on a constrained connection
+
+In a separate desktop test, we limited a link to 512 kbit/s with 2% packet loss. With adaptive call quality enabled, 95% of the measured camera frames appeared within 147 ms of capture. At 115 kbit/s and 5% loss that rose to 669 ms, and the audio decoder concealed 12% of the samples. The camera can reduce resolution and frame rate or pause to leave bandwidth for speech. The microphones and cameras still start off. [Measurements and method](https://github.com/p2party/p2party-js/blob/2a35ceb/docs/benchmarks.md)

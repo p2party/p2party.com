@@ -4,6 +4,8 @@
 
 Rooms now offer microphone and camera controls, a camera grid with self-view, microphone activity and peer playback counts. Incoming audio and video can be switched off locally by participant or room. The host can copy the link from the address bar. New rooms also offer words and a PIN by default.
 
+Adaptive call quality gives speech priority on a congested connection. Compatible peers use Opus and VP8 with a separate encryption key for each recipient. A forwarded call continues over the padded room channel. You can turn off adaptive call quality in settings for rooms you open next.
+
 The call gallery scrolls when the tiles outgrow the room. Open the whole gallery in full screen, or minimize it to chat while the microphone, camera and incoming audio keep running. Restore returns to the same call.
 
 Fast guest reconnection lets a returning browser try the named signaling server early. A physical iPhone guest received a message 3.09 seconds after reloading. During a separate cellular-to-Wi-Fi switch, the participant confirmed that audio and video resumed automatically. [Field note](/blog/a-room-call-from-cellular-to-wifi/)
