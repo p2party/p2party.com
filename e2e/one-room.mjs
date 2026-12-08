@@ -77,6 +77,18 @@ const launchOptions =
       }
     : {};
 const browser = await engine.launch(launchOptions);
+const crossBrowser =
+  process.env.ROOM_CALL_CROSS_ENGINE && engine === webkit
+    ? await chromium.launch({
+        args: [
+          "--no-proxy-server",
+          "--use-fake-device-for-media-stream",
+          "--use-fake-ui-for-media-stream",
+          "--allow-loopback-in-peer-connection",
+          "--disable-features=WebRtcHideLocalIpsWithMdns",
+        ],
+      })
+    : undefined;
 const timings = [];
 const contexts = [];
 
@@ -144,17 +156,23 @@ async function visitor({
     // whether a room link's channel opened on it.
     window.__callTracks = [];
     window.__callCaptures = 0;
-    if (navigator.mediaDevices?.getUserMedia) {
-      const capture = navigator.mediaDevices.getUserMedia.bind(
-        navigator.mediaDevices,
-      );
-      navigator.mediaDevices.getUserMedia = async (constraints) => {
+    window.__watchCallCapture = () => {
+      const devices = navigator.mediaDevices;
+      if (
+        !devices?.getUserMedia ||
+        devices.getUserMedia === window.__watchedCapture
+      )
+        return;
+      const capture = devices.getUserMedia.bind(devices);
+      window.__watchedCapture = async (constraints) => {
         window.__callCaptures++;
         const stream = await capture(constraints);
         window.__callTracks.push(...stream.getTracks());
         return stream;
       };
-    }
+      devices.getUserMedia = window.__watchedCapture;
+    };
+    window.__watchCallCapture();
     // Keep counters only. ICE addresses and descriptions never enter the evidence.
     const mediaIce = (window.__callIce = {
       descriptions: 0,
@@ -520,6 +538,9 @@ const allowTestCapture = async (participants) => {
         p.context().grantPermissions(["camera", "microphone"], { origin }),
       ),
     );
+  await Promise.all(
+    participants.map((p) => p.evaluate(() => window.__watchCallCapture())),
+  );
 };
 const captureStats = (page) =>
   page.evaluate(() =>
@@ -536,7 +557,7 @@ const media = (page, kind, old) =>
         );
         if (
           !el ||
-          el.currentSrc === old ||
+          (el.srcObject?.id ?? el.currentSrc) === old ||
           el.paused ||
           el.currentTime < 0.15 ||
           (kind === "video" &&
@@ -570,10 +591,13 @@ try {
   // the actual room UI, and count calls to the browser capture API independently of that UI.
   if (stack)
     await run("room-calls", async () => {
-      const room = await create({ words: true });
+      const room = await create(
+        { words: true },
+        crossBrowser ? await visitor({ peerBrowser: crossBrowser }) : undefined,
+      );
       const maker = room.maker;
       const { guest } =
-        engine === webkit
+        engine === webkit && !crossBrowser
           ? await joinByWords(room.name, room.pin)
           : await joinByLink(room.link);
       const participants = [maker, guest];
@@ -601,7 +625,13 @@ try {
       const textConnections = await Promise.all(participants.map(peerCount));
       await allowTestCapture(participants);
       await button(maker, "Voice call").click();
+      await maker.waitForFunction(() =>
+        window.__callTracks.some(
+          (t) => t.kind === "audio" && t.readyState === "live",
+        ),
+      );
       assert.deepEqual(await captureStats(guest), []);
+      assert.deepEqual(await callIce(), noMediaIce);
       await button(guest, "Voice call").click();
       const audio = await Promise.all(
         participants.map((p) => media(p, "audio")),
@@ -616,11 +646,28 @@ try {
         participants.map((p) => media(p, "video")),
       );
       await inspectTwoPersonStage(maker);
-      assert.deepEqual(
-        await Promise.all(participants.map(peerCount)),
-        textConnections,
+      const negotiated = await Promise.all(
+        participants.map((p) =>
+          p.evaluate(() =>
+            [
+              ...document.querySelectorAll(
+                'audio[aria-label^="Voice from "],video[aria-label^="Video from "]',
+              ),
+            ].every((e) => e.srcObject instanceof MediaStream),
+          ),
+        ),
       );
-      assert.deepEqual(await callIce(), noMediaIce);
+      const afterToggleIce = await callIce();
+      const native = await Promise.all(
+        participants.map((p) =>
+          p.evaluate(() => typeof RTCRtpScriptTransform === "function"),
+        ),
+      );
+      if (native.every(Boolean)) {
+        assert(negotiated.every(Boolean), "Both browsers decode encrypted RTP");
+        assert(afterToggleIce.every((s) => s.descriptions >= 4));
+      } else assert.deepEqual(afterToggleIce, noMediaIce);
+      const connections = await Promise.all(participants.map(peerCount));
       await button(guest, "Video call").click();
       await maker.waitForFunction(
         () => !document.querySelector('video[aria-label^="Video from "]'),
@@ -631,7 +678,9 @@ try {
       ]);
       const before = await Promise.all(
         participants.map((p) =>
-          p.locator('audio[aria-label^="Voice from "]').getAttribute("src"),
+          p
+            .locator('audio[aria-label^="Voice from "]')
+            .evaluate((el) => el.srcObject?.id ?? el.currentSrc),
         ),
       );
       // Leave the negotiated peer-recovery channel available while ending the original room channel.
@@ -664,11 +713,19 @@ try {
       for (const p of participants)
         assert((await captureStats(p)).every((t) => t[1] === "ended"));
       const afterReconnectIce = await callIce();
-      assert.deepEqual(afterReconnectIce, noMediaIce);
+      if (negotiated.every(Boolean))
+        assert(
+          afterReconnectIce.every(
+            (ice, i) => ice.descriptions > afterToggleIce[i].descriptions,
+          ),
+        );
+      else assert.deepEqual(afterReconnectIce, noMediaIce);
       const evidence = {
         beforeToggleIce,
         afterReconnectIce,
-        additionalCallConnections: 0,
+        additionalCallConnections: connections.map(
+          (n, i) => n - textConnections[i],
+        ),
         initialCaptureRequests: 0,
         source: `${engine.name()} synthetic camera and microphone`,
         audio,
@@ -1842,5 +1899,6 @@ try {
       );
   }
   for (const context of contexts) await context.close().catch(() => {});
+  await crossBrowser?.close();
   await browser.close();
 }

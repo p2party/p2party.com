@@ -1777,6 +1777,70 @@ fieldset.room-connection {
 .room-panel .room-join-terms {
   margin-top: 0.9rem;
 }
+
+.room-entry p.room-entry-note {
+  margin: 0 0 0.65rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--site-muted, #52525b);
+}
+.room-panel .group-sharing {
+  margin-block: 0.85rem;
+}
+.room-panel .group-sharing h3 {
+  font-weight: 700;
+}
+.room-reconnect-choice,
+.room-connection .room-reconnect-choice {
+  display: grid;
+  grid-template-columns: 1.125rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.625rem;
+  margin-block: 0.65rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+.room-reconnect-choice input,
+.room-connection .room-reconnect-choice input {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--site-accent, #e85d24);
+}
+.room-reconnect-choice b {
+  display: block;
+  margin-block-end: 0.12rem;
+  font-size: 0.875rem;
+}
+.room-join-action {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.875rem;
+  margin-block-start: 0.875rem;
+}
+.room-join-action > button {
+  flex: none;
+  min-height: 2.75rem;
+  margin: 0;
+}
+.room-join-action .room-join-terms,
+.room-panel .room-join-action .room-join-terms {
+  flex: 1 1 12rem;
+  max-width: 46ch;
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--site-muted, #52525b);
+}
+.room-join-action .room-join-terms a {
+  text-underline-offset: 0.15em;
+}
 .named-invitation .room-facts-line {
   color: var(--invite-muted);
 }

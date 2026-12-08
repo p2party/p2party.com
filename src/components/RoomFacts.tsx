@@ -14,6 +14,8 @@ import {
   addressLookupPreference,
   selectAddressLookup,
   fastReloadPreference,
+  adaptiveMediaPreference,
+  selectAdaptiveMedia,
   selectFastReload,
 } from "../lib/roomConnection";
 
@@ -227,6 +229,30 @@ export function ConnectionChoices({
   );
 }
 
+function AdaptiveMediaSetting() {
+  const enabled = useSyncExternalStore(
+    onRoomConnection,
+    adaptiveMediaPreference,
+    () => true,
+  );
+  return (
+    <label className='flex items-start gap-2 text-sm'>
+      <input
+        type='checkbox'
+        className='mt-1'
+        checked={enabled}
+        onChange={(e) => selectAdaptiveMedia(e.target.checked)}
+      />
+      <span>
+        <b className='block'>Adaptive call quality</b>For rooms you open next.
+        Encrypted calls reduce video quality first to keep speech live. Packet
+        sizes and timing may reveal when you speak. Turn this off to use padded
+        calls.
+      </span>
+    </label>
+  );
+}
+
 export function FastRoomReconnection({
   hosts = [],
 }: { hosts?: readonly string[] } = {}) {
@@ -237,7 +263,7 @@ export function FastRoomReconnection({
     () => true,
   );
   return (
-    <label className='flex items-start gap-2 text-sm'>
+    <label className='room-reconnect-choice'>
       <input
         type='checkbox'
         aria-labelledby={id + "-label"}
@@ -299,6 +325,7 @@ export function RoomConnectionChoice({
     >
       {needsConsent && <DirectConsent />}
       <FastRoomReconnection />
+      <AdaptiveMediaSetting />
     </ConnectionChoices>
   );
 }

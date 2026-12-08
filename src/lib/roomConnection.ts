@@ -57,6 +57,28 @@ export function selectFastReload(on: boolean) {
   }
   window.dispatchEvent(new Event(key));
 }
+const mediaKey = "p2party.private-group.adaptive-media.v1";
+let tabMedia: boolean | undefined;
+export function adaptiveMediaPreference() {
+  try {
+    return (
+      tabMedia ??
+      (typeof localStorage === "undefined" ||
+        localStorage.getItem(mediaKey) !== "off")
+    );
+  } catch {
+    return tabMedia ?? true;
+  }
+}
+export function selectAdaptiveMedia(on: boolean) {
+  tabMedia = on;
+  try {
+    localStorage.setItem(mediaKey, on ? "on" : "off");
+  } catch {
+    /* The tab retains the choice. */
+  }
+  window.dispatchEvent(new Event(key));
+}
 const recoveryKey = "p2party.private-group.recovery.v1";
 let tabRecovery: boolean | undefined;
 /** Settings' default for new rooms: reconnect through the introduction servers. */
@@ -136,6 +158,7 @@ export function onRoomConnection(listener: () => void) {
       event.key === lookupKey ||
       event.key === recoveryKey ||
       event.key === fastReloadKey ||
+      event.key === mediaKey ||
       event.key === null
     ) {
       tabPreference = undefined;
@@ -143,6 +166,7 @@ export function onRoomConnection(listener: () => void) {
       tabLookup = undefined;
       tabRecovery = undefined;
       tabFastReload = undefined;
+      tabMedia = undefined;
       listener();
     }
   };

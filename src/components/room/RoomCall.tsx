@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   PhoneIcon,
   PhoneXMarkIcon,
@@ -119,6 +125,8 @@ function IncomingMedium({
   name,
   kind,
   url,
+  mediaStream,
+  qualityPaused,
   joined,
   pending,
 }: {
@@ -127,6 +135,8 @@ function IncomingMedium({
   name: string;
   kind: RoomCallKind;
   url?: string;
+  mediaStream?: MediaStream;
+  qualityPaused?: boolean;
   joined: boolean;
   pending: boolean;
 }) {
@@ -154,8 +164,13 @@ function IncomingMedium({
       ? "Hide video"
       : "Show video";
 
+  const currentSource = useCallback(
+    (el: HTMLMediaElement) =>
+      mediaStream ? el.srcObject === mediaStream : el.src === url,
+    [mediaStream, url],
+  );
   const mark = (el: HTMLMediaElement, next: PlaybackPhase) => {
-    if (!url || el !== player.current || el.src !== url) return;
+    if (!url || el !== player.current || !currentSource(el)) return;
     session.setPlaying(peer, kind, next === "playing", url);
     setObserved((prev) =>
       prev?.url === url && prev.phase === next ? prev : { url, phase: next },
@@ -176,9 +191,16 @@ function IncomingMedium({
       mark(el, "playing");
   };
   function play(el: HTMLMediaElement) {
-    const src = el.src;
+    const src = el.src,
+      obj = el.srcObject;
     void el.play().catch((err: unknown) => {
-      if (el !== player.current || el.src !== src || !el.paused) return;
+      if (
+        el !== player.current ||
+        el.src !== src ||
+        el.srcObject !== obj ||
+        !el.paused
+      )
+        return;
       const cause = err instanceof DOMException ? err.name : "";
       if (cause !== "AbortError")
         mark(el, cause === "NotSupportedError" ? "unavailable" : "blocked");
@@ -189,11 +211,12 @@ function IncomingMedium({
     if (!el || !url) return;
     el.setAttribute("disableremoteplayback", "");
     const unbind = session.bindPlayback(peer, kind, url, el);
-    el.src = url;
+    if (mediaStream) el.srcObject = mediaStream;
+    else el.src = url;
     // iOS may wait for play before opening a ManagedMediaSource. Show a tap
     // target even if canplay has never fired and the initial play is blocked.
     void el.play().catch((err: unknown) => {
-      if (el !== player.current || el.src !== url || !el.paused) return;
+      if (el !== player.current || !currentSource(el) || !el.paused) return;
       if (err instanceof DOMException && err.name === "AbortError") return;
       setObserved({
         url,
@@ -207,10 +230,11 @@ function IncomingMedium({
       unbind?.();
       session.setPlaying(peer, kind, false, url);
       el.pause();
+      el.srcObject = null;
       el.removeAttribute("src");
       el.load();
     };
-  }, [url, peer, kind, session]);
+  }, [url, mediaStream, peer, kind, session, currentSource]);
 
   let status: string;
   if (!roomAllowed)
@@ -219,6 +243,7 @@ function IncomingMedium({
   else if (pending) status = "Waiting for permission";
   else if (!joined)
     status = audio ? "Join voice to listen" : "Join video to watch";
+  else if (qualityPaused) status = "Video paused to keep voice clear";
   else if (!url)
     status = audio ? "Waiting for their audio" : "Waiting for their video";
   else
@@ -236,7 +261,7 @@ function IncomingMedium({
     playing: progressed,
     timeupdate: progressed,
     canplay: (el) => {
-      if (url && el.src === url && el.paused) play(el);
+      if (url && currentSource(el) && el.paused) play(el);
     },
     waiting: (el) => mark(el, "buffering"),
     stalled: (el) => mark(el, "stalled"),
@@ -421,18 +446,23 @@ export function RoomCallPlayers({ session, members, playbackSettings }: Call) {
                     </button>
                   )}
                 </figcaption>
-                {(["audio", "video"] as const).map((kind) => (
-                  <IncomingMedium
-                    key={kind}
-                    session={session}
-                    peer={member.id}
-                    name={member.name}
-                    kind={kind}
-                    joined={call[kind]}
-                    pending={call.pending.includes(kind)}
-                    url={streams.find((stream) => stream.kind === kind)?.url}
-                  />
-                ))}
+                {(["audio", "video"] as const).map((kind) => {
+                  const stream = streams.find((s) => s.kind === kind);
+                  return (
+                    <IncomingMedium
+                      key={kind}
+                      session={session}
+                      peer={member.id}
+                      name={member.name}
+                      kind={kind}
+                      joined={call[kind]}
+                      pending={call.pending.includes(kind)}
+                      url={stream?.url}
+                      mediaStream={stream?.mediaStream}
+                      qualityPaused={stream?.paused}
+                    />
+                  );
+                })}
               </figure>
             </li>
           );

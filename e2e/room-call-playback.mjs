@@ -321,6 +321,14 @@ export async function watchCallEncoders(pages) {
           return result;
         };
         window.__callEncoders = (kind) =>
+          window.__peers.reduce(
+            (count, { pc }) =>
+              count +
+              (pc.connectionState === "connected"
+                ? pc.getSenders().filter((s) => s.track?.kind === kind).length
+                : 0),
+            0,
+          ) +
           [...active].filter(
             (r) =>
               r.state === "recording" && r.stream.getTracks()[0]?.kind === kind,
@@ -579,7 +587,7 @@ export async function exerciseIncomingSettings(receiver, senders, say) {
   // and its addressed subscription must survive the route coming back.
   const sender = senders[0];
   const myVoice = sender.getByLabel(`Voice from ${self}`, { exact: true });
-  const old = await myVoice.getAttribute("src");
+  const old = await myVoice.evaluate((el) => el.srcObject?.id ?? el.currentSrc);
   await sender.waitForFunction(() =>
     window.__peers.some((p) => p.room && p.recovery?.readyState === "open"),
   );
@@ -593,8 +601,8 @@ export async function exerciseIncomingSettings(receiver, senders, say) {
       [...document.querySelectorAll("audio")].some(
         (el) =>
           el.ariaLabel === "Voice from " + self &&
-          el.currentSrc &&
-          el.currentSrc !== old &&
+          (el.srcObject?.id ?? el.currentSrc) &&
+          (el.srcObject?.id ?? el.currentSrc) !== old &&
           !el.paused &&
           el.currentTime > 0.15,
       ),

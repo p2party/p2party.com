@@ -89,6 +89,7 @@ import {
   addressLookupPreference,
   recoveryPreference,
   fastReloadPreference,
+  adaptiveMediaPreference,
 } from "../lib/roomConnection";
 import { displayFileName } from "../lib/roomAttachment";
 import { shortPeerId } from "../lib/roomPeople";
@@ -960,6 +961,7 @@ export function usePeerRoomSession({
           ...(roomDoor && { door: roomDoor }),
           recovery,
           fastGuestReload: fastReloadPreference(),
+          adaptiveMedia: adaptiveMediaPreference(),
           recoveryOperators: operators,
           verifyIntroducers: async (pair, signal) => {
             await checkPair(pair, signal);
