@@ -7,7 +7,7 @@ import {
   isPrivateGroupInviteFragment,
   isRetiredRoomLink,
 } from "@p2party/rooms";
-import { ROOM_PATH } from "../lib/roomRoutes";
+import { localRoomId, ROOM_PATH } from "../lib/roomRoutes";
 import {
   closePeerRoom,
   leavePeerRoomPage,
@@ -68,10 +68,21 @@ export default function PeerIntroductions() {
       const { hash, pathname, search } = window.location;
       const invited = isPrivateGroupInviteFragment(hash);
       const roomPage = isRoomPage(pathname);
+      const localAddress = roomPage && !!localRoomId(hash);
+      const boundAddress =
+        roomPage && !!hash && history.state?.roomBoundFragment === hash;
       const hostAddress =
-        invited && roomPage && window.history.state?.roomHostAddress === true;
+        invited &&
+        roomPage &&
+        !history.state?.roomBoundFragment &&
+        window.history.state?.roomHostAddress === true;
       const current = peerRoomEntry().request;
-      if (hostAddress && current) return;
+      if (
+        current &&
+        ((boundAddress && history.state?.roomRequestId === current.id) ||
+          hostAddress)
+      )
+        return;
       const guestAddress =
         invited && roomPage && window.history.state?.roomGuestAddress === true;
       if (
@@ -87,7 +98,10 @@ export default function PeerIntroductions() {
         return;
       }
       try {
-        if ((!hash || invited) && sessionStorage.getItem(GROUP_HANDOFF_KEY)) {
+        if (
+          (!hash || invited || localAddress) &&
+          sessionStorage.getItem(GROUP_HANDOFF_KEY)
+        ) {
           const { takeGroupHandoff, requestForHandoff } =
             await import("../lib/groupHandoff");
           if (!active || reading !== attempt || window.location.hash !== hash)
@@ -99,15 +113,16 @@ export default function PeerIntroductions() {
             // that was still joining, by a link or by words, joins again as
             // the identity it had.
             openPeerRoom(requestForHandoff(handoff));
-            if (hash && !guestAddress)
-              void navigate(ROOM_PATH, { replace: true });
+            if (!roomPage) void navigate(ROOM_PATH + hash, { replace: true });
             return;
           }
         }
       } catch {
         /* Tab storage can be disabled. */
       }
-      if (hash.startsWith("#group-booking=")) {
+      if (localAddress) {
+        peerRoomExamined();
+      } else if (hash.startsWith("#group-booking=")) {
         // A paid introduction's checkout returns here. The room's setup
         // reads the booking from the address and removes it.
         if (!peerRoomEntry().request) {
@@ -142,7 +157,13 @@ export default function PeerIntroductions() {
               return;
             }
             history.replaceState(
-              { ...history.state, roomGuestAddress: true },
+              {
+                ...history.state,
+                roomGuestAddress: true,
+                roomGroupId: undefined,
+                roomRequestId: undefined,
+                roomBoundFragment: hash,
+              },
               "",
             );
             openPeerRoom({ kind: "join", fragment: hash, hostedCode: true });

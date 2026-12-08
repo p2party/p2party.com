@@ -38,10 +38,10 @@ const IdentityDropdown: FC<IdentityDropdownProps> = ({
         <span className='flex min-w-0 items-center gap-3'>
           <IdentificationIcon className='size-9 lg:size-7' />
           <span className='min-w-0'>
-            <span className='block truncate text-sm/5 font-medium text-zinc-100'>
+            <span className='block truncate text-sm/5 font-medium text-(--site-ink)'>
               Account
             </span>
-            <span className='block truncate font-mono text-xs/5 font-normal text-zinc-400'>
+            <span className='block truncate font-mono text-xs/5 font-normal text-(--site-muted)'>
               Create, back up, restore
             </span>
           </span>

@@ -15,7 +15,7 @@ export function Sidebar({
       {...props}
       className={clsx(
         className,
-        "border-darkOrange flex h-full min-h-0 flex-col border-r-2 bg-zinc-950 text-zinc-100",
+        "border-darkOrange flex h-full min-h-0 flex-col border-r-2 bg-(--site-surface) text-(--site-ink)",
       )}
     />
   );
@@ -30,7 +30,7 @@ export function SidebarHeader({
       {...props}
       className={clsx(
         className,
-        "flex flex-col border-b-2 border-white/15 p-4 [&>[data-slot=section]+[data-slot=section]]:mt-2.5",
+        "flex flex-col border-b-2 border-(--site-rule) p-4 [&>[data-slot=section]+[data-slot=section]]:mt-2.5",
       )}
     />
   );
@@ -86,7 +86,10 @@ export function SidebarDivider({
   return (
     <hr
       {...props}
-      className={clsx(className, "my-4 border-t-2 border-white/15 lg:-mx-4")}
+      className={clsx(
+        className,
+        "my-4 border-t-2 border-(--site-rule) lg:-mx-4",
+      )}
     />
   );
 }
@@ -113,7 +116,7 @@ export function SidebarHeading({
       {...props}
       className={clsx(
         className,
-        "mb-1 px-2 font-mono text-[10px] font-bold tracking-[0.15em] text-orange-400 uppercase",
+        "mb-1 px-2 font-mono text-[10px] font-bold tracking-[0.15em] text-(--site-link) uppercase",
       )}
     />
   );
@@ -133,17 +136,17 @@ export const SidebarItem = forwardRef(function SidebarItem(
 ) {
   const classes = clsx(
     // Base
-    "flex w-full items-center gap-3 rounded-none px-2 py-2.5 text-left text-base/6 font-medium text-zinc-100 sm:py-2 sm:text-sm/5",
+    "flex w-full items-center gap-3 rounded-none px-2 py-2.5 text-left text-base/6 font-medium text-inherit sm:py-2 sm:text-sm/5",
     // Leading icon/icon-only
-    "*:data-[slot=icon]:size-6 *:data-[slot=icon]:shrink-0 *:data-[slot=icon]:fill-zinc-400 sm:*:data-[slot=icon]:size-5",
+    "*:data-[slot=icon]:size-6 *:data-[slot=icon]:shrink-0 *:data-[slot=icon]:fill-(--site-muted) sm:*:data-[slot=icon]:size-5",
     // Trailing icon (down chevron or similar)
     "*:last:data-[slot=icon]:ml-auto *:last:data-[slot=icon]:size-5 sm:*:last:data-[slot=icon]:size-4",
     // Avatar
     "*:data-[slot=avatar]:-m-0.5 *:data-[slot=avatar]:size-7 *:data-[slot=avatar]:[--ring-opacity:10%] sm:*:data-[slot=avatar]:size-6",
-    // Hover / active / current all resolve toward the brand on the dark panel
-    "data-hover:bg-white/8 data-hover:text-white data-hover:*:data-[slot=icon]:fill-darkOrange",
-    "data-active:bg-white/8 data-active:*:data-[slot=icon]:fill-darkOrange",
-    "data-current:text-white data-current:*:data-[slot=icon]:fill-darkOrange",
+    // The active icon uses the brand accent in both themes.
+    "data-hover:bg-zinc-950/5 dark:data-hover:bg-white/8 data-hover:*:data-[slot=icon]:fill-darkOrange",
+    "data-active:bg-zinc-950/5 dark:data-active:bg-white/8 data-active:*:data-[slot=icon]:fill-darkOrange",
+    "data-current:*:data-[slot=icon]:fill-darkOrange",
   );
 
   return (

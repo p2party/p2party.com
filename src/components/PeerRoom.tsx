@@ -359,7 +359,7 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
   };
   return {
     view,
-    hostLink: live && room.isHost ? room.shareUrl : undefined,
+    roomAddress: live ? room.roomAddress : undefined,
     people: live
       ? {
           summary: peopleHere(room.reachable),

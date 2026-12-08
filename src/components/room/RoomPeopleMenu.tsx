@@ -130,10 +130,10 @@ export function SidebarPeople({ people }: { people: RoomPeople }) {
     <span className='flex min-w-0 items-center gap-3'>
       <UserGroupIcon className='size-8 lg:size-7' />
       <span className='min-w-0'>
-        <span className='block truncate text-sm/5 font-medium text-zinc-100'>
+        <span className='block truncate text-sm/5 font-medium text-(--site-ink)'>
           {PEOPLE_HERE_LABEL}
         </span>
-        <span className='block font-mono text-xs/5 font-normal text-zinc-400'>
+        <span className='block font-mono text-xs/5 font-normal text-(--site-muted)'>
           {/* Someone whose connection is not ready cannot receive anything
               yet. Saying so is better than a number that quietly disagrees
               with what a send will do. */}
@@ -157,19 +157,21 @@ export function SidebarPeople({ people }: { people: RoomPeople }) {
       )}
       <MemberList
         people={people}
-        className='sidebar-members grid gap-1 pr-2 pb-2 pl-12 text-sm text-zinc-300'
+        className='sidebar-members grid gap-1 pr-2 pb-2 pl-12 text-sm text-(--site-muted)'
       />
       {people.calls?.playbackSettings && (
         <button
           type='button'
           onClick={() => people.calls?.playbackSettings?.()}
-          className='ml-10 flex min-h-11 cursor-pointer items-center rounded px-2 text-left text-sm text-zinc-200 hover:bg-white/10 focus-visible:outline-2'
+          className='ml-10 flex min-h-11 cursor-pointer items-center rounded px-2 text-left text-sm text-(--site-ink) hover:bg-zinc-950/5 focus-visible:outline-2 dark:hover:bg-white/10'
         >
           Incoming media
         </button>
       )}
       {people.note && (
-        <p className='pr-2 pb-2 pl-12 text-xs text-zinc-400'>{people.note}</p>
+        <p className='pr-2 pb-2 pl-12 text-xs text-(--site-muted)'>
+          {people.note}
+        </p>
       )}
     </>
   );

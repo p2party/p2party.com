@@ -410,10 +410,6 @@
   max-width: none;
 }
 .site-header.site-header-room {
-  --site-paper: var(--color-zinc-950);
-  --site-ink: var(--color-zinc-100);
-  background: var(--site-paper);
-  color: var(--site-ink);
   border-color: var(--color-darkOrange);
 }
 .room-transcript {
@@ -599,17 +595,12 @@
   }
 }
 .room-mobile-toolbar {
-  background: var(--color-zinc-950);
+  background: var(--site-paper);
   border-color: var(--color-darkOrange);
-  color: var(--color-zinc-100);
+  color: var(--site-ink);
 }
 .room-mobile-toolbar :is(button, a, [data-slot="icon"]) {
   color: inherit;
-}
-.site-header-room .account-button {
-  border-color: var(--color-zinc-100);
-  background: var(--color-zinc-950);
-  color: var(--color-zinc-100);
 }
 .room-short-toolbar .site-brand {
   flex: none;
@@ -635,9 +626,9 @@
   align-items: center;
   gap: 0 1rem;
   padding: 0.45rem 1rem;
-  border-top: 1px solid var(--color-zinc-700);
-  color: var(--color-zinc-100);
-  background: var(--color-zinc-950);
+  border-top: 1px solid var(--site-rule);
+  color: var(--site-ink);
+  background: var(--site-surface);
 }
 .room-drawer-links a {
   display: inline-flex;
@@ -1376,13 +1367,13 @@ fieldset.room-connection {
 .sidebar-connection-info summary {
   padding: 0.65rem 0.4rem;
   font-size: 0.82rem;
-  color: var(--color-zinc-300);
+  color: var(--site-muted);
 }
 .sidebar-tools > summary {
   min-height: 2.75rem;
   align-content: center;
   padding-inline: 0.4rem;
-  color: var(--color-zinc-200);
+  color: var(--site-ink);
   font-size: 0.9rem;
 }
 @media (max-width: 32rem) {
@@ -1391,33 +1382,79 @@ fieldset.room-connection {
   }
 }
 .room-start {
-  width: min(100%, 36rem);
+  width: min(100%, 70rem);
   margin-inline: auto;
-  padding: clamp(1rem, 3vw, 2rem);
+  padding: clamp(1.25rem, 3.5vw, 3rem);
   overflow-y: auto;
+  text-align: start;
 }
-.room-start-options {
-  display: flex;
-  gap: 1.25rem;
-  margin-block: 1rem;
-  border-bottom: 1px solid var(--color-zinc-400);
+.room-start h1,
+.room-start h2 {
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
 }
-.room-start-options button,
-.room-start-privacy summary {
-  cursor: pointer;
-  min-height: 2.75rem;
-  align-content: center;
+.room-start h1 {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
 }
-.room-start-options button[aria-pressed="true"] {
-  box-shadow: inset 0 -3px var(--color-orange-600);
-  font-weight: 700;
+.room-start h2 {
+  font-size: clamp(1.25rem, 2vw, 1.55rem);
 }
 .room-create-form {
   display: grid;
-  gap: 0.75rem;
+  align-items: start;
+  gap: 0.25rem 1.75rem;
+  margin-top: 0.85rem;
+}
+.room-create-form > button {
+  justify-self: start;
+  min-height: 2.75rem;
 }
 .room-start-privacy summary {
+  width: fit-content;
+  cursor: pointer;
+  padding-block: 0.45rem;
+  font-size: 0.875rem;
   font-weight: 600;
+}
+.room-start-join {
+  border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  margin-top: clamp(1.25rem, 3vw, 2rem);
+  padding-top: clamp(1.25rem, 3vw, 2rem);
+}
+.room-start .room-entry {
+  margin: 0.85rem 0 0;
+}
+.room-start .named-room-entry {
+  gap: 0.75rem 1rem;
+}
+.room-start .room-start-join-button {
+  min-height: 2.75rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid currentColor;
+  font-weight: 650;
+  cursor: pointer;
+}
+.room-start-join-button:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.room-start-terms {
+  margin-top: 1.15rem;
+  color: var(--site-muted, #52525b);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+@media (min-width: 62rem) {
+  .room-create-form {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .room-create-form > * {
+    grid-column: 1;
+  }
+  .room-create-form > button {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 .room-heading {
   display: grid;

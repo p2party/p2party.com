@@ -31,7 +31,9 @@ import {
  * room: if the visitor is in one, the form asks first, then leaves it
  * properly, telling the others, before it opens the next.
  */
-export function RoomEntry() {
+export function RoomEntry({
+  manualEntry = false,
+}: { manualEntry?: boolean } = {}) {
   const id = useId(),
     navigate = useNavigate();
   const [name, setName] = useState(""),
@@ -123,7 +125,9 @@ export function RoomEntry() {
       <form className='named-room-form' onSubmit={enter}>
         <div className='room-entry-line named-room-entry'>
           <div className='named-room-field'>
-            <label htmlFor={id + "-name"}>Link or room name</label>
+            <label htmlFor={id + "-name"}>
+              {manualEntry ? "Room words" : "Link or room name"}
+            </label>
             <RoomWordInput
               id={id + "-name"}
               kind='name'
@@ -131,7 +135,9 @@ export function RoomEntry() {
               value={name}
               onValueChange={setName}
               onPaste={paste}
-              placeholder='Paste a link or type two words'
+              placeholder={
+                manualEntry ? "Two words" : "Paste a link or type two words"
+              }
               required
             />
           </div>
@@ -140,6 +146,7 @@ export function RoomEntry() {
             <RoomWordInput
               id={id + "-pin"}
               kind='pin'
+              placeholder={manualEntry ? "Four words in order" : undefined}
               inputRef={pinInput}
               value={pin}
               onValueChange={setPin}
@@ -148,7 +155,14 @@ export function RoomEntry() {
           </div>
         </div>
         <p className='room-entry-note'>{WORDS_ARRIVAL_FACT}</p>
-        <FastRoomReconnection />
+        {manualEntry ? (
+          <details className='room-start-privacy'>
+            <summary>Reconnection settings</summary>
+            <FastRoomReconnection />
+          </details>
+        ) : (
+          <FastRoomReconnection />
+        )}
         <RoomConnectionChoice consentOnly />
         {error && <p role='alert'>{error}</p>}
         {next ? (
@@ -185,6 +199,15 @@ export function RoomEntry() {
               Stay in my room
             </button>
           </div>
+        ) : manualEntry ? (
+          <button
+            type='submit'
+            className='room-start-join-button'
+            aria-describedby='room-start-terms'
+            disabled={!hydrated}
+          >
+            Join room
+          </button>
         ) : (
           <RoomJoinAction>
             <button className='ex-button' type='submit' disabled={!hydrated}>
