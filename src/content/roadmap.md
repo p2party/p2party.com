@@ -2,7 +2,7 @@ Direction, not a schedule: nothing here is promised by a date. Anything not yet 
 
 ## Shipped in December
 
-**Room calls and faster guest reloads (8 December).** Room members can share their microphone and camera, see who reports playback and control what they receive. An iPhone guest received a chat message 3.09 seconds after reload. Audio and video resumed after one cellular-to-Wi-Fi switch. [Field note](/blog/a-room-call-from-cellular-to-wifi/)
+**Room calls and faster guest reloads (8 December).** Room members can share their microphone and camera, see who reports playback and control what they receive. An iPhone guest received a chat message 3.09 seconds after reload. Audio and video resumed after one cellular-to-Wi-Fi switch. A two-person host reload took 2.24–3.43 seconds to first chat delivery in desktop trials with public signaling servers. [Field note](/blog/a-room-call-from-cellular-to-wifi/)
 
 **A fresh post-quantum key for every message (SDK 0.22, 4 December).** In a words-and-PIN room, each browser keeps a small pool of single-use ML-KEM-1024 and HQC-5 key pairs for each peer. A message takes one and no longer waits for a three-step exchange. [Field note](/blog/fresh-post-quantum-key-every-message/)
 

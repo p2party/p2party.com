@@ -251,7 +251,7 @@ export function FastRoomReconnection({
           Fast room reconnection
         </b>
         <span id={id + "-description"}>
-          When you reload as a guest, a signaling server you contact
+          When you reload, a signaling server you contact
           {hosts.length > 0 && (
             <>
               {" "}

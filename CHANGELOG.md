@@ -6,6 +6,8 @@ Rooms now offer microphone and camera controls, a camera grid with self-view, mi
 
 Fast guest reconnection lets a returning browser try the named signaling server early. A physical iPhone guest received a message 3.09 seconds after reloading. During a separate cellular-to-Wi-Fi switch, the participant confirmed that audio and video resumed automatically. [Field note](/blog/a-room-call-from-cellular-to-wifi/)
 
+A two-person room now uses the existing signed standby authority when its host closes the peer transport. A host that reloads verifies the successor’s invitation and can exchange messages again. In four desktop trials using public signaling servers, first delivery took 2.24 to 3.43 seconds. [SDK measurements](https://github.com/p2party/p2party-js/blob/43010a6/docs/benchmarks.md)
+
 ## December 7 · Returning to a room on a phone
 
 Opening a shared URL takes the recipient to **Join**. The host shares it with **Copy link**. A tab that wakes from the background checks whether the existing link can still carry a reply. The original host remains available for a returning member during the recovery grace period.

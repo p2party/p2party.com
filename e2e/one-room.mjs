@@ -1330,9 +1330,15 @@ try {
         path: scenario + " reload to incoming message delivered",
         ms: Date.now() - started,
       });
+      if (scenario === "host" && stack) {
+        assert.ok(
+          Date.now() - started < 15_000,
+          "a closed two-person host returns before the network-loss election timeout",
+        );
+      }
       await say(returning, remaining, "back after " + scenario + " reload");
       await members(returning, 2);
-      if (scenario === "guest") {
+      if (scenario === "guest" || scenario === "host") {
         assert.ok(knocks > 0, "return through the enabled signaling door");
         assert.equal(
           reservations,
@@ -1625,6 +1631,22 @@ try {
     await say(alice, maker, "back through the third member");
     await say(maker, alice, "confirmed on the repaired connection");
     await members(bob, 3);
+  });
+
+  await run("coordinator-tab-closed", async () => {
+    const { maker, link } = await create({ words: true });
+    const { guest } = await joinByLink(link);
+    await say(guest, maker, "before the host closed the tab");
+    await maker.close();
+    await guest
+      .getByRole("status", { name: "Room host" })
+      .filter({
+        hasText: /^Hosting transferred automatically to you$/u,
+      })
+      .waitFor();
+    const { guest: newcomer } = await joinByLink(link);
+    await say(newcomer, guest, "joined after the original host closed the tab");
+    await say(guest, newcomer, "the successor can reply");
   });
 
   await run("coordinator-reload", async () => {

@@ -26,7 +26,7 @@ Open `http://localhost:3000`. The app uses the public service directory by defau
 
 The host can copy the address bar or choose **Copy link** and send the URL. The recipient opens it and selects **Join**. The URL fragment carries the secret the browsers need to find the room.
 
-Microphone and camera controls start off. The room shows your camera preview, microphone activity and how many peers report playback. You can turn off incoming sound or video for one peer or the whole room on your device. A guest who enables fast reconnection can contact the named signaling server earlier on reload, revealing the association between their IP address and the room. [iPhone call and reconnect field note](https://p2party.com/blog/a-room-call-from-cellular-to-wifi/)
+Microphone and camera controls start off. The room shows your camera preview, microphone activity and how many peers report playback. You can turn off incoming sound or video for one peer or the whole room on your device. With fast reconnection enabled, a returning member can contact the named signaling server earlier on reload, revealing the association between their IP address and the room. When the host closes its connection in a two-person room, its certified standby can take over and admit the returning host. [iPhone call and reconnect field note](https://p2party.com/blog/a-room-call-from-cellular-to-wifi/)
 
 The partial-storage transfer experiment has separate [demo instructions](https://github.com/p2party/p2party-js/tree/transfers-v0.1.0/packages/transfers).
 

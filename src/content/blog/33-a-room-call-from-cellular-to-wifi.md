@@ -31,6 +31,12 @@ We also reloaded the iPhone guest’s tab. We started the clock at reload and st
 
 A returning guest can try the signaling server early. That server can associate the guest’s IP address with the room. The join screen names the server and lets the guest turn off fast reconnection to try the blind introduction first. On desktop, first delivery took 2.50 seconds with the setting enabled and 6.07 seconds with it disabled in our live comparison.
 
+## When the host reloads
+
+A two-person room has a different problem when its host reloads. The other member holds the host’s signed permission to take over. When the old host comes back, it must verify the successor and the invitation before it can exchange messages again. An earlier local test took 27.5 seconds. We found two delays. The standby waited for network recovery even after the host closed its connection. Then the returning host could lose track of the invitation ticket it needed to verify the new host.
+
+We fixed both in the rooms SDK. With public signaling servers and a Chromium guest, we reloaded the host’s tab and timed the first chat message it received. Two Chromium runs took 2.24 seconds each. Desktop WebKit took 2.48 seconds and Firefox took 3.43 seconds. All four hosts replied. These trials ran on one computer. [SDK measurements](https://github.com/p2party/p2party-js/blob/43010a6/docs/benchmarks.md)
+
 ## A browser can also carry a piece of a file
 
 In a separate transfer experiment, the sender closed their browser after two storage operators signed receipts for their shares. A browser helper supplied 16 MiB during pickup of a 41,940,481-byte file. We checked the exported file against an independent SHA-512 digest. The pickup link carries the decryption key, so anyone it reaches can read the file. A volunteer uses a different link to help serve encrypted pieces. The SDK and demo are available for experiments. A public transfer service is still on the roadmap. [Transfer demo and instructions](https://github.com/p2party/p2party-js/tree/transfers-v0.1.0/packages/transfers)

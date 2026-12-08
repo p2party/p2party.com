@@ -8,6 +8,8 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 You can turn on your microphone or camera inside a room, see yourself and check how many peers report playback. Silence a participant or the entire room on your device. A guest who reloads can try the named signaling server early. See the [iPhone call and reconnection measurements](/blog/a-room-call-from-cellular-to-wifi/).
 
+A host returning to a two-person room now uses the invitation ticket for its current connection. First message delivery after host reload took 2.24–3.43 seconds across Chromium, WebKit and Firefox with public signaling servers. [Host reload measurements](/blog/a-room-call-from-cellular-to-wifi/#when-the-host-reloads)
+
 ## December 7 · The site uses the published SDK packages
 
 Rooms and account recovery now use the scoped SDK packages. The wallet uses the same wallet and ledger-client packages available to other applications. Each SDK package has its own version and release checksum. [The packages are on npm](/blog/the-packages-are-on-npm/) · [Developer guide](/developers/)

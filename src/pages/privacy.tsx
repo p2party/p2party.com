@@ -328,8 +328,8 @@ const PrivacyPage = () => {
           the introduction stores in section 3.8. A guest who uses the link’s
           signaling fallback, rejoins through signaling, or joins with words
           lets the signaling server they contact associate their IP with the
-          room. Fast room reconnection is on by default for guest reloads. Turn
-          it off in Settings to try the blind introduction first.
+          room. Fast room reconnection is on by default when a member reloads.
+          Turn it off in Settings to try the blind introduction first.
         </Para>
         <Para>
           New rooms on this site enable words and a PIN by default. The person
