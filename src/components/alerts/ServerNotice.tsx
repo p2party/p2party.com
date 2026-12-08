@@ -20,7 +20,7 @@ function PolicyLink({
   );
 }
 
-function PolicyLinks({ offline = false }: { offline?: boolean }) {
+export function PolicyLinks({ offline = false }: { offline?: boolean }) {
   return (
     <>
       <PolicyLink href='/terms-of-service/' offline={offline}>

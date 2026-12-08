@@ -2,37 +2,36 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "./button";
 import { RoomEntry } from "./RoomEntry";
-import { RoomJoinAction } from "./alerts/ServerNotice";
+import { PolicyLinks } from "./alerts/ServerNotice";
 import { CreateFacts, RoomConnectionChoice, WordsChoice } from "./RoomFacts";
 import { loadGroup } from "../lib/openPrivateGroup";
-import { ROOM_PATH } from "../lib/roomRoutes";
+import { localRoomId, ROOM_PATH } from "../lib/roomRoutes";
 import type { RoomCreation } from "../lib/roomCreation";
 
 export function RoomStart() {
-  const [join, setJoin] = useState(false);
   return (
-    <section className='room-start' aria-labelledby='room-start-heading'>
-      <h1 className='site-title' id='room-start-heading'>
-        Rooms
-      </h1>
-      <div
-        className='room-start-options'
-        role='group'
-        aria-label='Room options'
+    <div className='room-start'>
+      <section
+        className='room-start-create'
+        aria-labelledby='room-start-heading'
       >
-        <button
-          type='button'
-          aria-pressed={!join}
-          onClick={() => setJoin(false)}
-        >
-          Create a room
-        </button>
-        <button type='button' aria-pressed={join} onClick={() => setJoin(true)}>
-          Join a room
-        </button>
-      </div>
-      {join ? <RoomEntry /> : <CreateRoomForm />}
-    </section>
+        <h1 id='room-start-heading'>Start a private room</h1>
+        <CreateRoomForm />
+      </section>
+      {typeof window !== "undefined" && localRoomId(window.location.hash) && (
+        <p role='status'>
+          This address identifies a room in its original tab. To join, use the
+          invitation link or the host’s room words and PIN.
+        </p>
+      )}
+      <section className='room-start-join' aria-labelledby='room-join-heading'>
+        <h2 id='room-join-heading'>Join with words and PIN</h2>
+        <RoomEntry manualEntry />
+      </section>
+      <p className='room-start-terms' id='room-start-terms'>
+        By creating or joining a room, you agree to the <PolicyLinks />.
+      </p>
+    </div>
   );
 }
 
@@ -90,16 +89,16 @@ function CreateRoomForm() {
           {error}
         </p>
       )}
-      <RoomJoinAction action='Create room'>
-        <Button
-          type='button'
-          color='orange'
-          disabled={!creation}
-          onClick={create}
-        >
-          Create room
-        </Button>
-      </RoomJoinAction>
+
+      <Button
+        type='button'
+        color='orange'
+        disabled={!creation}
+        aria-describedby='room-start-terms'
+        onClick={create}
+      >
+        Create room
+      </Button>
     </div>
   );
 }
