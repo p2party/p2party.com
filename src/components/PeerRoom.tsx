@@ -65,13 +65,8 @@ function statusOf(room: PeerRoomSession): RoomStatus | null {
       };
     case "live":
       // Old seats may stand paused while the one remaining voter hosts.
-      if (room.hostingAlone)
-        return room.reconnecting
-          ? {
-              text: "Hosting · waiting for a member to reconnect",
-              tone: "pending",
-            }
-          : roomStatus(0);
+      if (room.isHost && room.reachable === 0)
+        return { text: "You are the host", tone: "good" };
       if (room.reachable && room.recoveringCount)
         return {
           text: `${room.reachable} connected · ${room.recoveringCount} reconnecting`,
@@ -152,7 +147,7 @@ function Notices({
         Choosing the next host automatically…
       </RoomNotice>
     );
-  if (room.newHost)
+  if (room.newHost && !(room.isHost && room.reachable === 0))
     return (
       <RoomNotice
         key={"host/" + room.newHost}
@@ -163,16 +158,14 @@ function Notices({
         <strong>{room.isHost ? "you" : room.newHost}</strong>
       </RoomNotice>
     );
-  if (room.everyoneGone && !room.recoveryStage)
+  if (room.everyoneGone && !room.isHost && !room.recoveryStage)
     return (
       <RoomNotice key='reconnect'>
-        {room.isHost
-          ? "You’re hosting. Waiting for a member to reconnect."
-          : room.handoffReady
-            ? "Waiting to reconnect with the room. Your browser will try again automatically."
-            : room.reusableRoom
-              ? "You’ve lost your connection to the room. Keep this tab open to reconnect, or open the same link when a member is online."
-              : "You’ve lost your connection to the room. If no one reconnects, ask the host to share room access again."}{" "}
+        {room.handoffReady
+          ? "Waiting to reconnect with the room. Your browser will try again automatically."
+          : room.reusableRoom
+            ? "You’ve lost your connection to the room. Keep this tab open to reconnect, or open the same link when a member is online."
+            : "You’ve lost your connection to the room. If no one reconnects, ask the host to share room access again."}{" "}
         <button
           type='button'
           className='cursor-pointer underline'

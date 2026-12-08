@@ -288,7 +288,10 @@ try {
         width !== Number(options.width ?? process.env.CHAT_SCROLL_WIDTH)
       )
         continue;
-      const context = await browser.newContext({ viewport: { width, height } });
+      const context = await browser.newContext({
+        viewport: { width, height },
+        hasTouch: width <= 430,
+      });
       const page = await context.newPage();
       page.setDefaultTimeout(5000);
       const pageErrors = [];
@@ -497,7 +500,9 @@ try {
           exact: true,
         });
         await input.fill("fixture-sent-123 Sent while reading history.");
-        await input.press("Enter");
+        if (width <= 430)
+          await page.getByRole("button", { name: "Send message" }).click();
+        else await input.press("Enter");
         return assertBottom(page);
       });
       await run("keyboard-animation", async () => {
@@ -638,8 +643,46 @@ try {
               );
               window.setFixtureViewport({ height: 300, offsetTop: 35 });
             });
+            await input.fill("First line");
+            await input.press("Enter");
+            assert.equal(await input.inputValue(), "First line\n");
+            await input.press("Enter");
+            await input.press("x");
+            const first = await input.evaluate((el) => {
+              const style = getComputedStyle(el);
+              return (
+                (el.clientHeight -
+                  parseFloat(style.paddingTop) -
+                  parseFloat(style.paddingBottom)) /
+                parseFloat(style.lineHeight)
+              );
+            });
+            assert(
+              first >= 2.95,
+              "Three lines should be visible above the phone keyboard",
+            );
+            await input.fill("Long wrapped draft ".repeat(24));
+            const overflow = await input.evaluate(
+              (el) =>
+                el.hasAttribute("data-multiline") &&
+                el.scrollHeight > el.clientHeight &&
+                getComputedStyle(el).overflowY === "auto",
+            );
+            assert(
+              overflow,
+              "Long wrapped text scrolls inside the expanded input",
+            );
             await input.fill(
               Array.from({ length: 18 }, (_, i) => `Line ${i}`).join("\n"),
+            );
+            await input.press("End");
+            await input.press("x");
+            await settle(page);
+            assert(
+              await input.evaluate(
+                (el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 2,
+              ),
+              "The last line stays visible while typing at the end of a long draft",
             );
             const result = await assertBottom(page);
             if ([320, 390].includes(width))

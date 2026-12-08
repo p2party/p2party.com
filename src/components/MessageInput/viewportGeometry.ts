@@ -13,11 +13,15 @@ export const boundedComposerHeight = (
   return Math.min(Math.max(0, contentHeight), Math.max(0, maxHeight));
 };
 
-/** Keep history visible even with a keyboard open in landscape. */
+/** Give a multiline draft up to half the room while keeping space for history. */
 export const composerHeightLimit = (availableHeight: number): number =>
   Number.isFinite(availableHeight)
     ? Math.max(
         44,
-        Math.min(MESSAGE_COMPOSER_MAX_HEIGHT_PX, availableHeight / 4),
+        Math.min(
+          MESSAGE_COMPOSER_MAX_HEIGHT_PX,
+          availableHeight / 2,
+          availableHeight - 80,
+        ),
       )
     : MESSAGE_COMPOSER_MAX_HEIGHT_PX;

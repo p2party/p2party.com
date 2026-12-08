@@ -21,7 +21,7 @@ describe("long chat drafts", () => {
 
 test("drafts leave room for history above a mobile keyboard", () => {
   expect(composerHeightLimit(844)).toBe(160);
-  expect(composerHeightLimit(400)).toBe(100);
-  expect(composerHeightLimit(240)).toBe(60);
+  expect(composerHeightLimit(400)).toBe(160);
+  expect(composerHeightLimit(240)).toBe(120);
   expect(composerHeightLimit(120)).toBe(44);
 });

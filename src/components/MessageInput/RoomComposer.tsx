@@ -67,6 +67,7 @@ const RoomComposer = ({
     const available = input.closest("main")?.clientHeight ?? window.innerHeight;
     const width = input.clientWidth;
     const previous = measuredDraft.current;
+    const scrollTop = input.scrollTop;
     // During a keyboard animation only the available height changes. Keep
     // the measured line wrapping so the textarea never collapses for a frame.
     if (
@@ -75,9 +76,21 @@ const RoomComposer = ({
       previous.waiting !== waiting
     ) {
       input.style.height = "auto";
+      // Measure in the compact row first. Moving the tools below a wrapped
+      // draft gives the author the full width without oscillating at the edge.
+      input.removeAttribute("data-multiline");
+      const style = getComputedStyle(input);
+      const oneLine =
+        parseFloat(style.lineHeight) +
+        parseFloat(style.paddingTop) +
+        parseFloat(style.paddingBottom);
+      input.toggleAttribute(
+        "data-multiline",
+        input.scrollHeight > Math.ceil(oneLine),
+      );
       measuredDraft.current = {
         value: input.value,
-        width,
+        width: input.clientWidth,
         waiting,
         contentHeight: input.scrollHeight,
       };
@@ -89,6 +102,14 @@ const RoomComposer = ({
     );
     input.style.height = height + "px";
     input.style.overflowY = content > height ? "auto" : "hidden";
+    if (content > height) {
+      const typingAtEnd =
+        document.activeElement === input &&
+        previous.value !== input.value &&
+        input.selectionStart === input.value.length &&
+        input.selectionEnd === input.value.length;
+      input.scrollTop = typingAtEnd ? input.scrollHeight : scrollTop;
+    }
   }, [waiting]);
   useLayoutEffect(resizeDraft, [newMessage, resizeDraft]);
   useLayoutEffect(() => {
@@ -121,12 +142,16 @@ const RoomComposer = ({
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
-      // Chat convention: Enter sends, Shift+Enter starts a new line. Ctrl/Cmd
-      // +Enter keeps working for anyone used to it. Never send mid-composition
-      // — an IME candidate selection also fires Enter.
       if (e.key !== "Enter") return;
-      if (e.nativeEvent.isComposing) return;
+      if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
       if (e.shiftKey) return;
+      // The phone's Return key inserts a line break. Send stays within reach.
+      if (
+        window.matchMedia("(pointer: coarse)").matches &&
+        !e.ctrlKey &&
+        !e.metaKey
+      )
+        return;
       e.preventDefault();
       handleSend();
     },
@@ -146,6 +171,7 @@ const RoomComposer = ({
           disabled={waiting}
           onChange={(event) => changeDraft(event.target.value)}
           onKeyDown={handleKeyDown}
+          enterKeyHint='enter'
           rows={1}
           placeholder={
             waiting
@@ -217,10 +243,10 @@ const RoomComposer = ({
         {waiting
           ? COMPOSER_WAITING
           : queued
-            ? "Press Enter to queue. Your message will send when a member reconnects."
+            ? "Use Queue to send when a member reconnects."
             : !canSend
               ? "You can write a draft while members connect."
-              : "Press Enter to send. Press Shift+Enter for a new line."}
+              : "Use Send to post. On a phone, Return adds a line. On a desktop keyboard, use Shift+Enter for a new line."}
       </p>
     </div>
   );
