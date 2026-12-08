@@ -426,7 +426,8 @@ html[data-route-pending] #site-content {
   .room-mobile-toolbar > :first-child {
     padding-block: 0;
   }
-  .room-shell:has(.chat-composer:focus-within) .room-heading {
+  .room-shell:has(.chat-composer:focus-within)
+    .room-heading:not(:has(button[aria-pressed="true"])) {
     display: none;
   }
 }

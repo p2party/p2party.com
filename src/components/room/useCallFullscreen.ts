@@ -14,8 +14,10 @@ export function useCallFullscreen(
 ) {
   const [expanded, setExpanded] = useState(false);
   const requested = useRef(false);
+  const openRequest = useRef(0);
   if (!active && expanded) setExpanded(false);
   const close = useCallback(() => {
+    ++openRequest.current;
     setExpanded(false);
     if (
       requested.current &&
@@ -31,9 +33,20 @@ export function useCallFullscreen(
     // iPhone Safari can fill the visual viewport even without element fullscreen.
     if (!document.fullscreenElement && document.fullscreenEnabled) {
       requested.current = true;
-      void document.documentElement.requestFullscreen().catch(() => {
-        requested.current = false;
-      });
+      const request = ++openRequest.current;
+      void document.documentElement.requestFullscreen().then(
+        () => {
+          // A fast Minimize or Escape can precede the browser's fullscreen event.
+          if (
+            !requested.current &&
+            document.fullscreenElement === document.documentElement
+          )
+            void document.exitFullscreen().catch(() => {});
+        },
+        () => {
+          if (openRequest.current === request) requested.current = false;
+        },
+      );
     }
   };
   useEffect(() => {

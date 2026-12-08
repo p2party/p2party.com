@@ -1,5 +1,5 @@
 import { Link } from "./link";
-import { LOGO_TIGHT } from "../lib/logo";
+import { SiteBrand } from "./SiteBrand";
 import { AccountMenu } from "./SharedWalletBalance";
 import { usePeerRoomEntry } from "../lib/peerRoom";
 import { ROOM_PATH } from "../lib/roomRoutes";
@@ -78,15 +78,7 @@ export function SiteHeader({
     >
       <nav className='site-bar' aria-label='Site navigation'>
         {roomMenu}
-        <Link
-          href='/'
-          className='site-brand'
-          aria-label='p2party home'
-          aria-current={path === "" ? "page" : undefined}
-        >
-          <img src={LOGO_TIGHT} width='36' height='36' alt='' />
-          p2party
-        </Link>
+        <SiteBrand current={path === ""} />
         <div className='site-sections'>
           <SiteSections path={path} />
         </div>

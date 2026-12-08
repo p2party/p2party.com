@@ -713,6 +713,11 @@ try {
       assert.equal(await stage.locator(".call-stage-grid").isVisible(), false);
       await action("Restore call").click();
       assert.equal(await stage.locator(".call-stage-grid").isVisible(), true);
+      await maker.setViewportSize({ width: 390, height: 365 });
+      const brand = maker.locator(".room-short-toolbar .site-brand");
+      await brand.waitFor({ state: "visible" });
+      assert.equal(await brand.textContent(), "p2party");
+      assert.equal(await brand.locator("img").isVisible(), true);
       await maker.waitForFunction(() => {
         const video = document.querySelector(
           'video[aria-label="Your camera preview"]',
@@ -816,6 +821,7 @@ try {
         await action("Full screen call").click();
         await host.keyboard.press("Escape");
         await action("Full screen call").waitFor();
+        await host.waitForFunction(() => !document.fullscreenElement);
       }
       await Promise.all(people.map((p) => p.context().close()));
     });
