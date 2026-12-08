@@ -550,3 +550,95 @@
     min-height: 30px;
   }
 }
+
+.call-view-controls {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+.call-stage:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.call-stage-bar,
+.call-stage-foot {
+  flex: none;
+}
+.call-stage-grid {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+}
+.call-stage-grid:focus-visible {
+  outline: 2px solid #ffbd89;
+  outline-offset: -2px;
+}
+.call-stage[data-minimized] {
+  flex: none;
+}
+.call-stage[data-minimized] .call-stage-grid,
+.call-stage[data-minimized] .call-stage-foot {
+  display: none;
+}
+.room-shell:has(.call-stage[data-expanded]) {
+  container-type: normal;
+  z-index: 80;
+}
+.room-shell :has(> .call-stage[data-expanded]) {
+  z-index: 80;
+}
+.call-stage[data-expanded] {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: max(0.5rem, env(safe-area-inset-top))
+    max(0.5rem, env(safe-area-inset-right))
+    max(0.5rem, env(safe-area-inset-bottom))
+    max(0.5rem, env(safe-area-inset-left));
+}
+.call-stage[data-expanded] .call-stage-grid {
+  flex: 1;
+  align-content: start;
+}
+.call-stage[data-expanded][data-duet] .call-peer {
+  height: 100%;
+  width: 100%;
+  max-height: none;
+}
+.call-stage[data-expanded]
+  .call-stage-bar
+  > div:not(.call-view-controls)
+  button {
+  color: #fff;
+  background: #343c43;
+  border-radius: 50%;
+  margin-inline: 0.12rem;
+}
+.call-stage[data-expanded][data-cameras="1"] .call-self.call-with-picture {
+  max-width: none;
+  max-height: 100%;
+}
+.call-stage[data-minimized] .call-stage-bar {
+  position: static;
+}
+.call-stage[data-minimized] .call-stage-bar h2 {
+  display: block;
+}
+@container (max-height: 540px) {
+  .call-stage:not([data-expanded]) .call-stage-bar {
+    position: static;
+  }
+}
+@media (max-width: 420px) {
+  .call-stage[data-expanded] .call-stage-bar h2 {
+    display: none;
+  }
+}
