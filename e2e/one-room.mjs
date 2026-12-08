@@ -673,7 +673,12 @@ try {
       await run(
         padded ? "room-calls-listener-padded" : "room-calls-listener",
         async () => {
-          const room = await create({ words: true });
+          const room = await create(
+            { words: true },
+            crossBrowser
+              ? await visitor({ peerBrowser: crossBrowser })
+              : undefined,
+          );
           const guest = await visitor();
           if (padded)
             await guest.addInitScript(() =>
@@ -681,7 +686,15 @@ try {
                 value: undefined,
               }),
             );
-          await joinByLink(room.link, {}, guest);
+          if (engine === webkit) {
+            await guest.goto(origin + "/r/");
+            await guest
+              .getByLabel(/^(Link or room name|Room words)$/)
+              .fill(room.name);
+            await guest.getByLabel("Four-word PIN").fill(room.pin);
+            await button(guest, "Join room").click();
+            await inRoom(guest);
+          } else await joinByLink(room.link, {}, guest);
           const people = [room.maker, guest];
           await allowTestCapture(people);
           for (const page of people) {
