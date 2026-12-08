@@ -638,6 +638,7 @@ try {
         .filter({ visible: true });
       await account.waitFor();
       if (width < 1024) {
+        await button(page, "Close room menu").click({ trial: true });
         await shot(page, "drawer-" + scheme);
         await button(page, "Close room menu").click();
       }
