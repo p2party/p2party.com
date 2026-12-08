@@ -89,6 +89,7 @@ const bundle = await build({
   write: false,
   format: "iife",
   jsx: "automatic",
+  loader: { ".mp4": "dataurl" },
   // Vite's import.meta.env does not exist in an esbuild bundle.
   define: {
     "process.env.NODE_ENV": '"production"',
@@ -653,6 +654,12 @@ try {
             assert(
               result.keyboardBottomGap <= 1,
               "home indicator inset remains as padding above the keyboard",
+            );
+            await input.fill("Short draft");
+            const oneLine = await geometry(page);
+            assert(
+              oneLine.composer.height <= 64,
+              "keep a single-line draft and Send in one row above the keyboard",
             );
             return result;
           } finally {

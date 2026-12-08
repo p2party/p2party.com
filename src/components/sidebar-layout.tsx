@@ -1,5 +1,6 @@
 "use client";
 
+import { SiteBrand } from "./SiteBrand";
 import * as Headless from "@headlessui/react";
 import React, { useState } from "react";
 import { NavbarItem } from "./navbar";
@@ -129,6 +130,7 @@ export function SidebarLayout({
               <OpenMenuIcon />
             </NavbarItem>
           </div>
+          {header && <SiteBrand />}
           <div className='min-w-0 flex-1'>{navbar}</div>
         </header>
 

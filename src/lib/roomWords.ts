@@ -20,8 +20,7 @@ export const connectionProblemWords = {
   "relay-unreachable":
     "This network blocks the connection entirely. Try another network.",
   full: "Private introductions are full right now.",
-  "door-absent":
-    "Nobody who can let you in is online now. This page keeps trying.",
+  "door-absent": "Waiting for the room to respond. Retrying automatically…",
   "door-pin": "The PIN did not match. Check the room's words and PIN.",
   "door-squatted":
     "Someone else is using these words or this link right now. It may not be the room you expect.",
@@ -60,7 +59,7 @@ export const roomStepWords = {
   "no-relay-free":
     "No relay is free right now. This attempt connects directly.",
   "no-relay": "No relay was offered. This attempt connects directly.",
-  absent: "Nobody who can let you in is online now.",
+  absent: "Waiting for the room to respond…",
   refused: "The PIN did not match.",
   busy: "The room is busy. Try again shortly.",
   done: "The way into the room closed.",
