@@ -599,6 +599,53 @@ const run = async (name, body) => {
 try {
   const { maker, link, name, pin } = await create({ words: true });
 
+  await run("room-appearance", async () => {
+    const page = await visitor();
+    await page.goto(origin + "/r/");
+    await page.getByRole("heading", { name: "Start a private room" }).waitFor();
+    for (const scheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const navbar = page.getByRole("navigation", { name: "Site navigation" });
+      const checkPalette = async (element) => {
+        const [paper, ink] = await element.evaluate((node) => {
+          const pixel = document.createElement("canvas").getContext("2d");
+          const value = (color) => {
+            pixel.fillStyle = color;
+            pixel.fillRect(0, 0, 1, 1);
+            return pixel.getImageData(0, 0, 1, 1).data[0];
+          };
+          const style = getComputedStyle(node);
+          return [value(style.backgroundColor), value(style.color)];
+        });
+        assert.ok(
+          scheme === "light"
+            ? paper > 220 && ink < 100
+            : paper < 60 && ink > 160,
+          "The navigation surface and its text follow the selected theme",
+        );
+      };
+      await checkPalette(navbar.locator(".."));
+      await shot(page, "entry-" + scheme);
+      if (width < 1024)
+        await button(page, "Open room menu").filter({ visible: true }).click();
+      const sidebar = page
+        .locator("nav")
+        .filter({ has: page.locator(".sidebar-tools") })
+        .filter({ visible: true });
+      await checkPalette(sidebar);
+      const account = page
+        .getByText("Manage on this device", { exact: true })
+        .filter({ visible: true });
+      await account.waitFor();
+      if (width < 1024) {
+        await button(page, "Close room menu").click({ trial: true });
+        await shot(page, "drawer-" + scheme);
+        await button(page, "Close room menu").click();
+      }
+    }
+    await page.context().close();
+  });
+
   await run("join-reliability", async () => {
     const trials = Number(process.env.JOIN_TRIALS ?? 10);
     assert.ok(Number.isInteger(trials) && trials > 0 && trials <= 100);

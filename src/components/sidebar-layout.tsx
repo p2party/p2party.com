@@ -39,7 +39,7 @@ function MobileSidebar({
       />
       <Headless.DialogPanel
         transition
-        className='fixed top-[var(--app-viewport-top,0px)] left-[var(--app-viewport-left,0px)] h-[var(--app-viewport-height,100dvh)] w-[var(--app-viewport-width,100%)] max-w-80 transition duration-300 ease-in-out data-closed:-translate-x-full'
+        className='site-tokens fixed top-[var(--app-viewport-top,0px)] left-[var(--app-viewport-left,0px)] h-[var(--app-viewport-height,100dvh)] w-[var(--app-viewport-width,100%)] max-w-80 bg-(--site-surface) text-(--site-ink) transition duration-300 ease-in-out data-closed:-translate-x-full'
       >
         <div className='flex h-full min-h-0 flex-col overflow-y-auto pt-(--safe-area-inset-top) pr-(--safe-area-inset-right) pb-[max(0px,calc(var(--safe-area-inset-bottom)-var(--app-viewport-bottom-occlusion,0px)))] pl-(--safe-area-inset-left)'>
           <div className='-mb-3 px-4 pt-3'>
@@ -79,7 +79,7 @@ export function SidebarLayout({
   const [showSidebar, setShowSidebar] = useState(false);
 
   return (
-    <div className='room-shell fixed top-[var(--app-viewport-top,0px)] left-[var(--app-viewport-left,0px)] isolate flex h-[var(--app-viewport-height,100dvh)] w-[var(--app-viewport-width,100%)] flex-col overflow-hidden bg-white pt-(--safe-area-inset-top) pr-(--safe-area-inset-right) pb-[max(0px,calc(var(--safe-area-inset-bottom)-var(--app-viewport-bottom-occlusion,0px)))] pl-(--safe-area-inset-left) lg:bg-zinc-50 dark:bg-black dark:lg:bg-zinc-950'>
+    <div className='room-shell site-tokens fixed top-[var(--app-viewport-top,0px)] left-[var(--app-viewport-left,0px)] isolate flex h-[var(--app-viewport-height,100dvh)] w-[var(--app-viewport-width,100%)] flex-col overflow-hidden bg-white pt-(--safe-area-inset-top) pr-(--safe-area-inset-right) pb-[max(0px,calc(var(--safe-area-inset-bottom)-var(--app-viewport-bottom-occlusion,0px)))] pl-(--safe-area-inset-left) lg:bg-zinc-50 dark:bg-black dark:lg:bg-zinc-950'>
       {header && (
         <div className='room-site-header shrink-0'>
           {header(
