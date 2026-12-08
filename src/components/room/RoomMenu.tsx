@@ -76,7 +76,7 @@ export function RoomSidebar({
               <span className='flex min-w-0 items-center gap-3'>
                 <QrCodeIcon className='size-9 lg:size-7' />
                 <span className='min-w-0'>
-                  <span className='block truncate text-sm/5 font-medium text-zinc-100'>
+                  <span className='block truncate text-sm/5 font-medium text-(--site-ink)'>
                     {menu.invite.label}
                   </span>
                 </span>
