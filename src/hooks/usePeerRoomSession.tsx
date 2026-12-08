@@ -1,3 +1,4 @@
+import { roomFileVolunteering } from "../lib/volunteerPreference";
 import {
   beginConnectionTimeline,
   openConnectionInvitation,
@@ -993,6 +994,7 @@ export function usePeerRoomSession({
             return store;
           },
           allowDirect: !restrictDirect,
+          fileSwarming: roomFileVolunteering.read,
           useStun: selectedLookup || afterIntroduction ? "auto" : false,
           lookupPolicy: lookup.policy,
           carriedLookupPolicy: lookup.carriedPolicy,

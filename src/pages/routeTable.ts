@@ -59,6 +59,7 @@ export const pagesForPath = (rawPathname: string): PageKey[] => {
     ["/explorer", "/explorer/testnet", "/explorer/mainnet"].includes(pathname)
   )
     return ["Explorer"];
+  if (pathname === "/transfer") return ["Transfer"];
   if (pathname === "/blog") return ["Blog"];
   if (pathname === "/privacy-policy") return ["Privacy"];
   if (pathname === "/terms-of-service") return ["TOS"];

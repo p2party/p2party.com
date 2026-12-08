@@ -59,6 +59,13 @@ const STATIC_ROUTES = [
       "Try blind discovery on one device. Two temporary peers find one another in encrypted batches inside your browser.",
   },
   {
+    path: "/transfer",
+    noindex: process.env.VITE_TRANSFER_OFFERED !== "true",
+    title: "Private file transfers · p2party",
+    description:
+      "Share an encrypted file by link. Volunteer operators and browsers serve its verified pieces.",
+  },
+  {
     path: "/session-lab",
     // The page's heading and the footer link call it the crypto lab.
     title: "Crypto lab · p2party",

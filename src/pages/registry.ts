@@ -17,6 +17,7 @@ import type { ComponentType } from "react";
  * whole point of prerendering, so it is the one that must not be got wrong.
  */
 export interface RoutePages {
+  Transfer: ComponentType;
   Home: ComponentType;
   Rooms: ComponentType;
   Chat: ComponentType;
@@ -37,6 +38,7 @@ export type PageKey = keyof RoutePages;
 export const loaders: {
   [K in PageKey]: () => Promise<{ default: RoutePages[K] }>;
 } = {
+  Transfer: () => import("./transfer"),
   Home: () => import("./home"),
   Rooms: () => import("./rooms"),
   Chat: () => import("./chat"),
@@ -58,6 +60,7 @@ export const loaders: {
  * chunks; tests/builtAssets.test.ts checks each entry against its loader.
  */
 export const PAGE_MODULES: { [K in PageKey]: string } = {
+  Transfer: "src/pages/transfer.tsx",
   Home: "src/pages/home.tsx",
   Rooms: "src/pages/rooms.tsx",
   Chat: "src/pages/chat.tsx",

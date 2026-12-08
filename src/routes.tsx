@@ -22,6 +22,7 @@ import type { RoutePages } from "./pages/registry";
  */
 export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
   const {
+    Transfer,
     Home,
     Rooms,
     Chat,
@@ -42,6 +43,7 @@ export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
       <Routes>
         <Route element={<SiteFrame />}>
           <Route index element={<Home />} />
+          <Route path='/transfer' element={<Transfer />} />
           <Route path='/privacy-policy' element={<Privacy />} />
           <Route path='/terms-of-service' element={<TOS />} />
           <Route path='/blind-chat' element={<BlindChat />} />

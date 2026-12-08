@@ -13,6 +13,9 @@ const SITE_SECTIONS = [
   ["Roadmap", "/roadmap/"],
   ["Blog", "/blog/"],
   ["Rooms", "/rooms/"],
+  ...(import.meta.env?.VITE_TRANSFER_OFFERED === "true"
+    ? [["File transfer", "/transfer/"] as const]
+    : []),
 ] as const;
 
 export function SiteSections({

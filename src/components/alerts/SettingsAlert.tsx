@@ -1,3 +1,4 @@
+import { roomFileVolunteering } from "../../lib/volunteerPreference";
 import { RoomConnectionChoice } from "../RoomFacts";
 import { openVolunteerSettings } from "../../lib/openVolunteerSettings";
 import { loadGroup } from "../../lib/openPrivateGroup";
@@ -86,6 +87,10 @@ const SettingsAlert: FC<SettingsAlertProps> = ({ isOpen, setIsOpen }) => {
 
             <Divider className='my-3' />
 
+            <label className='block'>
+              <RoomFilePreference />
+            </label>
+
             {advanced && (
               <Suspense fallback={null}>
                 <IntroductionOperatorSettings />
@@ -104,3 +109,20 @@ const SettingsAlert: FC<SettingsAlertProps> = ({ isOpen, setIsOpen }) => {
 };
 
 export default SettingsAlert;
+function RoomFilePreference() {
+  const enabled = useSyncExternalStore(
+    roomFileVolunteering.subscribe,
+    roomFileVolunteering.read,
+    () => false,
+  );
+  return (
+    <>
+      <input
+        type='checkbox'
+        checked={enabled}
+        onChange={(event) => roomFileVolunteering.set(event.target.checked)}
+      />{" "}
+      Help other room recipients by forwarding verified file chunks
+    </>
+  );
+}
