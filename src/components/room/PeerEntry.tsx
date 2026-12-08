@@ -1,7 +1,7 @@
 import { linkSignalHosts } from "../../lib/roomCreation";
 import { lazy, Suspense, useId } from "react";
 
-import { RoomAgreement } from "../alerts/ServerNotice";
+import { RoomJoinAction } from "../alerts/ServerNotice";
 import { PrivateGroupSharing } from "../PrivateGroupSharing";
 import {
   ConnectionChoices,
@@ -60,14 +60,25 @@ function BeforeTheRoom({
       {room.isGuest && !room.offline && !room.offer && (
         <FastRoomReconnection hosts={linkSignalHosts(room.config.service)} />
       )}
-      {room.isGuest && <RoomAgreement action='Join' offline={room.offline} />}
-      <RoomPanelAction
-        aria-describedby={id + "-data"}
-        disabled={!room.canBegin}
-        onClick={room.begin}
-      >
-        {room.isGuest ? "Join" : "Create room"}
-      </RoomPanelAction>
+      {room.isGuest ? (
+        <RoomJoinAction action='Join' offline={room.offline}>
+          <RoomPanelAction
+            aria-describedby={id + "-data"}
+            disabled={!room.canBegin}
+            onClick={room.begin}
+          >
+            Join
+          </RoomPanelAction>
+        </RoomJoinAction>
+      ) : (
+        <RoomPanelAction
+          aria-describedby={id + "-data"}
+          disabled={!room.canBegin}
+          onClick={room.begin}
+        >
+          Create room
+        </RoomPanelAction>
+      )}
     </RoomPanel>
   );
 }

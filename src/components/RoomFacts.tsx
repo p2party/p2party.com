@@ -237,7 +237,7 @@ export function FastRoomReconnection({
     () => true,
   );
   return (
-    <label className='flex items-start gap-2 text-sm'>
+    <label className='room-reconnect-choice'>
       <input
         type='checkbox'
         aria-labelledby={id + "-label"}

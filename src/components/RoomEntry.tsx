@@ -16,7 +16,7 @@ import {
 import { openPeerRoom, usePeerRoomShown } from "../lib/peerRoom";
 import { pastedInviteFragment, ROOM_PATH } from "../lib/roomRoutes";
 import { roomWords } from "../lib/roomWordCompletion";
-import { RoomAgreement } from "./alerts/ServerNotice";
+import { RoomAgreement, RoomJoinAction } from "./alerts/ServerNotice";
 import RoomWordInput from "./room/RoomWordInput";
 import {
   FastRoomReconnection,
@@ -144,11 +144,10 @@ export function RoomEntry() {
             />
           </div>
         </div>
-        <p>{WORDS_ARRIVAL_FACT}</p>
+        <p className='room-entry-note'>{WORDS_ARRIVAL_FACT}</p>
         <FastRoomReconnection />
         <RoomConnectionChoice consentOnly />
         {error && <p role='alert'>{error}</p>}
-        <RoomAgreement />
         {next ? (
           <div role='alertdialog' aria-label='Leave your room?'>
             <p>
@@ -156,6 +155,9 @@ export function RoomEntry() {
                 ? "The room hasn’t confirmed that you left. You can leave anyway."
                 : "You’re in a room in this tab. Joining another leaves it, and the others are told."}
             </p>
+            <RoomAgreement
+              action={unconfirmed ? "Leave anyway and join" : "Leave and join"}
+            />
             <button
               className='ex-button'
               type='button'
@@ -181,9 +183,11 @@ export function RoomEntry() {
             </button>
           </div>
         ) : (
-          <button className='ex-button' type='submit' disabled={!hydrated}>
-            Join room
-          </button>
+          <RoomJoinAction>
+            <button className='ex-button' type='submit' disabled={!hydrated}>
+              Join room
+            </button>
+          </RoomJoinAction>
         )}
       </form>
     </section>
