@@ -427,30 +427,37 @@ export function RoomCallPlayers(props: Call) {
                   <bdi>{member.name}</bdi> is sharing{" "}
                   {offered.length === 2 ? "audio and video" : offered[0].kind}.
                 </span>
-                {offered.map(({ kind }) => {
-                  const listening = session.listening(kind, member.id);
-                  const action =
-                    kind === "video"
-                      ? listening
-                        ? "Stop watching"
-                        : "Watch"
-                      : listening
-                        ? "Stop listening"
-                        : "Listen";
-                  return (
-                    <button
-                      key={kind}
-                      type='button'
-                      aria-label={action + " · " + member.name}
-                      onClick={() => {
-                        if (!listening) primeRoomPlayback(kind, session);
-                        session.setListening(kind, member.id, !listening);
-                      }}
-                    >
-                      {action}
-                    </button>
-                  );
-                })}
+                <div className='call-invitation-actions'>
+                  {offered.map(({ kind }) => {
+                    const listening = session.listening(kind, member.id);
+                    const Icon =
+                      kind === "video" ? VideoCameraIcon : SpeakerWaveIcon;
+                    const action =
+                      kind === "video"
+                        ? listening
+                          ? "Stop watching"
+                          : "Watch"
+                        : listening
+                          ? "Stop listening"
+                          : "Listen";
+                    return (
+                      <button
+                        key={kind}
+                        type='button'
+                        data-kind={kind}
+                        aria-pressed={listening}
+                        aria-label={action + " · " + member.name}
+                        onClick={() => {
+                          if (!listening) primeRoomPlayback(kind, session);
+                          session.setListening(kind, member.id, !listening);
+                        }}
+                      >
+                        <Icon aria-hidden='true' />
+                        {action}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}

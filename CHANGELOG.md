@@ -4,6 +4,8 @@
 
 When a member shares a camera or microphone, peers see Watch or Listen. Accepting plays only that member’s selected medium and leaves local capture off. The call panel follows the room’s light or dark theme, and the message input aligns with the room header.
 
+On phones, **Watch** and **Listen** sit together with camera and speaker icons. A filled button shows which stream you have selected. In chat, Return adds a new line and Send posts the draft. Longer drafts expand above the keyboard and scroll inside the text box. When you are hosting alone, the header reads **You are the host**.
+
 ## December 8 · Room addresses and manual entry
 
 The room header, sidebar and mobile menu follow the device’s light or dark theme. On the room entry page, Create comes first and the room words and PIN are directly below it. An invitation link opens its own join screen. Each active room has an address, including rooms opened by words. While a reusable invitation is available you can copy the address bar to invite someone. After revocation, the address identifies the room only in its original tab.

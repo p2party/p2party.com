@@ -772,6 +772,33 @@ try {
           const listen = guest.getByRole("button", { name: /^Listen ·/ });
           await watch.waitFor();
           await listen.waitFor();
+          const actions = guest.locator(".call-invitation-actions button");
+          for (const scheme of ["light", "dark"]) {
+            await guest.emulateMedia({ colorScheme: scheme });
+            const [a, b] = await actions.evaluateAll((buttons) =>
+              buttons.map((button) => {
+                const { top, height, left, right } =
+                  button.getBoundingClientRect();
+                return {
+                  top,
+                  height,
+                  left,
+                  right,
+                  color: getComputedStyle(button).color,
+                  icon: !!button.querySelector('svg[aria-hidden="true"]'),
+                };
+              }),
+            );
+            assert(Math.abs(a.top - b.top) <= 1 && a.right <= b.left);
+            assert(a.height >= 44 && b.height >= 44 && a.icon && b.icon);
+            assert.notEqual(
+              a.color,
+              b.color,
+              "Each medium has a distinct accent",
+            );
+          }
+          assert.equal(await watch.getAttribute("aria-pressed"), "false");
+          assert.equal(await listen.getAttribute("aria-pressed"), "false");
           for (const page of people) {
             assert.equal(
               await page.evaluate(() => window.__callIce.descriptions),
@@ -783,6 +810,13 @@ try {
             );
           }
           await watch.click();
+          assert.equal(
+            await guest
+              .getByRole("button", { name: /^Stop watching ·/ })
+              .getAttribute("aria-pressed"),
+            "true",
+          );
+          assert.equal(await listen.getAttribute("aria-pressed"), "false");
           await media(guest, "video");
           assert.equal(
             await guest.locator('audio[aria-label^="Voice from "]').count(),
@@ -1333,6 +1367,7 @@ try {
         .locator('ul[aria-label="Room members"] li')
         .getByText(/Host/)
         .waitFor();
+      await guest.getByText("You are the host", { exact: true }).waitFor();
       assert.equal(new URL(room.maker.url()).pathname, "/protocol/");
     } finally {
       await Promise.all([

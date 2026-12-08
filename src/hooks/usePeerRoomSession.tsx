@@ -1748,11 +1748,6 @@ export function usePeerRoomSession({
     active,
     own,
     isHost,
-    hostingAlone:
-      isHost &&
-      snapshot?.phase === "ready" &&
-      !canQueueText &&
-      snapshot.reachable.length === 0,
     members: (snapshot?.members ?? []).map((member) => ({
       id: member.identity,
       name: readableLabel(member.identity, snapshot),
