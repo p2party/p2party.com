@@ -40,6 +40,9 @@ test("a hosted invite says, in three lines at most, who can match the guest to t
   expect(said.length).toBeLessThanOrEqual(3);
   expect(wordCount(said.join(" "))).toBeLessThanOrEqual(60);
   expect(said[0]).toBe("Members see your IP and messages.");
+  expect(said[2]).toBe(
+    "The address lookup at stun.p2party.com can see your IP if used.",
+  );
   expect(said[1]).toContain(
     "validator-1.p2party.com and validator-2.p2party.com can see your IP when contacted.",
   );
@@ -48,7 +51,7 @@ test("a hosted invite says, in three lines at most, who can match the guest to t
   );
   for (const line of said)
     expect(line).not.toMatch(
-      /STUN|stun:|operator|coordinator|peer-hosted|testnet/iu,
+      /STUN(?!\.)|operator|coordinator|peer-hosted|testnet/iu,
     );
   expect(
     lines(sharing(roomConfiguration("blind"), { paid: true })).join(" "),

@@ -1,3 +1,4 @@
+import { stunHost } from "@p2party/rooms";
 import { linkSignalHosts } from "../lib/roomCreation";
 import type { PrivateOptions } from "@p2party/rooms";
 import type { LookupHint, IntroductionLookup } from "@p2party/rooms";
@@ -51,7 +52,7 @@ export function PrivateGroupSharing({
   const { discovery, recovery } = config;
   const introduced = discovery === "blind";
   const reconnects = !introduced && recovery === "blind";
-  const lookup = !!selectedLookup || !!afterIntroduction;
+  const lookup = selectedLookup ?? afterIntroduction;
   return (
     <section className='group-sharing' aria-labelledby={id}>
       <h3 id={id} tabIndex={-1}>
@@ -77,18 +78,14 @@ export function PrivateGroupSharing({
         ) : (
           <li>Anyone who reads the invitation or reply sees your IP.</li>
         )}
-        {selectedLookup ? (
+        {lookup ? (
           <li>
-            <bdi>{selectedLookup.name}</bdi>’s address lookup can see your IP
-            when used.
-          </li>
-        ) : afterIntroduction ? (
-          <li>
-            <bdi>{afterIntroduction.name}</bdi>’s address lookup also sees your
-            IP.
+            The address lookup at{" "}
+            <bdi>{(lookup.url && stunHost(lookup.url)) || lookup.name}</bdi> can
+            see your IP if used.
           </li>
         ) : (
-          !lookup && <li>{LOOKUP_OFF}</li>
+          <li>{LOOKUP_OFF}</li>
         )}
         {paid && introduced && (
           <li>
