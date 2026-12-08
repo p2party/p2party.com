@@ -22,6 +22,10 @@ While the member holding the door is offline, nobody can come in by the words, a
 
 On local services in Chromium at 390 by 700 pixels, with SDK 0.24.0, from the **Join** tap to a usable message box: in the SDK’s own measurement a link took 3,691 ms on average through the stores over five joins, and in none of them did the browser knock at the backup way, so our signaling server did not see the newcomer. With the release candidate before it, the same joins took 6,971 ms on average and knocked in 5 of 6. In the site’s own end-to-end run, a join through the stores took 3,996 ms, and 3,340 ms at 1366 by 800. With the stores blocked, a link took 2,340 ms through the backup way, and words and a PIN 1,092 ms. When the coordinator of a room of two reloaded, its page was back in the room 7,150 ms later, and a newcomer then joined by the same link in 3,325 ms. With an earlier release candidate of 0.24.0, a reload returned to the same seat in 1,299 to 1,649 ms. [The private introduction, timed](https://github.com/p2party/p2party-js/blob/v0.24.0/docs/one-room.md#the-door-of-an-invitation-link)
 
+## Receiving room calls
+
+When a member shares a camera or microphone, their offer travels over the existing authenticated room connection. Choose **Watch** or **Listen** to receive that member’s stream. Your own camera and microphone stay off. The sender counts a viewer or listener when the receiving player reports playback. [Incoming calls](/blog/watch-a-room-call/)
+
 ## Peer-hosted rooms
 
 Every room is peer-hosted: its members keep it.

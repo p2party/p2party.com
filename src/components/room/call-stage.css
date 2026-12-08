@@ -1,19 +1,70 @@
 .call-stage {
-  --call-edge: #343c43;
-  --call-muted: #a7b3bd;
-  --call-cue: #8ce2b9;
+  color-scheme: light dark;
+  --call-paper: var(--color-zinc-50);
+  --call-ink: var(--color-zinc-950);
+  --call-muted: var(--color-zinc-600);
+  --call-edge: var(--color-zinc-300);
+  --call-tile: var(--color-zinc-100);
+  --call-control: var(--color-zinc-200);
+  --call-hover: var(--color-zinc-300);
+  --call-cue: var(--color-emerald-700);
   flex: 0 1 auto;
   min-height: 0;
   max-height: 62%;
-  margin: 0.3rem 0.35rem;
+  margin-block: 0.3rem;
   padding: 0 0.45rem;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid #2a3036;
-  border-radius: 1.05rem;
-  color: #f3f5f6;
-  background: linear-gradient(155deg, #242b31, #161b20 58%);
-  color-scheme: dark;
+  border: 1px solid var(--call-edge);
+  border-radius: 0.35rem;
+  color: var(--call-ink);
+  background: var(--call-paper);
+}
+@media (prefers-color-scheme: dark) {
+  .call-stage {
+    --call-paper: var(--color-zinc-950);
+    --call-ink: var(--color-zinc-100);
+    --call-muted: var(--color-zinc-300);
+    --call-edge: var(--color-zinc-700);
+    --call-tile: var(--color-zinc-900);
+    --call-control: var(--color-zinc-800);
+    --call-hover: var(--color-zinc-700);
+    --call-cue: var(--color-emerald-400);
+  }
+}
+.call-invitations {
+  flex: none;
+  max-height: 45%;
+  overflow-y: auto;
+}
+.call-invitations > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+}
+.call-invitations span {
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
+}
+.call-invitations button {
+  min-height: 44px;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--call-edge);
+  background: var(--call-control);
+  font-weight: 600;
+}
+.call-stage[data-incoming-only] > :not(.call-invitations) {
+  display: none;
+}
+.call-stage[data-incoming-only] .call-invitations {
+  max-height: none;
+}
+.call-with-picture {
+  color: white;
+  --call-control: rgb(9 9 11 / 78%);
+  --call-hover: var(--color-zinc-700);
 }
 .call-stage-bar,
 .call-stage-foot,
@@ -42,7 +93,7 @@
   gap: 0.25rem;
   padding: 0.3rem 0.45rem;
   border-radius: 2rem;
-  background: rgb(255 255 255 / 7%);
+  background: var(--call-control);
   color: var(--call-muted);
   font:
     500 0.75rem/1 system-ui,
@@ -58,7 +109,7 @@
   text-decoration: none;
 }
 .call-stage button:focus-visible {
-  outline: 2px solid #ffbd89;
+  outline: 2px solid var(--color-orange-500);
   outline-offset: -2px;
 }
 .call-icon {
@@ -78,7 +129,7 @@
   position: absolute;
   inset: 6px;
   border-radius: 50%;
-  background: rgb(18 23 29 / 74%);
+  background: var(--call-control);
 }
 .call-icon svg {
   position: relative;
@@ -88,13 +139,13 @@
 }
 .call-icon:hover::before,
 .call-icon:focus-visible::before {
-  background: #435260;
+  background: var(--call-hover);
 }
 .call-icon[aria-pressed="true"]::before {
-  background: #d8e4de;
+  background: var(--call-ink);
 }
 .call-icon[aria-pressed="true"] svg {
-  color: #17251f;
+  color: var(--call-paper);
 }
 .call-icon:disabled {
   cursor: default;
@@ -108,7 +159,7 @@
 }
 .call-layout::before,
 .call-settings::before {
-  background: #2b323a;
+  background: var(--call-control);
 }
 .call-stage-grid {
   position: relative;
@@ -133,7 +184,7 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: 0.8rem;
-  background: #293138;
+  background: var(--call-tile);
 }
 .call-tile.call-with-picture {
   aspect-ratio: 16/9;
@@ -147,7 +198,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background: #20262c;
+  background: var(--color-zinc-950);
 }
 .call-mirror {
   transform: scaleX(-1);
@@ -202,7 +253,7 @@
 .call-channel-status {
   font-size: 0.68rem;
   line-height: 1.25;
-  color: #c7cfd5;
+  color: var(--call-muted);
 }
 .call-with-picture .call-channel-status {
   position: absolute;
@@ -220,7 +271,7 @@
   gap: 4px;
   padding: 0 0.6rem;
   border-radius: 1rem;
-  background: #334a40;
+  background: var(--call-control);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -252,10 +303,10 @@
   width: 2.25rem;
   height: 2.25rem;
   place-items: center;
-  border: 1px solid #536674;
+  border: 1px solid var(--call-edge);
   border-radius: 50%;
-  background: #384b58;
-  color: #e4f2f6;
+  background: var(--call-control);
+  color: var(--call-ink);
   font-size: 0.95rem;
   font-weight: 650;
 }
@@ -301,7 +352,7 @@
 }
 .call-stage-foot {
   font-size: 0.72rem;
-  color: #d5dde2;
+  color: var(--call-ink);
 }
 .call-local-mic {
   gap: 0.35rem;
@@ -327,20 +378,20 @@
 .call-counts > span {
   gap: 0.18rem;
   border-radius: 1rem;
-  background: rgb(255 255 255 / 7%);
+  background: var(--call-control);
   padding: 0.3rem 0.45rem;
 }
 .call-counts svg {
   width: 1rem;
   height: 1rem;
-  color: #acb8c2;
+  color: var(--call-muted);
 }
 .call-counts > svg {
   width: 0.7rem;
   height: 0.7rem;
 }
 .call-denominator {
-  color: #b9c3cb;
+  color: var(--call-muted);
   font-weight: 400;
 }
 .call-peer .call-wave {
@@ -354,7 +405,7 @@
 .call-peer .call-wave [role="meter"] {
   width: 1.35rem;
   height: 0.85rem;
-  color: #7de0b0;
+  color: var(--call-cue);
 }
 .call-peer.call-with-picture .call-peer-name {
   left: 2.35rem;
@@ -366,7 +417,7 @@
   left: 1.15rem;
   padding-inline: 0.12rem;
   border-radius: 0.25rem;
-  background: #293138;
+  background: var(--call-tile);
 }
 .call-peer.call-without-picture .call-peer-name {
   padding-inline-start: 0.5rem;
@@ -374,7 +425,7 @@
 .call-local-mic [role="meter"] {
   width: 1.65rem;
   height: 0.8rem;
-  color: #7de0b0;
+  color: var(--call-cue);
 }
 .call-stage[data-duet] .call-stage-grid {
   display: block;
@@ -572,7 +623,7 @@
   align-content: start;
 }
 .call-stage-grid:focus-visible {
-  outline: 2px solid #ffbd89;
+  outline: 2px solid var(--color-orange-500);
   outline-offset: -2px;
 }
 .call-stage[data-minimized] {
@@ -617,8 +668,8 @@
   .call-stage-bar
   > div:not(.call-view-controls)
   button {
-  color: #fff;
-  background: #343c43;
+  color: var(--call-ink);
+  background: var(--call-control);
   border-radius: 50%;
   margin-inline: 0.12rem;
 }
@@ -645,7 +696,12 @@
 
 /* A short room can fit the camera strip beside its view controls in one row. */
 @container (max-height: 420px) {
-  .call-stage:not([hidden], [data-expanded], [data-minimized]) {
+  .call-stage:not(
+    [hidden],
+    [data-expanded],
+    [data-minimized],
+    :has(.call-invitations)
+  ) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;

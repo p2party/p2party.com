@@ -4,6 +4,10 @@ This website runs @p2party/rooms {{sdk.version}} and connects to signaling serve
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 8 · Incoming room calls
+
+Choose **Watch** or **Listen** to receive a peer’s camera or microphone while keeping yours off. [How incoming room calls work](/blog/watch-a-room-call/)
+
 ## December 8 · Room addresses and manual entry
 
 The room header, sidebar and mobile menu follow the device’s light or dark theme. On the room entry page, Create comes first and the room words and PIN are directly below it. An invitation link opens its own join screen. Each active room has an address, including rooms opened by words. While a reusable invitation is available you can copy the address bar to invite someone. After revocation, the address identifies the room only in its original tab.
