@@ -1,5 +1,11 @@
 # Web client changelog
 
+## December 8 · Room calls and faster guest reloads
+
+Rooms now offer microphone and camera controls, a camera grid with self-view, microphone activity and peer playback counts. Incoming audio and video can be switched off locally by participant or room. The host can copy the link from the address bar. New rooms also offer words and a PIN by default.
+
+Fast guest reconnection lets a returning browser try the named signaling server early. A physical iPhone guest received a message 3.09 seconds after reloading. During a separate cellular-to-Wi-Fi switch, the participant confirmed that audio and video resumed automatically. [Field note](/blog/a-room-call-from-cellular-to-wifi/)
+
 ## December 7 · Returning to a room on a phone
 
 Opening a shared URL takes the recipient to **Join**. The host shares it with **Copy link**. A tab that wakes from the background checks whether the existing link can still carry a reply. The original host remains available for a returning member during the recovery grace period.

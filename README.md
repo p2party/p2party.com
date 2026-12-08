@@ -1,6 +1,6 @@
 <p align="center"><img src="public/logo-cat-small.svg" width="72" alt=""></p>
 <h1 align="center">p2party.com</h1>
-<p align="center">Peer-to-peer rooms for messages and files, in the browser.</p>
+<p align="center">Peer-to-peer rooms for chat, calls and files, in the browser.</p>
 <p align="center"><a href="https://p2party.com/">Open a room</a> · <a href="https://p2party.com/developers/">Developer guide</a> · <a href="https://p2party.com/protocol/">Protocol</a> · <a href="https://p2party.com/roadmap/">Roadmap</a></p>
 
 Create a room, share its private link, and send a message or file from one browser to another. Members keep the roster and encrypt each message for its intended recipients. This repository contains the React, Vite and TypeScript application, its prerendered pages, the testnet wallet UI and the Capacitor shells for iOS and Android. The JavaScript packages can also be installed in an independent application. [SDK and examples](https://github.com/p2party/p2party-js) · [Operator server](https://github.com/p2party/p2party-server)
@@ -19,12 +19,16 @@ Open `http://localhost:3000`. The app uses the public service directory by defau
 
 ## Follow a room connection
 
-1. **Create and invite.** The founder opens a room and shares a private link or QR code. Enabling the words-and-PIN door also lets a guest enter a two-word name and four-word PIN. The join screen explains which parties learn the guest's address.
+1. **Create and invite.** The founder opens a room and shares a private link or QR code. New rooms also provide a two-word name and four-word PIN by default. Members can turn that entry method off. The join screen explains which parties learn the guest's address.
 2. **Find a peer.** A link uses introduction stores and can fall back to a signaling door. Typed words use their signaling door. The browsers negotiate a WebRTC data channel. Where the connection policy permits it, STUN discovers an address and TURN can carry traffic for a link.
 3. **Send and verify.** Members certify the roster and seal messages for each recipient. The coordinator can forward encrypted traffic between members without a direct link. A file receiver verifies chunks against the author's signed root.
 4. **Reconnect.** After a connection drops, reachable members can keep exchanging messages. The room tries surviving peer paths first. An eligible link can ask TURN to carry fresh connection information and, if needed, encrypted content. A queued text shows as delivered once its recipients confirm receipt. A reload can reclaim a seat, and a surviving member can take over hosting. [Room SDK](https://github.com/p2party/p2party-js/tree/master/packages/rooms) · [Browser and operator visibility](https://p2party.com/protocol/)
 
-The host chooses **Copy link** and sends the URL. The recipient opens it and selects **Join**. The URL fragment carries the secret the browsers need to find the room.
+The host can copy the address bar or choose **Copy link** and send the URL. The recipient opens it and selects **Join**. The URL fragment carries the secret the browsers need to find the room.
+
+Microphone and camera controls start off. The room shows your camera preview, microphone activity and how many peers report playback. You can turn off incoming sound or video for one peer or the whole room on your device. A guest who enables fast reconnection can contact the named signaling server earlier on reload, revealing the association between their IP address and the room. [iPhone call and reconnect field note](https://p2party.com/blog/a-room-call-from-cellular-to-wifi/)
+
+The partial-storage transfer experiment has separate [demo instructions](https://github.com/p2party/p2party-js/tree/transfers-v0.1.0/packages/transfers).
 
 Each tab has one active room. To participate in two at once, open the second room link in another tab. Each tab has its own roster, transcript, files and reload record. If two people share both rooms, their surviving connection in one can carry an encrypted exchange to reconnect the other. Messages and files stay in the room where they were sent. Opening another room in the same tab asks you to leave the first.
 

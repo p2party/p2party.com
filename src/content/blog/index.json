@@ -395,6 +395,17 @@
       "date": "2026-12-07",
       "author": "p2party",
       "commitAnchors": ["a75406d", "3ac8b47", "8c5fea7"]
+    },
+    {
+      "order": 33,
+      "slug": "a-room-call-from-cellular-to-wifi",
+      "href": "/blog/a-room-call-from-cellular-to-wifi",
+      "file": "33-a-room-call-from-cellular-to-wifi.md",
+      "title": "A room call from cellular to Wi-Fi",
+      "description": "An iPhone and a desktop exchanged sound, video and chat on the live site. Here is what survived a network switch, how long a guest reload took, and what a browser contributed to a separate file transfer.",
+      "date": "2026-12-08",
+      "author": "p2party",
+      "commitAnchors": ["7b278ae", "18e2865"]
     }
   ]
 }

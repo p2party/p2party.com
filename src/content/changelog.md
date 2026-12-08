@@ -4,6 +4,10 @@ This website runs @p2party/rooms {{sdk.version}} and connects to signaling serve
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 8 · Room calls and guest reconnection
+
+You can turn on your microphone or camera inside a room, see yourself and check how many peers report playback. Silence a participant or the entire room on your device. A guest who reloads can try the named signaling server early. See the [iPhone call and reconnection measurements](/blog/a-room-call-from-cellular-to-wifi/).
+
 ## December 7 · The site uses the published SDK packages
 
 Rooms and account recovery now use the scoped SDK packages. The wallet uses the same wallet and ledger-client packages available to other applications. Each SDK package has its own version and release checksum. [The packages are on npm](/blog/the-packages-are-on-npm/) · [Developer guide](/developers/)
