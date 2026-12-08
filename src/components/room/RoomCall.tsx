@@ -259,8 +259,7 @@ function IncomingMedium({
     status = audio ? "Room muted for you" : "Room video hidden for you";
   else if (!allowed) status = audio ? "Muted for you" : "Hidden for you";
   else if (pending) status = "Waiting for permission";
-  else if (!joined)
-    status = audio ? "Join voice to listen" : "Join video to watch";
+  else if (!joined) status = audio ? "Audio off" : "Video off";
   else if (qualityPaused) status = "Video paused to keep voice clear";
   else if (!url)
     status = audio ? "Waiting for their audio" : "Waiting for their video";
@@ -368,11 +367,15 @@ export function RoomCallPlayers(props: Call) {
   const [minimized, setMinimized] = useState(false);
   const stage = useRef<HTMLElement>(null);
   const expandControl = useRef<HTMLButtonElement>(null);
-  const full = useCallFullscreen(
-    call.audio || call.video || call.pending.length > 0,
-    stage,
-    expandControl,
+  const invitations = call.offers.filter(
+    ({ peer, kind }) => !call[kind] && session.receiving(kind, peer),
   );
+  const active =
+    call.audio ||
+    call.video ||
+    call.pending.length > 0 ||
+    invitations.some(({ peer, kind }) => session.listening(kind, peer));
+  const full = useCallFullscreen(active, stage, expandControl);
   const peers = members.filter((member) => !member.you);
   if (!peers.length && !call.audio && !call.video && !call.pending.length)
     return null;
@@ -401,13 +404,58 @@ export function RoomCallPlayers(props: Call) {
       aria-modal={full.expanded || undefined}
       className='call-stage'
       aria-label='Room call'
-      hidden={!call.audio && !call.video && !call.pending.length}
+      hidden={!active && !invitations.length}
+      data-incoming-only={!active || undefined}
       data-duet={duet || undefined}
       data-cameras={cameraCount}
       data-compact={(compact && !full.expanded && !minimized) || undefined}
       data-minimized={minimized || undefined}
       data-expanded={full.expanded || undefined}
     >
+      {invitations.length > 0 && (
+        <div
+          className='call-invitations'
+          aria-label='Incoming calls'
+          role='region'
+        >
+          {peers.map((member) => {
+            const offered = invitations.filter((o) => o.peer === member.id);
+            if (!offered.length) return null;
+            return (
+              <div key={member.id}>
+                <span>
+                  <bdi>{member.name}</bdi> is sharing{" "}
+                  {offered.length === 2 ? "audio and video" : offered[0].kind}.
+                </span>
+                {offered.map(({ kind }) => {
+                  const listening = session.listening(kind, member.id);
+                  const action =
+                    kind === "video"
+                      ? listening
+                        ? "Stop watching"
+                        : "Watch"
+                      : listening
+                        ? "Stop listening"
+                        : "Listen";
+                  return (
+                    <button
+                      key={kind}
+                      type='button'
+                      aria-label={action + " · " + member.name}
+                      onClick={() => {
+                        if (!listening) primeRoomPlayback(kind, session);
+                        session.setListening(kind, member.id, !listening);
+                      }}
+                    >
+                      {action}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      )}
       <header className='call-stage-bar'>
         <h2>Room call</h2>
         <span
@@ -533,7 +581,7 @@ export function RoomCallPlayers(props: Call) {
                       peer={member.id}
                       name={member.name}
                       kind={kind}
-                      joined={call[kind]}
+                      joined={session.listening(kind, member.id)}
                       visible={!minimized}
                       pending={call.pending.includes(kind)}
                       url={stream?.url}

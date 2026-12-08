@@ -669,6 +669,88 @@ try {
   // The local Chromium and WebKit harnesses use synthetic devices. Verify decoded playback in
   // the actual room UI, and count calls to the browser capture API independently of that UI.
   if (stack)
+    for (const padded of [false, true])
+      await run(
+        padded ? "room-calls-listener-padded" : "room-calls-listener",
+        async () => {
+          const room = await create({ words: true });
+          const guest = await visitor();
+          if (padded)
+            await guest.addInitScript(() =>
+              Object.defineProperty(globalThis, "RTCRtpScriptTransform", {
+                value: undefined,
+              }),
+            );
+          await joinByLink(room.link, {}, guest);
+          const people = [room.maker, guest];
+          await allowTestCapture(people);
+          for (const page of people) {
+            const geometry = await page.evaluate(() => {
+              const heading = document
+                .querySelector(".room-heading")
+                .getBoundingClientRect();
+              const frame = document
+                .querySelector(".composer-frame")
+                .getBoundingClientRect();
+              return [frame.left - heading.left, frame.right - heading.right];
+            });
+            assert(
+              geometry.every((delta) => Math.abs(delta) <= 1),
+              "Composer aligns with the room header",
+            );
+          }
+          await button(room.maker, "Video call").click();
+          await button(room.maker, "Voice call").click();
+          const watch = guest.getByRole("button", { name: /^Watch ·/ });
+          const listen = guest.getByRole("button", { name: /^Listen ·/ });
+          await watch.waitFor();
+          await listen.waitFor();
+          for (const page of people) {
+            assert.equal(
+              await page.evaluate(() => window.__callIce.descriptions),
+              0,
+            );
+            assert.equal(
+              await page.evaluate(() => window.__callIce.candidates),
+              0,
+            );
+          }
+          await watch.click();
+          await media(guest, "video");
+          assert.equal(
+            await guest.locator('audio[aria-label^="Voice from "]').count(),
+            0,
+          );
+          await listen.click();
+          await media(guest, "audio");
+          await room.maker
+            .getByRole("img", { name: /^1 of 1 playing your video/ })
+            .waitFor();
+          await room.maker
+            .getByRole("img", { name: /^1 of 1 playing your audio/ })
+            .waitFor();
+          assert.equal(await guest.evaluate(() => window.__callCaptures), 0);
+          assert.deepEqual(await captureStats(guest), []);
+          for (const name of ["Voice call", "Video call"])
+            assert.equal(
+              await button(guest, name).getAttribute("aria-pressed"),
+              "false",
+            );
+          await guest.getByRole("button", { name: /^Stop watching ·/ }).click();
+          await guest
+            .locator('video[aria-label^="Video from "]')
+            .waitFor({ state: "detached" });
+          await media(guest, "audio");
+          await button(room.maker, "Voice call").click();
+          await guest
+            .getByRole("button", { name: /^Stop listening ·/ })
+            .waitFor({ state: "detached" });
+          await say(guest, room.maker, "Text after the one-way call");
+          await Promise.all(people.map((page) => page.context().close()));
+        },
+      );
+
+  if (stack)
     await run("room-calls", async () => {
       const room = await create(
         { words: true },
