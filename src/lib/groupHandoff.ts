@@ -1,4 +1,5 @@
 /** Keep a room reload claim with the tab that owns it. */
+import { localRoomId } from "./roomRoutes";
 import { isWordsSeat, type PeerRoomRequest } from "./peerRoom";
 import {
   BLIND_GROUP_INVITE_PREFIX,
@@ -127,7 +128,22 @@ export function takeGroupHandoff(
     const navigation = window.navigation;
     const here = navigation?.currentEntry?.key;
     const path = location.pathname + location.search;
+    const state = window.history.state;
+    const groupId =
+      localRoomId(fragment) ??
+      (fragment && state?.roomBoundFragment === fragment
+        ? state.roomGroupId
+        : undefined);
     const match = saved.findLast((h) => {
+      if (groupId && "state" in h) {
+        return (
+          h.state.groupId === groupId &&
+          h.path === path &&
+          (h.historyKey
+            ? here === h.historyKey
+            : isDocumentReload() && state?.roomBoundFragment === fragment)
+        );
+      }
       if (fragment) {
         // A new child tab can inherit a copy of sessionStorage. It cannot
         // inherit the opener's same-origin navigation history entry key.

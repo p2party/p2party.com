@@ -259,8 +259,7 @@ try {
     );
   }
   await guest.getByRole("link", { name: "Open rooms", exact: true }).click();
-  await button(guest, "Join a room").click();
-  const words = guest.getByLabel("Link or room name", { exact: true });
+  const words = guest.getByLabel(/^(Link or room name|Room words)$/);
   await words.evaluate((field, value) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData("text/plain", value);

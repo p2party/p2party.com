@@ -41,7 +41,6 @@ import {
   lookupConsent,
   type RoomLookupSession,
   verifyRoomLookup,
-  type RoomCalls,
   type DynamicGroupContact,
   type DynamicGroupInvite,
   type DynamicGroupState,
@@ -397,7 +396,8 @@ export function usePeerRoomSession({
     [log, start, end],
   );
   const session = useRef<Session | null>(null);
-  const [calls, setCalls] = useState<RoomCalls | null>(null);
+  const [activeGroup, setActiveGroup] = useState<Session | null>(null);
+  const calls = activeGroup?.calls;
   /** A link to another member has been live since this page opened. */
   const [linkedOnce, setLinkedOnce] = useState(false);
   const version = useRef(0);
@@ -416,7 +416,7 @@ export function usePeerRoomSession({
       introduction.current?.abort();
       const handle = session.current;
       session.current = null;
-      setCalls(null);
+      setActiveGroup(null);
       handle?.close();
       if (handle || working.current) volunteer?.channel.close();
       resumingFile.current?.abort();
@@ -1205,7 +1205,7 @@ export function usePeerRoomSession({
           throw new DOMException("A later attempt took over.", "AbortError");
         }
         session.current = group;
-        setCalls(group.calls);
+        setActiveGroup(group);
         if (
           currentInvitationGeneration() !== approvalGeneration ||
           ((invited || operators) && !consent.every(hasServerConsent)) ||
@@ -1290,7 +1290,7 @@ export function usePeerRoomSession({
         entering.current = false;
         if (version.current !== token) return;
         session.current = joined.group;
-        setCalls(joined.group.calls);
+        setActiveGroup(joined.group);
         setOwn(joined.group.contact);
         setStep("");
       } else if (door) {
@@ -1524,6 +1524,16 @@ export function usePeerRoomSession({
     () => (invitation ? roomLink(groupEntryLink(invitation)) : undefined),
     [invitation],
   );
+  // The certified ticket survives a listener restarting after an admission.
+  // Read its public link only when the ticket changes, outside message delivery.
+  const roomAddress = useMemo(() => {
+    if (!activeGroup) return;
+    let link: string | undefined;
+    if (currentTicket && contactReady && snapshot?.reusableInvitation)
+      link = activeGroup.checkpoint()?.introduction?.link;
+    const id = activeGroup.groupId;
+    return { id, fragment: link ? new URL(link).hash : "#room=" + id };
+  }, [activeGroup, currentTicket, contactReady, snapshot?.reusableInvitation]);
   const reusableLink = !!invitation && reusableGroupEntry(invitation);
   const openTicket =
     !!currentTicket && !!contactReady && currentTicket !== unusableTicket;
@@ -1774,6 +1784,8 @@ export function usePeerRoomSession({
     retryLinks: () => session.current?.retryLinks(),
     resumedBytes,
     cancelResume: () => resumingFile.current?.abort(),
+
+    roomAddress,
 
     // Inviting.
     shareUrl,

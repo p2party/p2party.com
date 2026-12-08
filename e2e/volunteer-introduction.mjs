@@ -100,10 +100,7 @@ async function openLink(visitor, invitation, paste) {
   if (paste) {
     await visitor.page.goto(new URL("/r/", origin).href);
     await visitor.page
-      .getByRole("button", { name: "Join a room", exact: true })
-      .click();
-    await visitor.page
-      .getByLabel("Link or room name")
+      .getByLabel(/^(Link or room name|Room words)$/)
       .evaluate((input, text) => {
         const clipboardData = new DataTransfer();
         clipboardData.setData("text/plain", text);

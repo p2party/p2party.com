@@ -455,13 +455,19 @@ async function create({ words }, page) {
   await maker.goto(origin);
   await maker.getByRole("link", { name: "Open rooms" }).click();
   await maker.waitForURL(origin + "/r/");
-  const dialog = maker.getByRole("region", { name: "Rooms", exact: true });
+  const dialog = maker.getByRole("region", { name: "Start a private room" });
+  const joinWords = maker.getByRole("combobox", { name: "Room words" });
+  await joinWords.waitFor();
+  assert.ok(
+    (await joinWords.boundingBox()).y >
+      (await button(dialog, "Create room").boundingBox()).y,
+  );
   const toggle = dialog.getByRole("checkbox", {
     name: /join with words and a PIN/u,
   });
   assert.equal(await toggle.isChecked(), true, "New rooms offer words and PIN");
-  await toggle.setChecked(words);
   await shot(maker, "create");
+  await toggle.setChecked(words);
   await button(dialog, "Create room").click();
   await maker.waitForURL((url) => url.pathname === "/r/");
   const link = new URL(await copy(maker, "Copy link"));
@@ -525,7 +531,7 @@ async function joinByWords(
       dispatchEvent(new PopStateEvent("popstate"));
     });
   else await guest.goto(origin + "/rooms/");
-  await guest.getByLabel("Link or room name").fill(name);
+  await guest.getByLabel(/^(Link or room name|Room words)$/).fill(name);
   await guest.getByLabel("Four-word PIN").fill(pin);
   await shot(guest, "words-form");
   const started = Date.now();
@@ -621,8 +627,9 @@ try {
           phase = "open invitation";
           if (path === "words") {
             await guest.goto(origin + "/r/");
-            await button(guest, "Join a room").click();
-            await guest.getByLabel("Link or room name").fill(room.name);
+            await guest
+              .getByLabel(/^(Link or room name|Room words)$/)
+              .fill(room.name);
             await guest.getByLabel("Four-word PIN").fill(room.pin);
           } else {
             await guest.goto(origin + room.link.pathname + room.link.hash);
@@ -1414,6 +1421,11 @@ try {
     wordsMember = guest;
     timings.push({ path: "words and PIN", ms });
     await say(guest, maker, "hello by the words");
+    await guest.waitForFunction(() => location.hash.length > 1);
+    assert.ok(
+      new URL(maker.url()).hash === link.hash,
+      "Admission keeps the host address",
+    );
     await assertOperatorLookup(guest, 0, "The guest");
     await assertOperatorLookup(maker, makerFrom, "The maker");
     await shot(guest, "in-room-words");
@@ -1520,7 +1532,9 @@ try {
       .click();
     await members(maker, size - 1);
     await member.guest.goto(origin + "/rooms/");
-    await member.guest.getByLabel("Link or room name").fill(other.name);
+    await member.guest
+      .getByLabel(/^(Link or room name|Room words)$/)
+      .fill(other.name);
     await member.guest.getByLabel("Four-word PIN").fill(other.pin);
     await button(member.guest, "Join room").click();
     await inRoom(member.guest);
@@ -1532,13 +1546,37 @@ try {
     await say(member.guest, other.maker, "still in the next room");
   });
 
+  await run("revoked-address", async () => {
+    const room = await create({ words: false });
+    await button(room.maker, "Revoke link").click();
+    await room.maker.waitForFunction(() =>
+      /^#room=[0-9a-f]{32}$/.test(location.hash),
+    );
+    const localAddress = room.maker.url();
+    await room.maker.reload();
+    await button(room.maker, "Leave room").waitFor();
+    assert.ok(
+      room.maker.url() === localAddress,
+      "Revocation preserves the member’s tab address on refresh",
+    );
+    const freshTab = await room.maker.context().newPage();
+    await freshTab.goto(localAddress);
+    await freshTab
+      .getByRole("heading", { name: "Join with words and PIN" })
+      .waitFor();
+    assert.equal(
+      await button(freshTab, "Leave room").count(),
+      0,
+      "A local address cannot admit a visitor",
+    );
+    await room.maker.context().close();
+  });
+
   await run("two-rooms", async () => {
     // Two tab-local seats share an origin, IndexedDB and a browser profile.
-    // Each founder has an independent profile and sees only its own room.
-    const [a, b] = await Promise.all([
-      create({ words: false }),
-      create({ words: false }),
-    ]);
+    // Both founders also host from two tabs in the same profile.
+    const a = await create({ words: false });
+    const b = await create({ words: false }, await a.maker.context().newPage());
     assert.notEqual(
       a.link.hash,
       b.link.hash,
@@ -1547,6 +1585,19 @@ try {
     const { guest: sharedA } = await joinByLink(a.link);
     const sharedB = await sharedA.context().newPage();
     await joinByLink(b.link, {}, sharedB);
+    const verifyAddresses = async () => {
+      for (const [page, room] of [
+        [a.maker, a],
+        [b.maker, b],
+        [sharedA, a],
+        [sharedB, b],
+      ])
+        assert.ok(
+          new URL(page.url()).hash === room.link.hash,
+          "The tab keeps its own room address",
+        );
+    };
+    await verifyAddresses();
     const rooms = [
       {
         peer: a.maker,
@@ -1637,6 +1688,7 @@ try {
     ]);
     await inRoom(sharedA);
     await say(sharedA, a.maker, "room-a-only after reload");
+    await verifyAddresses();
     await verifyIsolation();
     await sharedA.close();
     await say(sharedB, b.maker, "room-b-only still connected");
@@ -1644,11 +1696,7 @@ try {
     assert.ok(
       !(await shown(a.maker)).some((line) => line.includes("room-b-only")),
     );
-    for (const context of [
-      sharedB.context(),
-      a.maker.context(),
-      b.maker.context(),
-    ])
+    for (const context of [sharedB.context(), a.maker.context()])
       await context.close();
   });
 

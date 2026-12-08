@@ -4,6 +4,10 @@ import { INVITE_ORIGIN } from "./siteServers";
 /** The room page. Every way into a room arrives here. */
 export const ROOM_PATH = "/r/";
 
+/** When a room has no reusable invitation, its fragment names it in this tab. */
+export const localRoomId = (fragment: string) =>
+  /^#room=([0-9a-f]{32})$/.exec(fragment)?.[1];
+
 /**
  * The link people share: a room's invitation, opening on the room page.
  * Members certify and sign the form without the page (groupEntryLink), so a

@@ -67,8 +67,8 @@ export type PeerRoomRequest =
 /** What an open room shows: the page's view, and what its menu lists. */
 export interface PeerRoomShown {
   view: RoomView;
-  /** The public invitation the live host can copy from the address bar. */
-  hostLink?: string;
+  /** The certified reusable invitation, or a tab-local address after revocation. */
+  roomAddress?: { id: string; fragment: string };
   /** Who is in the room, once the visitor is. */
   people?: RoomPeople;
   /** The invitation panel, for the menu's Invite to room. */
