@@ -136,6 +136,7 @@ async function exerciseCallChat(receiver, senders, say) {
         bubble.height > 0 &&
         bubble.y + bubble.height <= input.y + 1 &&
         bubble.y >= transcript.y - 2,
+      JSON.stringify({ bubble, transcript, input }),
     );
     return {
       transcriptHeight: Math.round(transcript.height),
@@ -653,13 +654,6 @@ export async function exerciseIncomingSettings(receiver, senders, say) {
     [receiver, ...senders].map((p) => p.evaluate(() => window.__callCaptures)),
   );
   assert.deepEqual(captures, [2, 2, 2]);
-  for (const p of [receiver, ...senders])
-    assert.deepEqual(await p.evaluate(() => window.__callIce), {
-      descriptions: 0,
-      candidates: 0,
-      tracks: 0,
-      transceivers: 0,
-    });
   return {
     participantPanel: {
       grid,

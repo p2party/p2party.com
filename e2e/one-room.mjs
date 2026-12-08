@@ -787,6 +787,63 @@ try {
     });
 
   if (stack)
+    await run("room-calls-media-fallback", async () => {
+      const room = await create({ words: true });
+      const { guest } = await joinByLink(room.link);
+      const peers = [room.maker, guest];
+      await allowTestCapture(peers);
+      for (const p of peers) {
+        await p.evaluate(() => {
+          const proto = RTCPeerConnection.prototype;
+          const original = proto.setLocalDescription;
+          window.__rejectedMedia = 0;
+          proto.setLocalDescription = function (description) {
+            if (/^m=(audio|video) /m.test(description?.sdp ?? "")) {
+              window.__rejectedMedia++;
+              return Promise.reject(
+                new DOMException(
+                  "Test media route unavailable",
+                  "OperationError",
+                ),
+              );
+            }
+            return original.apply(this, arguments);
+          };
+        });
+      }
+      for (const label of ["Voice call", "Video call"])
+        await Promise.all(peers.map((p) => button(p, label).click()));
+      for (const p of peers) {
+        for (const kind of ["audio", "video"]) await media(p, kind);
+        assert(
+          await p
+            .locator(".call-peer audio,.call-peer video")
+            .evaluateAll(
+              (els) =>
+                els.length === 2 &&
+                els.every(
+                  (el) => !el.srcObject && el.currentSrc.startsWith("blob:"),
+                ),
+            ),
+        );
+      }
+      assert(
+        (
+          await Promise.all(
+            peers.map((p) => p.evaluate(() => window.__rejectedMedia)),
+          )
+        ).some((n) => n > 0),
+      );
+      await say(
+        room.maker,
+        guest,
+        "Chat still works during the media fallback.",
+      );
+      await say(guest, room.maker, "Audio and video are back.");
+      await Promise.all(peers.map((p) => p.context().close()));
+    });
+
+  if (stack)
     await run("room-calls-five", async () => {
       const room = await create({ words: true });
       const people = [room.maker];
@@ -797,31 +854,41 @@ try {
         people.push(guest);
         await members(room.maker, n + 1);
       }
-      const host = room.maker;
+      const viewers = [
+        {
+          host: room.maker,
+          recipient: people[1],
+          viewport: { width: 1280, height: 800 },
+        },
+        {
+          host: people[1],
+          recipient: room.maker,
+          viewport: { width: 390, height: 700 },
+        },
+      ];
+      for (const { host, viewport } of viewers)
+        await host.setViewportSize(viewport);
       await allowTestCapture(people);
       for (const p of people) await button(p, "Video call").click();
-      await button(host, "Voice call").click();
-      await button(people[1], "Voice call").click();
-      await media(host, "audio");
-      await host.waitForFunction(
-        () => {
-          const players = [...document.querySelectorAll(".call-stage video")];
-          return (
-            players.length === 5 &&
-            players.every((v) => !v.paused && v.videoWidth && v.currentTime > 0)
-          );
-        },
-        null,
-        { timeout: 90000 },
-      );
-      const stage = host.locator(".call-stage");
-      const action = (name) => stage.getByRole("button", { name, exact: true });
-      // Exercise both desktop and narrow galleries using these same live streams.
-      for (const viewport of [
-        { width: 1280, height: 800 },
-        { width: 390, height: 700 },
-      ]) {
-        await host.setViewportSize(viewport);
+      for (const { host } of viewers) await button(host, "Voice call").click();
+      for (const { host, recipient, viewport } of viewers) {
+        await media(host, "audio");
+        await host.waitForFunction(
+          () => {
+            const players = [...document.querySelectorAll(".call-stage video")];
+            return (
+              players.length === 5 &&
+              players.every(
+                (v) => !v.paused && v.videoWidth && v.currentTime > 0,
+              )
+            );
+          },
+          null,
+          { timeout: 90000 },
+        );
+        const stage = host.locator(".call-stage");
+        const action = (name) =>
+          stage.getByRole("button", { name, exact: true });
         const grid = stage.locator(".call-stage-grid");
         const bounds = await grid.evaluate((el) => {
           el.scrollTop = el.scrollHeight;
@@ -865,7 +932,7 @@ try {
         );
         await say(
           host,
-          people[1],
+          recipient,
           `Chat with minimized gallery ${viewport.width}`,
         );
         await action("Restore call").click();
@@ -938,6 +1005,16 @@ try {
           .count(),
         0,
       );
+      // The guests are exchanging padded media through the host. The host
+      // has not opted in and the guests have no direct link to each other.
+      for (const p of [room.maker, ...guests]) {
+        assert.deepEqual(await p.evaluate(() => window.__callIce), {
+          descriptions: 0,
+          candidates: 0,
+          tracks: 0,
+          transceivers: 0,
+        });
+      }
       await button(room.maker, "Voice call").click();
       await restoreRoomAudio(room.maker, guests);
       const conference = await Promise.all(

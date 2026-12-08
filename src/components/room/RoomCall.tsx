@@ -422,7 +422,7 @@ export function RoomCallPlayers(props: Call) {
           {!minimized && !full.expanded && (
             <button
               type='button'
-              className='call-icon'
+              className='call-icon call-layout'
               aria-label={compact ? "Expand call view" : "Compact call view"}
               title={compact ? "Expand call view" : "Compact call view"}
               aria-pressed={compact}

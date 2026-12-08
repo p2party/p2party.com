@@ -14,7 +14,7 @@
   },
   "compatibility": [
     {
-      "sdk": ["0.1.0", "0.1.5"],
+      "sdk": ["0.1.0", "0.1.6"],
       "messageProtocol": 4,
       "signalingProtocol": 8,
       "server": ["0.13.0", "0.13.0"],

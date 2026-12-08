@@ -585,6 +585,11 @@
     padding: 0.25rem 0.4rem;
   }
 }
+@container (max-height: 540px) {
+  .room-stage:has(.chat-composer textarea:focus) .room-watermark {
+    visibility: hidden;
+  }
+}
 /* Let the draft and send controls share a row above a phone keyboard. */
 @container ((max-height: 540px) and (max-width: 46rem)) or (max-height: 260px) {
   .composer-frame {

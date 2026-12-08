@@ -642,3 +642,24 @@
     display: none;
   }
 }
+
+/* A short room can fit the camera strip beside its view controls in one row. */
+@container (max-height: 420px) {
+  .call-stage:not([hidden], [data-expanded], [data-minimized]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    max-height: 72px;
+  }
+  .call-stage:not([data-expanded], [data-minimized]) .call-stage-grid {
+    grid-area: 1 / 1;
+    padding-inline-end: 0;
+  }
+  .call-stage:not([data-expanded], [data-minimized]) .call-stage-bar {
+    grid-area: 1 / 2;
+    padding-inline: 0;
+  }
+  .call-stage:not([data-expanded], [data-minimized]) .call-stage-foot {
+    display: none;
+  }
+}
