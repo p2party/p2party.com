@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type {
   DiscoveryResult,
   DiscoveryStep,
-} from "../../vendor/blind-rendezvous/trial.mjs";
+} from "../../vendor/blind-rendezvous/localTrial.mjs";
 import { roomCryptoEnabled } from "../lib/inviteProblems";
 import { loadSessionWasmBinary } from "../protocol/wasm";
 
@@ -49,7 +49,7 @@ export default function BlindRendezvousTrial() {
     let deadline: AbortSignal | undefined;
     try {
       const [{ runBrowserTrial, trialRoomPolicy }, wasm] = await Promise.all([
-        import("../../vendor/blind-rendezvous/trial.mjs"),
+        import("../../vendor/blind-rendezvous/localTrial.mjs"),
         loadSessionWasmBinary(),
       ]);
       controller.signal.throwIfAborted();

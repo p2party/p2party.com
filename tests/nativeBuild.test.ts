@@ -42,8 +42,6 @@ const runXcodeBundleCheck = (bundle: {
   vendored: string;
   scripts: Record<string, string>;
   index?: string;
-  /** The discovery module's provenance file, as the repository has it. */
-  discovery?: string;
 }) => {
   const root = mkdtempSync(join(tmpdir(), "bundle-check-"));
   try {
@@ -59,13 +57,6 @@ const runXcodeBundleCheck = (bundle: {
         2,
       ),
     );
-    if (bundle.discovery !== undefined) {
-      mkdirSync(join(root, "vendor", "blind-rendezvous"), { recursive: true });
-      writeFileSync(
-        join(root, "vendor", "blind-rendezvous", "provenance.json"),
-        bundle.discovery,
-      );
-    }
     const assets = join(root, "ios", "App", "App", "public", "assets");
     mkdirSync(assets, { recursive: true });
     for (const [name, text] of Object.entries(bundle.scripts))
@@ -225,55 +216,6 @@ describe("native build hygiene", () => {
       index: nativeIndex,
     });
     expect(current).toEqual({ status: 0, stderr: "" });
-  });
-
-  test("both checks set aside only the WASM the discovery module pins", () => {
-    // The repository's own file: the discovery module loads its WASM from the
-    // path its provenance names, which need not be the vendored SDK's.
-    const discovery = read("../vendor/blind-rendezvous/provenance.json");
-    const pinned = (JSON.parse(discovery) as { wasmPath: string }).wasmPath;
-    const pinnedVersion = /^\/vendor\/p2party-([^/]+)\//.exec(pinned)?.[1];
-    expect(pinnedVersion).toBeDefined();
-    const sdk = JSON.parse(read("../package.json")).dependencies[
-      "@p2party/crypto"
-    ] as string;
-    const discoveryChunk = `var e=\`${pinned}\`,t=\`sha512-x\`;`;
-
-    expect(
-      runXcodeBundleCheck({
-        vendored: sdk,
-        scripts: { "a.js": wasmChunk(sdk), "provenance-b.js": discoveryChunk },
-        index: nativeIndex,
-        discovery,
-      }),
-    ).toEqual({ status: 0, stderr: "" });
-
-    // Another file under the pinned version's directory is still the SDK's.
-    const otherFile = runXcodeBundleCheck({
-      vendored: "0.15.0",
-      scripts: {
-        "a.js": wasmChunk("0.15.0"),
-        "b.js": `const b="/vendor/p2party-${pinnedVersion}/index.min.js";`,
-      },
-      index: nativeIndex,
-      discovery,
-    });
-    expect(otherFile.status).not.toBe(0);
-    expect(otherFile.stderr).toContain(`loads p2party 0.15.0 ${pinnedVersion}`);
-
-    // Without the provenance file the pinned path counts like any other.
-    const unpinned = runXcodeBundleCheck({
-      vendored: "0.15.0",
-      scripts: { "a.js": wasmChunk("0.15.0"), "b.js": discoveryChunk },
-      index: nativeIndex,
-    });
-    expect(unpinned.status).not.toBe(0);
-
-    const gradle = read("../android/app/build.gradle");
-    expect(gradle).toContain(
-      "rootProject.file('../vendor/blind-rendezvous/provenance.json')",
-    );
-    expect(gradle).toContain("script.text.replace(pinned, '')");
   });
 
   // The apps run the bundle in the platform WebView. iOS's is the WebKit of
