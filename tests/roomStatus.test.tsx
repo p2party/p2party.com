@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { renderToString } from "react-dom/server";
 
 import RoomStatusBar from "../src/components/room/RoomStatusBar";
-import { roomStatus } from "../src/lib/roomStatus";
+import { liveRoomStatus, roomStatus } from "../src/lib/roomStatus";
 
 describe("the room says where it stands in words", () => {
   test("alone, then with others", () => {
@@ -14,6 +14,46 @@ describe("the room says where it stands in words", () => {
     });
     expect(roomStatus(1)).toEqual({ text: "You and 1 other", tone: "good" });
     expect(roomStatus(2)?.text).toBe("You and 2 others");
+  });
+});
+
+describe("a host that lost its room does not say it hosts", () => {
+  const room = {
+    isHost: true,
+    reachable: 0,
+    members: 3,
+    reconnecting: true,
+    recoveringCount: 0,
+    checkingHead: false,
+  };
+  test("alone beside paused seats, it hosts", () => {
+    expect(liveRoomStatus(room)).toEqual({
+      text: "You are the host",
+      tone: "good",
+    });
+  });
+  test("with members it is looking for, it reconnects", () => {
+    expect(liveRoomStatus({ ...room, recoveringCount: 2 })).toEqual({
+      text: "Reconnecting…",
+      tone: "pending",
+    });
+    expect(
+      liveRoomStatus({ ...room, recoveringCount: 2, recoveryStage: "door" }),
+    ).toEqual({ text: "Contacting the room…", tone: "pending" });
+  });
+  test("back from a reload and not yet confirmed, it reconnects", () => {
+    expect(liveRoomStatus({ ...room, checkingHead: true }).tone).toBe(
+      "pending",
+    );
+  });
+  test("a member reads as before", () => {
+    const member = { ...room, isHost: false, reconnecting: false };
+    expect(liveRoomStatus({ ...member, reachable: 2 }).text).toBe(
+      "You and 2 others",
+    );
+    expect(
+      liveRoomStatus({ ...member, reachable: 1, recoveringCount: 1 }).text,
+    ).toBe("1 connected · 1 reconnecting");
   });
 });
 

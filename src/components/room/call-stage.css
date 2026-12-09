@@ -74,6 +74,9 @@
 .call-invitation-actions button[data-kind="video"] {
   --accent: var(--color-orange-800);
 }
+.call-invitation-actions button[data-action="decline"] {
+  --accent: var(--color-rose-700);
+}
 .call-invitation-actions button svg {
   flex: none;
   width: 1.125rem;
@@ -86,6 +89,9 @@
   }
   .call-invitation-actions button[data-kind="video"] {
     --accent: var(--color-orange-300);
+  }
+  .call-invitation-actions button[data-action="decline"] {
+    --accent: var(--color-rose-300);
   }
 }
 .call-invitation-actions button[aria-pressed="true"] {

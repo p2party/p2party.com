@@ -95,14 +95,23 @@ function keepHandoffs(entries: SavedHandoff[]) {
   else sessionStorage.removeItem(GROUP_HANDOFF_KEY);
 }
 
+/** Vaults whose record this document has opened. A record stays in the
+ * tab's storage until its room is back, so that a second reload during the
+ * reconnection finds it; one document still opens it once. */
+const taken = new Set<string>();
+
 /**
  * Keep this tab's room, or its join, where a reload of this tab finds it:
  * what `vault.handoff(state)` did in 0.24.1. False when the vault has
  * expired or the tab cannot keep it.
+ *
+ * With `renew`, the record replaces the one this document is restoring
+ * from, under the vault's new claim: it is for the next document only.
  */
 export function saveGroupHandoff(
   vault: GroupReload,
   state: Omit<GroupHandoff, TabFields> | Omit<SeatHandoff, TabFields>,
+  renew = false,
 ): boolean {
   try {
     const snapshot = vault.snapshot(state);
@@ -113,6 +122,7 @@ export function saveGroupHandoff(
       historyKey: window.navigation?.currentEntry?.key,
     } as SavedHandoff;
     keepHandoffs([...liveHandoffs().filter((h) => h.id !== entry.id), entry]);
+    if (!renew) taken.delete(entry.id);
     return true;
   } catch {
     return false;
@@ -135,6 +145,7 @@ export function takeGroupHandoff(
         ? state.roomGroupId
         : undefined);
     const match = saved.findLast((h) => {
+      if (taken.has(h.id)) return false;
       if (groupId && "state" in h) {
         return (
           h.state.groupId === groupId &&
@@ -168,10 +179,20 @@ export function takeGroupHandoff(
         (h.historyKey ? here === h.historyKey : isDocumentReload())
       );
     });
-    keepHandoffs(saved.filter((h) => h !== match));
+    if (match) taken.add(match.id);
     return match;
   } catch {
     /* An unavailable or malformed checkpoint cannot authorize a member. */
   }
   return undefined;
+}
+
+/** Forget the record of a vault that this tab closed for good, or that
+ * would not open. */
+export function dropGroupHandoff(id: string) {
+  try {
+    keepHandoffs(liveHandoffs().filter((h) => h.id !== id));
+  } catch {
+    /* Tab storage can be disabled. */
+  }
 }

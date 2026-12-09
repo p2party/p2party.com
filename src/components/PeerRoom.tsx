@@ -29,7 +29,7 @@ import {
 import { ROOM_PATH } from "../lib/roomRoutes";
 import { INVITE_ORIGIN } from "../lib/siteServers";
 import { peopleHere, roomTitle } from "../lib/roomPeople";
-import { roomStatus, type RoomStatus } from "../lib/roomStatus";
+import { liveRoomStatus, type RoomStatus } from "../lib/roomStatus";
 import {
   BLIND_GROUP_INVITE_PREFIX,
   rollingInviteExpired,
@@ -64,31 +64,15 @@ function statusOf(room: PeerRoomSession): RoomStatus | null {
         tone: "pending",
       };
     case "live":
-      // Old seats may stand paused while the one remaining voter hosts.
-      if (room.isHost && room.reachable === 0)
-        return { text: "You are the host", tone: "good" };
-      if (room.reachable && room.recoveringCount)
-        return {
-          text: `${room.reachable} connected · ${room.recoveringCount} reconnecting`,
-          tone: "good",
-        };
-      return room.reconnecting ||
-        (room.members.length > 1 && room.reachable === 0)
-        ? {
-            text: room.recoveryStage
-              ? {
-                  peers: "Reconnecting through peers…",
-                  introduction: "Looking for your peer…",
-                  door: "Contacting the room…",
-                  "relay-busy": "Relay busy · trying a direct connection…",
-                  "relay-signaling": "Restoring a direct connection…",
-                  "relay-data": "Connecting through a relay…",
-                  waiting: "Reconnecting · will retry automatically",
-                }[room.recoveryStage]
-              : "Reconnecting…",
-            tone: "pending",
-          }
-        : roomStatus(room.reachable);
+      return liveRoomStatus({
+        isHost: room.isHost,
+        reachable: room.reachable,
+        members: room.members.length,
+        reconnecting: room.reconnecting,
+        recoveryStage: room.recoveryStage,
+        recoveringCount: room.recoveringCount,
+        checkingHead: room.checkingHead,
+      });
     default:
       return null;
   }
