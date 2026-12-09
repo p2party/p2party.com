@@ -809,6 +809,95 @@
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
 }
+/* The offer to install the site as an app. It stays at the bottom of the
+   screen while the page scrolls and comes to rest under the footer, so it
+   never covers a link at the end of the page. */
+.install-banner {
+  position: sticky;
+  bottom: 0;
+  z-index: 40;
+  background: var(--site-paper);
+  border-top: 2px solid var(--site-ink);
+  color: var(--site-ink);
+  animation: install-banner-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes install-banner-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+.install-banner-bar {
+  max-width: 76rem;
+  margin-inline: auto;
+  padding: 0.75rem
+    max(clamp(1.25rem, 4vw, 2rem), var(--safe-area-inset-right, 0px))
+    max(0.75rem, var(--safe-area-inset-bottom, 0px))
+    max(clamp(1.25rem, 4vw, 2rem), var(--safe-area-inset-left, 0px));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon title dismiss"
+    "action action action";
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.install-banner-icon {
+  grid-area: icon;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid var(--site-ink);
+}
+.install-banner-title {
+  grid-area: title;
+  margin: 0;
+  font-weight: 800;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.install-banner-action {
+  grid-area: action;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  border: 2px solid var(--site-ink);
+  background: var(--color-darkOrange);
+  color: var(--color-zinc-950);
+  box-shadow: 3px 3px 0 var(--site-ink);
+  font-weight: 750;
+  line-height: 1.15;
+  cursor: pointer;
+}
+.install-banner-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.install-banner-dismiss {
+  grid-area: dismiss;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--site-ink);
+  cursor: pointer;
+}
+.install-banner-dismiss:hover {
+  background: var(--site-rule);
+}
+.install-banner-dismiss svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+@media (min-width: 30rem) {
+  .install-banner-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "icon title action dismiss";
+    gap: 0.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .install-banner {
+    animation: none;
+  }
+}
 .site-title {
   font-size: clamp(2.35rem, 6vw, 3.75rem);
   line-height: 1.05;

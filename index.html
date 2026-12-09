@@ -8,13 +8,17 @@
     <!-- The route this page was prerendered for; public/route-guard.js reads it. -->
     <meta name="p2party-route" content="" />
     <script defer src="/route-guard.js"></script>
-    <link rel="icon" type="image/svg+xml" href="/logo-cat.svg" />
+    <!-- The build points the SVG at the content-addressed copy scripts/siteLogo.mts draws; the ICO covers browsers without SVG icons. -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="referrer" content="no-referrer" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="p2party" />
 
     <meta
       name="theme-color"

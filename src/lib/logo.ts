@@ -1,6 +1,6 @@
 // The wallet build writes the same content-addressed artwork used by the
-// site favicon, app header and QR canvas. The standalone UI fixtures use
-// the source file directly.
+// app header and QR canvas; scripts/siteLogo.mts draws the favicon from it.
+// The standalone UI fixtures use the source file directly.
 declare const __SITE_LOGO_URL__: string;
 export const LOGO =
   typeof __SITE_LOGO_URL__ === "string" ? __SITE_LOGO_URL__ : "/logo-cat.svg";

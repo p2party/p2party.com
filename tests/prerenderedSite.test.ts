@@ -20,6 +20,7 @@ import {
   diagrams,
   storedWidth,
 } from "../scripts/diagrams.mjs";
+import { faviconUrl } from "../scripts/siteLogo.mts";
 import {
   ORIGIN,
   PRERENDERED_ROUTE,
@@ -104,26 +105,97 @@ const value = (element: Element) =>
 
 const PAGES = ROUTES.filter((route) => route !== WALLET_ROUTE);
 
-test("the site and hosted wallet use one content-addressed favicon; the offline wallet embeds it", () => {
-  const icon = (file: string) =>
+const digestOf = (content: string) =>
+  createHash("sha512").update(content).digest("hex").slice(0, 20);
+
+/**
+ * Whether robots.txt keeps a crawler from a path, by RFC 9309: the longest
+ * matching rule decides, and an Allow wins a tie.
+ */
+const blockedByRobots = (robots: string, path: string) => {
+  let best = { length: -1, allow: true };
+  for (const [, kind, pattern] of robots.matchAll(
+    /^(allow|disallow):[ \t]*(\S+)$/gimu,
+  )) {
+    const matcher = new RegExp(
+      "^" +
+        pattern
+          .replace(/[.+?^${}()|[\]\\]/gu, "\\$&")
+          .replace(/\*/gu, ".*")
+          .replace(/\\\$$/u, "$"),
+      "u",
+    );
+    const allow = kind.toLowerCase() === "allow";
+    if (
+      matcher.test(path) &&
+      (pattern.length > best.length ||
+        (pattern.length === best.length && allow))
+    )
+      best = { length: pattern.length, allow };
+  }
+  return !best.allow;
+};
+
+describe("the favicons", () => {
+  const links = (file: string, rel: string) =>
     elements(parse(site.read(file)) as unknown as Element)
       .filter(
         (element) =>
-          element.tagName === "link" && attribute(element, "rel") === "icon",
+          element.tagName === "link" && attribute(element, "rel") === rel,
       )
       .map((element) => attribute(element, "href"));
-  const artwork = site.read("logo-cat.svg");
-  const digest = createHash("sha512")
-    .update(artwork)
-    .digest("hex")
-    .slice(0, 20);
-  const path = "/wallet/assets/cat-" + digest + ".svg";
-  expect(icon("index.html")).toEqual([path]);
-  expect(icon("wallet/index.html")).toEqual([path]);
-  expect(site.read(path.slice(1))).toBe(artwork);
-  expect(icon("wallet/restore-wallet.html")[0]).toMatch(
-    /^data:image\/svg\+xml;base64,/u,
-  );
+
+  test("the site and hosted wallet use one content-addressed favicon; the offline wallet embeds it", () => {
+    const favicon = site.read(faviconUrl.slice(1));
+    // The name carries the file's own digest, whatever drew the file.
+    expect(faviconUrl).toBe(`/wallet/assets/favicon-${digestOf(favicon)}.svg`);
+    // The logo's cat on the orange tile of the native app icon.
+    const logo = site.read("logo-cat.svg");
+    expect(favicon).toContain(logo.slice(logo.indexOf(">") + 1));
+    expect(favicon).toContain('fill="#e76f20"');
+    // A browser takes the last icon it can use, so the SVG follows the ICO.
+    expect(links("index.html", "icon")).toEqual(["/favicon.ico", faviconUrl]);
+    expect(links("wallet/index.html", "icon")).toEqual([faviconUrl]);
+    expect(links("wallet/restore-wallet.html", "icon")[0]).toMatch(
+      /^data:image\/svg\+xml;base64,/u,
+    );
+    // The logo keeps its own copy, for the header and the share image.
+    expect(site.read(`wallet/assets/cat-${digestOf(logo)}.svg`)).toBe(logo);
+  });
+
+  // Google Search shows ICO and PNG favicons, not SVG, from an address that
+  // stays the same, so those two are linked by name from the home page.
+  test("the home page links icons in the formats Google Search shows", () => {
+    expect(links("index.html", "icon")).toContain("/favicon.ico");
+    expect(links("index.html", "apple-touch-icon")).toEqual([
+      "/apple-touch-icon.png",
+    ]);
+  });
+
+  test("robots.txt keeps no crawler from the favicons, the app icon or the manifest", () => {
+    const robots = site.read("robots.txt");
+    for (const path of [
+      "/",
+      "/favicon.ico",
+      faviconUrl,
+      "/apple-touch-icon.png",
+      "/manifest.webmanifest",
+    ])
+      expect({ path, blocked: blockedByRobots(robots, path) }).toEqual({
+        path,
+        blocked: false,
+      });
+    // The check does block what robots.txt names.
+    expect(blockedByRobots(robots, "/rooms/abc")).toBe(true);
+  });
+});
+
+describe("the install offer", () => {
+  // The offer is made to some visitors, after the page has loaded. It is not
+  // part of the page a search engine reads, which is the same for everyone.
+  test.each(PAGES)("%s prerenders no banner", (route) => {
+    expect(site.read(routeFile(route))).not.toContain("install-banner");
+  });
 });
 
 describe("each prerendered page describes itself once", () => {
@@ -1651,13 +1723,21 @@ describe("/token/ says what P2PARTY is and is not", () => {
   });
 });
 
-describe("the policies cover the wallet, the explorer and the testnet", () => {
+describe("the policies cover the wallet, the explorer, the testnet and the install offer", () => {
   const visible = (route: string) =>
     text(
       elements(parse(site.read(routeFile(route))) as unknown as Element).find(
         (element) => element.tagName === "main",
       )!,
     ).replace(/\s+/gu, " ");
+
+  test("the privacy policy says what the install offer and the service worker keep", () => {
+    const policy = visible("/privacy-policy");
+    expect(policy).toContain("keeps the time of your choice for 30 days");
+    expect(policy).toContain("That time is never sent to a server.");
+    expect(policy).toContain("a small service worker, /sw.js");
+    expect(policy).toContain("The worker keeps no cache and stores nothing.");
+  });
 
   test("the privacy policy says what reaching the validator reveals", () => {
     const policy = visible("/privacy-policy");

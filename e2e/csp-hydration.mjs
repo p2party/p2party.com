@@ -62,7 +62,9 @@ const report = {
   unexpectedRequests: [],
 };
 const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext();
+// The site's worker would answer a later page load itself, past the route
+// below that adds the policy, and the check would pass without one.
+const context = await browser.newContext({ serviceWorkers: "block" });
 try {
   await context.routeWebSocket("**/*", (socket) => {
     report.unexpectedRequests.push(socket.url());

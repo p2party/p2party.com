@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { Outlet, useLocation } from "react-router";
+import { InstallBanner } from "./InstallBanner";
 import { Link } from "./link";
 import { SiteHeader } from "./SiteHeader";
 import { usePageHead } from "../hooks/usePageHead";
@@ -108,6 +109,7 @@ export function SiteFrame() {
           </nav>
         </div>
       </footer>
+      <InstallBanner />
     </div>
   );
 }

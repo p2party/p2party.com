@@ -15,7 +15,7 @@ const Ul = ({ children }: { children: React.ReactNode }) => (
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-12-06'>
+    <LegalDocument title='Privacy Policy' updated='2026-12-09'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -214,6 +214,20 @@ const PrivacyPage = () => {
           has no such route: if you clear site data, use a different browser
           profile, or lose the device, that identity and everything stored under
           it is gone, and nobody, including us, can recover it.
+        </Para>
+        <Para>
+          On a phone or tablet, the site may offer to install itself as an app.
+          If you turn that offer down, your browser’s local storage keeps the
+          time of your choice for 30 days, so that the offer does not return
+          sooner. That time is never sent to a server.
+        </Para>
+        <Para>
+          The site also registers a small service worker, /sw.js, which is what
+          lets a browser install it. The worker keeps no cache and stores
+          nothing. It passes each page through from our server as the page would
+          arrive without it, and shows a short page of its own when your device
+          is offline. It leaves requests other than page loads, and the wallet,
+          to your browser.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>

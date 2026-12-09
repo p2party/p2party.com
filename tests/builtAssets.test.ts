@@ -44,26 +44,83 @@ describe("the web manifest's icons", () => {
     icons: { src: string; type: string; sizes: string; purpose?: string }[];
   };
 
-  test("are a 192 and a 512 px PNG, each under its limit", () => {
-    expect(manifest.icons.map((icon) => icon.sizes).sort()).toEqual(
-      Object.keys(ICON_LIMIT_BYTES).sort(),
-    );
-    for (const icon of manifest.icons) {
-      const bytes = readFileSync(file(icon.src));
-      expect({ src: icon.src, type: icon.type, size: pngSize(bytes) }).toEqual({
-        src: icon.src,
-        type: "image/png",
-        size: icon.sizes,
-      });
-      expect(statSync(file(icon.src)).size).toBeLessThan(
-        ICON_LIMIT_BYTES[icon.sizes],
+  const offered = (purpose: string) =>
+    manifest.icons.filter((icon) => (icon.purpose ?? "any") === purpose);
+
+  // The "any" icons are the cat on a transparent ground. The maskable ones are
+  // the app icon's orange tile, which a phone's launcher cuts to its own shape.
+  test.each(["any", "maskable"])(
+    "offer a 192 and a 512 px PNG for %s use, each under its limit",
+    (purpose) => {
+      const icons = offered(purpose);
+      expect(icons.map((icon) => icon.sizes).sort()).toEqual(
+        Object.keys(ICON_LIMIT_BYTES).sort(),
       );
-    }
+      for (const icon of icons) {
+        const bytes = readFileSync(file(icon.src));
+        expect({
+          src: icon.src,
+          type: icon.type,
+          size: pngSize(bytes),
+        }).toEqual({
+          src: icon.src,
+          type: "image/png",
+          size: icon.sizes,
+        });
+        expect(statSync(file(icon.src)).size).toBeLessThan(
+          ICON_LIMIT_BYTES[icon.sizes],
+        );
+      }
+    },
+  );
+
+  test("name no purpose but any and maskable", () => {
+    expect(offered("any").length + offered("maskable").length).toBe(
+      manifest.icons.length,
+    );
   });
 
-  test("none is offered as maskable, as the artwork has no safe zone", () => {
-    for (const icon of manifest.icons)
-      expect(icon.purpose ?? "any").toBe("any");
+  test("keep the maskable icons opaque, as a launcher fills their corners itself", () => {
+    for (const icon of offered("maskable"))
+      // PNG colour type 2 is RGB without an alpha channel.
+      expect({
+        src: icon.src,
+        colourType: readFileSync(file(icon.src))[25],
+      }).toEqual({ src: icon.src, colourType: 2 });
+  });
+});
+
+describe("the favicon files", () => {
+  // Google Search shows ICO and PNG favicons of at least 48 px, and a browser
+  // without SVG icons asks for /favicon.ico by itself on every first visit.
+  test("favicon.ico holds square 16, 32 and 48 px frames and stays small", () => {
+    const bytes = readFileSync(file("favicon.ico"));
+    // The header: reserved 0, type 1 for icons, then the number of frames.
+    expect([bytes.readUInt16LE(0), bytes.readUInt16LE(2)]).toEqual([0, 1]);
+    const frames = Array.from({ length: bytes.readUInt16LE(4) }, (_, index) => {
+      const entry = 6 + index * 16;
+      return {
+        size: `${(bytes[entry] || 256).toString()}x${(bytes[entry + 1] || 256).toString()}`,
+        length: bytes.readUInt32LE(entry + 8),
+        offset: bytes.readUInt32LE(entry + 12),
+      };
+    });
+    expect(frames.map((frame) => frame.size)).toEqual([
+      "16x16",
+      "32x32",
+      "48x48",
+    ]);
+    for (const { length, offset } of frames)
+      expect(offset + length).toBeLessThanOrEqual(bytes.length);
+    expect(bytes.length).toBeLessThan(20_000);
+  });
+
+  test("the apple-touch-icon is a 180 px PNG without transparency", () => {
+    const bytes = readFileSync(file("apple-touch-icon.png"));
+    expect(pngSize(bytes)).toBe("180x180");
+    // iOS paints transparent pixels black; colour type 2 is RGB without alpha.
+    expect(bytes[25]).toBe(2);
+    expect(bytes.length).toBeLessThan(40_000);
   });
 });
 
@@ -324,7 +381,11 @@ describe("the entry carries only what every page uses", () => {
   // 283.5 KB, 90.6 KB at gzip level 9 (372.5 KB and 120.8 KB before). About 5 %
   // of headroom; growing past it is a decision for review, not an accident.
   // 93.9 KB with the words-and-PIN rooms retired (6 December 2026).
-  const ENTRY_GZIP_BUDGET = 95_000;
+  // 94.7 KB before the install offer and 95.6 KB with it (9 December 2026).
+  // Chrome sends `beforeinstallprompt` once, soon after load, so the offer's
+  // store is in the entry; the bar and its dialog load only for a visitor who
+  // is offered one.
+  const ENTRY_GZIP_BUDGET = 96_000;
 
   test(`the entry is under ${String(ENTRY_GZIP_BUDGET)} bytes compressed`, () => {
     const compressed = gzipSync(readFileSync(file(entry)), { level: 9 });

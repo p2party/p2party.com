@@ -16,11 +16,19 @@ import {
 import { forgetRetiredRooms } from "./lib/retiredRooms";
 import { legacyBlindChatPath } from "./lib/blindChatPaths";
 import { NATIVE_BUILD } from "./lib/nativeShell";
+import { watchInstall } from "./lib/appInstall";
+import { registerServiceWorker } from "./lib/serviceWorker";
 
 // Words-and-PIN rooms are retired. What they kept in this browser's storage
 // goes now, on every route and before anything renders, so a visit that
 // never opens a room still removes it.
 forgetRetiredRooms(() => window.localStorage);
+
+// Chrome sends its one `beforeinstallprompt` soon after the page loads, which
+// can be before the route's modules below have been resolved, so listening
+// for it starts here rather than in the banner that shows it.
+watchInstall();
+registerServiceWorker();
 
 // On Android and iOS, opened attachments and saved room QR codes are copies in
 // the cache folder, and earlier builds left copies in the app's documents.

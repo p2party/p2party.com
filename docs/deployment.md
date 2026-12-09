@@ -90,18 +90,80 @@ curl -sS -D - -o /dev/null https://p2party.com/
 curl -sS -L -D - -o /dev/null https://p2party.com/r
 ```
 
+## Installing the site as an app
+
+`public/manifest.webmanifest` and `public/sw.js` make the site installable.
+Chrome offers an install only for a site whose worker answers page loads, and
+`sw.js` is that worker. `src/lib/serviceWorker.ts` registers it, in the
+production web build only and after the page has loaded, so it never competes
+with the first paint. The Capacitor apps never register it, although `sw.js` is
+copied into their bundle unused. The file must stay at the site's root, because
+a worker's scope cannot be wider than its directory. The uploader serves it
+with `Cache-Control: no-cache, no-store, must-revalidate`, and the registration
+asks the browser to skip its own HTTP cache for it, so a change reaches a
+visitor at their next visit. The CSP above already allows the worker
+(`worker-src 'self'`) and the manifest (`manifest-src 'self'`).
+
+The worker keeps no cache, stores nothing and logs nothing. It answers a page
+load with the network's own response, and leaves every other request, and
+everything under `/wallet/`, to the browser. When a page load fails because the
+device is offline, it answers with a short page that the visitor's own browser
+builds: status 503, `noindex`, and a Content-Security-Policy of its own that
+allows one inline style and one hashed script, since the Cloudflare rule cannot
+add headers to a response made inside the browser. An error that the server
+itself sends, such as a 404, passes through unchanged. The page appears only
+when the request fails to reach the server at all.
+
+`src/components/InstallBanner.tsx` offers the install. It is drawn in the
+browser only, never in the prerendered HTML. On a phone or tablet whose browser
+sends `beforeinstallprompt` (Chrome on Android), the browser's own prompt is
+held back and the banner's Install button opens it. Safari on an iPhone or iPad
+has no prompt to open, so the banner's How to install button shows three steps
+instead: Share, Add to Home Screen and Add. Desktop browsers, other iOS
+browsers and an app that is already installed get no banner. Turning the banner
+away, or declining Chrome's dialog, stores the time of that choice under
+`p2party.install-offer.v1` in local storage and keeps the banner away for 30
+days. Nothing is sent to a server.
+
+The manifest lists the cat on a transparent ground (purpose `any`) and on the
+app icon's orange tile (purpose `maskable`), at 192 and 512 pixels.
+`/apple-touch-icon.png` is the orange tile at 180 pixels. The favicon is the
+same orange tile with the cat inside it: `scripts/siteLogo.mts` draws it,
+`scripts/buildWallet.mjs` writes it as the content-addressed
+`wallet/assets/favicon-<hash>.svg`, and the `site-favicon` plugin in
+`vite.config.ts` points `index.html` at that file. Google Search shows BMP, GIF,
+ICO, PNG, JPEG, PPM and TIFF favicons, not SVG, and wants one stable address, so
+the site's pages also link `/favicon.ico` and `/apple-touch-icon.png`, which
+keep their names. The wallet, a separate app with its own head, links only the
+SVG. When the artwork changes, build the site and rebuild `public/favicon.ico`
+from the new SVG:
+
+```bash
+for size in 16 32 48; do
+  inkscape dist/wallet/assets/favicon-*.svg --export-type=png \
+    --export-width=$size --export-height=$size --export-filename=/tmp/favicon-$size.png
+done
+magick /tmp/favicon-16.png /tmp/favicon-32.png /tmp/favicon-48.png public/favicon.ico
+```
+
 ## Verify a deployment
 
 The uploader sets `Cache-Control: no-cache, no-store, must-revalidate` on
-`robots.txt` and `sitemap.xml`. Check their ordinary public URLs after a release.
-A previous cache entry can keep its old lifetime until expiry or an edge purge.
-The crawler rules cover the exact `/r` and `/rooms` paths, their query strings
-and descendants. Other paths beginning with `/r` remain crawlable.
+`robots.txt`, `sitemap.xml` and `sw.js`. Check their ordinary public URLs after
+a release. A previous cache entry can keep its old lifetime until expiry or an
+edge purge; before the first release that shipped `sw.js`, the edge may have
+kept the 404 page that the missing file returned. The crawler rules cover the
+exact `/r` and `/rooms` paths, their query strings and descendants. Other paths
+beginning with `/r` remain crawlable.
 
 ```bash
 curl -fsS -D - https://p2party.com/robots.txt
 curl -fsS -D - https://p2party.com/sitemap.xml
+curl -fsS -D - -o /dev/null https://p2party.com/sw.js
 ```
+
+`sw.js` must answer 200 with a JavaScript content type. An HTML 404 means the
+file is not served from the root.
 
 For the scoped packages release, install the locked versions and verify the
 SDK archives and the site's copy of the WebAssembly before deploying.

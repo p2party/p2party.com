@@ -1,6 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import { resolveInviteOrigin } from "./src/lib/resolveInviteOrigin";
-import { logoUrl } from "./scripts/siteLogo.mts";
+import { faviconUrl, logoUrl } from "./scripts/siteLogo.mts";
 import { colorMixFallbacks } from "./scripts/colorMixFallbacks.mjs";
 import { resolve } from "path";
 import { existsSync, readFileSync } from "node:fs";
@@ -264,7 +264,7 @@ export default defineConfig((configEnv) => {
         transformIndexHtml: {
           order: "post",
           handler: (html) =>
-            html.replace('href="/logo-cat.svg"', 'href="' + logoUrl + '"'),
+            html.replace('href="/favicon.svg"', 'href="' + faviconUrl + '"'),
         },
       },
       walletDevelopmentPage(),

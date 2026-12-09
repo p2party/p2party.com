@@ -28,7 +28,8 @@ local preview or development server instead, set the one build-time variable
 used.
 
 The standalone dialog-layout and chat-scroll runners also use Firefox and
-WebKit. Install them with `npx playwright install firefox webkit`.
+WebKit, and install-offer uses WebKit. Install them with
+`npx playwright install firefox webkit`.
 
 Use disposable state on dedicated local ports above 5000. Do not run against
 production or a developer's regular database.
@@ -38,8 +39,17 @@ production or a developer's regular database.
 | `route-loading.mjs`       | The route table, router and links with pages whose code arrives on cue: the page stays mounted while the next route's code loads; pointing at, focusing or touching a link fetches each chunk of its route once |
 | `csp-hydration.mjs`       | All prerendered pages hydrate with strict CSP, without inline scripts or production requests                                                                                                                    |
 | `retired-group-links.mjs` | Links to retired rooms, words-and-PIN ones included, show the older-format notice on the website and in the saved client, with no request beyond the static page                                                |
+| `install-offer.mjs`       | The install offer and the site's worker: Android's own dialog and the 30-day snooze, the iOS steps, no cache, the offline page with the server down, and the wallet left alone                                  |
 | `dialog-layout.mjs`       | Seven widths plus landscape: scrollable dialogs, keyboard overlays/panning, reachable actions, the settings, room setup and identity dialogs, nested menus and focus                                            |
 | `chat-scroll.mjs`         | Seven widths plus landscape, on the room page: visible messages, reader anchors, async bubble growth, room changes, reload, drafts and keyboard geometry                                                        |
+
+The production build registers `/sw.js`. Once it controls a page, the worker
+answers that page's reloads itself, past any `context.route` that adds a header
+or rewrites a document. A runner that does either creates its context with
+`serviceWorkers: "block"`, as `csp-hydration.mjs` and `one-room.mjs` do, or it
+would pass without the change in place. `install-offer.mjs` is the one runner
+that lets the worker run. It serves `dist/` itself on a loopback port above
+5000, needs no preview server, and runs as `node e2e/install-offer.mjs`.
 
 The two standalone UI runners build the actual React components with controlled
 SDK boundaries and serve their own loopback fixtures. They need no database or

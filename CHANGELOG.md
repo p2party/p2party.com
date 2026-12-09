@@ -1,5 +1,11 @@
 # Web client changelog
 
+## December 9 · Install p2party as an app
+
+On a phone or tablet, the site now offers to install itself. Chrome on Android shows a bar that opens its own install dialog. Safari on an iPhone or iPad shows a bar that opens the steps: **Share**, **Add to Home Screen**, **Add**. Turning the bar down keeps it away for 30 days, recorded only in your browser’s local storage. A small service worker, which keeps no cache and stores nothing, lets browsers install the site and shows a short page when the device is offline. The wallet is left alone.
+
+The favicon is now the cat on the orange tile of the app icon. Google Search shows ICO and PNG favicons rather than SVG, so the site also links `/favicon.ico` and `/apple-touch-icon.png`.
+
 ## December 9 · Host reloads and live media
 
 Guests can reconnect when the host refreshes even if their only link was to the host. Refreshing a second time during recovery keeps the seat. A room whose permissions were cleared still contacts nobody. Blind introductions start gathering connection candidates earlier where no public address lookup is required. The in-tab demo loads separately from the live discovery code; both reuse the site's verified WASM.

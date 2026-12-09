@@ -1,6 +1,14 @@
 // Build the wallet separately from the React application. The hosted document
 // pins the launcher and signing bundle separately. The offline file embeds both functions.
-import { artwork, tightArtwork, logoFilename, logoUrl } from "./siteLogo.mts";
+import {
+  artwork,
+  faviconArtwork,
+  faviconFilename,
+  faviconUrl,
+  tightArtwork,
+  logoFilename,
+  logoUrl,
+} from "./siteLogo.mts";
 import { build } from "esbuild";
 import { signatureSuites, testnet1Upgrade } from "@p2party/ledger-client";
 import { ALGORITHMS } from "@p2party/wallet/format";
@@ -98,6 +106,8 @@ const assets = new URL("assets/", output);
 await mkdir(assets, { recursive: true });
 const dataLogo =
   "data:image/svg+xml;base64," + Buffer.from(tightArtwork).toString("base64");
+const dataFavicon =
+  "data:image/svg+xml;base64," + Buffer.from(faviconArtwork).toString("base64");
 const notices = [];
 for (const [name, license] of [
   ["@p2party/ledger-client", "LICENSE.md"],
@@ -152,7 +162,7 @@ function page(offline) {
         integrity(style) +
         '" />',
     LOGO: offline ? dataLogo : logoUrl + "#svgView(viewBox(210,45,591,837))",
-    ICON: offline ? dataLogo : logoUrl,
+    ICON: offline ? dataFavicon : faviconUrl,
   };
   let html = offline
     ? template.replaceAll('href="/', 'href="https://p2party.com/')
@@ -172,6 +182,7 @@ await rm(new URL("SHA256SUMS", output), { force: true });
 await Promise.all([
   writeFile(new URL("index.html", output), page(false)),
   writeFile(new URL(logoFilename, assets), artwork),
+  writeFile(new URL(faviconFilename, assets), faviconArtwork),
   writeFile(new URL(scriptName, assets), script),
   writeFile(new URL(launcherName, assets), launcher),
   writeFile(new URL(styleName, assets), style),
@@ -187,7 +198,8 @@ for (const name of await readdir(assets)) {
     name !== launcherName &&
     name !== styleName &&
     name !== logoFilename &&
-    /^(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css|cat-[a-f0-9]{20}\.svg)$/.test(
+    name !== faviconFilename &&
+    /^(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css|(?:cat|favicon)-[a-f0-9]{20}\.svg)$/.test(
       name,
     )
   )

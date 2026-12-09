@@ -55,6 +55,10 @@ const runUpload = (prune: boolean): UploadResult => {
         "developers/index.html": Buffer.from("<code>npm install --save-exact @p2party/rooms@0.1.0</code>"),
         "robots.txt": Buffer.from("User-agent: *"),
         "sitemap.xml": Buffer.from("<urlset/>"),
+        "sw.js": Buffer.from("self.fixture = true;"),
+        "favicon.ico": Buffer.from([0, 0, 1, 0]),
+        "apple-touch-icon.png": Buffer.from("png fixture"),
+        "wallet/assets/favicon-0123456789abcdefabcd.svg": Buffer.from("<svg/>"),
         "manifest.webmanifest": Buffer.from(JSON.stringify({ name: "P2Party" })),
         "assets/client.js": Buffer.from("globalThis.fixture = true;"),
         ".vite/manifest.json": Buffer.from(JSON.stringify({ "index.html": { file: "assets/client.js", isEntry: true } })),
@@ -191,6 +195,21 @@ describe("self-hosted WASM upload", () => {
     expect(
       result.puts.find((asset) => asset.key === signer)?.cacheControl,
     ).toContain("immutable");
+    // The favicon's name carries its content, so a browser keeps it for good.
+    // The icons a crawler asks for by fixed name can change, so they are kept
+    // for an hour.
+    const favicon = "wallet/assets/favicon-0123456789abcdefabcd.svg";
+    expect(result.puts.find((asset) => asset.key === favicon)).toMatchObject({
+      contentType: "image/svg+xml",
+      cacheControl: "public, max-age=31536000, immutable",
+    });
+    expect(keys.indexOf(favicon)).toBeLessThan(
+      keys.indexOf("wallet/index.html"),
+    );
+    for (const key of ["favicon.ico", "apple-touch-icon.png"])
+      expect(result.puts.find((asset) => asset.key === key)?.cacheControl).toBe(
+        "public, max-age=3600",
+      );
     expect(
       result.puts.find((asset) => asset.key === "wallet/snapshot/worker.mjs")
         ?.cacheControl,
@@ -223,11 +242,15 @@ describe("self-hosted WASM upload", () => {
         "no-cache, no-store, must-revalidate, no-transform",
       );
     }
-    for (const key of ["robots.txt", "sitemap.xml"]) {
+    for (const key of ["robots.txt", "sitemap.xml", "sw.js"]) {
       expect(result.puts.find((asset) => asset.key === key)?.cacheControl).toBe(
         "no-cache, no-store, must-revalidate",
       );
     }
+    // A browser refuses to run a worker that is not served as JavaScript.
+    expect(
+      result.puts.find((asset) => asset.key === "sw.js")?.contentType,
+    ).toMatch(/javascript/u);
     expect(result.listCalls).toBe(0);
     expect(result.deletedKeys).toEqual([]);
   });

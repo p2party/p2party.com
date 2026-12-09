@@ -112,6 +112,9 @@ async function visitor({
     viewport: { width, height },
     acceptDownloads: true,
     ignoreHTTPSErrors: Boolean(stack),
+    // A worker would answer later page loads past the route below that
+    // adds the headers.
+    serviceWorkers: "block",
   });
   contexts.push(context);
   if (stack && only?.some((n) => n.startsWith("room-calls"))) {

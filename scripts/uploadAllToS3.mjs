@@ -18,7 +18,7 @@ const offlineDownloads = new Set([
   "downloads/private-group.html",
 ]);
 const walletAsset =
-  /^wallet\/assets\/(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css|cat-[a-f0-9]{20}\.svg)$/u;
+  /^wallet\/assets\/(?:signer-[a-f0-9]{20}\.js|wallet-[a-f0-9]{20}\.css|(?:cat|favicon)-[a-f0-9]{20}\.svg)$/u;
 
 // Publish dependencies before pages linking to them, then switch the landing page.
 function uploadOrder(key) {
@@ -133,11 +133,14 @@ const cacheControlForKey = (key) => {
   // Serve the same markup React hydrates and readers copy from the page.
   if (key.endsWith(".html"))
     return "no-cache, no-store, must-revalidate, no-transform";
-  // Crawler discovery and wallet files can change on each release.
+  // Crawler discovery and wallet files can change on each release. So does the
+  // service worker, which a browser looks for again on every visit: a copy
+  // held back here would keep an old worker running for the cache's length.
   if (
     (key.startsWith("wallet/") && !walletAsset.test(key)) ||
     key === "robots.txt" ||
     key === "sitemap.xml" ||
+    key === "sw.js" ||
     key.startsWith(".well-known/")
   )
     return "no-cache, no-store, must-revalidate";
