@@ -1,6 +1,7 @@
 import { useCallFullscreen } from "./useCallFullscreen";
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,6 +20,7 @@ import {
   SpeakerXMarkIcon,
   MicrophoneIcon,
   UserGroupIcon,
+  UserPlusIcon,
   PlayIcon,
   ChevronRightIcon,
   MinusIcon,
@@ -26,6 +28,7 @@ import {
   Squares2X2Icon,
   ArrowsPointingInIcon,
   ArrowsPointingOutIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import type { RoomCallKind } from "@p2party/rooms";
 import type { RoomPeople, RoomView } from "../../lib/roomView";
@@ -43,6 +46,23 @@ import {
   RoomPlaybackElement,
   type RoomPlayerEvents,
 } from "./RoomPlaybackElement";
+import { callRingtone } from "./callRingtone";
+import {
+  roomAudioEqualizer,
+  type EqualizedAudioTrack,
+} from "./callAudioPipeline";
+import {
+  allRecipientsDeclined,
+  callOfferKey,
+  pendingAutoAcceptOffers,
+  pruneOfferKeys,
+  shouldRingForOffers,
+} from "./callInvitationState";
+
+type CallSessionWithDecline = NonNullable<RoomView["calls"]>["session"] & {
+  decline?: (kind: RoomCallKind, peer: string) => void;
+  declined?: (kind: RoomCallKind, peer: string) => boolean;
+};
 
 type Call = NonNullable<RoomView["calls"]>;
 const controls = [
@@ -55,7 +75,11 @@ const controls = [
   },
 ] as const;
 export function RoomCallButtons({ session, report }: Call) {
-  const call = useSyncExternalStore(session.subscribe, session.snapshot);
+  const call = useSyncExternalStore(
+    session.subscribe,
+    session.snapshot,
+    session.snapshot,
+  );
   return (
     <div className='flex shrink-0 items-center'>
       {controls.map(({ kind, label, on: On, off: Off }) => {
@@ -147,6 +171,7 @@ function IncomingMedium({
   visible: boolean;
 }) {
   const player = useRef<HTMLMediaElement | null>(null);
+  const equalized = useRef<EqualizedAudioTrack | null>(null);
   const [observed, setObserved] = useState<{
     url: string;
     phase: PlaybackPhase;
@@ -175,35 +200,62 @@ function IncomingMedium({
       mediaStream ? el.srcObject === mediaStream : el.src === url,
     [mediaStream, url],
   );
-  const mark = (el: HTMLMediaElement, next: PlaybackPhase) => {
-    if (!url || el !== player.current || !currentSource(el)) return;
-    session.setPlaying(
-      peer,
-      kind,
-      next === "playing" && (audio || visible),
-      url,
-    );
-    setObserved((prev) =>
-      prev?.url === url && prev.phase === next ? prev : { url, phase: next },
-    );
-  };
-  const progressed = (el: HTMLMediaElement) => {
-    if (audio && (el.muted || el.volume === 0)) {
-      mark(el, "silent");
-      return;
-    }
-    if (
-      !el.paused &&
-      !el.ended &&
-      el.readyState >= 2 &&
-      el.currentTime > 0 &&
-      (audio || (el as HTMLVideoElement).videoWidth > 0)
-    )
-      mark(el, "playing");
-  };
+  const mark = useCallback(
+    (el: HTMLMediaElement, next: PlaybackPhase) => {
+      if (!url || el !== player.current || !currentSource(el)) return;
+      session.setPlaying(
+        peer,
+        kind,
+        next === "playing" && (audio || visible),
+        url,
+      );
+      setObserved((prev) =>
+        prev?.url === url && prev.phase === next ? prev : { url, phase: next },
+      );
+    },
+    [url, currentSource, session, peer, kind, audio, visible],
+  );
+  const progressed = useCallback(
+    (el: HTMLMediaElement) => {
+      if (audio && !mediaStream && el.buffered.length > 0) {
+        const last = el.buffered.length - 1;
+        const liveEnd = el.buffered.end(last);
+        if (
+          liveEnd - el.currentTime > 0.25 &&
+          !el.seeking &&
+          el.readyState >= 2
+        ) {
+          el.currentTime = Math.max(el.buffered.start(last), liveEnd - 0.04);
+        }
+      }
+      const usingEqualizer = !!(audio && mediaStream && equalized.current);
+      if (audio && !usingEqualizer && (el.muted || el.volume === 0)) {
+        mark(el, "silent");
+        return;
+      }
+      if (usingEqualizer && !equalized.current?.running) {
+        mark(el, "blocked");
+        return;
+      }
+      if (
+        !el.paused &&
+        !el.ended &&
+        el.readyState >= 2 &&
+        el.currentTime > 0 &&
+        (audio || (el as HTMLVideoElement).videoWidth > 0)
+      )
+        mark(el, "playing");
+    },
+    [audio, mediaStream, mark],
+  );
   function play(el: HTMLMediaElement) {
     const src = el.src,
       obj = el.srcObject;
+    if (audio && equalized.current && !equalized.current.running) {
+      void equalized.current.resume().then((ok) => {
+        if (ok && el === player.current && currentSource(el)) progressed(el);
+      });
+    }
     void el.play().catch((err: unknown) => {
       if (
         el !== player.current ||
@@ -217,11 +269,31 @@ function IncomingMedium({
         mark(el, cause === "NotSupportedError" ? "unavailable" : "blocked");
     });
   }
+  // The player is attached once per stream. What it reports changes with the
+  // panel (`visible`), which must not detach it: read the latest reporters.
+  const reporters = useRef({ mark, progressed });
+  useLayoutEffect(() => {
+    reporters.current = { mark, progressed };
+  }, [mark, progressed]);
   useLayoutEffect(() => {
     const el = player.current;
     if (!el || !url) return;
     el.setAttribute("disableremoteplayback", "");
     const unbind = session.bindPlayback(peer, kind, url, el);
+    let eq: EqualizedAudioTrack | null = null;
+    if (audio && mediaStream) {
+      eq = roomAudioEqualizer.attach(mediaStream, (running) => {
+        if (el !== player.current || !currentSource(el)) return;
+        if (running) reporters.current.progressed(el);
+        else reporters.current.mark(el, "blocked");
+      });
+      equalized.current = eq;
+      // Mute the HTMLAudioElement when Web Audio renders the equalized stream so
+      // Chromium keeps the WebRTC audio pipeline active without double output.
+      el.muted = !!eq;
+    } else {
+      equalized.current = null;
+    }
     if (mediaStream) el.srcObject = mediaStream;
     else el.src = url;
     // iOS may wait for play before opening a ManagedMediaSource. Show a tap
@@ -238,6 +310,9 @@ function IncomingMedium({
       });
     });
     return () => {
+      eq?.dispose();
+      if (equalized.current === eq) equalized.current = null;
+      if (audio) el.muted = false;
       unbind?.();
       session.setPlaying(peer, kind, false, url);
       el.pause();
@@ -245,7 +320,7 @@ function IncomingMedium({
       el.removeAttribute("src");
       el.load();
     };
-  }, [url, mediaStream, peer, kind, session, currentSource]);
+  }, [url, mediaStream, peer, kind, audio, session, currentSource]);
 
   useLayoutEffect(() => {
     const el = player.current;
@@ -361,15 +436,97 @@ function IncomingMedium({
 
 export function RoomCallPlayers(props: Call) {
   const { session, members, playbackSettings } = props;
-  const call = useSyncExternalStore(session.subscribe, session.snapshot);
+  const call = useSyncExternalStore(
+    session.subscribe,
+    session.snapshot,
+    session.snapshot,
+  );
   const [details, setDetails] = useState(false);
   const [compact, setCompact] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const [autoAccept, setAutoAccept] = useState(false);
+  const [autoAcceptDisabled, setAutoAcceptDisabled] = useState(false);
+  // Offers that were waiting when the visitor pressed Decline stay quiet.
+  // A call that begins later rings.
+  const [silencedOffers, setSilencedOffers] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [rejectedOffers, setRejectedOffers] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [manuallyStopped, setManuallyStopped] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const stage = useRef<HTMLElement>(null);
   const expandControl = useRef<HTMLButtonElement>(null);
-  const invitations = call.offers.filter(
+
+  const rawInvitations = call.offers.filter(
     ({ peer, kind }) => !call[kind] && session.receiving(kind, peer),
   );
+
+  // Prune rejected/stopped offer keys once the peer ends that offer so a
+  // rejected call can come back later (without ringing).
+  useEffect(
+    () =>
+      session.subscribe(() => {
+        const offers = session.snapshot().offers;
+        setRejectedOffers((prev) => pruneOfferKeys(prev, offers));
+        setManuallyStopped((prev) => pruneOfferKeys(prev, offers));
+        setSilencedOffers((prev) => pruneOfferKeys(prev, offers));
+      }),
+    [session],
+  );
+
+  const effectiveAutoAccept =
+    autoAccept || ((call.audio || call.video) && !autoAcceptDisabled);
+
+  // Once accepted, automatically accept all other peers' offers by default.
+  useEffect(() => {
+    const toAccept = pendingAutoAcceptOffers(rawInvitations, {
+      autoAccept: effectiveAutoAccept,
+      isSending: (kind) => call[kind],
+      isReceiving: (kind, peer) => session.receiving(kind, peer),
+      isListening: (kind, peer) => session.listening(kind, peer),
+      rejected: rejectedOffers,
+      manuallyStopped,
+    });
+    for (const { peer, kind } of toAccept) {
+      primeRoomPlayback(kind, session);
+      session.setListening(kind, peer, true);
+    }
+  }, [
+    effectiveAutoAccept,
+    rawInvitations,
+    call,
+    rejectedOffers,
+    manuallyStopped,
+    session,
+  ]);
+
+  const invitations = rawInvitations.filter(
+    ({ peer, kind }) => !rejectedOffers.has(callOfferKey(peer, kind)),
+  );
+  const shouldRing = shouldRingForOffers(invitations, {
+    ringSuppressed:
+      invitations.length > 0 &&
+      invitations.every(({ peer, kind }) =>
+        silencedOffers.has(callOfferKey(peer, kind)),
+      ),
+    autoAccept: effectiveAutoAccept,
+    isSending: (kind) => call[kind],
+    isReceiving: (kind, peer) => session.receiving(kind, peer),
+    isListening: (kind, peer) => session.listening(kind, peer),
+    rejected: rejectedOffers,
+    manuallyStopped,
+  });
+
+  useEffect(() => {
+    if (shouldRing) callRingtone.start();
+    else callRingtone.stop();
+  }, [shouldRing]);
+
+  useEffect(() => () => callRingtone.stop(), []);
+
   const active =
     call.audio ||
     call.video ||
@@ -377,6 +534,31 @@ export function RoomCallPlayers(props: Call) {
     invitations.some(({ peer, kind }) => session.listening(kind, peer));
   const full = useCallFullscreen(active, stage, expandControl);
   const peers = members.filter((member) => !member.you);
+
+  // Close the initiator's call UI once every recipient in the room declines.
+  const closingDeclinedRef = useRef(false);
+  useEffect(() => {
+    const activeKinds = (["audio", "video"] as const).filter((k) => call[k]);
+    if (!activeKinds.length) {
+      closingDeclinedRef.current = false;
+      return;
+    }
+    const ext = session as CallSessionWithDecline;
+    if (!ext.declined) return;
+    const shouldClose = allRecipientsDeclined(
+      peers,
+      activeKinds,
+      (kind, peer) => ext.declined!(kind, peer),
+      (kind) => call.sendingTo[kind],
+    );
+    if (shouldClose && !closingDeclinedRef.current) {
+      closingDeclinedRef.current = true;
+      for (const kind of activeKinds) {
+        void session.setEnabled(kind, false).catch(() => {});
+      }
+    }
+  }, [call, peers, session]);
+
   if (!peers.length && !call.audio && !call.video && !call.pending.length)
     return null;
   const preview = session.cameraPreview;
@@ -448,7 +630,29 @@ export function RoomCallPlayers(props: Call) {
                         aria-pressed={listening}
                         aria-label={action + " · " + member.name}
                         onClick={() => {
-                          if (!listening) primeRoomPlayback(kind, session);
+                          const key = callOfferKey(member.id, kind);
+                          if (!listening) {
+                            primeRoomPlayback(kind, session);
+                            setRejectedOffers((prev) => {
+                              if (!prev.has(key)) return prev;
+                              const next = new Set(prev);
+                              next.delete(key);
+                              return next;
+                            });
+                            setManuallyStopped((prev) => {
+                              if (!prev.has(key)) return prev;
+                              const next = new Set(prev);
+                              next.delete(key);
+                              return next;
+                            });
+                            if (!autoAcceptDisabled) setAutoAccept(true);
+                          } else {
+                            setManuallyStopped((prev) => {
+                              const next = new Set(prev);
+                              next.add(key);
+                              return next;
+                            });
+                          }
                           session.setListening(kind, member.id, !listening);
                         }}
                       >
@@ -457,6 +661,44 @@ export function RoomCallPlayers(props: Call) {
                       </button>
                     );
                   })}
+                  {offered.some(
+                    ({ kind }) => !session.listening(kind, member.id),
+                  ) &&
+                    typeof (session as CallSessionWithDecline).decline ===
+                      "function" && (
+                      <button
+                        type='button'
+                        data-action='decline'
+                        aria-label={`Decline call · ${member.name}`}
+                        onClick={() => {
+                          const toDecline = offered.filter(
+                            ({ kind }) => !session.listening(kind, member.id),
+                          );
+                          callRingtone.stop();
+                          setSilencedOffers(
+                            new Set(
+                              rawInvitations.map(({ peer, kind }) =>
+                                callOfferKey(peer, kind),
+                              ),
+                            ),
+                          );
+                          setRejectedOffers((prev) => {
+                            const next = new Set(prev);
+                            for (const { kind } of toDecline) {
+                              next.add(callOfferKey(member.id, kind));
+                            }
+                            return next;
+                          });
+                          const ext = session as CallSessionWithDecline;
+                          for (const { kind } of toDecline) {
+                            ext.decline?.(kind, member.id);
+                          }
+                        }}
+                      >
+                        <XMarkIcon aria-hidden='true' />
+                        Decline
+                      </button>
+                    )}
                 </div>
               </div>
             );
@@ -474,6 +716,28 @@ export function RoomCallPlayers(props: Call) {
         </span>
         {full.expanded && <RoomCallButtons {...props} />}
         <div className='call-view-controls'>
+          <button
+            type='button'
+            className='call-icon'
+            aria-label={
+              effectiveAutoAccept
+                ? "Auto-accept new peers (on)"
+                : "Auto-accept new peers (off)"
+            }
+            title={
+              effectiveAutoAccept
+                ? "Auto-accepting new peers · click to turn off"
+                : "Auto-accept new peers"
+            }
+            aria-pressed={effectiveAutoAccept}
+            onClick={() => {
+              const next = !effectiveAutoAccept;
+              setAutoAccept(next);
+              setAutoAcceptDisabled(!next);
+            }}
+          >
+            <UserPlusIcon aria-hidden='true' />
+          </button>
           {!minimized && !full.expanded && (
             <button
               type='button'

@@ -56,7 +56,11 @@ import {
   freshRoomReload,
   roomReloadDeadline,
 } from "../lib/groupHandoff";
-import { ROOM_RELOAD, saveGroupHandoff } from "../lib/groupHandoff";
+import {
+  ROOM_RELOAD,
+  dropGroupHandoff,
+  saveGroupHandoff,
+} from "../lib/groupHandoff";
 import { reportWords } from "../lib/roomWords";
 import { verifyOperators } from "../lib/verifyIntroductionOperators";
 import { serverInstances } from "../lib/serverDirectory";
@@ -425,6 +429,9 @@ export function usePeerRoomSession({
       // Between two tries at one invitation the tab keeps its identity, and
       // the vault that holds it for a reload.
       if (!betweenTries) {
+        // A vault closed for good takes its reload record with it.
+        const record = keep ? undefined : vault.current?.snapshot({});
+        if (record) dropGroupHandoff(record.id);
         vault.current?.close(keep);
         vault.current = undefined;
         seat.current = null;
@@ -436,13 +443,21 @@ export function usePeerRoomSession({
     [clearHistory, volunteer],
   );
   const sessionGeneration = useRef<string | null>(null);
-  const saveTab = useEffectEvent(() => {
+  /** The document is going away, as on a reload. */
+  const leavingPage = useRef(false);
+  const keepTab = (renew = false) => {
     if (
       !sessionGeneration.current ||
       currentInvitationGeneration() !== sessionGeneration.current
     )
       return false;
-    const state = session.current?.checkpoint();
+    // Back from a reload and not in the room yet: the record this document
+    // came back with still describes the room, under the vault's new claim.
+    const state = session.current
+      ? session.current.checkpoint()
+      : handoff && vault.current
+        ? handoff.state
+        : undefined;
     // A member's room, or a join this tab has not seen through: by a link,
     // or by words, which go in the record in place of a link (WordsSeat).
     const joining: SeatHandoff["joining"] | undefined =
@@ -459,38 +474,49 @@ export function usePeerRoomSession({
     return !!(
       saved &&
       vault.current &&
-      saveGroupHandoff(vault.current, {
-        ...saved,
-        consentGeneration: sessionGeneration.current,
-        discovery,
-        recovery,
-        lookup: networkHelp,
-        lookupSession: sessionLookup.current,
-        inviterOnly,
-        custom:
-          config.service?.kind === "custom" ||
-          config.service?.kind === "operators"
-            ? config.service
-            : undefined,
-      })
+      saveGroupHandoff(
+        vault.current,
+        {
+          ...saved,
+          consentGeneration: sessionGeneration.current,
+          discovery,
+          recovery,
+          lookup: networkHelp,
+          lookupSession: sessionLookup.current,
+          inviterOnly,
+          custom:
+            config.service?.kind === "custom" ||
+            config.service?.kind === "operators"
+              ? config.service
+              : undefined,
+        },
+        renew,
+      )
     );
-  });
+  };
+  const saveTab = useEffectEvent(() => keepTab());
   useEffect(() => {
     const renew = (e: Event) => {
       if (e.isTrusted) vault.current?.renew();
     };
     const leave = () => {
+      leavingPage.current = true;
       stop(saveTab());
       setStopped(true);
       setGuestReply("");
       setPending(null);
     };
+    const back = () => {
+      leavingPage.current = false;
+    };
     window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", back);
     window.addEventListener("pointerdown", renew, { passive: true });
     window.addEventListener("keydown", renew);
     window.addEventListener("wheel", renew, { passive: true });
     return () => {
       window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", back);
       window.removeEventListener("pointerdown", renew);
       window.removeEventListener("keydown", renew);
       window.removeEventListener("wheel", renew);
@@ -631,8 +657,16 @@ export function usePeerRoomSession({
   const isCoordinator = !!own && own.identity === snapshot?.coordinator;
   const admissionQuorum = snapshot?.admissionQuorum;
   // A member coming back is seated only once the SDK has proven its key.
+  // A host back from a reload answers its members' returns once the SDK has
+  // found no successor (`answeringReturns`, in releases after 0.1.7), though
+  // it still checks its head and admits nobody new.
+  const answeringReturns = (
+    snapshot as (typeof snapshot & { answeringReturns?: true }) | null
+  )?.answeringReturns;
   const canAnswerReturn =
-    recovery && !snapshot?.checkingReturnHead && snapshot?.reusableInvitation;
+    recovery &&
+    (!snapshot?.checkingReturnHead || answeringReturns) &&
+    snapshot?.reusableInvitation;
   useEffect(() => {
     const group = session.current,
       ticket = currentTicket;
@@ -853,14 +887,34 @@ export function usePeerRoomSession({
       sessionGeneration.current = approvalGeneration;
       if (version.current !== token) return;
       const restored = handoff
-        ? await GroupReload.restore(handoff, ROOM_RELOAD)
+        ? await GroupReload.restore(handoff, ROOM_RELOAD).catch(
+            (error: unknown) => {
+              // Spent or expired: a later reload must not try it again.
+              dropGroupHandoff(handoff.id);
+              throw error;
+            },
+          )
         : undefined;
       if (version.current !== token) {
-        restored?.vault.close();
+        if (restored && leavingPage.current) {
+          // The page went away while its vault opened: the next document
+          // gets the room, under the claim this one has just been given.
+          vault.current = restored.vault;
+          const kept = keepTab();
+          vault.current = undefined;
+          if (!kept) dropGroupHandoff(handoff!.id);
+          restored.vault.close(kept);
+        } else {
+          if (handoff) dropGroupHandoff(handoff.id);
+          restored?.vault.close();
+        }
         return;
       }
       if (restored) {
         vault.current = restored.vault;
+        // Opening the vault spent its claim. Keep the room where a second
+        // reload finds it while this one is still reconnecting.
+        keepTab(true);
         setCanRestore(true);
         const messages = await restored.vault.messages();
         for (const message of messages) log.append(message);
@@ -1659,6 +1713,8 @@ export function usePeerRoomSession({
     reconnecting: !!snapshot?.reconnecting,
     recoveryStage: snapshot?.recoveryStage,
     recoveringCount: snapshot?.recovering?.length ?? 0,
+    /** Back from a reload: the room has not yet confirmed this member's head. */
+    checkingHead: !!snapshot?.checkingReturnHead,
     unconfirmedTexts: new Set(snapshot?.unconfirmedTexts),
     /** The operator whose relay carries this member's link, while it does. */
     operatorRelay: snapshot?.operatorRelay,
