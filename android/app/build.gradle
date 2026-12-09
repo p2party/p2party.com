@@ -50,7 +50,6 @@ apply from: 'capacitor.build.gradle'
 // one built without the app's Content-Security-Policy (`npm run build:native`).
 def checkBundledWebClient = tasks.register('checkBundledWebClient') {
     def packageJson = rootProject.file('../package.json')
-    def discovery = rootProject.file('../vendor/blind-rendezvous/provenance.json')
     def bundle = file('src/main/assets/public')
     doLast {
         def fix = 'Run `npm run build:native && npx cap sync android`, then build again.'
@@ -58,13 +57,9 @@ def checkBundledWebClient = tasks.register('checkBundledWebClient') {
         if (!(expected ==~ /[0-9]+\.[0-9]+\.[0-9]+/)) {
             throw new GradleException("package.json must pin @p2party/crypto")
         }
-        // The discovery module fetches the WASM its own provenance pins; that
-        // one path is not the SDK's.
-        def pinned = discovery.isFile() ? (new groovy.json.JsonSlurper().parse(discovery).wasmPath ?: '') : ''
         def loaded = [] as SortedSet
         fileTree(dir: new File(bundle, 'assets'), include: '*.js').each { script ->
-            def text = pinned ? script.text.replace(pinned, '') : script.text
-            (text =~ /vendor\/p2party-([0-9][0-9A-Za-z.+-]*)\//).each { match -> loaded << match[1] }
+            (script.text =~ /vendor\/p2party-([0-9][0-9A-Za-z.+-]*)\//).each { match -> loaded << match[1] }
         }
         if (loaded != ([expected] as SortedSet)) {
             throw new GradleException("The bundled web client loads p2party ${loaded ? loaded.join(', ') : 'from no vendor path'}, but package.json vendors ${expected}. ${fix}")

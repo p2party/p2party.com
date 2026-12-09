@@ -24,20 +24,10 @@ export async function signingPreference() {
   return defaultSigningAlgorithm;
 }
 
-/** The discovery module and the WASM it was built against, both pinned in
- * vendor/blind-rendezvous/provenance.json, load together. */
 async function fetchBlindRendezvous() {
   const [module, wasm] = await Promise.all([
     import("../../vendor/blind-rendezvous/trial.mjs"),
-    import("../../vendor/blind-rendezvous/provenance.json")
-      .then(({ wasmPath, wasmIntegrity }) =>
-        fetch(wasmPath, { integrity: wasmIntegrity }),
-      )
-      .then((response) => {
-        if (!response.ok)
-          throw Error("Could not load introduction cryptography.");
-        return response.arrayBuffer();
-      }),
+    loadSessionWasmBinary(),
   ]);
   return { module, wasm };
 }

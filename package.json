@@ -51,7 +51,7 @@
     "@p2party/ledger-client": "0.7.2-testnet.2",
     "@p2party/net": "0.1.1",
     "@p2party/protocol": "0.1.5",
-    "@p2party/rooms": "0.1.7",
+    "@p2party/rooms": "0.1.8",
     "@p2party/session": "0.1.1",
     "@p2party/wallet": "0.1.4",
     "clsx": "^2.1.1",

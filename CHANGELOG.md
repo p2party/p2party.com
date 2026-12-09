@@ -1,5 +1,11 @@
 # Web client changelog
 
+## December 9 · Host reloads and live media
+
+Guests can reconnect when the host refreshes even if their only link was to the host. Refreshing a second time during recovery keeps the seat. A room whose permissions were cleared still contacts nobody. Blind introductions start gathering connection candidates earlier where no public address lookup is required. The in-tab demo loads separately from the live discovery code; both reuse the site's verified WASM.
+
+Encrypted call data no longer uses the padding reserved for text and file cells, so packet sizes and timing are visible. A brief disconnect preserves listening preferences. File delivery can start for each reachable recipient without waiting for another recipient.
+
 ## December 8 · Incoming room calls
 
 When a member shares a camera or microphone, peers see Watch or Listen. Accepting plays only that member’s selected medium and leaves local capture off. The call panel follows the room’s light or dark theme, and the message input aligns with the room header.

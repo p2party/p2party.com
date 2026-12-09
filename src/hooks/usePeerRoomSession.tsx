@@ -827,6 +827,7 @@ export function usePeerRoomSession({
       returning &&
       returning.consentGeneration !== currentInvitationGeneration()
     ) {
+      dropGroupHandoff(returning.id);
       setRetryable(false);
       setStartFailure(PERMISSIONS_CLEARED[door && !entry ? "words" : "link"]);
       return;

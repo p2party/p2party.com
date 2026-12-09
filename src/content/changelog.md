@@ -4,6 +4,12 @@ This website runs @p2party/rooms {{sdk.version}} and connects to signaling serve
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 9 · Returning after the host refreshes
+
+If the host refreshes, guests can find the returning host even when they had no direct connection to one another. A second refresh during recovery keeps the same seat. Clearing room permissions still prevents an automatic return.
+
+Live audio and video sent over the encrypted data channel no longer wait on padding. The contents remain encrypted, but packet sizes and timing are visible. Text and files still use padded cells. Your listening choices survive a brief disconnect, and a slow file recipient no longer makes every other recipient wait to start.
+
 ## December 8 · Incoming room calls
 
 Choose **Watch** or **Listen** to receive a peer’s camera or microphone while keeping yours off. [How incoming room calls work](/blog/watch-a-room-call/)

@@ -143,18 +143,11 @@ const purgeIdentity = (page) =>
     window.consentFixture.forgetJoinedInvitations(() => localStorage),
   );
 
-/**
- * Reload, and wait until the page has read the record it was left. What it
- * shows next, the room's card or why it cannot return, a room page without
- * the record never shows: it asks for an invitation.
- */
-async function reload(page) {
-  await page.reload();
-  await page.waitForFunction(
-    (key) => sessionStorage.getItem(key) === null,
+const retainedClaim = (page) =>
+  page.evaluate(
+    (key) => sessionStorage.getItem(key) !== null,
     GROUP_HANDOFF_KEY,
   );
-}
 
 test(
   "a room link contacts nobody before Join, nor after a failed admission or with a changed server",
@@ -221,10 +214,11 @@ test(
     const page = await context.newPage();
     await keep(page, { room: true });
     await purgeIdentity(page);
-    await reload(page);
+    await page.reload();
     await page
       .getByText("Room permissions were cleared. Open the link to join again.")
       .waitFor();
+    expect(await retainedClaim(page)).toBe(false);
     expect(await contacts(page)).toEqual(QUIET);
     await page.close();
   },
@@ -237,7 +231,7 @@ test(
     const page = await context.newPage();
     await keep(page, { link: groupEntryLink(card) });
     await purgeIdentity(page);
-    await reload(page);
+    await page.reload();
     const join = joinButton(page);
     await join.waitFor();
     expect(await contacts(page)).toEqual(QUIET);
@@ -245,6 +239,7 @@ test(
     await page
       .getByText("Room permissions were cleared. Open the link to join again.")
       .waitFor();
+    expect(await retainedClaim(page)).toBe(false);
     expect(await contacts(page)).toEqual(QUIET);
     await page.close();
   },
@@ -257,12 +252,13 @@ test(
     const page = await context.newPage();
     await keep(page, { words: true });
     await purgeIdentity(page);
-    await reload(page);
+    await page.reload();
     await page
       .getByText(
         "Room permissions were cleared. Type the words and PIN to join again.",
       )
       .waitFor();
+    expect(await retainedClaim(page)).toBe(false);
     expect(await contacts(page)).toEqual(QUIET);
     await page.close();
   },
@@ -278,7 +274,7 @@ test(
       (key) => localStorage.removeItem(key),
       SERVER_NOTICE_KEY,
     );
-    await reload(page);
+    await page.reload();
     // The room's card says who sees what, and waits for a tap.
     await page
       .getByText(/can see your IP when contacted/u)

@@ -71,7 +71,7 @@ async function startStore(index, tls) {
   const origin = "https://127.0.0.1:" + proxy.address().port;
   const child = spawn(
     "bun",
-    ["run", "src/blindRendezvous/prototype/store/storeServer.ts"],
+    ["--conditions=p2party-source", "run", "server/store/storeServer.ts"],
     {
       cwd: sdk,
       stdio: ["ignore", "ignore", "pipe"],
