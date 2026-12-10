@@ -4,6 +4,10 @@ This website runs @p2party/rooms {{sdk.version}} and connects to signaling serve
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 10 · Rooms 0.1.9 file receipts and recovery
+
+A file receipt now follows successful completion of the receiving app's `onFile` callback. Whether that callback keeps a readable copy remains the app's responsibility. Interrupted file transfers also resume more safely.
+
 ## December 10 · One room page, with privacy you can check
 
 Creating, joining and using a room all happen at `/r/`; the separate `/rooms/` page is gone. Shared room links now start with `/r/#invite=…`. The signed invitation is unchanged, and the part after `#` stays in the browser.
