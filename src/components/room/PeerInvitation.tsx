@@ -216,7 +216,7 @@ export function PeerInvitation({
     >
       <p className='invite-instructions'>
         {room.reusableLink
-          ? "Anyone with this link can join until you revoke it. Keep this tab open so they can."
+          ? "Copying the address bar shares this invitation. Anyone with the link can join until you revoke it. Keep this tab open for guests."
           : `Share this link privately. The first person to open it can join. It expires at ${clockTime(invitation.expires)}.`}
       </p>
       {room.canUseWords && <RoomWords room={room} />}

@@ -430,7 +430,6 @@ export function RoomCallPlayers(props: Call) {
   const [compact, setCompact] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [autoAccept, setAutoAccept] = useState(false);
-  const [autoAcceptDisabled, setAutoAcceptDisabled] = useState(false);
   // Offers that were waiting when the visitor pressed Decline stay quiet.
   // A call that begins later rings.
   const [silencedOffers, setSilencedOffers] = useState<ReadonlySet<string>>(
@@ -462,13 +461,9 @@ export function RoomCallPlayers(props: Call) {
     [session],
   );
 
-  const effectiveAutoAccept =
-    autoAccept || ((call.audio || call.video) && !autoAcceptDisabled);
-
-  // Once accepted, automatically accept all other peers' offers by default.
   useEffect(() => {
     const toAccept = pendingAutoAcceptOffers(rawInvitations, {
-      autoAccept: effectiveAutoAccept,
+      autoAccept,
       isSending: (kind) => call[kind],
       isReceiving: (kind, peer) => session.receiving(kind, peer),
       isListening: (kind, peer) => session.listening(kind, peer),
@@ -480,7 +475,7 @@ export function RoomCallPlayers(props: Call) {
       session.setListening(kind, peer, true);
     }
   }, [
-    effectiveAutoAccept,
+    autoAccept,
     rawInvitations,
     call,
     rejectedOffers,
@@ -497,7 +492,7 @@ export function RoomCallPlayers(props: Call) {
       invitations.every(({ peer, kind }) =>
         silencedOffers.has(callOfferKey(peer, kind)),
       ),
-    autoAccept: effectiveAutoAccept,
+    autoAccept,
     isSending: (kind) => call[kind],
     isReceiving: (kind, peer) => session.receiving(kind, peer),
     isListening: (kind, peer) => session.listening(kind, peer),
@@ -632,7 +627,6 @@ export function RoomCallPlayers(props: Call) {
                               next.delete(key);
                               return next;
                             });
-                            if (!autoAcceptDisabled) setAutoAccept(true);
                           } else {
                             setManuallyStopped((prev) => {
                               const next = new Set(prev);
@@ -704,21 +698,17 @@ export function RoomCallPlayers(props: Call) {
             type='button'
             className='call-icon'
             aria-label={
-              effectiveAutoAccept
+              autoAccept
                 ? "Auto-accept new peers (on)"
                 : "Auto-accept new peers (off)"
             }
             title={
-              effectiveAutoAccept
-                ? "Auto-accepting new peers · click to turn off"
-                : "Auto-accept new peers"
+              autoAccept
+                ? "Auto-accepting incoming streams · click to turn off"
+                : "Accept pending and future incoming streams"
             }
-            aria-pressed={effectiveAutoAccept}
-            onClick={() => {
-              const next = !effectiveAutoAccept;
-              setAutoAccept(next);
-              setAutoAcceptDisabled(!next);
-            }}
+            aria-pressed={autoAccept}
+            onClick={() => setAutoAccept((on) => !on)}
           >
             <UserPlusIcon aria-hidden='true' />
           </button>

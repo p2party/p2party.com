@@ -8,7 +8,7 @@ import {
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-12-09'>
+    <LegalDocument title='Privacy Policy' updated='2026-12-10'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -156,8 +156,9 @@ const PrivacyPage = () => {
           In rooms with adaptive call quality enabled, compatible peers encrypt
           each audio or video frame with a key sealed for that recipient. Packet
           sizes and timing may reveal when someone speaks or moves. You can turn
-          adaptive call quality off in room settings. Calls sent through another
-          room member use the padded room channel.
+          adaptive call quality off in room settings. Neither path pads live
+          media, including when another room member forwards the encrypted
+          frames.
         </Para>
         <Para>
           Where the keys come from: a room link names the room’s founding
@@ -167,11 +168,11 @@ const PrivacyPage = () => {
           no such record the first time. Anyone who knows the current words,
           including an operator that guessed them from the hash described in
           section 3.1, could present a room of its own to that person, who could
-          not tell it from the real one. Rooms no longer offer a safety-number
-          comparison. A comparison of keys read aloud, such as the contact codes
-          of a volunteer introduction, checks them only in the session in which
-          you compare, and the app does not warn you if a person’s key differs
-          next time.
+          not tell it from the real one by those words alone. To check a peer’s
+          identity keys, choose Verify beside their name and compare the eight
+          words with that person over a separate trusted channel. This checks
+          the keys only in the session in which you compare; the app does not
+          warn you if a person’s key differs next time.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -192,10 +193,12 @@ const PrivacyPage = () => {
           of the words-and-PIN rooms our server used to keep, which are retired.
         </Para>
         <Para>
-          Once you join a room, its invitation link leaves the address bar, the
-          tab’s title and the tab’s Back and Forward list, but your browser’s
-          own history, and any history sync you use, still records the link you
-          first opened, which no website can remove.
+          An active reusable invitation stays after # in the address bar, even
+          after joining. Copying that address invites others until the link is
+          revoked. Without a reusable invitation the room can show a local #room
+          address that does not admit anyone. Browsers do not send URL fragments
+          to the web host in HTTP requests, but browser history and history sync
+          may retain a link you opened.
         </Para>
         <Para>
           An identity created from a recovery phrase can be restored in another
@@ -419,12 +422,12 @@ const PrivacyPage = () => {
           <li>
             We may disclose data only if required by a binding legal obligation
             under EU or member-state law (e.g., court order, law-enforcement
-            request). We hold no communication content at all, so it cannot be
-            disclosed. What our servers do hold, and therefore what such a
-            request could reach, is described in sections 3.1 and 7: the ways
-            into rooms that are open now, under a keyed hash that changes daily,
-            requests to use them for at most a minute, relay grants, and access
-            logs with masked addresses.
+            request). A passive relay does not hold plaintext room messages or
+            files. What our servers do hold, and therefore what such a request
+            could reach, is described in sections 3.1 and 7: the ways into rooms
+            that are open now, under a keyed hash that changes daily, requests
+            to use them for at most a minute, relay grants, and access logs with
+            masked addresses.
           </li>
         </Ul>
 
@@ -562,11 +565,12 @@ const PrivacyPage = () => {
           </li>
           <li>
             Browsers reach the signaling service and blind stores using TLS 1.3
-            with the post-quantum hybrid key exchange X25519MLKEM768, which
-            those servers require. Their certificates are classical ECDSA P-384.
-            TURN over TLS uses TLS 1.3 with classical X25519. STUN itself is a
-            stateless UDP protocol and is not encrypted; it reflects your public
-            address back to you and carries nothing else.
+            only. Those servers prefer the hybrid X25519MLKEM768 but also accept
+            X25519. The classical fallback does not provide post-quantum
+            protection at the TLS layer. Their certificates are classical ECDSA
+            P-384. TURN over TLS uses TLS 1.3 with classical X25519. STUN itself
+            is a stateless UDP protocol and is not encrypted; it reflects your
+            public address back to you and carries nothing else.
           </li>
           <li>
             Section 3.4 describes when someone could show a person joining with
@@ -575,7 +579,9 @@ const PrivacyPage = () => {
           </li>
           <li>
             The signaling and address discovery hosts run on Hetzner in the EU.
-            Static web content is delivered through Cloudflare.
+            Static web content is delivered through Cloudflare. Visitor HTTPS
+            does not authenticate the documented HTTP hop from S3 to Cloudflare;
+            see the <Link href='/security/'>security guide</Link>.
           </li>
         </Ul>
         <Para>
@@ -627,9 +633,10 @@ const PrivacyPage = () => {
             you return to that room. Our servers do not receive it.
           </li>
           <li>
-            As a deployment commitment rather than a property of the published
-            source: we configure our servers so that logs are IP-anonymised
-            (last octet masked) and retained for no more than 30 days.
+            The signaling access log masks addresses to IPv4 /24 or IPv6 /48.
+            Production rotates it by size (500 MB) and keeps up to five rolled
+            files with a 30-day age limit. The active file can contain older
+            entries if it has not reached that size.
           </li>
           <li>
             Signaling and address discovery infrastructure is hosted in the

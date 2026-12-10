@@ -791,9 +791,8 @@ describe("the landing page claims what was tested", () => {
     // Sizes are written with no-break spaces so a number keeps its unit.
     const body = text(card).replaceAll("\u00a0", " ");
     // The SDK's ceiling is configuration, not a measurement.
-    expect(heading).not.toContain("10 GiB");
+    expect(heading).not.toContain("64 GiB");
     for (const [figure, where] of [
-      ["10 GiB", "configured transfer ceiling is 10 GiB"],
       ["64 MiB", "local signaling server"],
       ["32 KiB", "public site"],
     ]) {
@@ -802,13 +801,13 @@ describe("the landing page claims what was tested", () => {
       expect(evidence).toContain(where);
     }
     // In a visitor's words: where it was tested, not on which server role.
-    expect(body).toContain("Rooms accept files up to 10 GiB.");
+    expect(body).toContain("The file limit is 64 GiB;");
     // Resuming needs a prepared file, as the field note says.
     expect(evidence).toContain(
       "If a file send finished preparation before the sender reloaded, it can resume",
     );
     expect(body).toContain(
-      "If the sender reloads after the file is prepared, the transfer can continue from where it stopped.",
+      "the sender retains the file, the recipient retains its progress and they can reconnect.",
     );
     expect(body).toContain(
       "Tested so far: 64 MiB on our own test setup, 32 KiB on the public service.",
@@ -1204,7 +1203,7 @@ describe("/developers/ shows what works today", () => {
         join(import.meta.dir, "..", "src", "content", "sdk-sizes.json"),
         "utf8",
       ),
-    ) as { files: { bytes: number }[] };
+    ) as { files: { bytes: number; gzip: number }[] };
     const rows = all
       .filter((element) => element.tagName === "tbody")[1]
       .childNodes!.filter((row) => row.tagName === "tr")
@@ -1215,7 +1214,13 @@ describe("/developers/ shows what works today", () => {
       expect(rows[index][1]).toContain(
         `(${file.bytes.toLocaleString("en")} bytes)`,
       );
-      expect(rows[index][2]).toMatch(/^about \d*0 KiB$/u);
+      const match = /^about ([\d.]+) KiB$/u.exec(rows[index][2]);
+      expect(match).not.toBeNull();
+      const shown = Number(match![1]);
+      expect(shown).toBeGreaterThan(0);
+      expect(Math.abs(shown - file.gzip / 1024)).toBeLessThanOrEqual(
+        file.gzip < 10_240 ? 0.05 : 5,
+      );
     });
   });
 
@@ -1377,9 +1382,7 @@ describe("/security/ says how to report and what is protected", () => {
   });
 
   test("a comparison of keys covers one session and nothing more", () => {
-    // Rooms no longer offer a safety-number comparison. Where a text still
-    // speaks of comparing keys (a volunteer introduction's contact codes),
-    // it covers that session, and no record of a person's key outlives it.
+    // Comparing a fingerprint is not a lasting key-change alert.
     for (const [where, words] of Object.entries(conditionTexts())) {
       const compares = /\bcompar/iu.test(words);
       expect({
@@ -1434,9 +1437,8 @@ describe("/security/ says how to report and what is protected", () => {
     const { contentRow, operatorRow } = conditionTexts();
     expect(contentRow.length).toBeLessThanOrEqual(420);
     expect(operatorRow.length).toBeLessThanOrEqual(439);
-    // Safety numbers are gone: the page says so once, and only there.
-    expect(body).toContain("Rooms no longer offer a safety-number comparison.");
-    expect(body.match(/\bsafety[- ]numbers?\b/giu)).toEqual(["safety-number"]);
+    expect(body).toContain("compare eight words");
+    expect(body).toContain("separate trusted channel");
   });
 
   test("the Terms no longer forbid the research the page invites", () => {

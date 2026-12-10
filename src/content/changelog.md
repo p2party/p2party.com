@@ -40,7 +40,7 @@ You can turn on your microphone or camera inside a room, see yourself and check 
 
 A host returning to a two-person room now uses the invitation ticket for its current connection. First message delivery after host reload took 2.24–3.43 seconds across Chromium, WebKit and Firefox with public signaling servers. [Host reload measurements](/blog/a-room-call-from-cellular-to-wifi/#when-the-host-reloads)
 
-Adaptive call quality gives speech priority on a congested connection. Compatible peers use Opus and VP8 with a separate encryption key for each recipient. A forwarded call continues over the padded room channel. You can turn off adaptive call quality in settings for rooms you open next.
+Adaptive call quality gives speech priority on a congested connection. Compatible peers use Opus and VP8 with a separate encryption key for each recipient. In rooms 0.1.8, forwarded calls remain encrypted but are not padded. You can turn off adaptive call quality in settings for rooms you open next.
 
 The call gallery scrolls when the tiles outgrow the room. Open the whole gallery in full screen, or minimize it to chat while the microphone, camera and incoming audio keep running. Restore returns to the same call.
 

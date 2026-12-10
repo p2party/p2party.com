@@ -232,8 +232,9 @@ methods use the browser’s base64 codecs and the bundled hex helpers. Room
 admission reads binary frames with `Blob.arrayBuffer()`. When
 the browser lacks native Ed25519 or X25519, rooms use the SDK’s existing
 WebAssembly cryptography for that algorithm. The hosted signaling and
-introduction services also require TLS 1.3 with X25519MLKEM768. In the
-Chromium 131.0.6749.0 test build, the default TLS settings failed at the
+introduction services require TLS 1.3, prefer X25519MLKEM768, and also
+accept classical X25519. In an earlier hybrid-only deployment, the
+Chromium 131.0.6749.0 test build's default TLS settings failed at the
 signaling socket. Enabling its built-in `PostQuantumKyber,UseMLKEM` features
 allowed a link join and two-way chat with Firefox on the hosted services.
 

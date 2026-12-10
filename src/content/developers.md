@@ -51,7 +51,7 @@ The SDK, the messages between browsers and the signaling service each have their
 
 SDK 0.24 rooms use signaling protocol 8, which signaling server 0.13.0 speaks on every connection. The words-and-PIN rooms of protocol 7 are retired, and so are rooms and links made before room format 6. Create a fresh room after updating.
 
-**Node and our servers.** Since server 0.12.1, our signaling server, our introduction stores and the testnet endpoint at `signaling.p2party.com/rpc` accept only TLS 1.3 with the post-quantum hybrid key exchange X25519MLKEM768. From Node, use 24.8 or later built on OpenSSL 3.5, or run your code under Bun. `node -p process.versions.openssl` prints the OpenSSL version a build uses. Node 22 and older, and tools on OpenSSL 3.0 such as Ubuntu 24.04’s curl and Python, cannot connect. Current browsers can. [Connections to our servers](/protocol/#connections-to-our-servers)
+**Node and our servers.** Our signaling server, introduction stores and the testnet endpoint at `signaling.p2party.com/rpc` require TLS 1.3. They prefer X25519MLKEM768 and also accept classical X25519. A client without the hybrid can connect using X25519 but gets no post-quantum key exchange at the TLS layer. Room-content encryption is separate. [Connections to our servers](/protocol/#connections-to-our-servers)
 
 ## Room features and their status
 
@@ -59,7 +59,7 @@ SDK 0.24 rooms use signaling protocol 8, which signaling server 0.13.0 speaks on
 
 ## Sizes
 
-Sizes of the installed room module and the cryptography module used by this site. The room also imports other SDK packages. The size check compresses each file and rounds the result to the nearest 10 KiB. [Measurement script](https://github.com/p2party/p2party.com/blob/master/scripts/sdkSizes.mjs)
+These are individual files, not a total download: the room entry imports other modules, and cryptography also needs the separate WASM file. The size check compresses each file separately. [Measurement script](https://github.com/p2party/p2party.com/blob/master/scripts/sdkSizes.mjs)
 
 {{part:sizes}}
 
