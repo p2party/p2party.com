@@ -8,7 +8,7 @@ import {
 
 const TOSPage = () => {
   return (
-    <LegalDocument title='Terms of Service' updated='2026-12-06'>
+    <LegalDocument title='Terms of Service' updated='2026-12-10'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Agreement to Terms</SectionHeading>
@@ -36,8 +36,11 @@ const TOSPage = () => {
         </Para>
         <Para>
           The Service does not require user registration, accounts, email
-          addresses, or any personal identification. Communication content is
-          end-to-end encrypted and never stored by or accessible to our servers.
+          addresses, or any personal identification. A passive relay cannot read
+          plaintext messages or files between authenticated peers. Introduction
+          and signaling services can hold temporary encrypted records. On a
+          first join by words and PIN, someone who knows them could present a
+          different room. See <Link href='/security/'>what is protected</Link>.
         </Para>
         <Para>
           The Service also offers the P2Party testnet, a public test ledger, and
@@ -111,8 +114,9 @@ const TOSPage = () => {
           <strong>Signaling Server:</strong> relays the first, encrypted
           exchange between a person joining a room and the room, when a room
           link&apos;s private introduction is slow or when a room lets people
-          join with words. It keeps no member list and no identity keys, only
-          the ways into rooms that are open now. Section 3.1 of the{" "}
+          join with words. It keeps no member list or identity keys. It holds
+          open ways into rooms, requests to use them and temporarily queued
+          encrypted frames. Section 3.1 of the{" "}
           <Link
             href='/privacy-policy/'
             className='text-orange-600 underline dark:text-orange-400'

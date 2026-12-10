@@ -2,20 +2,15 @@ import releases from "../../content/releases.json";
 import sizes from "../../content/sdk-sizes.json";
 
 const LABELS: Record<string, string> = {
-  "rooms/lib/rooms.mjs": "Room module (rooms.mjs)",
+  "rooms/lib/rooms.mjs": "Room entry module (rooms.mjs; imports excluded)",
   "crypto/lib/libcrypto.wasm": "Cryptography module (libcrypto.wasm)",
 };
 
 const kib = (bytes: number) =>
   `${Math.round(bytes / 1024).toLocaleString("en")} KiB`;
 
-/**
- * Compressed sizes vary by a few hundred bytes with the zlib build that made
- * them, so they are shown to the nearest 10 KiB, which such a difference
- * cannot move.
- */
 const aboutKib = (bytes: number) =>
-  `about ${String(Math.round(bytes / 10_240) * 10)} KiB`;
+  `about ${bytes < 10_240 ? (bytes / 1024).toFixed(1) : Math.round(bytes / 10_240) * 10} KiB`;
 
 /**
  * Sizes measured from the vendored release archive by scripts/sdkSizes.mjs;

@@ -31,7 +31,7 @@
     "state": "live",
     "topic": "rooms",
     "title": "Transfers that survive a reload",
-    "description": "After a reload on either side, a file resumes and the sender sends only the pieces the recipient is missing.",
+    "description": "A transfer can resume when the sender returns with the file, the recipient kept its progress and a route is reachable. Unrecorded pieces may be sent again.",
     "evidence": "/protocol/#sending-and-recovering-a-message",
     "evidenceLabel": "Cells and recovery"
   },
@@ -50,7 +50,7 @@
     "topic": "rooms",
     "title": "Restore your account",
     "description": "Use your 24 recovery words, signing algorithm and any passphrase you set to restore your account in another browser.",
-    "evidence": "https://github.com/p2party/p2party-js#back-up-and-restore-your-identity",
+    "evidence": "https://github.com/p2party/p2party-js/blob/rooms-v0.1.8/docs/getting-started.md#back-up-and-restore-your-identity",
     "evidenceLabel": "Back up and restore your account"
   },
   {
@@ -58,7 +58,7 @@
     "state": "live",
     "topic": "rooms",
     "title": "Rooms that reconnect",
-    "description": "After a reload or a dropped link, the room reconnects by itself through its members and returns to the same seat.",
+    "description": "After a reload or dropped link, the room tries to return to the same seat while its saved credentials are valid and a member or recovery route is reachable.",
     "evidence": "/protocol/#private-groups",
     "evidenceLabel": "When someone drops"
   },
@@ -68,8 +68,8 @@
     "topic": "rooms",
     "title": "Messages that say whether they arrived",
     "description": "Each message shows whether it was delivered to everyone, to some of the room or to nobody, and why.",
-    "evidence": "https://github.com/p2party/p2party-js#when-a-peer-sleeps",
-    "evidenceLabel": "When a peer sleeps"
+    "evidence": "https://github.com/p2party/p2party-js/blob/rooms-v0.1.8/packages/rooms/README.md#recover-a-room-when-a-phone-changes-networks",
+    "evidenceLabel": "Recovery and delivery state"
   },
   {
     "id": "testnet",
@@ -93,8 +93,8 @@
     "id": "blind-rendezvous",
     "state": "live",
     "topic": "rooms",
-    "title": "Joining by link without the signaling service",
-    "description": "A link introduces a newcomer through two signed stores. Each seat reads about 34 MB a minute, so six seats allow three introductions at once.",
+    "title": "A link can introduce a guest without guest signaling",
+    "description": "A guest can join through two signed stores without signaling. A slow introduction can race a signaling fallback, and a guest reload may contact signaling first.",
     "evidence": "/protocol/#blind-rendezvous",
     "evidenceLabel": "What an introduction costs"
   },
@@ -112,9 +112,9 @@
     "state": "live",
     "topic": "rooms",
     "title": "Post-quantum key exchange with our servers",
-    "description": "Server 0.12.1: our signaling server and introduction stores accept only TLS 1.3 with the X25519MLKEM768 hybrid. Certificates stay classical.",
-    "evidence": "/blog/post-quantum-tls-on-our-servers/",
-    "evidenceLabel": "Post-quantum TLS on our servers"
+    "description": "Our signaling and introduction servers require TLS 1.3 and prefer X25519MLKEM768, but accept classical X25519 (not post-quantum). Certificates are classical.",
+    "evidence": "/protocol/#connections-to-our-servers",
+    "evidenceLabel": "Connections to our servers"
   },
   {
     "id": "relay-grant-limits",

@@ -244,7 +244,7 @@ describe("8-bit ringtone and audio equalizer", () => {
 });
 
 describe("call invitation state and UI", () => {
-  test("auto-accepts other peers once accepted unless toggled off", () => {
+  test("auto-accept considers other offers only when enabled", () => {
     const offers = [
       { peer: "peer-a", kind: "audio" as const },
       { peer: "peer-b", kind: "audio" as const },

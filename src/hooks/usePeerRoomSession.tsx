@@ -383,6 +383,7 @@ export function usePeerRoomSession({
   const [guestReply, setGuestReply] = useState("");
   const [expired, setExpired] = useState(false);
   const [log] = useState(() => new PrivateGroupChatHistory());
+  const pendingFileSaves = useRef(new Map<string, number>());
   const [receiving, setReceiving] = useState<Record<string, FileProgress>>({});
   const outgoing = useRef<AbortController | null>(null);
   const [sending, setSending] = useState<FileProgress | null>(null);
@@ -409,6 +410,7 @@ export function usePeerRoomSession({
   const working = useRef(false);
   const clearHistory = useCallback(() => {
     log.clear();
+    pendingFileSaves.current = new Map();
     setMessageCount(0);
     setOlderStart(null);
     setReceiving({});
@@ -566,7 +568,10 @@ export function usePeerRoomSession({
     attachment?: GroupChatMessage["attachment"],
     transferId?: string,
   ) => {
-    if (transferId && log.hasFile(transferId)) return;
+    const retry = transferId
+      ? pendingFileSaves.current.get(transferId)
+      : undefined;
+    if (!retry && transferId && log.hasFile(transferId)) return;
     const message: Omit<RoomMessage, "id"> = {
       from: sender,
       sender: readableLabel(sender, latest.current),
@@ -576,8 +581,23 @@ export function usePeerRoomSession({
       transferId,
       time: Date.now(),
     };
-    const id = log.append(message);
-    setMessageCount(id);
+    const id = retry ?? log.append(message);
+    if (!retry) setMessageCount(id);
+    if (transferId && attachment && vault.current) {
+      const pending = pendingFileSaves.current;
+      pending.set(transferId, id);
+      return vault.current.append(log.window(id - 1, id)[0]).then(
+        () => {
+          pending.delete(transferId);
+        },
+        (error: unknown) => {
+          setNotice(
+            "This browser could not save the received file for refresh. Download your copy while the room is open.",
+          );
+          throw error;
+        },
+      );
+    }
     return vault.current
       ?.append(log.window(id - 1, id)[0])
       .catch(() =>
@@ -1205,15 +1225,28 @@ export function usePeerRoomSession({
             if (speaks()) return append(from, text, undefined, id);
           },
           onFile: async (from, progress, transferId) => {
-            if (!speaks()) return;
+            if (!speaks()) {
+              if (progress?.file)
+                throw Error("The room closed before file handoff.");
+              return;
+            }
             const file = progress?.file;
             let saved;
             if (file) {
-              // The SDK removes the transfer's backing file when onFile settles.
+              // Keep a copy independent of the SDK's transfer storage.
               // Stream it into a browser-owned Blob so the visible card can be
               // opened or downloaded later, including before the first reload.
-              const blob = await new Response(file.stream()).blob();
-              if (!speaks()) return;
+              const blob = await new Response(file.stream())
+                .blob()
+                .catch((error: unknown) => {
+                  if (speaks())
+                    setNotice(
+                      "This browser could not read the received file. Ask the sender to retry.",
+                    );
+                  throw error;
+                });
+              if (!speaks())
+                throw Error("The room closed before file handoff.");
               const kept = new File([blob], file.name, {
                 type: file.type,
                 lastModified: file.lastModified,

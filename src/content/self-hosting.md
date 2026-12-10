@@ -36,9 +36,9 @@ For `lookup` or `relay`, the server starts and supervises coturn and writes its 
 
 ## TLS on our servers and yours
 
-Since server 0.12.1, our hosted signaling server and introduction stores accept TLS 1.3 only and one key exchange, the post-quantum hybrid X25519MLKEM768. A client that offers only classical X25519, or only TLS 1.2, is refused. Their certificates are ECDSA P-384 from Let’s Encrypt. P-384 and not Ed25519: Chromium, Firefox and WebKit each refused a site with an Ed25519 certificate, and Let’s Encrypt issues ECDSA P-256 and P-384 and RSA certificates only. [Field note](/blog/post-quantum-tls-on-our-servers/) · [Public TLS in the server’s deployment guide](https://github.com/p2party/p2party-server/blob/v0.12.1/deploy/README.md#public-tls)
+Our hosted signaling server and introduction stores require TLS 1.3, prefer X25519MLKEM768 and also accept X25519. A classical connection has no post-quantum key exchange at this layer. Their certificates are classical ECDSA P-384. [Public TLS in the server’s deployment guide](https://github.com/p2party/p2party-server/blob/master/deploy/README.md#public-tls)
 
-A server you run keeps whatever its own TLS front end allows. To serve the same policy with Caddy, which our hosts pin at 2.11.9, set the key type once and import one policy in each site:
+A server you run keeps whatever its own TLS front end allows. The deployment template defaults to the stricter hybrid-only policy below; production explicitly sets `tls_require_post_quantum_key_exchange: false`. Use `tools/check-public-tls.sh fallback <host>` for that compatibility profile, not `strict`.
 
 ```caddyfile
 {

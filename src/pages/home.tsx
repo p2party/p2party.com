@@ -112,8 +112,9 @@ const HomePage = () => {
               </li>
               <li>
                 <strong>Files you can check and resume.</strong> The recipient
-                checks every piece against the file&apos;s fingerprint, and an
-                interrupted transfer continues where it stopped.
+                checks every piece against the file&apos;s fingerprint. A
+                transfer can resume from saved progress when the sender is
+                reachable again.
               </li>
               <li>
                 <strong>A room no server holds.</strong> Its members keep the
@@ -202,8 +203,9 @@ const HomePage = () => {
           <div>
             <h3>File transfers</h3>
             <p>
-              Rooms accept files up to 10 GiB. If the sender reloads after the
-              file is prepared, the transfer can continue from where it stopped.
+              The file limit is 64 GiB; available browser storage may be much
+              smaller. A prepared transfer can resume if the sender retains the
+              file, the recipient retains its progress and they can reconnect.
               Tested so far: 64 MiB on our own test setup, 32 KiB on the public
               service.
             </p>
@@ -211,9 +213,9 @@ const HomePage = () => {
           <p>
             Rooms are tested automatically in Chromium. This site runs
             @p2party/rooms {releases.sdk.version} and signaling server{" "}
-            {releases.signaling.server}. Our signaling server only helps a
-            browser into a room: when a link&apos;s private introduction is
-            slow, or when a room lets people join with words and a PIN.
+            {releases.signaling.server}. Signaling can help a guest join by
+            words and PIN, provide a backup for a slow link introduction, or
+            reconnect a returning member.
           </p>
           <p>
             <Link href='/blog/rooms-after-signaling-v5/'>
