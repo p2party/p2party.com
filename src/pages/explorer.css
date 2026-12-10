@@ -310,7 +310,8 @@ a.ex-button:hover {
   display: block;
   margin-top: 0.45rem;
   padding: 0.75rem;
-  background: var(--site-surface);
+  border: 1px solid var(--site-rule);
+  background: var(--site-paper);
   max-height: 16rem;
   overflow: auto;
 }

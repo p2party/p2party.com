@@ -18,7 +18,6 @@ import type { ComponentType } from "react";
  */
 export interface RoutePages {
   Home: ComponentType;
-  Rooms: ComponentType;
   Chat: ComponentType;
   TOS: ComponentType;
   Privacy: ComponentType;
@@ -38,7 +37,6 @@ export const loaders: {
   [K in PageKey]: () => Promise<{ default: RoutePages[K] }>;
 } = {
   Home: () => import("./home"),
-  Rooms: () => import("./rooms"),
   Chat: () => import("./chat"),
   TOS: () => import("./tos"),
   Privacy: () => import("./privacy"),
@@ -59,7 +57,6 @@ export const loaders: {
  */
 export const PAGE_MODULES: { [K in PageKey]: string } = {
   Home: "src/pages/home.tsx",
-  Rooms: "src/pages/rooms.tsx",
   Chat: "src/pages/chat.tsx",
   TOS: "src/pages/tos.tsx",
   Privacy: "src/pages/privacy.tsx",

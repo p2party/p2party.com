@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore, FC } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Outlet,
   useLocation,
@@ -7,17 +7,21 @@ import {
 } from "react-router";
 
 import { localNetwork } from "../../protocol/localNetwork";
-import { identityBackupIsAvailable } from "../../protocol/identityBackup";
 import { SidebarLayout } from "../sidebar-layout";
 import { SiteHeader, SiteSections } from "../SiteHeader";
 
 import { useMembersRoom } from "../../hooks/useMembersRoom";
 import { usePeerRoomShown } from "../../lib/peerRoom";
-import { membersRoomMenu, NO_ROOM } from "../../lib/roomMenu";
+import { membersRoomMenu, NO_ROOM, type RoomTools } from "../../lib/roomMenu";
+import {
+  identityAction,
+  routeOf,
+  type IdentityAction,
+} from "../../pages/routeTable";
 import { prefetchCryptoModule } from "../../protocol/wasm";
 import { loadGroup } from "../../lib/openPrivateGroup";
 
-import type { PropsWithChildren } from "react";
+import SettingsAlert from "../alerts/SettingsAlert";
 
 // The chrome is not lazy: it renders on every room route, so splitting it only
 // added a request, and a lazy component cannot be prerendered -- renderToString
@@ -45,13 +49,22 @@ interface RoomLayoutContext {
 // eslint-disable-next-line react-refresh/only-export-components
 export const useRoomLayout = () => useOutletContext<RoomLayoutContext>();
 
-const ChatLayout: FC<PropsWithChildren> = () => {
+function ChatLayout() {
   const location = useLocation();
-  const path = location.pathname.replace(/\/+$/, "");
+  const path = routeOf(location.pathname);
   const navigate = useNavigate();
   const membersRoom = useMembersRoom();
   const shown = usePeerRoomShown();
   const menu = membersRoom ? membersRoomMenu(shown) : NO_ROOM;
+  const [dialog, setDialog] = useState<IdentityAction | "settings" | null>(
+    null,
+  );
+  const linkedIdentity = identityAction(location.hash);
+  const identity = linkedIdentity ?? (dialog === "settings" ? null : dialog);
+  const tools: RoomTools = {
+    settings: () => setDialog("settings"),
+    identity: setDialog,
+  };
 
   // A room page is where rooms are made and joined. Once it has settled,
   // fetch the cryptography module, so the first handshake does not wait for
@@ -85,8 +98,9 @@ const ChatLayout: FC<PropsWithChildren> = () => {
     return () => document.removeEventListener("visibilitychange", readOnReturn);
   }, []);
 
-  function closeIdentity(open: React.SetStateAction<boolean>) {
-    if (!open)
+  function closeIdentity() {
+    setDialog(null);
+    if (linkedIdentity)
       void navigate(
         { pathname: location.pathname, search: location.search },
         { replace: true },
@@ -98,8 +112,8 @@ const ChatLayout: FC<PropsWithChildren> = () => {
         <SiteHeader path={path} inRoom roomMenu={roomMenu} />
       )}
       drawerLinks={(close) => <SiteSections path={path} onNavigate={close} />}
-      navbar={<NavBar menu={menu} />}
-      sidebar={<SideBar menu={menu} />}
+      navbar={<NavBar menu={menu} tools={tools} />}
+      sidebar={<SideBar menu={menu} tools={tools} />}
     >
       {localNetworkDenied && (
         <aside role='status' className='p-3 text-sm'>
@@ -117,17 +131,21 @@ const ChatLayout: FC<PropsWithChildren> = () => {
       )}
       <Outlet context={{ membersRoom } satisfies RoomLayoutContext} />
 
-      {path === "/rooms" &&
-        identityBackupIsAvailable() &&
-        (location.hash === "#chat-identity" ||
-          location.hash === "#restore-room-identity") &&
-        (location.hash === "#chat-identity" ? (
-          <IdentityBackupAlert isOpen setIsOpen={closeIdentity} />
-        ) : (
-          <RestoreIdentityAlert isOpen setIsOpen={closeIdentity} />
-        ))}
+      {/* One host outside the menus; unmounting clears recovery phrases. */}
+      {identity === "backup" && (
+        <IdentityBackupAlert isOpen setIsOpen={closeIdentity} />
+      )}
+      {identity === "restore" && (
+        <RestoreIdentityAlert isOpen setIsOpen={closeIdentity} />
+      )}
+      <SettingsAlert
+        isOpen={dialog === "settings"}
+        setIsOpen={(open) => {
+          if (!open) setDialog(null);
+        }}
+      />
     </SidebarLayout>
   );
-};
+}
 
 export default ChatLayout;

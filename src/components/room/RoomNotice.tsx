@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { XMarkIcon } from "@heroicons/react/20/solid";
 
 const TONE = {
-  info: "border-zinc-950 bg-white text-zinc-800 dark:border-zinc-200 dark:bg-zinc-950 dark:text-zinc-200",
+  info: "border-zinc-950 bg-white text-zinc-800 dark:border-zinc-200 dark:bg-black dark:text-zinc-200",
   bad: "border-red-700 bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200",
 };
 

@@ -19,12 +19,9 @@ import type { RoomMenu } from "../../lib/roomMenu";
 /** The room's toolbar on a phone: who is here and the invitation. */
 export function RoomToolbar({
   menu,
-  before,
   children,
 }: {
   menu: RoomMenu;
-  /** What comes first, such as New room where there is no room. */
-  before?: ReactNode;
   children?: ReactNode;
 }) {
   const [showInvite, setShowInvite] = useState(false);
@@ -32,7 +29,6 @@ export function RoomToolbar({
     <Navbar className='min-w-0 overflow-x-auto'>
       <NavbarSpacer />
       <NavbarSection className='[--navbar-section-gap:0.25rem]'>
-        {before}
         {menu.people && <NavbarPeople people={menu.people} />}
         {menu.invite && (
           <>

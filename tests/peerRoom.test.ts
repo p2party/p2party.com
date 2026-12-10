@@ -15,7 +15,12 @@ import {
   showPeerRoom,
 } from "../src/lib/peerRoom";
 import { RoomRefusal } from "../src/lib/inviteProblems";
-import { roomLink } from "../src/lib/roomRoutes";
+import {
+  pastedInviteFragment,
+  protocolRoomFragment,
+  roomLink,
+} from "../src/lib/roomRoutes";
+import { pagesForPath } from "../src/pages/routeTable";
 import { endWords, roomFailure } from "../src/lib/roomFailure";
 import { readRoomInvitation } from "../src/lib/roomInvitation";
 import { roomWords } from "../src/lib/roomWordCompletion";
@@ -36,12 +41,44 @@ const view = (name: string): RoomView => ({
 test("a room link is read on the device as the room it invites to", () => {
   const entry = newGroupEntry("a".repeat(32), "b".repeat(64), true);
   const link = groupEntryLink(entry);
-  for (const text of [link, roomLink(link), new URL(link).hash])
+  const shared = roomLink(link);
+  expect(new URL(shared).pathname).toBe("/r/");
+  expect(new URL(shared).hash).toBe(
+    "#invite=" + new URL(link).hash.slice(1 + BLIND_GROUP_INVITE_PREFIX.length),
+  );
+  for (const text of [link, shared, new URL(link).hash, new URL(shared).hash])
     expect(readRoomInvitation(text, false)).toEqual({ kind: "link", entry });
+  expect(protocolRoomFragment(new URL(shared).hash)).toBe(new URL(link).hash);
   // The saved client has no introduction servers to follow a link with.
   expect(() => readRoomInvitation(link, true)).toThrow(
     "Room links open on p2party.com.",
   );
+});
+
+test("short invitations retain the SDK's origin, path and credential restrictions", () => {
+  const link = roomLink(
+    groupEntryLink(newGroupEntry("a".repeat(32), "b".repeat(64), true)),
+  );
+  expect(pastedInviteFragment(link)).toBe(
+    protocolRoomFragment(new URL(link).hash),
+  );
+  for (const changed of [
+    link.replace("p2party.com", "elsewhere.example"),
+    link.replace("https://", "https://user@"),
+    link.replace("/r/", "/rooms/"),
+    link.replace("/r/", "/r/?secret=exposed"),
+  ])
+    expect(pastedInviteFragment(changed)).toBeUndefined();
+  expect(() =>
+    readRoomInvitation("#invite=not-an-invitation", false),
+  ).toThrow();
+});
+
+test("only the unified room route resolves to room components", () => {
+  for (const path of ["/r", "/r/", "/r/index.html"])
+    expect(pagesForPath(path)).toEqual(["ChatLayout", "Chat"]);
+  for (const path of ["/rooms", "/rooms/", "/rooms/index.html"])
+    expect(pagesForPath(path)).toEqual(["NotFound"]);
 });
 
 test("a link in an earlier room format is recognised as retired, and nothing else is read", () => {

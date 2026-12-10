@@ -51,7 +51,7 @@
 .walk-topics {
   padding: 0.65rem;
   border-right: 2px solid var(--site-ink);
-  background: var(--site-surface);
+  background: var(--site-paper);
 }
 .walk-topics a {
   display: flex;
@@ -96,7 +96,7 @@
 .walk figure {
   position: relative;
   background: radial-gradient(circle, var(--site-rule) 0.8px, transparent 1px) 0
-    0 / 14px 14px var(--site-surface);
+    0 / 14px 14px var(--site-paper);
 }
 .walk figcaption {
   display: flex;
@@ -184,8 +184,8 @@
 }
 .walk-play,
 .walk-variants [aria-pressed="true"] {
-  border-color: var(--site-ink);
-  background: var(--site-ink);
+  border-color: var(--site-contrast);
+  background: var(--site-contrast);
   color: var(--site-paper);
 }
 .walk-controls button:disabled {

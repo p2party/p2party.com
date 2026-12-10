@@ -117,10 +117,7 @@ class FakeAudioContext {
   }
 }
 
-function makeFakeSession(
-  initial: Partial<RoomCallState> = {},
-  supportsDecline = true,
-) {
+function makeFakeSession(initial: Partial<RoomCallState> = {}) {
   const state: RoomCallState = { ...NO_ROOM_CALL, ...initial };
   const listeners = new Set<() => void>();
   const listeningSet = new Set<string>();
@@ -147,10 +144,8 @@ function makeFakeSession(
     bindPlayback: () => undefined,
     voiceLevel: () => undefined,
     cameraPreview: undefined,
-    ...(supportsDecline && {
-      decline: () => {},
-      declined: () => false,
-    }),
+    decline: () => {},
+    declined: () => false,
   } as unknown as NonNullable<RoomView["calls"]>["session"];
 }
 
@@ -320,24 +315,6 @@ describe("call invitation state and UI", () => {
     expect(html).toContain('aria-label="Listen · Alice"');
     expect(html).toContain('aria-label="Decline call · Alice"');
     expect(html).toContain('aria-label="Auto-accept new peers (off)"');
-  });
-
-  test("Decline is hidden until the SDK supports explicit declines", () => {
-    const session = makeFakeSession(
-      { offers: [{ peer: "peer-a", kind: "audio" }] },
-      false,
-    );
-    const html = renderToString(
-      <RoomCallPlayers
-        session={session}
-        members={[
-          { id: "self", name: "You", you: true },
-          { id: "peer-a", name: "Alice", you: false },
-        ]}
-        report={() => {}}
-      />,
-    );
-    expect(html).not.toContain('aria-label="Decline call · Alice"');
   });
 
   test("allRecipientsDeclined returns true only once every recipient declined every active medium", () => {

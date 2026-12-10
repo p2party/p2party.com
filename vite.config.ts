@@ -279,7 +279,7 @@ export default defineConfig((configEnv) => {
     ],
     // `vite preview` is this project's stand-in for the real origin, and by
     // default it is a liar: with the SPA fallback on, every prerendered route
-    // is answered with dist/index.html, so /rooms/ serves the landing page's
+    // is answered with dist/index.html, so /r/ serves the landing page's
     // markup and React reports a hydration mismatch (error #418) that does not
     // exist in production. S3 serves dist/<route>/index.html, and so must this.
     //

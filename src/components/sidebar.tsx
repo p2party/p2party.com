@@ -15,7 +15,7 @@ export function Sidebar({
       {...props}
       className={clsx(
         className,
-        "border-darkOrange flex h-full min-h-0 flex-col border-r-2 bg-(--site-surface) text-(--site-ink)",
+        "border-darkOrange flex h-full min-h-0 flex-col border-r-2 bg-(--site-paper) text-(--site-ink)",
       )}
     />
   );

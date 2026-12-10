@@ -154,7 +154,7 @@ try {
   const host = await a.newPage(),
     guest = await b.newPage();
   // Introduction operators are an Advanced setting, chosen before Create.
-  await host.goto(app.origin + "/rooms/");
+  await host.goto(app.origin + "/r/");
   await button(host, "Open room menu").click();
   await button(host, "Settings").first().click();
   await host

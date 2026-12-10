@@ -10,26 +10,6 @@ import type {
   RestoredIdentity,
 } from "@p2party/session/identity";
 
-/**
- * The identity backup and restore surface, adapted for the app.
- *
- * The vendored build ships this API and declares it, so nothing here describes
- * it a second time: `IdentityBackupApi` is a `Pick` of the SDK object's own
- * type, and every type a dialog names is re-exported straight from `p2party`.
- * A rename or a changed signature in the library is now a compile error in this
- * file, which is the entire reason to import them. What this module carried
- * before was a hand-written copy behind `Partial<>`, and a `Partial<>` of names
- * nobody cross-checks compiles against any build at all — including one that
- * never had the API.
- *
- * The runtime check stays. Declarations and code are two separate files in the
- * same tarball: `lib/index.d.ts` promises a call, `lib/index.js` has to export
- * it, and only the second one runs. If a build ever ships one without the
- * other, every call site fails with a sentence naming the missing function
- * instead of "undefined is not a function", and `identityBackupIsAvailable`
- * lets the menus decline to offer a button that cannot work.
- */
-
 export type {
   CreatedRecoverableIdentity,
   CreateRecoverableIdentityOptions,
@@ -38,54 +18,6 @@ export type {
   MnemonicValidation,
   RestoredIdentity,
 };
-
-/**
- * The four calls this module adapts, named once and typed from the SDK object
- * itself. `Pick` is the cross-check: drop or rename one in the library and this
- * line stops compiling.
- */
-type IdentityBackupApi = Pick<
-  typeof p2party,
-  | "createRecoverableIdentity"
-  | "restoreIdentityFromMnemonic"
-  | "getIdentityBackupStatus"
-  | "validateMnemonicWords"
->;
-
-/** The SDK, narrowed to the calls this module is about. */
-const sdk: IdentityBackupApi = p2party;
-
-const IDENTITY_BACKUP_CALLS = [
-  "createRecoverableIdentity",
-  "restoreIdentityFromMnemonic",
-  "getIdentityBackupStatus",
-  "validateMnemonicWords",
-] as const satisfies readonly (keyof IdentityBackupApi)[];
-
-/**
- * Resolve one call, at call time rather than at import time, so a build that
- * ships the API is picked up even when this module was evaluated first.
- */
-const identityBackupCall = <K extends keyof IdentityBackupApi>(
-  name: K,
-): IdentityBackupApi[K] => {
-  const call = sdk[name];
-  if (typeof call !== "function")
-    throw new Error(
-      `SDK build without identity backup: p2party.${name} is missing. Vendor a p2party release that ships the identity backup API.`,
-    );
-
-  return call;
-};
-
-/**
- * Whether the vendored build can back up and restore identities at all.
- *
- * UI that would otherwise offer a dead button should ask first; every call
- * below still fails loudly on its own, so this is a convenience, not a guard.
- */
-export const identityBackupIsAvailable = (): boolean =>
-  IDENTITY_BACKUP_CALLS.every((name) => typeof sdk[name] === "function");
 
 /**
  * Check a phrase's words without hashing it: length, and membership of the
@@ -97,7 +29,7 @@ export const identityBackupIsAvailable = (): boolean =>
  * telemetry or a crash report.
  */
 export const validateMnemonicWords = (words: string): MnemonicValidation =>
-  identityBackupCall("validateMnemonicWords")(words);
+  p2party.validateMnemonicWords(words);
 
 /**
  * The current identity, and whether a recovery phrase can reproduce it.
@@ -108,9 +40,8 @@ export const validateMnemonicWords = (words: string): MnemonicValidation =>
  * replaced. `publicKey` is empty when there is no identity at all, which is how
  * "not created yet" is told apart from "created, unrecoverable".
  */
-export const getIdentityBackupStatus =
-  async (): Promise<IdentityBackupStatus> =>
-    await identityBackupCall("getIdentityBackupStatus")();
+export const getIdentityBackupStatus = (): Promise<IdentityBackupStatus> =>
+  p2party.getIdentityBackupStatus();
 
 /**
  * Whether a recovery phrase can reproduce the identity a status describes.
@@ -131,7 +62,7 @@ export const createRecoverableIdentity = async (
   options?: CreateRecoverableIdentityOptions,
 ): Promise<CreatedRecoverableIdentity> => {
   requireSigningAlgorithm(options?.signingSuite ?? "Ed25519");
-  return await identityBackupCall("createRecoverableIdentity")(options);
+  return p2party.createRecoverableIdentity(options);
 };
 
 /**
@@ -145,11 +76,7 @@ export const restoreIdentityFromMnemonic = async (
   signingSuite?: CreateRecoverableIdentityOptions["signingSuite"],
 ): Promise<RestoredIdentity> => {
   requireSigningAlgorithm(signingSuite ?? "Ed25519");
-  return await identityBackupCall("restoreIdentityFromMnemonic")(
-    mnemonic,
-    password,
-    signingSuite,
-  );
+  return p2party.restoreIdentityFromMnemonic(mnemonic, password, signingSuite);
 };
 
 /**
@@ -165,11 +92,6 @@ export const INVALID_RECOVERY_PHRASE_MESSAGE =
  * Whether a rejection was a bad phrase rather than a storage or transport
  * failure — the difference between keeping the user in the form and telling
  * them something broke.
- *
- * Matched by name rather than by `instanceof`: the library's
- * `InvalidRecoveryPhraseError` class is not in every build the app may be
- * vendoring — 0.14.5, the release before this one, does not export it — so a
- * check written against the import would not survive a rollback.
  *
  * The matched error's `message` is the validation reason, which quotes a word
  * of the user's phrase and its position (`Word 3, "zzz", is not in the

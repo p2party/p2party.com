@@ -15,7 +15,8 @@ import {
   isRetiredRoomLink,
 } from "@p2party/rooms";
 import { openPeerRoom, usePeerRoomShown } from "../lib/peerRoom";
-import { pastedInviteFragment, ROOM_PATH } from "../lib/roomRoutes";
+import { pastedInviteFragment, siteRoomFragment } from "../lib/roomRoutes";
+import { ROOM_PATH } from "../pages/routeTable";
 import { roomWords } from "../lib/roomWordCompletion";
 import { RoomAgreement, RoomJoinAction } from "./alerts/ServerNotice";
 import RoomWordInput from "./room/RoomWordInput";
@@ -73,7 +74,7 @@ export function RoomEntry({
       go(() => {
         if (isBlindInvite(fragment)) void navigate(BLIND_CHAT_PATH + fragment);
         else if (fragment.startsWith("#" + BLIND_GROUP_INVITE_PREFIX))
-          void navigate(ROOM_PATH + fragment);
+          void navigate(ROOM_PATH + siteRoomFragment(fragment));
         else if (fragment.startsWith("#" + ROLLING_GROUP_INVITE_PREFIX)) {
           // A saved client's link opens at the site root. Preserve its
           // download flow even when someone pastes it on the room page.

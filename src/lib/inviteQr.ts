@@ -8,12 +8,14 @@ import { LOGO } from "./logo";
  */
 
 const QR_SIZE = 1024;
+/** A loop of codes redraws many times a second, so each is drawn smaller. */
+export const FRAME_QR_SIZE = 640;
 
 const drawCanvas = (
   canvas: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
   qrCanvas: HTMLCanvasElement,
-  logoImage: HTMLImageElement,
+  logoImage?: HTMLImageElement,
 ) => {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
@@ -29,24 +31,31 @@ const drawCanvas = (
   ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
   ctx.imageSmoothingEnabled = true;
 
-  const center = canvas.width / 2;
-  const logoSize = canvas.width * 0.09;
-  ctx.drawImage(
-    logoImage,
-    center - logoSize / 2,
-    center - logoSize / 2,
-    logoSize,
-    logoSize,
-  );
+  if (logoImage) {
+    const center = canvas.width / 2;
+    const logoSize = canvas.width * 0.09;
+    ctx.drawImage(
+      logoImage,
+      center - logoSize / 2,
+      center - logoSize / 2,
+      logoSize,
+      logoSize,
+    );
+  }
 };
 
-const loadImage = (src: string, label: string): Promise<HTMLImageElement> =>
-  new Promise((resolve, reject) => {
+let logo: Promise<HTMLImageElement> | undefined;
+
+const loadLogo = (): Promise<HTMLImageElement> =>
+  (logo ??= new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`Could not load ${label}`));
-    image.src = src;
-  });
+    image.onerror = () => {
+      logo = undefined;
+      reject(new Error("Could not load room logo"));
+    };
+    image.src = LOGO;
+  }));
 
 /**
  * Draw the invitation onto `canvas`, unless `stillWanted` says by then that
@@ -60,21 +69,22 @@ export const drawInviteQr = async (
   ctx: CanvasRenderingContext2D,
   inviteUrl: string,
   stillWanted: () => boolean = () => true,
+  size = QR_SIZE,
 ): Promise<boolean> => {
   const qrCanvas = document.createElement("canvas");
   const [, logoImage] = await Promise.all([
     import("qrcode").then(({ toCanvas }) =>
       toCanvas(qrCanvas, inviteUrl, {
         margin: 4,
-        width: QR_SIZE,
+        width: size,
         errorCorrectionLevel: "M",
         color: { dark: "#252422", light: "#fff" },
       }),
     ),
-    loadImage(LOGO, "room logo"),
+    LOGO ? loadLogo() : Promise.resolve(undefined),
   ]);
   if (!stillWanted()) return false;
-  canvas.width = canvas.height = QR_SIZE;
+  if (canvas.width !== size) canvas.width = canvas.height = size;
   drawCanvas(canvas, ctx, qrCanvas, logoImage);
   return true;
 };

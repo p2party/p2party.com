@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { dirname } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { builtSite } from "./support/site";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -55,7 +56,7 @@ const runUpload = (prune: boolean): UploadResult => {
         "developers/index.html": Buffer.from("<code>npm install --save-exact @p2party/rooms@0.1.0</code>"),
         "robots.txt": Buffer.from("User-agent: *"),
         "sitemap.xml": Buffer.from("<urlset/>"),
-        "sw.js": Buffer.from("self.fixture = true;"),
+        "sw.js": Buffer.from('self.fixture = true;\\n/* precache:begin */\\nconst PRECACHE = {"version":"fixture","pages":["/"],"core":["/","/assets/client.js"],"more":[]};\\n/* precache:end */\\n'),
         "favicon.ico": Buffer.from([0, 0, 1, 0]),
         "apple-touch-icon.png": Buffer.from("png fixture"),
         "wallet/assets/favicon-0123456789abcdefabcd.svg": Buffer.from("<svg/>"),
@@ -66,7 +67,7 @@ const runUpload = (prune: boolean): UploadResult => {
         "downloads/testnet-1/wallet.tgz.sha512": Buffer.from("checksum fixture"),
         [wasmKey]: wasm,
         ".well-known/apple-app-site-association": Buffer.from(JSON.stringify({
-          applinks: { details: [{ appID: "Y4UAPYWG26.com.p2party.app", paths: ["/r"] }] },
+          applinks: { details: [{ appID: "Y4UAPYWG26.com.p2party.app", paths: ["/r", "/r/"] }] },
         })),
       };
       const puts = [];
@@ -268,6 +269,40 @@ describe("self-hosted WASM upload", () => {
     expect(result.puts.at(-1)?.key).toBe("index.html");
     expect(result.localWasmUnchanged).toBe(true);
   });
+
+  test("a worker that was not stamped for the build is not published", () => {
+    const site = builtSite();
+    const stamped = site.read("sw.js");
+    const dryRun = () =>
+      spawnSync(
+        process.execPath,
+        ["--no-env-file", new URL(uploaderUrl).pathname, "--dry-run"],
+        {
+          cwd: dirname(site.dist),
+          encoding: "utf8",
+          timeout: 30000,
+          env: {
+            PATH: process.env.PATH,
+            AWS_S3_REQUIRE_ANDROID_APP_LINKS: "false",
+          },
+        },
+      );
+    const swap = (text: string) =>
+      writeFileSync(join(site.dist, "sw.js"), text);
+    try {
+      swap(readFileSync(join(repoRoot, "public", "sw.js"), "utf8"));
+      const unstamped = dryRun();
+      expect(unstamped.status).not.toBe(0);
+      expect(unstamped.stderr + unstamped.stdout).toContain("was not stamped");
+
+      swap(stamped.replace(/"\/assets\/[^"]+\.js"/u, '"/assets/gone.js"'));
+      const stale = dryRun();
+      expect(stale.status).not.toBe(0);
+      expect(stale.stderr + stale.stdout).toContain("/assets/gone.js");
+    } finally {
+      swap(stamped);
+    }
+  }, 45000);
 
   test("dry runs prepare Brotli text without credentials or bucket access", () => {
     const site = builtSite();

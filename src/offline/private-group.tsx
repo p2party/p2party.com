@@ -61,6 +61,11 @@ export default function SavedGroup() {
             Host a room or join with a room code. Anyone can use a copy of this
             file without visiting p2party.com.
           </p>
+          <p className='my-5 text-sm'>
+            No internet is needed, but both devices must share a Wi-Fi network
+            or hotspot that allows them to connect directly. QR codes carry the
+            room invitation; messages travel over that local network.
+          </p>
           <div className='flex flex-wrap items-center gap-5'>
             <button
               type='button'

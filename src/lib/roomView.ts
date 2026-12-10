@@ -65,7 +65,7 @@ interface RoomComposerView {
 }
 
 /** Someone in the room, as the room's menu lists them. */
-interface RoomMember {
+export interface RoomMember {
   id: string;
   name: string;
   you: boolean;
@@ -90,6 +90,8 @@ export interface RoomPeople {
   /** People a message would reach now, the visitor included. */
   count: number;
   members?: readonly RoomMember[];
+  /** The words that member and the visitor can read out to check their keys. */
+  sayWords?: (member: string) => Promise<readonly string[]>;
   calls?: RoomView["calls"];
   /** Member-list version, for tools that watch the room change. */
   epoch?: number;

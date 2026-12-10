@@ -59,11 +59,6 @@ import {
   shouldRingForOffers,
 } from "./callInvitationState";
 
-type CallSessionWithDecline = NonNullable<RoomView["calls"]>["session"] & {
-  decline?: (kind: RoomCallKind, peer: string) => void;
-  declined?: (kind: RoomCallKind, peer: string) => boolean;
-};
-
 type Call = NonNullable<RoomView["calls"]>;
 const controls = [
   { kind: "audio", label: "Voice call", on: PhoneIcon, off: PhoneXMarkIcon },
@@ -271,10 +266,10 @@ function IncomingMedium({
   }
   // The player is attached once per stream. What it reports changes with the
   // panel (`visible`), which must not detach it: read the latest reporters.
-  const reporters = useRef({ mark, progressed });
+  const reporters = useRef({ mark, progressed, play });
   useLayoutEffect(() => {
-    reporters.current = { mark, progressed };
-  }, [mark, progressed]);
+    reporters.current = { mark, progressed, play };
+  });
   useLayoutEffect(() => {
     const el = player.current;
     if (!el || !url) return;
@@ -298,17 +293,7 @@ function IncomingMedium({
     else el.src = url;
     // iOS may wait for play before opening a ManagedMediaSource. Show a tap
     // target even if canplay has never fired and the initial play is blocked.
-    void el.play().catch((err: unknown) => {
-      if (el !== player.current || !currentSource(el) || !el.paused) return;
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      setObserved({
-        url,
-        phase:
-          err instanceof DOMException && err.name === "NotSupportedError"
-            ? "unavailable"
-            : "blocked",
-      });
-    });
+    reporters.current.play(el);
     return () => {
       eq?.dispose();
       if (equalized.current === eq) equalized.current = null;
@@ -326,7 +311,7 @@ function IncomingMedium({
     const el = player.current;
     if (kind !== "video" || !url || !el) return;
     if (!visible) session.setPlaying(peer, kind, false, url);
-    else if (el.paused) void el.play().catch(() => {});
+    else if (el.paused) reporters.current.play(el);
   }, [visible, kind, peer, session, url]);
 
   let status: string;
@@ -435,7 +420,7 @@ function IncomingMedium({
 }
 
 export function RoomCallPlayers(props: Call) {
-  const { session, members, playbackSettings } = props;
+  const { session, members, playbackSettings, report } = props;
   const call = useSyncExternalStore(
     session.subscribe,
     session.snapshot,
@@ -543,21 +528,23 @@ export function RoomCallPlayers(props: Call) {
       closingDeclinedRef.current = false;
       return;
     }
-    const ext = session as CallSessionWithDecline;
-    if (!ext.declined) return;
     const shouldClose = allRecipientsDeclined(
       peers,
       activeKinds,
-      (kind, peer) => ext.declined!(kind, peer),
+      (kind, peer) => session.declined(kind, peer),
       (kind) => call.sendingTo[kind],
     );
     if (shouldClose && !closingDeclinedRef.current) {
       closingDeclinedRef.current = true;
       for (const kind of activeKinds) {
-        void session.setEnabled(kind, false).catch(() => {});
+        void session.setEnabled(kind, false).catch(() => {
+          report(
+            `Could not stop the ${kind} call. Turn it off using the call controls.`,
+          );
+        });
       }
     }
-  }, [call, peers, session]);
+  }, [call, peers, session, report]);
 
   if (!peers.length && !call.audio && !call.video && !call.pending.length)
     return null;
@@ -663,42 +650,39 @@ export function RoomCallPlayers(props: Call) {
                   })}
                   {offered.some(
                     ({ kind }) => !session.listening(kind, member.id),
-                  ) &&
-                    typeof (session as CallSessionWithDecline).decline ===
-                      "function" && (
-                      <button
-                        type='button'
-                        data-action='decline'
-                        aria-label={`Decline call · ${member.name}`}
-                        onClick={() => {
-                          const toDecline = offered.filter(
-                            ({ kind }) => !session.listening(kind, member.id),
-                          );
-                          callRingtone.stop();
-                          setSilencedOffers(
-                            new Set(
-                              rawInvitations.map(({ peer, kind }) =>
-                                callOfferKey(peer, kind),
-                              ),
+                  ) && (
+                    <button
+                      type='button'
+                      data-action='decline'
+                      aria-label={`Decline call · ${member.name}`}
+                      onClick={() => {
+                        const toDecline = offered.filter(
+                          ({ kind }) => !session.listening(kind, member.id),
+                        );
+                        callRingtone.stop();
+                        setSilencedOffers(
+                          new Set(
+                            rawInvitations.map(({ peer, kind }) =>
+                              callOfferKey(peer, kind),
                             ),
-                          );
-                          setRejectedOffers((prev) => {
-                            const next = new Set(prev);
-                            for (const { kind } of toDecline) {
-                              next.add(callOfferKey(member.id, kind));
-                            }
-                            return next;
-                          });
-                          const ext = session as CallSessionWithDecline;
+                          ),
+                        );
+                        setRejectedOffers((prev) => {
+                          const next = new Set(prev);
                           for (const { kind } of toDecline) {
-                            ext.decline?.(kind, member.id);
+                            next.add(callOfferKey(member.id, kind));
                           }
-                        }}
-                      >
-                        <XMarkIcon aria-hidden='true' />
-                        Decline
-                      </button>
-                    )}
+                          return next;
+                        });
+                        for (const { kind } of toDecline) {
+                          session.decline(kind, member.id);
+                        }
+                      }}
+                    >
+                      <XMarkIcon aria-hidden='true' />
+                      Decline
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -957,7 +941,7 @@ export function CallPlaybackSettings({
           <select
             value={scope}
             onChange={(e) => choose(e.target.value)}
-            className='min-h-11 w-full rounded border border-zinc-400 bg-white px-2 text-zinc-950 dark:bg-zinc-900 dark:text-white'
+            className='min-h-11 w-full rounded border border-zinc-400 bg-white px-2 text-zinc-950 dark:bg-black dark:text-white'
           >
             <option value=''>Everyone in this room</option>
             {absent && <option value={scope}>Participant who left</option>}

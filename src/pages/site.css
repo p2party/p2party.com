@@ -6,9 +6,13 @@
   --site-muted: var(--color-zinc-600);
   --site-rule: var(--color-zinc-300);
   --site-paper: white;
-  --site-surface: var(--color-zinc-50);
+  --site-contrast: black;
   --site-link: var(--color-orange-700);
   --site-grid: rgb(249 115 22 / 8%);
+}
+html,
+body {
+  background: white;
 }
 .site-frame {
   display: flex;
@@ -153,7 +157,7 @@
   align-items: center;
 }
 .room-preview figcaption {
-  background: var(--color-zinc-950);
+  background: black;
   color: white;
   padding-inline: 1rem 0.2rem;
   font-family: var(--font-mono);
@@ -176,7 +180,7 @@
 .preview-room {
   padding: 0.65rem 1rem;
   border-bottom: 1px solid var(--site-rule);
-  background: var(--site-surface);
+  background: var(--site-paper);
 }
 .preview-room strong {
   font-size: 1.12rem;
@@ -203,7 +207,7 @@
 .preview-transfer {
   padding: 0.7rem 1rem 0.85rem;
   border-top: 1px solid var(--site-rule);
-  background: var(--site-surface);
+  background: var(--site-paper);
 }
 .preview-transfer-title {
   font-size: 0.78rem;
@@ -546,8 +550,8 @@
 }
 .composer-tools .composer-send:disabled {
   color: var(--composer-muted);
-  background: var(--composer-subtle);
-  border-color: transparent;
+  background: transparent;
+  border-color: var(--composer-edge);
   cursor: default;
 }
 .composer-tools .composer-microphone[aria-pressed="true"] {
@@ -555,8 +559,8 @@
   background: var(--color-red-700);
 }
 .chat-composer[data-waiting="true"] .composer-frame {
+  border-style: dashed;
   border-color: var(--composer-edge);
-  background: var(--composer-subtle);
 }
 .chat-composer[data-waiting="true"] textarea {
   padding-block: 0.65rem;
@@ -592,7 +596,7 @@
     --composer-ink: var(--color-zinc-100);
     --composer-muted: var(--color-zinc-300);
     --composer-edge: var(--color-zinc-600);
-    --composer-paper: var(--color-zinc-950);
+    --composer-paper: black;
     --composer-subtle: var(--color-zinc-900);
   }
 }
@@ -630,7 +634,7 @@
   padding: 0.45rem 1rem;
   border-top: 1px solid var(--site-rule);
   color: var(--site-ink);
-  background: var(--site-surface);
+  background: var(--site-paper);
 }
 .room-drawer-links a {
   display: inline-flex;
@@ -785,7 +789,7 @@
 @media (prefers-color-scheme: dark) {
   .account-button,
   .account-panel {
-    background: var(--color-zinc-950);
+    background: black;
     color: var(--color-zinc-100);
     border-color: var(--color-zinc-200);
   }
@@ -1145,13 +1149,17 @@
   }
 }
 @media (prefers-color-scheme: dark) {
+  html,
+  body {
+    background: black;
+  }
   .site-frame,
   .site-tokens {
     --site-ink: var(--color-zinc-200);
     --site-muted: var(--color-zinc-300);
     --site-rule: var(--color-zinc-700);
     --site-paper: black;
-    --site-surface: var(--color-zinc-950);
+    --site-contrast: white;
     --site-link: var(--color-orange-400);
     --site-grid: rgb(249 115 22 / 5%);
   }
@@ -1460,6 +1468,29 @@ fieldset.room-connection {
   font-size: 0.82rem;
   color: var(--site-muted);
 }
+.server-receipt {
+  padding: 0 0.4rem 0.75rem;
+}
+.server-receipt h3 {
+  padding-inline: 0;
+}
+.server-receipt dl {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.4rem 0 0;
+}
+.server-receipt dt {
+  color: var(--site-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.server-receipt dd {
+  margin: 0.1rem 0 0;
+  color: var(--site-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
 .sidebar-tools > summary {
   min-height: 2.75rem;
   align-content: center;
@@ -1554,7 +1585,7 @@ fieldset.room-connection {
   gap: 0 0.65rem;
   padding: 0.25rem 0.6rem;
   border-bottom: 1px solid currentColor;
-  background: var(--color-zinc-50);
+  background: var(--site-paper);
   color: var(--color-zinc-950);
   max-height: 35%;
   flex-shrink: 0;
@@ -1629,7 +1660,7 @@ fieldset.room-connection {
     --invite-muted: var(--color-zinc-300);
   }
   .room-heading {
-    background: var(--color-zinc-950);
+    background: black;
     color: var(--color-zinc-100);
   }
   .room-entry [role="alert"] {
@@ -2107,6 +2138,19 @@ fieldset.room-connection {
 }
 .vol-copy .vol-field {
   margin-top: 0.5rem;
+}
+.vol-scanner {
+  display: grid;
+  gap: 0.5rem;
+}
+.vol-scanner video {
+  display: block;
+  width: min(18rem, 30svh);
+  max-width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid var(--site-ink);
+  background: #000;
 }
 .vol-field {
   min-width: 0;

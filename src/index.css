@@ -200,7 +200,7 @@ html[data-route-pending] #site-content {
     max-width: 100%;
     overflow-x: auto;
     border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-    background: var(--color-zinc-950);
+    background: black;
     padding: 1rem;
     color: #e7e5e4;
     box-shadow: var(--shadow-brutal-sm);
@@ -226,7 +226,7 @@ html[data-route-pending] #site-content {
       var(--color-darkOrange) 14%,
       var(--diagram-paper)
     );
-    --diagram-surface: var(--site-surface, var(--color-zinc-50));
+    --diagram-surface: var(--site-paper, white);
     margin-block: 1.75rem;
     border: 1px solid var(--site-rule, var(--color-zinc-300));
     background: radial-gradient(

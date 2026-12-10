@@ -1,16 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "./button";
 import { RoomEntry } from "./RoomEntry";
 import { PolicyLinks } from "./alerts/ServerNotice";
 import { CreateFacts, RoomConnectionChoice, WordsChoice } from "./RoomFacts";
 import { loadGroup } from "../lib/openPrivateGroup";
-import { localRoomId, ROOM_PATH } from "../lib/roomRoutes";
+import { localRoomId } from "../lib/roomRoutes";
+import { isRoomPath, ROOM_PATH } from "../pages/routeTable";
+import {
+  dismissRetiredSavedRooms,
+  RETIRED_SAVED_ROOMS,
+  retiredSavedRooms,
+} from "../lib/retiredRooms";
 import type { RoomCreation } from "../lib/roomCreation";
 
 export function RoomStart() {
   return (
     <div className='room-start'>
+      <RetiredSavedRooms />
       <section
         className='room-start-create'
         aria-labelledby='room-start-heading'
@@ -32,6 +39,42 @@ export function RoomStart() {
         By creating or joining a room, you agree to the <PolicyLinks />.
       </p>
     </div>
+  );
+}
+
+const storage = () => window.localStorage;
+const onSavedRooms = (listener: () => void) => {
+  window.addEventListener(RETIRED_SAVED_ROOMS, listener);
+  return () => window.removeEventListener(RETIRED_SAVED_ROOMS, listener);
+};
+
+function RetiredSavedRooms() {
+  const held = useSyncExternalStore(
+    onSavedRooms,
+    () => retiredSavedRooms(storage),
+    () => false,
+  );
+  if (!held) return null;
+  return (
+    <section
+      aria-labelledby='retired-saved-rooms'
+      className='my-4 border-2 border-zinc-950 bg-white p-4 dark:border-zinc-200 dark:bg-black'
+    >
+      <h2 id='retired-saved-rooms' className='font-bold'>
+        The rooms saved in this browser use an older room format
+      </h2>
+      <p className='mt-1 text-sm text-zinc-700 dark:text-zinc-300'>
+        They can no longer be opened. Ask someone in each room to start a new
+        room and invite you.
+      </p>
+      <Button
+        outline
+        className='mt-3'
+        onClick={() => dismissRetiredSavedRooms(storage)}
+      >
+        OK
+      </Button>
+    </section>
   );
 }
 
@@ -60,7 +103,7 @@ function CreateRoomForm() {
   const create = () => {
     if (!creation) return;
     creation.open(words);
-    if (location.pathname !== ROOM_PATH || location.hash)
+    if (!isRoomPath(location.pathname) || location.hash)
       void navigate(ROOM_PATH);
   };
   return (

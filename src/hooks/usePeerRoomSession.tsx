@@ -48,7 +48,7 @@ import {
   newDynamicGroupId,
   type BlindService,
 } from "@p2party/rooms";
-import { roomLink } from "../lib/roomRoutes";
+import { roomLink, siteRoomFragment } from "../lib/roomRoutes";
 import { connectionProblemWords } from "../lib/roomWords";
 import {
   type GroupHandoff,
@@ -1587,7 +1587,10 @@ export function usePeerRoomSession({
     if (currentTicket && contactReady && snapshot?.reusableInvitation)
       link = activeGroup.checkpoint()?.introduction?.link;
     const id = activeGroup.groupId;
-    return { id, fragment: link ? new URL(link).hash : "#room=" + id };
+    return {
+      id,
+      fragment: link ? siteRoomFragment(new URL(link).hash) : "#room=" + id,
+    };
   }, [activeGroup, currentTicket, contactReady, snapshot?.reusableInvitation]);
   const reusableLink = !!invitation && reusableGroupEntry(invitation);
   const openTicket =

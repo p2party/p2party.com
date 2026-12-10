@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 
 const stored = new Map<string, string>();
 const localStorageStub: Storage = {
@@ -30,19 +30,11 @@ const {
   createRecoverableIdentity,
   getIdentityBackupStatus,
   INVALID_RECOVERY_PHRASE_MESSAGE,
-  identityBackupIsAvailable,
   identityIsRecoverable,
   isInvalidRecoveryPhraseError,
   restoreIdentityFromMnemonic,
   validateMnemonicWords,
 } = await import("../src/protocol/identityBackup");
-
-const IDENTITY_BACKUP_CALLS = [
-  "createRecoverableIdentity",
-  "restoreIdentityFromMnemonic",
-  "getIdentityBackupStatus",
-  "validateMnemonicWords",
-];
 
 /**
  * The adapter reads the SDK surface at call time, which is exactly what lets a
@@ -71,12 +63,6 @@ const install = (name: string, implementation: unknown) => {
   sdk[name] = implementation;
 };
 
-/** Take a call away, whether or not the vendored build shipped it. */
-const uninstall = (name: string) => {
-  remember(name);
-  delete sdk[name];
-};
-
 afterEach(() => {
   for (const [name, { present, value }] of original) {
     if (present) sdk[name] = value;
@@ -85,56 +71,7 @@ afterEach(() => {
   original.clear();
 });
 
-describe("identity backup adapter without an SDK build that ships it", () => {
-  // The missing state is constructed rather than inherited from whichever
-  // release happens to be vendored: re-vendoring a build that ships the API
-  // must not turn this block red, because a red suite on that step reads as a
-  // regression. What is under test is the guard, not the tarball.
-  beforeEach(() => {
-    for (const name of IDENTITY_BACKUP_CALLS) uninstall(name);
-  });
-
-  test("reports the API as unavailable", () => {
-    expect(identityBackupIsAvailable()).toBe(false);
-  });
-
-  test("throws a build-shaped error, naming the missing function", () => {
-    expect(() => validateMnemonicWords("one two three")).toThrow(
-      /SDK build without identity backup.*validateMnemonicWords/s,
-    );
-  });
-
-  test("rejects the async calls with the same build-shaped error", async () => {
-    await expect(getIdentityBackupStatus()).rejects.toThrow(
-      /SDK build without identity backup.*getIdentityBackupStatus/s,
-    );
-    await expect(createRecoverableIdentity()).rejects.toThrow(
-      /SDK build without identity backup.*createRecoverableIdentity/s,
-    );
-    await expect(
-      restoreIdentityFromMnemonic("abandon abandon"),
-    ).rejects.toThrow(
-      /SDK build without identity backup.*restoreIdentityFromMnemonic/s,
-    );
-  });
-});
-
-describe("identity backup adapter against an SDK build that ships it", () => {
-  test("reports the API as available only when every call exists", () => {
-    // Half of the API present is also a constructed state, for the same reason
-    // the block above constructs the empty one: the vendored build ships all
-    // four, so a partial build has to be built here before it can be observed.
-    for (const name of IDENTITY_BACKUP_CALLS) uninstall(name);
-
-    install("validateMnemonicWords", () => ({ ok: true }));
-    expect(identityBackupIsAvailable()).toBe(false);
-
-    install("getIdentityBackupStatus", () => Promise.resolve({}));
-    install("createRecoverableIdentity", () => Promise.resolve({}));
-    install("restoreIdentityFromMnemonic", () => Promise.resolve({}));
-    expect(identityBackupIsAvailable()).toBe(true);
-  });
-
+describe("identity backup adapter", () => {
   test("passes the phrase through and returns the validation verbatim", () => {
     const seen: string[] = [];
     install("validateMnemonicWords", (words: string) => {

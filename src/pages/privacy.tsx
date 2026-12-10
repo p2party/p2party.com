@@ -1,17 +1,10 @@
 import { Link } from "../components/link";
-import { LegalDocument, SectionHeading } from "../components/LegalDocument";
-
-const Para = ({ children }: { children: React.ReactNode }) => (
-  <p className='mb-4 text-base/7 text-zinc-600 dark:text-zinc-300'>
-    {children}
-  </p>
-);
-
-const Ul = ({ children }: { children: React.ReactNode }) => (
-  <ul className='mb-4 list-disc space-y-1.5 pl-6 text-base/7 text-zinc-600 dark:text-zinc-300'>
-    {children}
-  </ul>
-);
+import {
+  LegalDocument,
+  SectionHeading,
+  Para,
+  Ul,
+} from "../components/LegalDocument";
 
 const PrivacyPage = () => {
   return (
@@ -223,11 +216,18 @@ const PrivacyPage = () => {
         </Para>
         <Para>
           The site also registers a small service worker, /sw.js, which is what
-          lets a browser install it. The worker keeps no cache and stores
-          nothing. It passes each page through from our server as the page would
-          arrive without it, and shows a short page of its own when your device
-          is offline. It leaves requests other than page loads, and the wallet,
-          to your browser.
+          lets a browser install it and open a room page without a connection.
+          It keeps, in your browser’s cache storage, copies of the site’s own
+          public pages and files: the code and images it is made of, and its
+          pages as they were last sent. They are the same for every visitor. It
+          does not keep anything after the # or ? of an address, so a room link
+          or code never reaches it, and it keeps no message, no file you share
+          and nothing from the wallet. Nothing it keeps leaves your device. A
+          new version of the site replaces the copies of the old one, and
+          clearing the site’s data in your browser removes them. Offline, it
+          opens a page it has kept, or shows a short page of its own when it has
+          not. It leaves requests to other sites, and the wallet, to your
+          browser.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>

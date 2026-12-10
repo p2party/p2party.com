@@ -291,7 +291,7 @@ describe("a cold room page asks for its scripts at once", () => {
   // whether a visit opened a room link, and it is most of what comes later.
   // With the words-and-PIN rooms retired (6 December 2026): 31 on /rooms and
   // 30 on /r, everything counted, and two of headroom on each.
-  const SCRIPT_BUDGET = { "/rooms": 33, "/r": 32 };
+  const SCRIPT_BUDGET = { "/r": 32 };
 
   test.each(Object.entries(SCRIPT_BUDGET))(
     "%s: at most %d",
@@ -385,7 +385,9 @@ describe("the entry carries only what every page uses", () => {
   // Chrome sends `beforeinstallprompt` once, soon after load, so the offer's
   // store is in the entry; the bar and its dialog load only for a visitor who
   // is offered one.
-  const ENTRY_GZIP_BUDGET = 96_000;
+  // 97.0 KB with short invitations and guide names derived from the shared
+  // metadata instead of a second route list (10 December).
+  const ENTRY_GZIP_BUDGET = 98_000;
 
   test(`the entry is under ${String(ENTRY_GZIP_BUDGET)} bytes compressed`, () => {
     const compressed = gzipSync(readFileSync(file(entry)), { level: 9 });

@@ -10,6 +10,8 @@ import {
 } from "@aws-sdk/client-s3";
 
 import { getMimeTypeFromExtension } from "./getMimeTypeFromExtension.mjs";
+import { builtFile, stampedPrecache } from "./serviceWorkerManifest.mjs";
+import { ROOM_PATH, routeOf } from "../src/pages/routeTable.ts";
 
 const buildDir = path.resolve("dist");
 const offlineDownloads = new Set([
@@ -171,10 +173,12 @@ const validateAppleAssociation = async () => {
       throw new Error(`Apple association appID must be ${expectedAppleAppId}`);
     if (
       !Array.isArray(detail.paths) ||
-      detail.paths.length !== 1 ||
-      detail.paths[0] !== "/r"
+      detail.paths.length !== 2 ||
+      ![routeOf(ROOM_PATH), ROOM_PATH].every((route) =>
+        detail.paths.includes(route),
+      )
     )
-      throw new Error("Apple association must be restricted to exactly /r");
+      throw new Error("Apple association must be restricted to /r and /r/");
   }
 };
 
@@ -216,6 +220,19 @@ const validateAndroidAssociation = async () => {
     throw new Error(
       "Android assetlinks.json has no valid com.p2party.app SHA-256 certificate fingerprint",
     );
+};
+
+// The worker keeps what its build listed. Published without that list it would
+// keep nothing, and with a list of files that are not in this build it would
+// never finish installing, so either stops the upload.
+const validateServiceWorker = async () => {
+  const precache = stampedPrecache(
+    await fs.readFile(path.join(buildDir, "sw.js"), "utf8"),
+  );
+  for (const file of [...precache.core, ...precache.more])
+    await fs.access(path.join(buildDir, builtFile(file))).catch(() => {
+      throw new Error(`sw.js lists ${file}, which dist/ does not have`);
+    });
 };
 
 const listRemoteKeys = async () => {
@@ -264,6 +281,7 @@ const main = async () => {
 
   await validateAppleAssociation();
   await validateAndroidAssociation();
+  await validateServiceWorker();
 
   const files = await getDirFiles(buildDir);
   const objects = files.map((absolutePath) => ({

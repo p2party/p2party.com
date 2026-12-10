@@ -247,7 +247,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background: var(--color-zinc-950);
+  background: black;
 }
 .call-mirror {
   transform: scaleX(-1);

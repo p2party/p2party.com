@@ -7,6 +7,8 @@ Browser tests are separate from CI's unit tests and static build.
 
 ## Concurrent rooms
 
+`/r/` is the only room route. `SCENARIOS=room-identity,room-link,words,words-reload,coordinator-reload,retired-saved-rooms` checks the consolidated entry, identity dialogs, short `#invite=` URLs, reload claims and the saved-room notice. `/rooms/` is deliberately not an alias.
+
 To exercise two active rooms in one browser profile, run `SCENARIOS=two-rooms BROWSERS=chromium P2PARTY_SERVER_ARCHIVE=/path/to/p2party-server bash e2e/one-room-stack.sh`. Two tabs share the same origin storage and join two independent peers. Both rooms send text and files concurrently. The test checks the four downloaded files against their SHA-512 digests, including two with the same filename. It checks all four transcripts, reloads one tab and closes it while the other room continues exchanging messages.
 
 ## Cold page loads
@@ -34,14 +36,15 @@ WebKit, and install-offer uses WebKit. Install them with
 Use disposable state on dedicated local ports above 5000. Do not run against
 production or a developer's regular database.
 
-| Runner                    | Coverage                                                                                                                                                                                                        |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `route-loading.mjs`       | The route table, router and links with pages whose code arrives on cue: the page stays mounted while the next route's code loads; pointing at, focusing or touching a link fetches each chunk of its route once |
-| `csp-hydration.mjs`       | All prerendered pages hydrate with strict CSP, without inline scripts or production requests                                                                                                                    |
-| `retired-group-links.mjs` | Links to retired rooms, words-and-PIN ones included, show the older-format notice on the website and in the saved client, with no request beyond the static page                                                |
-| `install-offer.mjs`       | The install offer and the site's worker: Android's own dialog and the 30-day snooze, the iOS steps, no cache, the offline page with the server down, and the wallet left alone                                  |
-| `dialog-layout.mjs`       | Seven widths plus landscape: scrollable dialogs, keyboard overlays/panning, reachable actions, the settings, room setup and identity dialogs, nested menus and focus                                            |
-| `chat-scroll.mjs`         | Seven widths plus landscape, on the room page: visible messages, reader anchors, async bubble growth, room changes, reload, drafts and keyboard geometry                                                        |
+| Runner                    | Coverage                                                                                                                                                                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `route-loading.mjs`       | The route table, router and links with pages whose code arrives on cue: the page stays mounted while the next route's code loads; pointing at, focusing or touching a link fetches each chunk of its route once                                                                |
+| `csp-hydration.mjs`       | All prerendered pages hydrate with strict CSP, without inline scripts or production requests                                                                                                                                                                                   |
+| `retired-group-links.mjs` | Links to retired rooms, words-and-PIN ones included, show the older-format notice on the website and in the saved client, with no request beyond the static page                                                                                                               |
+| `install-offer.mjs`       | The install offer and the site's worker: Android's own dialog and the 30-day snooze, the iOS steps, the kept pages and files, a room page opening with the host down or the device offline, the wallet left alone, and every surface of the offer and the pages white or black |
+| `qr-doorway.mjs`          | The saved offline client's room-code and guest-reply QR frames, camera round trip, two-way messages, zero HTTP requests, and light/dark layouts at phone and desktop sizes                                                                                                     |
+| `dialog-layout.mjs`       | Seven widths plus landscape: scrollable dialogs, keyboard overlays/panning, reachable actions, the settings, room setup and identity dialogs, nested menus and focus                                                                                                           |
+| `chat-scroll.mjs`         | Seven widths plus landscape, on the room page: visible messages, reader anchors, async bubble growth, room changes, reload, drafts and keyboard geometry                                                                                                                       |
 
 The production build registers `/sw.js`. Once it controls a page, the worker
 answers that page's reloads itself, past any `context.route` that adds a header

@@ -27,7 +27,7 @@ export function IdentitySharing({
       <label className='block font-semibold'>
         Signing algorithm
         <select
-          className='mt-1 block w-full border-2 border-current bg-white px-3 py-2 dark:bg-zinc-950'
+          className='mt-1 block w-full border-2 border-current bg-white px-3 py-2 dark:bg-black'
           value={suite}
           disabled={disabled}
           onChange={(event) => {

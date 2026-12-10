@@ -1,16 +1,57 @@
 // The service worker of p2party.com.
 //
 // Chrome offers to install a site as an app only when the site has a service
-// worker that answers page loads, and this is that worker. It keeps no cache,
-// stores nothing and logs nothing: every page, script and file comes from the
-// network exactly as it would without it. The one thing it adds is a short
-// page for a page load that fails because the device is offline, where the
-// browser would show its own error.
+// worker that answers page loads, and this is that worker. It also lets the
+// site open without a network, which is what lets two phones that share only
+// a hotspot, or a wall, set up a room by hand with nothing else in between.
 //
-// The wallet (/wallet/) is a separate app and is left to the network, as is
-// every request that is not a page load. src/lib/serviceWorker.ts registers
+// What it keeps is the site itself: its own pages and the scripts, styles and
+// files they load, and nothing a visitor types, sends, receives or is invited
+// with. A page's address fragment, which is where a room's invitation lives,
+// never reaches a worker, and a copy is filed under the page's path alone. The
+// worker logs nothing and keeps nothing about who asked.
+//
+// Online, a page load is answered by the network exactly as it would be
+// without this worker, and its answer is kept for the next time the network
+// is not there. A file whose name carries its content (everything under
+// /assets/ and the self-hosted WASM) is served from the copy kept by the
+// build that made it, because a name that carries its content can never mean
+// different bytes. Offline, or when the network does not answer in a few
+// seconds, a page load gets its kept copy, and a page that was never kept
+// gets a short page that says so.
+//
+// scripts/buildServiceWorker.mjs fills PRECACHE below with the build's own
+// list after the site is built. Without that list this file keeps nothing and
+// is the plain pass-through it was before, which is what a development
+// server, and the tests that do not stamp it, get. A new build has a new
+// version, so its worker keeps its copies apart and deletes every earlier
+// build's. The wallet (/wallet/) is a separate app and is left to the network,
+// as is every request to another address. src/lib/serviceWorker.ts registers
 // this file, and the uploader serves it uncached so that a change reaches
 // visitors at their next visit.
+
+// Set by scripts/buildServiceWorker.mjs, between these two comments. pages:
+// every address the site serves a page at. core: what a visitor needs to open
+// a room, fetched while the worker installs; the worker is not ready without
+// it. more: what the rest of a room loads when it is used, fetched after it
+// and skipped where the browser asks for less data.
+/* precache:begin */
+const PRECACHE = {
+  version: "",
+  pages: [],
+  core: [],
+  more: [],
+};
+/* precache:end */
+
+const CACHE_PREFIX = "p2party-app-";
+const CACHE = CACHE_PREFIX + PRECACHE.version;
+const KEEPING = PRECACHE.version !== "" && PRECACHE.pages.length > 0;
+const PAGES = new Set(PRECACHE.pages);
+// A file that is not named by its content is kept for the build that made it.
+const FILES = new Set(PRECACHE.core.filter((path) => !PAGES.has(path)));
+// How long a page load waits for the network when it has a kept copy to show.
+const PATIENCE_MS = 4000;
 
 // Reloading, rather than following a link to the same address, keeps the
 // address's fragment, which can be a room's invitation.
@@ -74,27 +115,133 @@ const offlineResponse = async () => {
   });
 };
 
-const isWallet = (url) => {
-  const { pathname } = new URL(url);
-  return pathname === "/wallet" || pathname.startsWith("/wallet/");
+const isWallet = (pathname) =>
+  pathname === "/wallet" || pathname.startsWith("/wallet/");
+
+const isHtml = (response) =>
+  (response.headers.get("content-type") ?? "").includes("text/html");
+
+// Only a plain answer is kept: not an error, not a redirect (a page loaded
+// through one cannot be given to a page load again), not another site's.
+const keepable = (response) =>
+  response.status === 200 && response.type === "basic" && !response.redirected;
+
+// A file the worker answers from its copy: one named by its content, one the
+// build listed, and the self-hosted WASM.
+const isFile = (pathname) =>
+  pathname.startsWith("/assets/") ||
+  pathname.startsWith("/vendor/p2party-") ||
+  FILES.has(pathname);
+
+// Where a page's copy is kept: its path, as the host serves it, and nothing
+// else. Only an address the site has a page at is kept, so an address a
+// visitor made up, or one that carries anything private, never is.
+const pageKey = (url) => {
+  const path = url.pathname.endsWith("/") ? url.pathname : url.pathname + "/";
+  return PAGES.has(path) ? url.origin + path : undefined;
 };
 
-// Where the browser supports routing rules, only page loads reach this worker.
-// Elsewhere every request wakes it, and it answers none of them.
-const routeOnlyPageLoads = async (event) => {
+const keep = async (key, response) => {
+  try {
+    await (await caches.open(CACHE)).put(key, response);
+  } catch {
+    // A store that is full or refused leaves the site as it was without one.
+  }
+};
+
+const find = async (key) => {
+  try {
+    return await (
+      await caches.open(CACHE)
+    ).match(key, { ignoreSearch: true, ignoreVary: true });
+  } catch {
+    return undefined;
+  }
+};
+
+// The copy of one file, asked for afresh: the browser's own HTTP cache may
+// hold a file of an earlier build under the same name.
+const fetchNew = async (path) => {
+  const response = await fetch(
+    new Request(self.location.origin + path, { cache: "reload" }),
+  );
+  // A host that answers a missing file with a page must not leave that page
+  // standing in for the file.
+  if (!keepable(response) || isHtml(response) !== PAGES.has(path))
+    throw new Error(
+      `Unexpected answer for ${path}: ${String(response.status)} ${response.type} ${response.headers.get("content-type") ?? "no type"}`,
+    );
+  return response;
+};
+
+const fill = async (paths, essential) => {
+  const cache = await caches.open(CACHE);
+  await Promise.all(
+    paths.map(async (path) => {
+      try {
+        await cache.put(self.location.origin + path, await fetchNew(path));
+      } catch (error) {
+        if (essential) throw error;
+      }
+    }),
+  );
+};
+
+const within = (promise, ms) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Too slow")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+
+// Where the browser supports routing rules, only what this worker answers
+// reaches it. Elsewhere every request wakes it, and it leaves the others to
+// the network.
+const routeRequests = async (event) => {
+  const files = KEEPING
+    ? [
+        { urlPattern: "/assets/*" },
+        { urlPattern: "/vendor/p2party-*" },
+        ...[...FILES].map((path) => ({ urlPattern: path })),
+      ]
+    : [];
   try {
     await event.addRoutes?.({
-      condition: { not: { requestMode: "navigate" } },
+      condition: { not: { or: [{ requestMode: "navigate" }, ...files] } },
       source: "network",
     });
   } catch {
-    // Without the rule the worker still answers only page loads.
+    // Without the rule the worker still answers only what it should.
   }
 };
 
 self.addEventListener("install", (event) => {
-  // Nothing is cached, so a new worker has no earlier one's work to wait for.
-  event.waitUntil(Promise.all([self.skipWaiting(), routeOnlyPageLoads(event)]));
+  // Called while the event is running, as the browser requires.
+  const routed = routeRequests(event);
+  event.waitUntil(
+    (async () => {
+      if (KEEPING) {
+        try {
+          await fill(PRECACHE.core, true);
+          if (!self.navigator?.connection?.saveData)
+            await fill(PRECACHE.more, false);
+        } catch (error) {
+          // A worker that could not keep what it promised does not take over.
+          await caches.delete(CACHE);
+          throw error;
+        }
+      }
+      await Promise.all([routed, self.skipWaiting()]);
+    })(),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -107,21 +254,60 @@ self.addEventListener("activate", (event) => {
       } catch {
         // Page loads still work, only without the head start.
       }
+      try {
+        const names = await caches.keys();
+        await Promise.all(
+          names
+            .filter(
+              (name) =>
+                name.startsWith(CACHE_PREFIX) && !(KEEPING && name === CACHE),
+            )
+            .map((name) => caches.delete(name)),
+        );
+      } catch {
+        // An earlier build's copies that stay are deleted by the next worker.
+      }
       await self.clients.claim();
     })(),
   );
 });
 
+const page = async (event, url) => {
+  const { request } = event;
+  const key = KEEPING ? pageKey(url) : undefined;
+  const network = (async () =>
+    (await event.preloadResponse) ?? (await fetch(request)))();
+  // The answer may fail while the copy is still being looked for.
+  network.catch(() => undefined);
+  const copy = key ? await find(key) : undefined;
+  try {
+    const response = copy ? await within(network, PATIENCE_MS) : await network;
+    // A host that is down is not a reason to lose a page that was kept.
+    if (copy && response.status >= 500) return copy;
+    if (key && keepable(response) && isHtml(response))
+      event.waitUntil(keep(key, response.clone()));
+    return response;
+  } catch {
+    return copy ?? offlineResponse();
+  }
+};
+
+const file = async (event, url) => {
+  const key = url.origin + url.pathname;
+  const copy = await find(key);
+  if (copy) return copy;
+  const response = await fetch(event.request);
+  if (keepable(response) && !isHtml(response))
+    event.waitUntil(keep(key, response.clone()));
+  return response;
+};
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.mode !== "navigate" || isWallet(request.url)) return;
-  event.respondWith(
-    (async () => {
-      try {
-        return (await event.preloadResponse) ?? (await fetch(request));
-      } catch {
-        return offlineResponse();
-      }
-    })(),
-  );
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || isWallet(url.pathname)) return;
+  if (request.mode === "navigate") event.respondWith(page(event, url));
+  else if (KEEPING && isFile(url.pathname) && !request.headers.has("range"))
+    event.respondWith(file(event, url));
 });

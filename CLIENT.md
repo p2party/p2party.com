@@ -2,7 +2,7 @@
 
 The [field notes](https://p2party.com/blog/) teach browser cryptography and democratic representation through worked examples and original papers. [Follow one delegated vote](https://p2party.com/blog/how-to-delegate-one-vote/).
 
-Create a room on the homepage and share its link; its members keep the room on their own devices, and no server holds its member list. Browsers send text and files over authenticated peer connections. The protocol page publishes measured stake-backed payout and receipt performance. [Rooms](https://p2party.com/rooms/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
+Create a room on the homepage and share its link; its members keep the room on their own devices, and no server holds its member list. Browsers send text and files over authenticated peer connections. The protocol page publishes measured stake-backed payout and receipt performance. [Rooms](https://p2party.com/r/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
 
 A browser client for peer-to-peer messaging and resumable file transfers.
 Rooms combine X25519 and ML-KEM for key exchange, seal every message and file separately for each recipient and verify file chunks against a Merkle root. A guest who opens a room's link is introduced through two hosted introduction stores, with a backup way in at a signaling server. [Room handshake](https://p2party.com/protocol/#how-browsers-agree-on-keys) · [Transfer recovery](https://p2party.com/protocol/#how-file-transfers-resume) · [Blind rendezvous experiment](https://p2party.com/protocol/#blind-rendezvous)

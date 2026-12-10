@@ -26,7 +26,7 @@ export function RoomPanel({
       className={
         page
           ? "room-panel site-tokens mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-10"
-          : "room-panel site-tokens shadow-brutal-sm mx-3 my-3 border-2 border-zinc-950 bg-white p-5 sm:p-6 lg:mx-0 dark:border-zinc-200 dark:bg-zinc-950"
+          : "room-panel site-tokens shadow-brutal-sm mx-3 my-3 border-2 border-zinc-950 bg-white p-5 sm:p-6 lg:mx-0 dark:border-zinc-200 dark:bg-black"
       }
     >
       <Heading

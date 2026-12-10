@@ -35,10 +35,8 @@ export const isNativeShell = (): boolean => nativePlatform() !== "web";
 
 /**
  * The address a link to one of the site's own documents should use. In the
- * apps the wallet's pages are the website's, as src/lib/walletRestore.ts's
- * walletDocumentHref says; the header and every link use this copy so the
- * web bundle's entry does not load Capacitor for that one question.
- * tests/nativeWalletLinks.test.ts checks the two agree.
+ * apps the wallet's pages stay on the website, without loading Capacitor in
+ * the web bundle to make that decision.
  */
 export const documentHref = (href: string, native = isNativeShell()) => {
   if (!native || !/^\/wallet(?:[/?#]|$)/u.test(href)) return href;

@@ -22,7 +22,7 @@
     "dev": "vite --host",
     "start": "npm run dev",
     "typecheck": "node node_modules/typescript-native7/bin/tsc -b --pretty false",
-    "build": "npm run typecheck && npm run build:client && npm run build:server && npm run prerender",
+    "build": "npm run typecheck && npm run build:client && npm run build:server && npm run prerender && npm run build:worker",
     "test": "bun test && npm run test:wallet",
     "test:wallet": "node --test wallet/tests/*.node.mjs",
     "format": "prettier . --write --ignore-path .gitignore --ignore-path .prettierignore",
@@ -40,7 +40,8 @@
     "build:client": "npm run build:wallet && vite build && node scripts/buildVolunteerReader.mjs && node scripts/buildPrivateGroup.mjs",
     "build:native": "npm run build:wallet && vite build --mode native",
     "build:server": "vite build --ssr src/entry-server.tsx --outDir dist-ssr",
-    "build:wallet": "node scripts/buildWallet.mjs"
+    "build:wallet": "node scripts/buildWallet.mjs",
+    "build:worker": "node scripts/buildServiceWorker.mjs"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.10",

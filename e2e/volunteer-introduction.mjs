@@ -145,7 +145,7 @@ try {
       .count(),
     0,
   );
-  await host.page.goto(origin + "/rooms/");
+  await host.page.goto(origin + "/r/");
   await host.page
     .getByRole("button", { name: "Settings", exact: true })
     .first()
@@ -160,7 +160,7 @@ try {
   const preference = host.page.getByRole("switch", {
     name: "Allow volunteer introductions on this device",
   });
-  assert.equal(new URL(host.page.url()).pathname, "/rooms/");
+  assert.equal(new URL(host.page.url()).pathname, "/r/");
   assert.equal(await preference.isChecked(), false);
   assert.deepEqual(await host.page.evaluate(() => window.__rtc), []);
   await preference.check();

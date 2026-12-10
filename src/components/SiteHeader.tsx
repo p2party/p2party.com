@@ -1,7 +1,7 @@
 import { Link } from "./link";
 import { SiteBrand } from "./SiteBrand";
 import { AccountMenu } from "./SharedWalletBalance";
-import { ROOM_PATH } from "../lib/roomRoutes";
+import { ROOM_PATH } from "../pages/routeTable";
 import type { ReactNode } from "react";
 
 // Links name the slashed URLs the host answers directly; the bare form costs a
@@ -21,7 +21,6 @@ export function SiteSections({
   path: string;
   onNavigate?: () => void;
 }) {
-  const section = path === "/rooms" ? "/r" : path;
   return SITE_SECTIONS.map(([label, href]) => (
     <Link
       key={href}
@@ -30,7 +29,7 @@ export function SiteSections({
       aria-current={
         path + "/" === href
           ? "page"
-          : (section + "/").startsWith(href)
+          : (path + "/").startsWith(href)
             ? "location"
             : undefined
       }

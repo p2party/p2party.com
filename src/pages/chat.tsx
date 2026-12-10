@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useLocation } from "react-router";
-import { ROOM_PATH } from "../lib/roomRoutes";
+import { isRoomPath, ROOM_PATH } from "./routeTable";
 import { RoomStart } from "../components/RoomStart";
 import RoomPage from "../components/room/RoomPage";
 import { useRoomLayout } from "../components/custom/ChatLayout";
@@ -60,7 +60,7 @@ export default function RoomChat() {
   const address = shown?.roomAddress;
   const requestId = membersRoom?.id;
   useEffect(() => {
-    if (!address || requestId === undefined || location.pathname !== ROOM_PATH)
+    if (!address || requestId === undefined || !isRoomPath(location.pathname))
       return;
     const state = history.state;
     const hash = location.hash;

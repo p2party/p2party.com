@@ -1,4 +1,4 @@
-import { stunHost } from "@p2party/rooms";
+import { lookupName } from "../lib/siteServers";
 import { linkSignalHosts } from "../lib/roomCreation";
 import type { PrivateOptions } from "@p2party/rooms";
 import type { LookupHint, IntroductionLookup } from "@p2party/rooms";
@@ -80,9 +80,8 @@ export function PrivateGroupSharing({
         )}
         {lookup ? (
           <li>
-            The address lookup at{" "}
-            <bdi>{(lookup.url && stunHost(lookup.url)) || lookup.name}</bdi> can
-            see your IP if used.
+            The address lookup at <bdi>{lookupName(lookup)}</bdi> can see your
+            IP if used.
           </li>
         ) : (
           <li>{LOOKUP_OFF}</li>

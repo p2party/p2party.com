@@ -9,6 +9,7 @@ import { RoomPanel, RoomPanelText } from "./room/RoomPanel";
 import { PeerEntry } from "./room/PeerEntry";
 import { CallPlaybackSettings } from "./room/RoomCall";
 import { PeerInvitation } from "./room/PeerInvitation";
+import { CodeScanner } from "./room/CodeScanner";
 import { RoomWords } from "./room/RoomWords";
 import { AlertTitle } from "./alert";
 import {
@@ -22,11 +23,18 @@ import {
   type PeerRoomSessionOptions,
 } from "../hooks/usePeerRoomSession";
 import { showPeerRoom, type PeerRoomRequest } from "../lib/peerRoom";
+import { receipt } from "../lib/receipt";
+import { sayTheWords } from "../lib/sayTheWords";
+import {
+  configuredServerDirectory,
+  signalingHosts,
+} from "../lib/serverDirectory";
 import {
   readRoomInvitation,
   supportsRoomEncoding,
 } from "../lib/roomInvitation";
-import { ROOM_PATH } from "../lib/roomRoutes";
+import { roomInviteFragment } from "../lib/roomRoutes";
+import { ROOM_PATH } from "../pages/routeTable";
 import { INVITE_ORIGIN } from "../lib/siteServers";
 import { peopleHere, roomTitle } from "../lib/roomPeople";
 import { liveRoomStatus, type RoomStatus } from "../lib/roomStatus";
@@ -48,6 +56,22 @@ import type { RoomView } from "../lib/roomView";
  */
 
 const IDLE_TITLE = "Room · p2party";
+
+const wordsHosts = signalingHosts(configuredServerDirectory());
+
+/** What the servers this room uses can see, as the sidebar lists it. */
+const receiptOf = (room: PeerRoomSession) =>
+  receipt({
+    site: location.host,
+    config: room.config,
+    offline: room.offline,
+    words: room.words.on || room.enteringByWords,
+    lookup: room.selectedLookup ?? room.afterIntroduction,
+    relay: room.operatorRelay,
+    inviterOnly: room.restrictDirect,
+    others: room.reachable,
+    signaling: wordsHosts,
+  });
 
 /** The header's line: how the room is doing. */
 function statusOf(room: PeerRoomSession): RoomStatus | null {
@@ -205,6 +229,7 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
       ? (peer?: string) => setPlaybackScope(peer ?? "")
       : undefined;
   const alone = room.members.length <= 1;
+  const { own, roomAddress } = room;
   const paged = !!room.history?.latest;
   // The invitation is the page while its maker is alone in an empty room; it
   // also stays while its QR code is being shown or an invitation carried by
@@ -342,6 +367,11 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
           summary: peopleHere(room.reachable),
           count: room.reachable + 1,
           members: room.members,
+          sayWords:
+            own && roomAddress
+              ? (member: string) =>
+                  sayTheWords(roomAddress.id, own.identity, member)
+              : undefined,
           calls: view.calls,
           epoch: room.epoch,
           handoffReady: room.handoffReady,
@@ -370,6 +400,7 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
         </>
       ) : undefined,
     invitationLabel: room.isHost ? undefined : "Room invitations",
+    receipt: live ? receiptOf(room) : undefined,
     leave: room.active ? room.leave : undefined,
   };
 }
@@ -463,12 +494,16 @@ export default function PeerRoom({
           invitation in a current version of Firefox, Chrome, Edge or Safari.
           Joining with words and a PIN needs the same features.
         </RoomPanelText>
-        {opened?.startsWith("#" + BLIND_GROUP_INVITE_PREFIX) && !offline && (
-          <CopyPrivateCode
-            value={new URL(ROOM_PATH + opened, INVITE_ORIGIN).href}
-            label='Copy room link'
-          />
-        )}
+        {opened &&
+          roomInviteFragment(opened)?.startsWith(
+            "#" + BLIND_GROUP_INVITE_PREFIX,
+          ) &&
+          !offline && (
+            <CopyPrivateCode
+              value={new URL(ROOM_PATH + opened, INVITE_ORIGIN).href}
+              label='Copy room link'
+            />
+          )}
       </Notice>
     );
   if (request.kind === "retired")
@@ -531,6 +566,7 @@ export default function PeerRoom({
               readRoomInvitation(value, offline);
               setPasted(value);
             }}
+            scan={(onCode) => <CodeScanner onCode={onCode} />}
           />
         ) : (
           hostedEntry

@@ -57,8 +57,8 @@ type BubbleSize = "sm" | "md";
  * apart at a glance rather than only by which side they sit on.
  */
 const SURFACE: Record<BubbleTone, string> = {
-  own: "bg-darkOrange border-zinc-950 text-zinc-950 dark:border-darkOrange dark:bg-zinc-950 dark:text-white",
-  peer: "border-zinc-950 bg-white text-zinc-950 dark:border-zinc-200 dark:bg-zinc-950 dark:text-white",
+  own: "bg-darkOrange border-zinc-950 text-zinc-950 dark:border-darkOrange dark:bg-black dark:text-white",
+  peer: "border-zinc-950 bg-white text-zinc-950 dark:border-zinc-200 dark:bg-black dark:text-white",
 };
 
 const PADDING: Record<BubbleSize, string> = {
@@ -108,8 +108,8 @@ export const MessageBubble = ({
  * than in an orange that would vanish into its own background.
  */
 const CARD_SURFACE: Record<BubbleTone, string> = {
-  own: "bg-darkOrange border-zinc-950 dark:border-darkOrange dark:bg-zinc-950",
-  peer: "border-zinc-950 bg-white dark:border-zinc-200 dark:bg-zinc-950",
+  own: "bg-darkOrange border-zinc-950 dark:border-darkOrange dark:bg-black",
+  peer: "border-zinc-950 bg-white dark:border-zinc-200 dark:bg-black",
 };
 
 // On dark the card is no longer orange, so the chip and the fill can be --

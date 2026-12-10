@@ -2,8 +2,8 @@ import { useLocation } from "react-router";
 
 import { useHydrated } from "./useHydrated";
 import { usePeerRoomEntry, type PeerRoomRequest } from "../lib/peerRoom";
-import { isPrivateGroupInviteFragment } from "@p2party/rooms";
-import { ROOM_PATH } from "../lib/roomRoutes";
+import { isRoomInviteFragment } from "../lib/roomRoutes";
+import { isRoomPath } from "../pages/routeTable";
 
 /**
  * Whether the room page is showing the room this tab holds, and what opened
@@ -21,9 +21,8 @@ export function useMembersRoom(): {
   const { pathname, hash } = useLocation();
   const { request, examined } = usePeerRoomEntry();
   const hydrated = useHydrated();
-  if (!hydrated || pathname.replace(/\/+$/u, "") + "/" !== ROOM_PATH)
-    return null;
+  if (!hydrated || !isRoomPath(pathname)) return null;
   if (request) return request;
-  if (isPrivateGroupInviteFragment(hash)) return { kind: "join" };
+  if (isRoomInviteFragment(hash)) return { kind: "join" };
   return !hash && !examined ? {} : null;
 }

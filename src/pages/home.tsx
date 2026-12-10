@@ -7,6 +7,7 @@ import { Link } from "../components/link";
 import HeroDemo from "../components/custom/HeroDemo";
 import { prefetchCryptoModule } from "../protocol/wasm";
 import { prefetchRoute } from "../lib/routePrefetch";
+import { IDENTITY_ACTIONS, ROOM_PATH } from "./routeTable";
 
 const roomSteps = [
   {
@@ -28,7 +29,7 @@ const HomePage = () => {
   // one needs: the room's code, with the SDK that loads the cryptography
   // module, and the module itself. Nothing of it runs until the room opens.
   const aboutToMakeRoom = () => {
-    prefetchRoute("/r");
+    prefetchRoute(ROOM_PATH);
     prefetchCryptoModule();
   };
 
@@ -47,7 +48,7 @@ const HomePage = () => {
           </p>
           <div className='home-actions'>
             <Link
-              href='/r/'
+              href={ROOM_PATH}
               className='home-create'
               onPointerEnter={aboutToMakeRoom}
               onFocus={aboutToMakeRoom}
@@ -55,7 +56,10 @@ const HomePage = () => {
             >
               Open rooms <ArrowUpRightIcon aria-hidden='true' />
             </Link>
-            <Link href='/rooms/#chat-identity' className='home-join'>
+            <Link
+              href={ROOM_PATH + IDENTITY_ACTIONS[0].hash}
+              className='home-join'
+            >
               Your identity
             </Link>
           </div>

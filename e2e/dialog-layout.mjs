@@ -54,6 +54,7 @@ const bundled = await build({
   write: false,
   format: "iife",
   jsx: "automatic",
+  loader: { ".mp4": "dataurl" },
   // Vite's import.meta.env does not exist in an esbuild bundle.
   define: {
     "process.env.NODE_ENV": '"production"',

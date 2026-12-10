@@ -1,5 +1,9 @@
 /** Keep a room reload claim with the tab that owns it. */
-import { localRoomId } from "./roomRoutes";
+import {
+  localRoomId,
+  protocolRoomFragment,
+  siteRoomFragment,
+} from "./roomRoutes";
 import { isWordsSeat, type PeerRoomRequest } from "./peerRoom";
 import {
   BLIND_GROUP_INVITE_PREFIX,
@@ -61,7 +65,7 @@ export function requestForHandoff(handoff: SavedHandoff): PeerRoomRequest {
     return { kind: "door", ...handoff.words, seat: handoff };
   return {
     kind: "join",
-    fragment: new URL(handoff.joining.link).hash,
+    fragment: siteRoomFragment(new URL(handoff.joining.link).hash),
     seat: handoff,
   };
 }
@@ -159,8 +163,11 @@ export function takeGroupHandoff(
         // A new child tab can inherit a copy of sessionStorage. It cannot
         // inherit the opener's same-origin navigation history entry key.
         return (
-          fragment.startsWith("#" + BLIND_GROUP_INVITE_PREFIX) &&
-          linkOf(h) === roomPublicOrigin() + "/" + fragment &&
+          protocolRoomFragment(fragment).startsWith(
+            "#" + BLIND_GROUP_INVITE_PREFIX,
+          ) &&
+          linkOf(h) ===
+            roomPublicOrigin() + "/" + protocolRoomFragment(fragment) &&
           ((!!h.historyKey &&
             navigation
               ?.entries()

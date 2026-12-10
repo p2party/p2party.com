@@ -15,12 +15,14 @@ const sizes = {
   "5xl": "sm:max-w-5xl",
 };
 
-export function Dialog({
+export function ModalFrame({
+  variant = "dialog",
   size = "lg",
   className,
   children,
   ...props
 }: {
+  variant?: "alert" | "dialog";
   size?: keyof typeof sizes;
   className?: string;
   children: React.ReactNode;
@@ -29,7 +31,10 @@ export function Dialog({
     <Headless.Dialog {...props} className='relative z-100'>
       <Headless.DialogBackdrop
         transition
-        className='fixed inset-0 bg-zinc-950/25 transition duration-100 data-closed:opacity-0 data-enter:ease-out data-leave:ease-in dark:bg-zinc-950/50'
+        className={clsx(
+          "fixed inset-0 transition duration-100 data-closed:opacity-0 data-enter:ease-out data-leave:ease-in dark:bg-zinc-950/50",
+          variant === "alert" ? "bg-zinc-950/15" : "bg-zinc-950/25",
+        )}
       />
 
       <div
@@ -58,8 +63,11 @@ export function Dialog({
               "pointer-coarse:[&_input]:text-base pointer-coarse:[&_select]:text-base pointer-coarse:[&_textarea]:text-base",
               // A tall panel starts at the scroll area's top; a short panel
               // uses the remaining space without hiding either end.
-              "shadow-brutal my-auto w-full max-w-full min-w-0 shrink-0 border-2 border-zinc-950 bg-white p-(--gutter) [overflow-wrap:anywhere] [--gutter:--spacing(3)] sm:[--gutter:--spacing(8)] dark:border-zinc-200 dark:bg-zinc-950 forced-colors:outline",
-              "transition duration-100 will-change-transform data-closed:translate-y-12 data-closed:opacity-0 data-enter:ease-out data-leave:ease-in sm:data-closed:translate-y-0 sm:data-closed:data-enter:scale-95",
+              "shadow-brutal my-auto w-full max-w-full min-w-0 shrink-0 border-2 border-zinc-950 bg-white [overflow-wrap:anywhere] dark:border-zinc-200 dark:bg-black forced-colors:outline",
+              "transition duration-100 will-change-transform data-closed:opacity-0 data-enter:ease-out data-leave:ease-in",
+              variant === "alert"
+                ? "p-3 data-closed:data-enter:scale-95 sm:p-6"
+                : "p-(--gutter) [--gutter:--spacing(3)] data-closed:translate-y-12 sm:[--gutter:--spacing(8)] sm:data-closed:translate-y-0 sm:data-closed:data-enter:scale-95",
             )}
           >
             {children}
@@ -68,6 +76,12 @@ export function Dialog({
       </div>
     </Headless.Dialog>
   );
+}
+
+export function Dialog(
+  props: Omit<React.ComponentProps<typeof ModalFrame>, "variant">,
+) {
+  return <ModalFrame {...props} />;
 }
 
 export function DialogTitle({

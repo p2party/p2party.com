@@ -1,6 +1,7 @@
 import { Link } from "../components/link";
 import { useNotFoundHead } from "../hooks/useNotFoundHead";
 import { NOT_FOUND_VIEW } from "../lib/prerenderedRoute";
+import { ROOM_PATH } from "./routeTable";
 
 const destinations = [
   {
@@ -9,7 +10,7 @@ const destinations = [
     text: "What p2party does, and a room you can start in this browser.",
   },
   {
-    href: "/rooms/",
+    href: ROOM_PATH,
     title: "Rooms",
     text: "Create a room, or join one with its link or its words.",
   },

@@ -4,6 +4,16 @@ This website runs @p2party/rooms {{sdk.version}} and connects to signaling serve
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 10 · One room page, with privacy you can check
+
+Creating, joining and using a room all happen at `/r/`; the separate `/rooms/` page is gone. Shared room links now start with `/r/#invite=…`. The signed invitation is unchanged, and the part after `#` stays in the browser.
+
+Open **Server** in a room's sidebar to see which services its settings use and what they can observe. The fingerprint button beside another member shows eight words to compare aloud: matching words check that you have the same identity keys for each other. Neither feature adds a step to joining or chatting.
+
+The saved offline client can exchange room codes and replies through animated QR codes, with copy and paste still available. Live messages still need a shared network that allows the devices to connect, such as a Wi-Fi hotspot; internet access is not required for that manual flow.
+
+The installed app keeps the room page and its code for offline opening, replacing those copies when a new build arrives. Wallet data, room addresses and conversations are not cached by the service worker. Page, sidebar, input and install-banner backgrounds now share pure white or black, according to the theme.
+
 ## December 9 · Returning after the host refreshes
 
 If the host refreshes, guests can find the returning host even when they had no direct connection to one another. A second refresh during recovery keeps the same seat. Clearing room permissions still prevents an automatic return.

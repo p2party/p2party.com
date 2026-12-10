@@ -1,8 +1,28 @@
-import type { RoomCallKind } from "@p2party/rooms";
+import type { RoomCallKind, RoomCallState } from "@p2party/rooms";
 
-export interface CallOffer {
-  peer: string;
-  kind: RoomCallKind;
+export type CallOffer = RoomCallState["offers"][number];
+
+interface OfferPolicy {
+  autoAccept: boolean;
+  isSending: (kind: RoomCallKind) => boolean;
+  isReceiving: (kind: RoomCallKind, peer: string) => boolean;
+  isListening: (kind: RoomCallKind, peer: string) => boolean;
+  rejected: ReadonlySet<string>;
+  manuallyStopped: ReadonlySet<string>;
+}
+
+function awaitingConsent(
+  { peer, kind }: CallOffer,
+  policy: OfferPolicy,
+): boolean {
+  const key = callOfferKey(peer, kind);
+  return (
+    !policy.isSending(kind) &&
+    policy.isReceiving(kind, peer) &&
+    !policy.isListening(kind, peer) &&
+    !policy.rejected.has(key) &&
+    !policy.manuallyStopped.has(key)
+  );
 }
 
 export const callOfferKey = (peer: string, kind: RoomCallKind): string =>
@@ -22,51 +42,18 @@ export function pruneOfferKeys(
 
 export function pendingAutoAcceptOffers(
   offers: readonly CallOffer[],
-  opts: {
-    autoAccept: boolean;
-    isSending: (kind: RoomCallKind) => boolean;
-    isReceiving: (kind: RoomCallKind, peer: string) => boolean;
-    isListening: (kind: RoomCallKind, peer: string) => boolean;
-    rejected: ReadonlySet<string>;
-    manuallyStopped: ReadonlySet<string>;
-  },
+  opts: OfferPolicy,
 ): CallOffer[] {
   if (!opts.autoAccept) return [];
-  return offers.filter(({ peer, kind }) => {
-    const key = callOfferKey(peer, kind);
-    return (
-      !opts.isSending(kind) &&
-      opts.isReceiving(kind, peer) &&
-      !opts.isListening(kind, peer) &&
-      !opts.rejected.has(key) &&
-      !opts.manuallyStopped.has(key)
-    );
-  });
+  return offers.filter((offer) => awaitingConsent(offer, opts));
 }
 
 export function shouldRingForOffers(
   offers: readonly CallOffer[],
-  opts: {
-    ringSuppressed: boolean;
-    autoAccept: boolean;
-    isSending: (kind: RoomCallKind) => boolean;
-    isReceiving: (kind: RoomCallKind, peer: string) => boolean;
-    isListening: (kind: RoomCallKind, peer: string) => boolean;
-    rejected: ReadonlySet<string>;
-    manuallyStopped: ReadonlySet<string>;
-  },
+  opts: OfferPolicy & { ringSuppressed: boolean },
 ): boolean {
   if (opts.ringSuppressed || opts.autoAccept) return false;
-  return offers.some(({ peer, kind }) => {
-    const key = callOfferKey(peer, kind);
-    return (
-      !opts.isSending(kind) &&
-      opts.isReceiving(kind, peer) &&
-      !opts.isListening(kind, peer) &&
-      !opts.rejected.has(key) &&
-      !opts.manuallyStopped.has(key)
-    );
-  });
+  return offers.some((offer) => awaitingConsent(offer, opts));
 }
 
 export function allRecipientsDeclined(

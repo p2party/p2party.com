@@ -2,8 +2,10 @@ import { NATIVE_BUILD } from "./nativeShell";
 
 /**
  * Register public/sw.js, the worker that lets a browser offer to install the
- * site as an app. Only the production web bundle does: the apps' bundle is
- * already an app, and a development server's pages are not meant to outlive it.
+ * site as an app and that keeps the site's own pages and files, as that build
+ * listed them, so that a room page opens offline. Only the production web
+ * bundle registers it: the apps' bundle is already an app, and a development
+ * server's pages are not meant to outlive it.
  * It waits for the page to finish loading so the registration competes with
  * nothing the visitor is waiting for.
  */

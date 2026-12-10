@@ -2,12 +2,9 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { loadGroup } from "../lib/openPrivateGroup";
 import { forgetRetiredHandoffs } from "../lib/retiredHandoffs";
-import {
-  GROUP_HANDOFF_KEY,
-  isPrivateGroupInviteFragment,
-  isRetiredRoomLink,
-} from "@p2party/rooms";
-import { localRoomId, ROOM_PATH } from "../lib/roomRoutes";
+import { GROUP_HANDOFF_KEY, isRetiredRoomLink } from "@p2party/rooms";
+import { isRoomInviteFragment, localRoomId } from "../lib/roomRoutes";
+import { identityAction, isRoomPath, ROOM_PATH } from "../pages/routeTable";
 import {
   closePeerRoom,
   leavePeerRoomPage,
@@ -27,9 +24,6 @@ const loadDialog = () => import("./VolunteerDialog");
 const VolunteerDialog = lazy(loadDialog);
 const PeerRoom = lazy(async () => ({ default: (await loadGroup()).PeerRoom }));
 
-const isRoomPage = (pathname: string) =>
-  pathname.replace(/\/+$/, "") + "/" === ROOM_PATH;
-
 /**
  * The rooms and introductions a visitor opens: a room kept by its members,
  * and volunteering to introduce two people.
@@ -39,7 +33,7 @@ const isRoomPage = (pathname: string) =>
 export default function PeerIntroductions() {
   const { pathname, key } = useLocation();
   const navigate = useNavigate();
-  const onRoomPage = isRoomPage(pathname);
+  const onRoomPage = isRoomPath(pathname);
   const previousRoomPage = useRef(onRoomPage);
   useEffect(() => {
     const leaving = previousRoomPage.current && !onRoomPage;
@@ -66,8 +60,18 @@ export default function PeerIntroductions() {
     const readLocation = async (traversed = false) => {
       const attempt = ++reading;
       const { hash, pathname, search } = window.location;
-      const invited = isPrivateGroupInviteFragment(hash);
-      const roomPage = isRoomPage(pathname);
+      const invited = isRoomInviteFragment(hash);
+      const roomPage = isRoomPath(pathname);
+      const volunteer =
+        isVolunteerInviteFragment(hash) || hash === VOLUNTEER_SETTINGS_FRAGMENT;
+      if (!roomPage && pathname !== "/" && !volunteer) {
+        peerRoomExamined();
+        return;
+      }
+      if (roomPage && identityAction(hash)) {
+        peerRoomExamined();
+        return;
+      }
       const localAddress = roomPage && !!localRoomId(hash);
       const boundAddress =
         roomPage && !!hash && history.state?.roomBoundFragment === hash;
@@ -129,10 +133,7 @@ export default function PeerIntroductions() {
           openPeerRoom({ kind: "create", configure: true });
           void navigate(ROOM_PATH + hash, { replace: true });
         }
-      } else if (
-        isVolunteerInviteFragment(hash) ||
-        hash === VOLUNTEER_SETTINGS_FRAGMENT
-      ) {
+      } else if (volunteer) {
         setVolunteering(
           hash === VOLUNTEER_SETTINGS_FRAGMENT ? {} : { fragment: hash },
         );
@@ -172,8 +173,6 @@ export default function PeerIntroductions() {
         }
         openPeerRoom({ kind: "join", fragment: hash, hostedCode: roomPage });
         void navigate(ROOM_PATH, { replace: true });
-      } else if (roomPage && !peerRoomEntry().request) {
-        peerRoomExamined();
       } else peerRoomExamined();
     };
     const read = () => void readLocation();
@@ -219,7 +218,7 @@ export default function PeerIntroductions() {
             onClose={() => {
               if (peerRoomEntry().request?.id !== request.id) return;
               closePeerRoom();
-              if (isRoomPage(window.location.pathname))
+              if (isRoomPath(window.location.pathname))
                 void navigate(ROOM_PATH, { replace: true });
             }}
           />

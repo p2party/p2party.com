@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { GROUP_HANDOFF_KEY, ROLLING_VERSION } from "@p2party/rooms";
+import {
+  GROUP_HANDOFF_KEY,
+  ROLLING_VERSION,
+  groupEntryLink,
+  newGroupEntry,
+} from "@p2party/rooms";
+import { roomLink } from "../src/lib/roomRoutes";
 import type { GroupReload } from "@p2party/rooms";
 
 import {
@@ -86,4 +92,21 @@ test("a vault closed for good takes its record with it", () => {
   dropGroupHandoff("stays");
   expect(rows.has(GROUP_HANDOFF_KEY)).toBe(false);
   expect(takeGroupHandoff("")).toBeUndefined();
+});
+
+test("a short invitation finds the certified reload claim only in its owning tab", () => {
+  const link = groupEntryLink(
+    newGroupEntry("a".repeat(32), "b".repeat(64), true),
+  );
+  const fragment = new URL(roomLink(link)).hash;
+  const joining = {
+    ...room,
+    joining: { version: ROLLING_VERSION, link, until: Date.now() + 60_000 },
+  };
+  global("window", { history: { state: { roomGuestAddress: true } } });
+  expect(saveGroupHandoff(vault("short-link", "claim"), joining)).toBe(true);
+  global("performance", { navigation: { type: 0 } });
+  expect(takeGroupHandoff(fragment)).toBeUndefined();
+  global("performance", { navigation: { type: 1 } });
+  expect(takeGroupHandoff(fragment)).toMatchObject({ id: "short-link" });
 });

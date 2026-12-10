@@ -70,7 +70,7 @@ try {
   await other.getByRole("button", { name: "Account", exact: true }).click();
   assert.equal(await other.getByText("0 P2PARTY", { exact: true }).count(), 0);
   await other.close();
-  await page.goto(new URL("/rooms/", app).href);
+  await page.goto(new URL("/r/", app).href);
   await account.first().click();
   const openWallet = page.getByRole("link", {
     name: "Open wallet in a new tab",
@@ -80,7 +80,7 @@ try {
   const wallet = await opening;
   await wallet.waitForURL(new URL("/wallet/", app).href);
   assert.equal(await wallet.evaluate(() => window.opener === null), true);
-  assert.equal(new URL(page.url()).pathname, "/rooms/");
+  assert.equal(new URL(page.url()).pathname, "/r/");
   await wallet.close();
   await account.first().click();
   await page.getByRole("button", { name: "Hide and forget balance" }).click();

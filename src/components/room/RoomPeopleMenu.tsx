@@ -1,10 +1,11 @@
 import {
   EllipsisHorizontalIcon,
+  FingerPrintIcon,
   SpeakerXMarkIcon,
   UserGroupIcon,
   VideoCameraSlashIcon,
 } from "@heroicons/react/20/solid";
-import { useSyncExternalStore } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 
 import {
   Dropdown,
@@ -18,7 +19,8 @@ import { NavbarItem } from "../navbar";
 import { SidebarItem } from "../sidebar";
 import { PEOPLE_HERE_LABEL } from "../../lib/roomPeople";
 
-import type { RoomAction, RoomPeople } from "../../lib/roomView";
+import type { ReactNode } from "react";
+import type { RoomAction, RoomMember, RoomPeople } from "../../lib/roomView";
 
 const Actions = ({ actions }: { actions: readonly RoomAction[] }) =>
   actions.map(({ label, icon: Icon, run }) => (
@@ -30,6 +32,87 @@ const Actions = ({ actions }: { actions: readonly RoomAction[] }) =>
 
 const noState = () => undefined;
 const noSubscription = () => noState;
+
+/** The words this member and the visitor read out to check their keys. */
+function MemberWords({
+  id,
+  member,
+  sayWords,
+}: {
+  id: string;
+  member: RoomMember;
+  sayWords: NonNullable<RoomPeople["sayWords"]>;
+}) {
+  const [words, setWords] = useState<readonly string[] | null>();
+  useEffect(() => {
+    let current = true;
+    sayWords(member.id).then(
+      (next) =>
+        current &&
+        setWords((held) => (held?.join(" ") === next.join(" ") ? held : next)),
+      () => current && setWords(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [member.id, sayWords]);
+  return (
+    <div
+      id={id}
+      data-say-words={words?.join(" ")}
+      // The sidebar indents its members past the icon column; the words take
+      // that width back, so they fit on two lines.
+      className='-mr-4 mb-1 -ml-10 grid gap-1 rounded border border-(--site-rule) px-2 py-1.5 text-xs/4 text-(--site-muted)'
+    >
+      <p
+        aria-live='polite'
+        className='min-h-5 text-[13px]/[18px] font-medium text-balance text-(--site-ink)'
+      >
+        {words === null
+          ? "This browser cannot work out the words."
+          : words?.join(" ")}
+      </p>
+      <p>
+        Compare aloud with <bdi>{member.name}</bdi>. Matching words mean no one
+        swapped a key.
+      </p>
+    </div>
+  );
+}
+
+/** One member's line, with the button that shows the words to check them. */
+function MemberItem({
+  member,
+  sayWords,
+  children,
+}: {
+  member: RoomMember;
+  sayWords?: RoomPeople["sayWords"];
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const panel = useId();
+  if (!sayWords) return <li>{children}</li>;
+  return (
+    <li>
+      <div className='flex items-center gap-1'>
+        <div className='min-w-0 flex-1'>{children}</div>
+        <button
+          type='button'
+          aria-label={`Verify ${member.name}`}
+          aria-expanded={open}
+          aria-controls={open ? panel : undefined}
+          title={`Verify ${member.name}`}
+          onClick={() => setOpen((shown) => !shown)}
+          className='-my-1.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded text-(--site-muted) hover:bg-zinc-950/5 focus-visible:outline-2 dark:hover:bg-white/10'
+        >
+          <FingerPrintIcon className='size-5' aria-hidden='true' />
+        </button>
+      </div>
+      {open && <MemberWords id={panel} member={member} sayWords={sayWords} />}
+    </li>
+  );
+}
 
 /** The room's members by name, marking the visitor and the host. */
 function MemberList({
@@ -66,8 +149,15 @@ function MemberList({
             {member.host ? " · Host" : ""}
           </span>
         );
+        // The toolbar's menu closes on every choice: the words open in place
+        // in the sidebar and the drawer.
+        const words = member.you || inMenu ? undefined : people.sayWords;
         if (member.you || !call?.playbackSettings)
-          return <li key={member.id}>{label}</li>;
+          return (
+            <MemberItem key={member.id} member={member} sayWords={words}>
+              {label}
+            </MemberItem>
+          );
         const muted = !call.session.receiving("audio", member.id);
         const hidden = !call.session.receiving("video", member.id);
         const status = [
@@ -100,7 +190,7 @@ function MemberList({
           </>
         );
         return (
-          <li key={member.id}>
+          <MemberItem key={member.id} member={member} sayWords={words}>
             {inMenu ? (
               <DropdownItem
                 {...props}
@@ -117,7 +207,7 @@ function MemberList({
                 {content}
               </button>
             )}
-          </li>
+          </MemberItem>
         );
       })}
     </ul>

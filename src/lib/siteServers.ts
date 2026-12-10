@@ -16,9 +16,15 @@
  * Bundles made without Vite (the standalone fixtures in e2e/) have no
  * import.meta.env and get the public servers.
  */
-import { operatorOrigin } from "@p2party/rooms";
+import { operatorOrigin, stunHost } from "@p2party/rooms";
 import pilot from "../../vendor/rendezvous-pilot.json";
 import { resolveInviteOrigin } from "./resolveInviteOrigin";
+
+import type {
+  PrivateOptions,
+  IntroductionLookup,
+  LookupHint,
+} from "@p2party/rooms";
 
 export { PUBLIC_ORIGIN } from "./resolveInviteOrigin";
 
@@ -40,3 +46,18 @@ export const hostedPilot = {
   ...pilot,
   stores: stores(import.meta.env?.VITE_INTRODUCTION_STORES),
 };
+
+export const lookupName = (lookup: LookupHint | IntroductionLookup) =>
+  (lookup.url && stunHost(lookup.url)) || lookup.name;
+
+/** The introduction servers a link or a reconnection goes through. */
+export function introductionNames(service: PrivateOptions["service"]) {
+  return service?.kind === "operators"
+    ? service.operators.map(
+        ({ name, origin, store }) =>
+          `${name} (${origin}${store !== origin ? ", " + store : ""})`,
+      )
+    : (service?.kind === "custom" ? service.origins : hostedPilot.stores).map(
+        (origin) => new URL(origin).host,
+      );
+}

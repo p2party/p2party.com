@@ -1,4 +1,5 @@
 import { introductionStageWords } from "../lib/roomWords";
+import { ROOM_PATH } from "../pages/routeTable";
 import {
   beginConnectionTimeline,
   openConnectionInvitation,
@@ -412,7 +413,7 @@ export default function BlindPeerChat() {
       {invite &&
         (phase === "expired" ||
           (phase === "idle" && expires > 0 && status)) && (
-          <a className='blind-secondary' href='/rooms/'>
+          <a className='blind-secondary' href={ROOM_PATH}>
             Open a room instead
           </a>
         )}

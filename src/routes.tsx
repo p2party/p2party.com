@@ -2,7 +2,7 @@ import PeerIntroductions from "./components/PeerIntroductions";
 import { Route, Routes } from "react-router";
 
 import { SiteFrame } from "./components/SiteFrame";
-import { GUIDE_PAGES } from "./pages/routeTable";
+import { GUIDE_PAGES, ROOM_PATH } from "./pages/routeTable";
 
 import type { RoutePages } from "./pages/registry";
 
@@ -23,7 +23,6 @@ import type { RoutePages } from "./pages/registry";
 export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
   const {
     Home,
-    Rooms,
     Chat,
     TOS,
     Privacy,
@@ -66,11 +65,7 @@ export const AppRoutes = ({ pages }: { pages: RoutePages }) => {
 
           <Route path='*' element={<NotFound />} />
         </Route>
-        <Route path='rooms' element={<ChatLayout />}>
-          <Route index element={<Rooms />} />
-        </Route>
-
-        <Route path='r' element={<ChatLayout />}>
+        <Route path={ROOM_PATH} element={<ChatLayout />}>
           <Route index element={<Chat />} />
         </Route>
       </Routes>

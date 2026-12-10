@@ -7,7 +7,7 @@ import { join } from "node:path";
  * has to answer like the bucket does. When it does not, it manufactures bugs.
  *
  * It did. With Vite's default SPA fallback, every prerendered route was
- * answered with dist/index.html, so /rooms/ served the landing page's markup
+ * answered with dist/index.html, so /r/ served the landing page's markup
  * and React reported a hydration mismatch on /blog, /privacy-policy and /rooms
  * that the live site does not have. Two behaviours have to hold, and neither is
  * visible to the type checker:

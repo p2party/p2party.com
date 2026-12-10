@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "./link";
 import { documentHref } from "../lib/nativeShell";
+import { IDENTITY_ACTIONS, ROOM_PATH } from "../pages/routeTable";
 import {
   forgetSharedWalletBalance,
   useSharedWalletBalance,
@@ -187,20 +188,16 @@ export function AccountMenu({
               </button>
             )}
             <div className='account-room'>
-              <Link
-                href='/rooms/#chat-identity'
-                {...newTab}
-                onClick={() => close()}
-              >
-                Create or back up account
-              </Link>
-              <Link
-                href='/rooms/#restore-room-identity'
-                {...newTab}
-                onClick={() => close()}
-              >
-                Restore account
-              </Link>
+              {IDENTITY_ACTIONS.map(({ action, hash, label }) => (
+                <Link
+                  key={action}
+                  href={ROOM_PATH + hash}
+                  {...newTab}
+                  onClick={() => close()}
+                >
+                  {label}
+                </Link>
+              ))}
             </div>
             {error && <p role='status'>{error}</p>}
           </>

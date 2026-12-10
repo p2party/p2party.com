@@ -107,6 +107,7 @@ export const builtSite = (): BuiltSite => {
     "error",
   ]);
   run(["scripts/prerender.mjs", "--dist", dist, "--ssr", ssr]);
+  run(["scripts/buildServiceWorker.mjs", "--dist", dist]);
 
   const html = new Map(
     htmlFiles(dist).map((file) => [

@@ -8,6 +8,22 @@ import {
 
 import { ArticleContents } from "./ArticleContents";
 
+export function Para({ children }: { children: ReactNode }) {
+  return (
+    <p className='mb-4 text-base/7 text-zinc-600 dark:text-zinc-300'>
+      {children}
+    </p>
+  );
+}
+
+export function Ul({ children }: { children: ReactNode }) {
+  return (
+    <ul className='mb-4 list-disc space-y-1.5 pl-6 text-base/7 text-zinc-600 dark:text-zinc-300'>
+      {children}
+    </ul>
+  );
+}
+
 // The numbered headings in each policy also supply its navigation, keeping
 // the link labels and section IDs in step with the published text.
 const sectionId = (heading: string) => "section-" + heading.split(".")[0];

@@ -322,7 +322,7 @@ const Conversation = ({ view }: { view: RoomView }) => {
             readingFrom.count < view.messageCount && (
               <button
                 type='button'
-                className='absolute bottom-1 left-1/2 z-10 inline-flex min-h-11 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-4 text-sm font-medium whitespace-nowrap text-white shadow-md focus-visible:outline-2 dark:bg-zinc-100 dark:text-zinc-900'
+                className='absolute bottom-1 left-1/2 z-10 inline-flex min-h-11 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full bg-black px-4 text-sm font-medium whitespace-nowrap text-white shadow-md focus-visible:outline-2 dark:bg-white dark:text-black'
                 onClick={() => {
                   view.showLatest?.();
                   followSend();

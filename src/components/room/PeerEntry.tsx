@@ -10,6 +10,7 @@ import {
 } from "../RoomFacts";
 import { ConnectionReport, CopyPrivateCode } from "../VolunteerControls";
 import { RoomPanel, RoomPanelAction, RoomPanelText } from "./RoomPanel";
+import { CodeQr } from "./CodeQr";
 import { memberLabel } from "../../hooks/usePeerRoomSession";
 
 import type { ReactNode } from "react";
@@ -171,7 +172,11 @@ function Opening({ room }: { room: PeerRoomSession }) {
           </strong>
           . Keep this tab open. The conversation appears when they admit you.
         </RoomPanelText>
-        <CopyPrivateCode value={room.guestReply} label='Copy reply' />
+        <CopyPrivateCode
+          value={room.guestReply}
+          label='Copy reply'
+          qr={<CodeQr text={room.guestReply} label='QR code for your reply' />}
+        />
       </RoomPanel>
     );
   return (

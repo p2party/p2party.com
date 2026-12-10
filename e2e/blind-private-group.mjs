@@ -100,7 +100,7 @@ try {
   if (useSettings || !recovery) {
     // Recovery through the introduction servers is a Settings default for
     // the rooms this browser creates; Create itself offers no choice.
-    await host.goto(origin + "/rooms/");
+    await host.goto(origin + "/r/");
     await button(host, "Settings").first().click();
     await host
       .locator("summary")

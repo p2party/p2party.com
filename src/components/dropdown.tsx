@@ -38,7 +38,7 @@ export function DropdownMenu({
         // Handle scrolling when menu won't fit in viewport
         "overflow-y-auto",
         // Popover background
-        "bg-white dark:bg-zinc-950",
+        "bg-white dark:bg-black",
         // Shadows
         "shadow-brutal-sm border-2 border-zinc-950 dark:border-zinc-200",
         // Define grid at the menu level if subgrid is supported

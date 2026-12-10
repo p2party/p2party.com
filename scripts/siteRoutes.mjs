@@ -5,6 +5,7 @@
 // so the two cannot disagree about which pages exist or what they are called.
 // ============================================================================
 import { readFileSync } from "node:fs";
+import { ROOM_PATH, routeOf } from "../src/pages/routeTable.ts";
 
 const content = (path) =>
   JSON.parse(readFileSync(new URL(`../src/content/${path}`, import.meta.url)));
@@ -88,28 +89,17 @@ export const ROUTE_META = new Map([
 /**
  * Rendered for their chrome, never indexed.
  *
- * A room is addressed by a secret capability and the saved-room list is
- * per-device, so neither belongs in an index -- but the sidebar, header and
- * layout around them are the same for everyone, and shipping those as static
- * HTML is what stops a room invite from opening on a blank page. The pages
- * render their pre-data state here for free: server rendering never runs
- * effects, so the room list is its skeleton rather than this machine's.
+ * A room is addressed by a secret capability, but its frame is public.
+ * Rendering that frame stops an invitation from opening on a blank page.
  */
 export const PRIVATE_ROUTES = [
   {
-    path: "/r",
+    path: routeOf(ROOM_PATH),
     title: "Room · p2party",
     // What a link preview of a room invitation shows. The invitation itself
     // is in the fragment, which is never sent to the server or the previewer.
     description:
       "Join a p2party room from an invitation link. Messages and files are encrypted end to end between the browsers in the room.",
-    noindex: true,
-  },
-  {
-    path: "/rooms",
-    title: "Your rooms · p2party",
-    description:
-      "Create a p2party room, or join one with its invitation link or its words and PIN.",
     noindex: true,
   },
 ];

@@ -6,6 +6,7 @@ import type {
   VolunteerExchange,
 } from "@p2party/rooms";
 import type { GroupHandoff, SeatHandoff } from "./groupHandoff";
+import type { Sighting } from "./receipt";
 import type { RoomPeople, RoomView } from "./roomView";
 
 /**
@@ -74,6 +75,8 @@ export interface PeerRoomShown {
   /** The invitation panel, for the menu's Invite to room. */
   invitation?: ReactNode;
   invitationLabel?: string;
+  /** What each server this room uses can see, for the sidebar's Server. */
+  receipt?: Sighting[];
   /**
    * While the visitor is in the room: leave it, telling the others first.
    * Resolves true once this tab has left; false if the room has not

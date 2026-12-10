@@ -6,7 +6,7 @@
 // It checks that
 // - following a link to a room route whose code is still on its way leaves
 //   the page it was on mounted and visible, and shows the room route once its
-//   code has arrived; the same between two room routes;
+//   code has arrived; the same when leaving the room for a guide;
 // - pointing at, focusing or touching a link fetches each chunk of the route
 //   it names once, however often the intent is repeated, and nothing for a
 //   route whose chunks the page already has.
@@ -41,11 +41,10 @@ const Mounted = ({name, children}) => {
   return children;
 };
 const Home = () => <Mounted name="Home"><main><h1>Home page</h1>
-  <Link href="/rooms/">Rooms from home</Link> <Link href="/protocol/">Protocol from home</Link></main></Mounted>;
+  <Link href="/r/">Rooms from home</Link> <Link href="/protocol/">Protocol from home</Link></main></Mounted>;
 const pages = {
   Home,
-  Rooms: page("Rooms", () => <Mounted name="Rooms"><main><h1>Rooms page</h1><Link href="/r/">A room</Link></main></Mounted>),
-  Chat: page("Chat", () => <Mounted name="Chat"><main><h1>Chat page</h1></main></Mounted>),
+  Chat: page("Chat", () => <Mounted name="Chat"><main><h1>Chat page</h1><Link href="/protocol/">Protocol from room</Link></main></Mounted>),
   Guide: page("Guide", () => <main><h1>Guide page</h1></main>),
   ChatLayout: () => <div><Outlet/></div>,
 };
@@ -57,7 +56,7 @@ createRoot(document.getElementById("root")).render(<BrowserRouter><AppRoutes pag
 const bundle = await build({
   stdin: { contents: fixture, resolveDir: fileURLToPath(root), loader: "tsx" },
   bundle: true,
-  loader: { ".md": "text" },
+  loader: { ".md": "text", ".mp4": "dataurl" },
   write: false,
   format: "iife",
   jsx: "automatic",
@@ -87,7 +86,6 @@ const bundle = await build({
 // one shared, and one for the guides.
 const chunkMap = {
   ChatLayout: ["/assets/layout.js", "/assets/sdk.js"],
-  Rooms: ["/assets/rooms.js"],
   Chat: ["/assets/chat.js"],
   Guide: ["/assets/guide.js"],
   Home: ["/assets/home.js"],
@@ -96,7 +94,7 @@ const html = (
   path,
 ) => `<!doctype html><html><head><meta charset="utf-8"><title>Route fixture</title>
 <script type="application/json" id="p2party-route-chunks">${JSON.stringify(chunkMap)}</script>
-${(path === "/rooms/" ? [...chunkMap.ChatLayout, ...chunkMap.Rooms] : chunkMap.Home).map((href) => `<link rel="modulepreload" crossorigin href="${href}">`).join("")}
+${(path === "/r/" ? [...chunkMap.ChatLayout, ...chunkMap.Chat] : chunkMap.Home).map((href) => `<link rel="modulepreload" crossorigin href="${href}">`).join("")}
 </head><body><div id="root"></div><script src="/fixture.js"></script></body></html>`;
 
 const requests = [];
@@ -151,37 +149,37 @@ try {
   {
     const { context, tab, errors } = await open("/");
     await tab.getByRole("link", { name: "Rooms from home" }).click();
-    await tab.waitForURL(/\/rooms\/$/u);
+    await tab.waitForURL(/\/r\/$/u);
     await tab.waitForTimeout(400);
     const during = {
       heading: await heading(tab),
       homeMounted: await tab.evaluate(() => window.mounted.Home),
       text: (await tab.locator("#root").innerText()).length,
     };
-    await tab.evaluate(() => window.release("Rooms"));
-    await tab.getByRole("heading", { name: "Rooms page" }).waitFor();
+    await tab.evaluate(() => window.release("Chat"));
+    await tab.getByRole("heading", { name: "Chat page" }).waitFor();
     const after = {
       heading: await heading(tab),
       homeMounted: await tab.evaluate(() => window.mounted.Home),
     };
-    // 2. Rooms -> a room, between two room routes.
-    await tab.getByRole("link", { name: "A room" }).click();
-    await tab.waitForURL(/\/r\/$/u);
+    // 2. Room -> guide while the guide's code is on its way.
+    await tab.getByRole("link", { name: "Protocol from room" }).click();
+    await tab.waitForURL(/\/protocol\/$/u);
     await tab.waitForTimeout(400);
     const between = {
       heading: await heading(tab),
-      roomsMounted: await tab.evaluate(() => window.mounted.Rooms),
+      roomMounted: await tab.evaluate(() => window.mounted.Chat),
     };
-    await tab.evaluate(() => window.release("Chat"));
-    await tab.getByRole("heading", { name: "Chat page" }).waitFor();
+    await tab.evaluate(() => window.release("Guide"));
+    await tab.getByRole("heading", { name: "Guide page" }).waitFor();
     report.cases.staysMounted = { during, after, between, errors };
     assert.deepEqual(
       { ...during, text: during.text > 40 },
       { heading: "Home page", homeMounted: 1, text: true },
       "the page stays while the next route's code loads",
     );
-    assert.deepEqual(after, { heading: "Rooms page", homeMounted: 0 });
-    assert.deepEqual(between, { heading: "Rooms page", roomsMounted: 1 });
+    assert.deepEqual(after, { heading: "Chat page", homeMounted: 0 });
+    assert.deepEqual(between, { heading: "Chat page", roomMounted: 1 });
     assert.deepEqual(errors, []);
     await context.close();
   }
@@ -211,7 +209,7 @@ try {
     assert.deepEqual(afterRooms, {
       "/assets/sdk.js": 1,
       "/assets/layout.js": 1,
-      "/assets/rooms.js": 1,
+      "/assets/chat.js": 1,
     });
     assert.deepEqual(afterGuide, { "/assets/guide.js": 1 });
     assert.equal(

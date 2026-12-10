@@ -152,7 +152,7 @@ try {
       scripts.every((text) => !text.trim()),
       `${pathname} contains executable inline scripts`,
     );
-    if (pathname !== "/rooms/" && pathname !== "/r/") {
+    if (pathname !== "/r/") {
       const header = page.getByRole("navigation", {
         name: "Site navigation",
         exact: true,

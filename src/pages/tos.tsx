@@ -1,17 +1,10 @@
 import { Link } from "../components/link";
-import { LegalDocument, SectionHeading } from "../components/LegalDocument";
-
-const Para = ({ children }: { children: React.ReactNode }) => (
-  <p className='mb-4 text-base/7 text-zinc-600 dark:text-zinc-300'>
-    {children}
-  </p>
-);
-
-const Ul = ({ children }: { children: React.ReactNode }) => (
-  <ul className='mb-4 list-disc space-y-1.5 pl-6 text-base/7 text-zinc-600 dark:text-zinc-300'>
-    {children}
-  </ul>
-);
+import {
+  LegalDocument,
+  SectionHeading,
+  Para,
+  Ul,
+} from "../components/LegalDocument";
 
 const TOSPage = () => {
   return (

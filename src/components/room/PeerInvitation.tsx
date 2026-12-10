@@ -4,6 +4,8 @@ import { Button } from "../button";
 import { PastePrivateCode, SelectToCopy } from "../VolunteerControls";
 import { RoomFactsLine } from "../PrivateGroupSharing";
 import { InviteQr } from "./InviteQr";
+import { CodeQr } from "./CodeQr";
+import { CodeScanner } from "./CodeScanner";
 import { RoomInvitation } from "./RoomInvitation";
 import { RoomWords } from "./RoomWords";
 import { rollingInviteLink } from "@p2party/rooms";
@@ -32,6 +34,7 @@ export function PeerInvitation({
   onQr?: (open: boolean) => void;
 }) {
   const [qrOpen, setQr] = useState(false);
+  const [codeQrOpen, setCodeQrOpen] = useState(false);
   const setQrOpen = (open: boolean) => {
     setQr(open);
     onQr?.(open);
@@ -92,6 +95,15 @@ export function PeerInvitation({
               <Button color='orange' onClick={copyShared}>
                 Copy room code
               </Button>
+              {room.offline && (
+                <Button
+                  outline
+                  aria-expanded={codeQrOpen}
+                  onClick={() => setCodeQrOpen(!codeQrOpen)}
+                >
+                  {codeQrOpen ? "Hide QR code" : "Show QR code"}
+                </Button>
+              )}
               <Button
                 outline
                 disabled={room.busy}
@@ -116,6 +128,11 @@ export function PeerInvitation({
               their reply, paste it below and choose Admit guest. The code
               expires at {clockTime(pending.expiresAt)}.
             </p>
+            {room.offline && codeQrOpen && (
+              <div className='invite-sharing-body'>
+                <CodeQr text={shared} label='QR code for the room code' />
+              </div>
+            )}
             <div className='site-tokens mt-3'>
               {manual && <SelectToCopy value={shared} />}
               {room.admitting ? (
@@ -128,6 +145,7 @@ export function PeerInvitation({
                   action='Admit guest'
                   problem='Use the complete reply from your guest. If the room changed or the code expired, create a new room code.'
                   accept={room.admit}
+                  scan={(onCode) => <CodeScanner onCode={onCode} />}
                 />
               )}
             </div>

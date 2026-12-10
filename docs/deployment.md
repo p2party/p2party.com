@@ -15,6 +15,12 @@ non-asset objects only after a successful upload. Old `assets/` objects are
 retained so a client that loaded the previous entrypoint can still fetch a lazy
 chunk; expire them later with a bucket lifecycle rule.
 
+The consolidated room entry is `/r/`, with no `/rooms/` alias. When deploying
+that removal, delete the obsolete `rooms/index.html` object after a successful
+upload and verify that `/rooms/` returns 404. Removing a local build file does
+not remove its remote copy while pruning is disabled; do not enable broad
+pruning just to remove this one route.
+
 ## Public address lookup
 
 On 3 December 2026 both authoritative DNS servers returned `128.140.33.52` (A)
@@ -28,7 +34,7 @@ profiles. [Room measurements](validation-history.md)
 ## Association files
 
 The Apple association is tracked at
-`public/.well-known/apple-app-site-association` and is restricted to `/r`.
+`public/.well-known/apple-app-site-association` and is restricted to `/r` and `/r/`.
 
 Android verified links remain blocked until the production signing certificate
 exists. Copy `docs/assetlinks.json.example` to
@@ -104,15 +110,57 @@ asks the browser to skip its own HTTP cache for it, so a change reaches a
 visitor at their next visit. The CSP above already allows the worker
 (`worker-src 'self'`) and the manifest (`manifest-src 'self'`).
 
-The worker keeps no cache, stores nothing and logs nothing. It answers a page
-load with the network's own response, and leaves every other request, and
-everything under `/wallet/`, to the browser. When a page load fails because the
-device is offline, it answers with a short page that the visitor's own browser
-builds: status 503, `noindex`, and a Content-Security-Policy of its own that
-allows one inline style and one hashed script, since the Cloudflare rule cannot
-add headers to a response made inside the browser. An error that the server
-itself sends, such as a 404, passes through unchanged. The page appears only
-when the request fails to reach the server at all.
+The worker answers a page load with the network's own response and keeps a copy
+of it, and the files the room needs, so that a room page opens without a
+connection. A build derives what it keeps from its own output:
+`scripts/buildServiceWorker.mjs`, the last step of `npm run build`, reads the
+prerendered pages and Vite's manifest and writes the lists between the
+`precache:begin` and `precache:end` comments of `dist/sw.js`. Nothing in
+`public/sw.js` names a hashed file, so a build that adds, renames or drops a
+chunk needs no change there.
+
+- **Core**, fetched while the worker installs: the pages `/` and `/r/`,
+  what those pages load (scripts, styles, manifest, icons, the stylesheet's
+  fonts) and the self-hosted `libcrypto.wasm`. If any of it cannot be fetched
+  the install fails, nothing is left behind and the previous worker stays.
+- **More**, fetched after the worker has taken over, and skipped where the
+  browser sets Save-Data: the other chunks a room loads, among them the
+  room's own code, which the entry only imports once a room is opened, and the
+  install icons. Pages and the text of the site's guides are not here; the
+  entry names them all as dynamic imports, and `LEFT_TO_THE_NETWORK` in
+  `scripts/serviceWorkerManifest.mjs` keeps them out. A first visit stores
+  about 1.3 MB of core (0.4 MB compressed) and about 3.4 MB more (1.5 MB
+  compressed).
+- **Version**: a digest of the path and bytes of every file kept, so a changed
+  build, even one that keeps a file's name, is a new worker with a new
+  `p2party-app-<version>` cache. The new worker deletes every other
+  `p2party-app-*` cache when it activates. Because `sw.js` is served uncached
+  and registered with `updateViaCache: "none"`, a visitor receives it at their
+  next visit.
+- **Pages** are network-first: a visitor online gets the host's page, and the
+  kept copy answers only when the network fails, answers 5xx, or takes more than
+  four seconds. A copy is filed under the path alone and kept only for a path
+  that is a page of the site, from a 200, same-origin, unredirected HTML answer.
+  A hashed file is cache-first, which is safe because its name changes with its
+  bytes.
+- Never kept or answered: `/wallet/`, other origins, non-GET requests, range
+  requests and any path the build did not list. A fragment never reaches a
+  worker.
+
+`uploadAllToS3.mjs` refuses to publish a `dist/sw.js` that was not stamped, or
+that lists a file `dist/` does not have, because the first keeps nothing and the
+second never finishes installing. After `vite build` on its own, run
+`node scripts/buildServiceWorker.mjs`. A development server and an unstamped
+worker behave as the worker did before: it passes pages through, keeps nothing
+and deletes the caches an earlier worker made.
+
+When a page load fails because the device is offline and no copy was kept, the
+worker answers with a short page that the visitor's own browser builds: status
+503, `noindex`, and a Content-Security-Policy of its own that allows one inline
+style and one hashed script, since the Cloudflare rule cannot add headers to a
+response made inside the browser. An error that the server itself sends, such as
+a 404, passes through unchanged. The page appears only when the request fails to
+reach the server at all and the page was not kept.
 
 `src/components/InstallBanner.tsx` offers the install. It is drawn in the
 browser only, never in the prerendered HTML. On a phone or tablet whose browser
@@ -153,7 +201,7 @@ The uploader sets `Cache-Control: no-cache, no-store, must-revalidate` on
 a release. A previous cache entry can keep its old lifetime until expiry or an
 edge purge; before the first release that shipped `sw.js`, the edge may have
 kept the 404 page that the missing file returned. The crawler rules cover the
-exact `/r` and `/rooms` paths, their query strings and descendants. Other paths
+exact `/r` path, its query strings and descendants. Other paths
 beginning with `/r` remain crawlable.
 
 ```bash

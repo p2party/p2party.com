@@ -186,7 +186,7 @@ describe("the favicons", () => {
         blocked: false,
       });
     // The check does block what robots.txt names.
-    expect(blockedByRobots(robots, "/rooms/abc")).toBe(true);
+    expect(blockedByRobots(robots, "/r/abc")).toBe(true);
   });
 });
 
@@ -194,7 +194,14 @@ describe("the install offer", () => {
   // The offer is made to some visitors, after the page has loaded. It is not
   // part of the page a search engine reads, which is the same for everyone.
   test.each(PAGES)("%s prerenders no banner", (route) => {
-    expect(site.read(routeFile(route))).not.toContain("install-banner");
+    const markup = parse(site.read(routeFile(route))) as unknown as Element;
+    expect(
+      elements(markup).some((element) =>
+        (attribute(element, "class") ?? "")
+          .split(/\s+/u)
+          .includes("install-banner"),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -475,7 +482,7 @@ describe("an address with no page says so", () => {
     expect(visible(html)).not.toContain("Privacy That Fights Back");
     expect(html).toContain('class="site-frame"');
     expect(hrefs(html)).toEqual(
-      expect.arrayContaining(["/", "/rooms/", "/blog/", "/protocol/"]),
+      expect.arrayContaining(["/", "/r/", "/blog/", "/protocol/"]),
     );
     // Every link to the blog calls it "Blog", as the navbar does; its own
     // heading names the series, Field notes.
@@ -488,6 +495,12 @@ describe("an address with no page says so", () => {
       .map((element) => text(element).replace("→", "").trim());
     expect(blogLinks.length).toBeGreaterThan(1);
     expect(new Set(blogLinks)).toEqual(new Set(["Blog"]));
+  });
+
+  test("the removed rooms route has no page or alternate room behavior", async () => {
+    expect(ROUTES).not.toContain("/rooms");
+    const { render } = await serverBundle(site);
+    expect(await render("/rooms/")).toContain("Page not found");
   });
 
   test("an unknown field note renders the field-note view", async () => {
@@ -724,7 +737,7 @@ describe("the footer states the licences", () => {
     expect(sdk).toBe("Apache-2.0");
   });
 
-  test.each(PAGES.filter((route) => route !== "/r" && route !== "/rooms"))(
+  test.each(PAGES.filter((route) => route !== "/r"))(
     "%s links each licence to its repository's licence file",
     (route) => {
       const document = parse(site.read(routeFile(route))) as unknown as Element;
@@ -850,7 +863,7 @@ describe("the landing page says what p2party is before anything else", () => {
       actions.map((link) => [text(link).trim(), attribute(link, "href")]),
     ).toEqual([
       ["Open rooms", "/r/"],
-      ["Your identity", "/rooms/#chat-identity"],
+      ["Your identity", "/r/#chat-identity"],
     ]);
     expect(content.indexOf(intro)).toBeLessThan(content.indexOf(actions[0]));
     expect(links.slice(3).map((link) => attribute(link, "href"))).toEqual([
@@ -1736,7 +1749,9 @@ describe("the policies cover the wallet, the explorer, the testnet and the insta
     expect(policy).toContain("keeps the time of your choice for 30 days");
     expect(policy).toContain("That time is never sent to a server.");
     expect(policy).toContain("a small service worker, /sw.js");
-    expect(policy).toContain("The worker keeps no cache and stores nothing.");
+    expect(policy).toContain("copies of the site’s own public pages and files");
+    expect(policy).toContain("Nothing it keeps leaves your device.");
+    expect(policy).not.toContain("keeps no cache");
   });
 
   test("the privacy policy says what reaching the validator reveals", () => {
@@ -1868,7 +1883,7 @@ describe("the room pages are part of the same site", () => {
     };
   };
 
-  test.each(["/rooms", "/r"])(
+  test.each(["/r"])(
     "%s has the site's logo linking home and its navigation",
     (route) => {
       expect(header(route)).toEqual({

@@ -35,6 +35,12 @@ chmod 700 "$work"
 free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); n=s.getsockname()[1]; assert n>5000 and n!=5432; print(n)'; }
 pids=()
 end() {
+  status=$?
+  if [[ $status != 0 ]]; then
+    for log in migrate build; do
+      if [[ -f "$work/$log.log" ]]; then tail -40 "$work/$log.log"; fi
+    done
+  fi
   for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
   "$PGBIN/pg_ctl" -D "$work/pg" -m fast -w stop >/dev/null 2>&1 || true
   rm -rf "$work"

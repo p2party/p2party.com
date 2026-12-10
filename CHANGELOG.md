@@ -1,5 +1,27 @@
 # Web client changelog
 
+## December 10 · One room page and shorter invitations
+
+Creating, joining and using a room now share `/r/`. The redundant `/rooms/` page is removed, with no redirect or duplicate entry flow. Account backup and restore open from the same room layout, which owns one set of dialogs for both menus and direct account links.
+
+Shared invitations now use `/r/#invite=…`. Only the URL prefix changes: the signed invitation and its validation remain the SDK's. Paste, QR, tab reloads and native links use the same conversion. The fragment still never reaches the website.
+
+Room routing and guide names, account actions, modal layout, native wallet URLs and call-offer decisions each have one implementation. Obsolete SDK feature guards and unused legacy layout and attachment components were removed.
+
+## December 9 · One palette, who sees what, and words to check a key
+
+Every surface is now white in the light theme and black in the dark one: the page, the sidebar and its drawer, the room header, the message input and its waiting state, the messages, the install bar, and the panels on the landing, protocol and explorer pages. The grey page behind the room on wide screens, the off-white sidebar and the grey input are gone. Panels that were set apart by a tint are set apart by a border. While a room waits for its guest, the input has a dashed border instead of a grey fill.
+
+A room's sidebar lists, under **Server**, what each server it uses can see: the site, the introduction servers, the signaling service, the address lookup and the relay, and what the other members can see. Each line names the most the protocol lets that party see, for the servers this room's settings use. The list stays closed until opened, and the saved offline client does not show it.
+
+Each other member in the sidebar and the room menu has a fingerprint button. It opens eight words worked out from the room and both people's identity keys, the same eight on both screens. Say them aloud, or read them over another channel: matching words mean no one swapped a key between you. The words do not change when a connection certificate rotates, and a call or recording is not checked by them. The panel is closed until you open it.
+
+The saved offline client can show a room code and a guest's reply as short QR frames that repeat until the other device scans them. Scanning is optional, opens inline, and fills the same code field as pasting; the room still checks each invitation cryptographically. The host's room-code QR is offered only in the saved client, where a guest can scan it without a server. Copy and paste still work, and the hosted link entry is unchanged.
+
+## December 9 · Rooms open offline
+
+The site now keeps copies of its own public pages and files, so a room page opens when the device has no connection or the site's server is slow to answer. It keeps nothing that depends on you: no room address, message or file, and nothing from the wallet. Nothing it keeps leaves your device, and a new version of the site replaces the copies of the old one. A first visit downloads about 0.4 MB to start, and about 1.5 MB more afterwards unless your browser asks to save data.
+
 ## December 9 · Install p2party as an app
 
 On a phone or tablet, the site now offers to install itself. Chrome on Android shows a bar that opens its own install dialog. Safari on an iPhone or iPad shows a bar that opens the steps: **Share**, **Add to Home Screen**, **Add**. Turning the bar down keeps it away for 30 days, recorded only in your browser’s local storage. A small service worker, which keeps no cache and stores nothing, lets browsers install the site and shows a short page when the device is offline. The wallet is left alone.

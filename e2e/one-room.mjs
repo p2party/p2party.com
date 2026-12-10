@@ -33,6 +33,7 @@ import {
 import { join } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
 import { downloadHash } from "./private-group-browser.mjs";
+import { strayGreys } from "./surfaces.mjs";
 import {
   inspectIdlePanel,
   inspectTwoPersonStage,
@@ -330,7 +331,11 @@ const button = (page, name) =>
   page.getByRole("button", { name, exact: true }).first();
 const shown = (page) => page.evaluate(() => [...window.__shown]);
 async function shot(page, name) {
-  if (shots) await page.screenshot({ path: join(shots, `${tag}-${name}.png`) });
+  if (shots)
+    await page.screenshot({
+      path: join(shots, `${tag}-${name}.png`),
+      animations: "disabled",
+    });
 }
 async function copy(page, name) {
   await page.evaluate(() => void (window.__clip = ""));
@@ -474,6 +479,10 @@ async function create({ words }, page) {
   await button(dialog, "Create room").click();
   await maker.waitForURL((url) => url.pathname === "/r/");
   const link = new URL(await copy(maker, "Copy link"));
+  assert.ok(
+    link.hash.startsWith("#invite="),
+    "Shared URLs use the short invitation fragment",
+  );
   await maker.waitForFunction(
     (fragment) => location.hash === fragment,
     link.hash,
@@ -520,7 +529,7 @@ async function joinByLink(link, options = {}, page) {
   return { guest, ms: Date.now() - started };
 }
 
-/** Type the words and the PIN on /rooms/; time Join to in the room. */
+/** Type the words and the PIN on /r/; time Join to in the room. */
 async function joinByWords(
   name,
   pin,
@@ -528,12 +537,12 @@ async function joinByWords(
 ) {
   const guest = page ?? (await visitor({ hold }));
   if (page)
-    // In the page, as the header's Rooms link goes: the room stays open.
+    // In the page, as the header's Rooms link goes.
     await guest.evaluate(() => {
-      history.pushState(null, "", "/rooms/");
+      history.pushState(null, "", "/r/");
       dispatchEvent(new PopStateEvent("popstate"));
     });
-  else await guest.goto(origin + "/rooms/");
+  else await guest.goto(origin + "/r/");
   await guest.getByLabel(/^(Link or room name|Room words)$/).fill(name);
   await guest.getByLabel("Four-word PIN").fill(pin);
   await shot(guest, "words-form");
@@ -1228,7 +1237,7 @@ try {
           ),
         );
       await joinByLink(room.link, { displayName: "Mira" }, guests[0]);
-      await guests[1].goto(origin + "/rooms/");
+      await guests[1].goto(origin + "/r/");
       await joinByWords(room.name, room.pin, {
         page: guests[1],
         expectIn: false,
@@ -1328,10 +1337,67 @@ try {
       for (const p of [...guests, room.maker]) await p.context().close();
     });
 
+  await run("room-identity", async () => {
+    const page = await visitor();
+    try {
+      for (const hash of ["#chat-identity", "#restore-room-identity"]) {
+        await page.goto(origin + "/r/" + hash);
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("heading").waitFor();
+        assert.equal(
+          await dialog.count(),
+          1,
+          "Only one identity dialog is mounted",
+        );
+        assert.equal(
+          await page.getByText("This invitation could not be read.").count(),
+          0,
+        );
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "detached" });
+        await page.waitForURL(origin + "/r/");
+        await page
+          .getByRole("heading", { name: "Start a private room" })
+          .waitFor();
+      }
+      if (width < 1024)
+        await button(page, "Open room menu").filter({ visible: true }).click();
+      const tools = page.locator(".sidebar-tools").filter({ visible: true });
+      await tools.locator("summary").click();
+      await tools.getByRole("button", { name: /^Account/ }).click();
+      await page.getByRole("menuitem", { name: "Restore account" }).click();
+      const restore = page.getByRole("dialog", { name: "Restore account" });
+      await restore.getByRole("heading", { name: "Restore account" }).waitFor();
+      await shot(page, "room-identity");
+      await page.keyboard.press("Escape");
+      await restore.waitFor({ state: "detached" });
+      assert.equal(new URL(page.url()).hash, "");
+      await page.evaluate(() => {
+        history.pushState(null, "", "/rooms/");
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+      await page.getByRole("heading", { name: "Page not found" }).waitFor();
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await run("room-link", async () => {
     const shared = await create({ words: false });
+    const removed = await visitor();
+    await removed.goto(origin + "/r/");
+    await removed
+      .getByRole("heading", { name: "Start a private room" })
+      .waitFor();
+    await removed.evaluate((hash) => {
+      history.pushState(null, "", "/rooms/" + hash);
+      dispatchEvent(new PopStateEvent("popstate"));
+    }, shared.link.hash);
+    await removed.getByRole("heading", { name: "Page not found" }).waitFor();
+    assert.equal(new URL(removed.url()).pathname, "/rooms/");
+    await removed.context().close();
     const guest = await visitor();
-    await guest.goto(origin + "/r/#p2party-group-blind-v5.incomplete");
+    await guest.goto(origin + "/r/#invite=incomplete");
     await guest.getByRole("heading", { name: "Join a room" }).waitFor();
     await guest.getByLabel("Four-word PIN").waitFor();
     await guest
@@ -1342,6 +1408,217 @@ try {
     await inRoom(guest);
     await say(guest, shared.maker, "joined using the shared URL");
     await Promise.all([
+      guest.context().close(),
+      shared.maker.context().close(),
+    ]);
+  });
+
+  await run("server-receipt", async () => {
+    const shared = await create({ words: true });
+    const { guest } = await joinByLink(shared.link);
+    const lines = async (page, shotName) => {
+      if (width < 1024)
+        await button(page, "Open room menu").filter({ visible: true }).click();
+      const server = page
+        .locator(".sidebar-connection-info")
+        .filter({ visible: true });
+      // Closed until asked for: the room's menu keeps its place.
+      assert.equal(await server.evaluate((node) => node.open), false);
+      await server.locator("summary").click();
+      const receipt = server.locator(".server-receipt");
+      await receipt.waitFor();
+      await receipt.scrollIntoViewIfNeeded();
+      await shot(page, shotName);
+      const rows = await receipt.locator("dl > div").evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          who: [...node.querySelectorAll("dt")].map((dt) => dt.textContent),
+          sees: node.querySelector("dd")?.textContent ?? "",
+        })),
+      );
+      const overflow = await receipt.evaluate(
+        (node) => node.scrollWidth > node.clientWidth + 1,
+      );
+      assert.equal(overflow, false, "The receipt fits its sidebar");
+      if (width < 1024) await button(page, "Close room menu").click();
+      return rows;
+    };
+    for (const [page, who] of [
+      [shared.maker, "The host"],
+      [guest, "The guest"],
+    ]) {
+      const rows = await lines(page, "receipt-" + who.slice(4));
+      const names = rows.flatMap((row) => row.who);
+      assert.deepEqual(
+        rows[0].who,
+        [new URL(origin).host],
+        who + " names the site",
+      );
+      assert.ok(
+        names.includes("validator-1.p2party.com") &&
+          names.includes("validator-2.p2party.com"),
+        who + " names both introduction servers",
+      );
+      assert.ok(
+        rows.some((row) => /joins with the words/u.test(row.sees)),
+        who + " names the signaling service, words being in use",
+      );
+      assert.ok(
+        names.includes("Members you are linked to"),
+        who + " names the members it is linked to",
+      );
+      assert.ok(
+        !names.some((name) => /relay/iu.test(name)),
+        who + " names no relay on a direct link",
+      );
+    }
+    await Promise.all([
+      guest.context().close(),
+      shared.maker.context().close(),
+    ]);
+  });
+
+  await run("say-the-words", async () => {
+    const shared = await create({ words: false });
+    const { guest } = await joinByLink(shared.link);
+    await members(shared.maker, 2);
+    await members(guest, 2);
+    const others = (page) =>
+      page
+        .locator('ul[aria-label="Room members"]')
+        .filter({ visible: true })
+        .locator("li")
+        .filter({ hasNotText: " · You" });
+    const verify = (page) =>
+      others(page).getByRole("button", { name: /^Verify / });
+    const strays = [];
+    // The row as it was before anyone asked for the words.
+    const rowBefore = async (page) =>
+      others(page).evaluate((node) => {
+        const { height } = node.getBoundingClientRect();
+        return { height, text: node.textContent };
+      });
+    const wordsOf = async (page, shotName) => {
+      const closed = await rowBefore(page);
+      const toggle = verify(page);
+      assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+      await toggle.click();
+      const panel = others(page).locator("[data-say-words]");
+      await panel.waitFor();
+      await page.waitForFunction(
+        () => document.querySelector("[data-say-words]")?.dataset.sayWords,
+      );
+      await panel.scrollIntoViewIfNeeded();
+      const words = await panel.getAttribute("data-say-words");
+      assert.equal(words.split(" ").length, 8, "Eight words");
+      const fits = await panel.evaluate(
+        (node) => node.scrollWidth <= node.clientWidth + 1,
+      );
+      assert.ok(fits, "The words fit their panel");
+      const layout = await panel.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const icon = node
+          .closest("ul")
+          .parentElement.querySelector("svg")
+          .getBoundingClientRect();
+        const phrase = node.querySelector("p");
+        const original = phrase.textContent;
+        const wordsHeight = phrase.getBoundingClientRect().height;
+        phrase.textContent = Array(8).fill("abstract").join(" ");
+        const longestHeight = phrase.getBoundingClientRect().height;
+        const longestFits = phrase.scrollWidth <= phrase.clientWidth + 1;
+        phrase.textContent = original;
+        return {
+          // The panel starts where the room menu's icons do.
+          offset: Math.abs(box.left - icon.left),
+          words: wordsHeight,
+          longestHeight,
+          longestFits,
+          height: box.height,
+        };
+      });
+      assert.ok(layout.offset <= 1, "The words line up with the menu's icons");
+      assert.ok(
+        layout.words <= 54 && layout.longestHeight <= 54 && layout.longestFits,
+        "Even eight longest dictionary words fit without overflow in at most three lines",
+      );
+      assert.ok(layout.height <= 128, "The panel keeps to what it says");
+      for (const scheme of ["light", "dark"]) {
+        // A hover tint is not the button's own colour.
+        await page.mouse.move(width - 4, height / 2);
+        await page.emulateMedia({ colorScheme: scheme });
+        strays.push(...(await strayGreys(page, `${scheme} words`)));
+        await shot(page, `${shotName}-${scheme}`);
+      }
+      await page.emulateMedia({ colorScheme: null });
+      await toggle.click();
+      await panel.waitFor({ state: "detached" });
+      assert.deepEqual(
+        await rowBefore(page),
+        closed,
+        "Closing the words puts the row back",
+      );
+      return words;
+    };
+    const both = [];
+    for (const [page, who] of [
+      [shared.maker, "host"],
+      [guest, "guest"],
+    ]) {
+      if (width < 1024)
+        await button(page, "Open room menu").filter({ visible: true }).click();
+      both.push(await wordsOf(page, "words-" + who));
+      if (width < 1024) await button(page, "Close room menu").click();
+    }
+    assert.equal(both[0], both[1], "Both read the same words");
+    assert.deepEqual(
+      strays,
+      [],
+      "The words are white or black, in both themes",
+    );
+    await Promise.all([
+      guest.context().close(),
+      shared.maker.context().close(),
+    ]);
+  });
+
+  await run("surface-palette", async () => {
+    const shared = await create({ words: false });
+    const entry = await visitor();
+    await entry.goto(origin + "/r/");
+    await entry
+      .getByRole("heading", { name: "Start a private room" })
+      .waitFor();
+    const strays = [];
+    // A view in both themes, and on a phone with its menu open as well.
+    const scan = async (page, view) => {
+      for (const scheme of ["light", "dark"]) {
+        await page.emulateMedia({ colorScheme: scheme });
+        strays.push(...(await strayGreys(page, `${scheme} ${view}`)));
+        await shot(page, `surfaces-${view}-${scheme}`);
+        if (width >= 1024) continue;
+        await button(page, "Open room menu").filter({ visible: true }).click();
+        await button(page, "Close room menu").click({ trial: true });
+        strays.push(...(await strayGreys(page, `${scheme} ${view} menu`)));
+        await shot(page, `surfaces-${view}-menu-${scheme}`);
+        await button(page, "Close room menu").click();
+        // The drawer slides out; scan the next view once it is gone.
+        await button(page, "Close room menu").waitFor({ state: "detached" });
+      }
+    };
+    await scan(entry, "entry");
+    await scan(shared.maker, "waiting");
+    const { guest } = await joinByLink(shared.link);
+    await say(shared.maker, guest, "a message from the host");
+    await say(guest, shared.maker, "a message from the guest");
+    await scan(shared.maker, "host");
+    await scan(guest, "guest");
+    assert.deepEqual(
+      strays,
+      [],
+      "Every surface of the room is white or black, in both themes",
+    );
+    await Promise.all([
+      entry.context().close(),
       guest.context().close(),
       shared.maker.context().close(),
     ]);
@@ -1414,7 +1691,7 @@ try {
       const code = await copy(host, "Copy room code");
       assert.notEqual(code, cancelled);
       assert.equal(new URL(code).pathname, "/r/");
-      await guest.goto(origin + "/r/#p2party-group-blind-v5.incomplete");
+      await guest.goto(origin + "/r/#invite=incomplete");
       await guest
         .getByRole("combobox", { name: "Link or room name" })
         .fill(code);
@@ -1461,7 +1738,7 @@ try {
         await say(guest, shared.maker, "Joined from an older browser");
         await say(shared.maker, guest, "Received on the older browser");
         const byWords = await visitor({ peerBrowser: legacy });
-        await byWords.goto(origin + "/rooms/");
+        await byWords.goto(origin + "/r/");
         await joinByWords(shared.name, shared.pin, { page: byWords });
         await inRoom(byWords);
         await say(
@@ -1610,13 +1887,17 @@ try {
       .locator('ul[aria-label="Room members"] li')
       .count();
     const other = await create({ words: true });
+    if (width < 1024)
+      await button(member.guest, "Open room menu")
+        .filter({ visible: true })
+        .click();
     await member.guest
       .getByRole("link", { name: "Protocol", exact: true })
       .filter({ visible: true })
       .first()
       .click();
     await members(maker, size - 1);
-    await member.guest.goto(origin + "/rooms/");
+    await member.guest.goto(origin + "/r/");
     await member.guest
       .getByLabel(/^(Link or room name|Room words)$/)
       .fill(other.name);
@@ -2367,7 +2648,7 @@ try {
       );
       localStorage.setItem("savedRoomCount.v2", "1");
     });
-    await saved.goto(origin + "/rooms/");
+    await saved.goto(origin + "/r/");
     const notice = saved.getByRole("region", {
       name: "The rooms saved in this browser use an older room format",
     });
@@ -2381,7 +2662,9 @@ try {
     await notice.getByRole("button", { name: "OK" }).click();
     await notice.waitFor({ state: "detached" });
     await saved.reload();
-    await saved.getByRole("heading", { name: "Your rooms" }).waitFor();
+    await saved
+      .getByRole("heading", { name: "Start a private room" })
+      .waitFor();
     assert.equal(await notice.count(), 0, "It says so once");
   });
 

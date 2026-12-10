@@ -3,7 +3,7 @@ import {
   configuredServerDirectory,
   signalingHosts,
 } from "../lib/serverDirectory";
-import { hostedPilot } from "../lib/siteServers";
+import { introductionNames } from "../lib/siteServers";
 import { useId, useSyncExternalStore, type ReactNode } from "react";
 import {
   onRoomConnection,
@@ -34,19 +34,10 @@ const wordsServers = wordsHosts.length
   : "the signaling service";
 
 export function IntroductionServers({ service }: { service?: Service }) {
-  const names =
-    service?.kind === "operators"
-      ? service.operators.map(
-          ({ name, origin, store }) =>
-            `${name} (${origin}${store !== origin ? ", " + store : ""})`,
-        )
-      : (service?.kind === "custom" ? service.origins : hostedPilot.stores).map(
-          (origin) => new URL(origin).host,
-        );
   return (
     <>
-      Introduction servers <bdi>{list.format(names)}</bdi> can see your IP when
-      contacted.
+      Introduction servers <bdi>{list.format(introductionNames(service))}</bdi>{" "}
+      can see your IP when contacted.
     </>
   );
 }
