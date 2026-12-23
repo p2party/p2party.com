@@ -1442,7 +1442,7 @@ diff --git a/node_modules/@p2party/rooms/lib/textCopies.d.mts b/node_modules/@p2
 new file mode 100644
 --- /dev/null
 +++ b/node_modules/@p2party/rooms/lib/textCopies.d.mts
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,78 @@
 +import type { GroupReload } from "./groupReload.mjs";
 +import { type TextBoard } from "./textBoard.mjs";
 +type Bytes = Uint8Array<ArrayBuffer>;
@@ -1482,6 +1482,7 @@ new file mode 100644
 +    private tail;
 +    private timer?;
 +    private retired;
++    private recent;
 +    private cursors;
 +    private syncing?;
 +    private nextSync;
@@ -1524,7 +1525,7 @@ diff --git a/node_modules/@p2party/rooms/lib/textCopies.mjs b/node_modules/@p2pa
 new file mode 100644
 --- /dev/null
 +++ b/node_modules/@p2party/rooms/lib/textCopies.mjs
-@@ -0,0 +1,416 @@
+@@ -0,0 +1,433 @@
 +import { sha512 } from '@p2party/crypto';
 +import { TEXT_BOARD_MAX_BYTES } from './textBoard.mjs';
 +import { OFFLINE_TEXT_MS } from './offlineText.mjs';
@@ -1568,6 +1569,7 @@ new file mode 100644
 +                        proof,
 +                        expires,
 +                        retryAt: 0,
++                        backoff: RETRY_MS,
 +                        waiting: new Set(this.boards),
 +                    });
 +                }
@@ -1636,6 +1638,7 @@ new file mode 100644
 +                proof: copy,
 +                expires,
 +                retryAt: 0,
++                backoff: RETRY_MS,
 +                waiting: new Set(this.boards),
 +            });
 +            this.dirty = true;
@@ -1664,9 +1667,12 @@ new file mode 100644
 +                    job.waiting.delete(board);
 +                }
 +                catch {
-+                    job.retryAt = Date.now() + RETRY_MS;
++                    job.retryAt = Date.now() + job.backoff;
 +                }
 +            })));
++            // One replica can be missing an upload for the full lifetime.
++            for (const job of jobs)
++                job.backoff = Math.min(5 * 60_000, job.backoff * 2);
 +            await this.update();
 +        }
 +    }
@@ -1681,6 +1687,7 @@ new file mode 100644
 +    tail = Promise.resolve();
 +    timer;
 +    retired = new Set();
++    recent = new Set();
 +    cursors = new Map();
 +    syncing;
 +    nextSync = 0;
@@ -1691,6 +1698,7 @@ new file mode 100644
 +            clearTimeout(this.timer);
 +            this.cache.clear();
 +            this.retired.clear();
++            this.recent.clear();
 +            this.cursors.clear();
 +        }, { once: true });
 +    }
@@ -1719,12 +1727,14 @@ new file mode 100644
 +        this.tail = done.catch(() => { });
 +        return done;
 +    }
-+    retire(key) {
++    retire(key, set = this.retired) {
 +        // Bound the in-memory replay filter. On reload scan from the start
 +        // again, so a failed local delete never skips its public clearance.
-+        if (this.retired.size >= 4 * CACHE_COUNT)
-+            this.retired.delete(this.retired.values().next().value);
-+        this.retired.add(key);
++        if (set.has(key))
++            return;
++        if (set.size >= 4 * CACHE_COUNT)
++            set.delete(set.values().next().value);
++        set.add(key);
 +    }
 +    async clear(commitment) {
 +        if (commitment.length !== 32 || this.signal.aborted)
@@ -1741,7 +1751,8 @@ new file mode 100644
 +            (!force && this.nextSync > Date.now()))
 +            return;
 +        this.nextSync = Date.now() + RETRY_MS;
-+        this.syncing = Promise.allSettled(boards.map((board) => this.scan(board)))
++        this.syncing = this.run(() => this.prune())
++            .then(() => Promise.allSettled(boards.map((board) => this.scan(board))))
 +            .then((results) => {
 +            for (const result of results)
 +                if (result.status === "rejected")
@@ -1772,6 +1783,10 @@ new file mode 100644
 +                after = cursor;
 +            }
 +            await this.run(async () => {
++                // A live volunteer copy may arrive behind the public clearance.
++                // Keep only a small recent window of unrelated commitments.
++                for (const key of cleared)
++                    this.retire(key, this.recent);
 +                let changed = false;
 +                for (const { cell } of this.cache.values()) {
 +                    const key = commitmentOf(cell);
@@ -1801,7 +1816,10 @@ new file mode 100644
 +            this.signal.throwIfAborted();
 +            if (this.cache.has(digest))
 +                return;
-+            if (expires <= Date.now() || this.retired.has(commitmentOf(cell)))
++            const commitment = commitmentOf(cell);
++            if (this.recent.has(commitment))
++                this.retire(commitment);
++            if (expires <= Date.now() || this.retired.has(commitment))
 +                return this.vault.drop("text-copy", digest);
 +            if (this.cache.size >= CACHE_COUNT ||
 +                this.size + cell.length > CACHE_BYTES)
