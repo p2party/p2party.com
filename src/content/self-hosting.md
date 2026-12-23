@@ -2,7 +2,7 @@ Run one p2party server and choose which connections it handles. A member-kept ro
 
 ## Start a server
 
-The following example uses server version 0.13.0 and the signaling role, which holds rooms’ ways in through a signaling server: words and a PIN, and a room link’s backup way in. Use Bun 1.4.5 or newer, PostgreSQL 14 or newer, an HTTPS origin you control and a TLS front end that supports WebSocket upgrades. The source and release tags are in the [p2party server repository](https://github.com/p2party/p2party-server).
+The following example uses server version {{signaling.server}} and the signaling role, which holds rooms’ ways in through a signaling server: words and a PIN, and a room link’s backup way in. Use Bun 1.4.5 or newer, PostgreSQL 14 or newer, an HTTPS origin you control and a TLS front end that supports WebSocket upgrades. The source and release tags are in the [p2party server repository](https://github.com/p2party/p2party-server).
 
 1. From the server checkout, install dependencies with `bun install --frozen-lockfile`.
 2. Copy `.env.example` to `.env`. Set the values below and give the server process a persistent, private state directory.
@@ -68,7 +68,7 @@ For TURN over TLS, the server writes `no-tlsv1_2` into coturn’s configuration,
 
 **Offline text in this build.** The text feed has its own tables, separate from the short introduction windows below. PostgreSQL keeps each encrypted record, a duplicate check, host, position and expiry. A read leaves the record in place. Reads exclude expired copies after 24 hours. Startup, writes and minute sweeps clear expired rows. The push relay keeps its keys in the operator’s private environment file and puts the subscription address in an encrypted ticket that expires after 48 hours. It keeps no database of subscriptions.
 
-These are the defaults in the server 0.13.0 source and its deployment templates. Check the version and configuration on your own instance. Database backups, migration snapshots and external log collectors follow your retention policy.
+These are the defaults in the server {{signaling.server}} source and its deployment templates. Check the version and configuration on your own instance. Database backups, migration snapshots and external log collectors follow your retention policy.
 
 | Record                  | Default retention                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

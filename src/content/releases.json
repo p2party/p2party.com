@@ -9,7 +9,7 @@
   },
   "signaling": {
     "protocol": 8,
-    "server": "0.13.0",
+    "server": "0.14.0",
     "deployed": true
   },
   "compatibility": [
@@ -17,14 +17,14 @@
       "sdk": ["0.1.0", "0.1.9"],
       "messageProtocol": 4,
       "signalingProtocol": 8,
-      "server": ["0.13.0", "0.13.0"],
+      "server": ["0.13.0", "0.14.0"],
       "package": "@p2party/rooms"
     },
     {
       "sdk": ["0.24.0", "0.24.1"],
       "messageProtocol": 4,
       "signalingProtocol": 8,
-      "server": ["0.13.0", "0.13.0"],
+      "server": ["0.13.0", "0.14.0"],
       "package": "p2party"
     },
     {

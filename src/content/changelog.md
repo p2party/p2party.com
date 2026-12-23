@@ -4,7 +4,7 @@ This website runs @p2party/rooms {{sdk.version}} with a [local offline delivery 
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
-## In this build · Offline texts, notifications and smaller QR codes
+## December 23 · Offline texts, notifications and smaller QR codes
 
 You can [send a text when everyone else is offline](/blog/when-everyone-else-is-offline/) after exchanging keys. Both validator hosts can keep encrypted copies for 24 hours. Stored copies have no padding or cover traffic. Their shared operator can see timing, IP addresses and sizes. You can volunteer to relay copies or choose **Remember rooms on this device** to return after closing a tab. Both choices start off.
 

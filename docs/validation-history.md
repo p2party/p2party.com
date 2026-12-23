@@ -1,6 +1,6 @@
 # Recorded validation history
 
-## Unreleased · Offline pickup and smaller invitations
+## December 23 · Offline pickup and smaller invitations
 
 - The local two-store scenario in `e2e/one-room.mjs` passed in Chromium and
   WebKit at 390 by 700. WebKit used a local resolver for the test machine.

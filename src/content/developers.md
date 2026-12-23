@@ -53,7 +53,7 @@ The SDK, the messages between browsers and the signaling service each have their
 
 {{part:versions}}
 
-SDK 0.24 rooms use signaling protocol 8, which signaling server 0.13.0 speaks on every connection. The words-and-PIN rooms of protocol 7 are retired, and so are rooms and links made before room format 6. Create a fresh room after updating.
+SDK 0.24 rooms use signaling protocol 8, which signaling server {{signaling.server}} speaks on every connection. The words-and-PIN rooms of protocol 7 are retired, and so are rooms and links made before room format 6. Create a fresh room after updating.
 
 **Node and our servers.** Our signaling server, introduction stores and the testnet endpoint at `signaling.p2party.com/rpc` require TLS 1.3. They prefer X25519MLKEM768 and also accept classical X25519. A client without the hybrid can connect using X25519 but gets no post-quantum key exchange at the TLS layer. Room-content encryption is separate. [Connections to our servers](/protocol/#connections-to-our-servers)
 
