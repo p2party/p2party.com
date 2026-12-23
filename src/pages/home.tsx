@@ -12,7 +12,7 @@ import { IDENTITY_ACTIONS, ROOM_PATH } from "./routeTable";
 const roomSteps = [
   {
     title: "Create a room",
-    body: "One tap opens your room on its own page, with its link. Members keep the room on their own devices.",
+    body: "Choose Open rooms, then Create room. Your browser makes a private invitation link.",
   },
   {
     title: "Invite someone",
@@ -20,7 +20,7 @@ const roomSteps = [
   },
   {
     title: "Talk and send files",
-    body: "When both browsers are online, pick a file or send a message. Your devices carry the conversation. Servers help you find each other.",
+    body: "Chat and share files while connected. In hosted rooms, servers hold encrypted texts for offline members until pickup or expiry, up to 24 hours.",
   },
 ];
 
@@ -102,13 +102,15 @@ const HomePage = () => {
             </p>
             <ul>
               <li>
-                <strong>A fresh key for each message.</strong> Every message and
-                file is sealed separately for each recipient, under a single-use
-                post-quantum key that only that recipient can open.
+                <strong>A fresh key for each message.</strong> Every live text
+                and file is sealed separately for each recipient, under a
+                single-use post-quantum key that only that recipient can open.
               </li>
               <li>
-                <strong>Cells of one size.</strong> Messages and files are cut
-                into encrypted cells that all look alike.
+                <strong>Cells of one size.</strong> Live texts and files use
+                fixed-size encrypted cells. Offline texts are unpadded. Each
+                reachable server deletes its encrypted copy immediately after
+                verified pickup.
               </li>
               <li>
                 <strong>Files you can check and resume.</strong> The recipient
@@ -117,8 +119,10 @@ const HomePage = () => {
                 reachable again.
               </li>
               <li>
-                <strong>A room no server holds.</strong> Its members keep the
-                list of who is in it on their own devices.
+                <strong>The member list stays on your devices.</strong> Servers
+                can still use IP addresses, timing and traffic sizes to infer
+                who talks to whom. They can link a deletion request’s IP address
+                to the copy it removes.
               </li>
             </ul>
           </div>
@@ -212,10 +216,10 @@ const HomePage = () => {
           </div>
           <p>
             Rooms are tested automatically in Chromium. This site runs
-            @p2party/rooms {releases.sdk.version} and signaling server{" "}
-            {releases.signaling.server}. Signaling can help a guest join by
-            words and PIN, provide a backup for a slow link introduction, or
-            reconnect a returning member.
+            @p2party/rooms {releases.sdk.version} with a local patch for offline
+            text delivery and signaling server {releases.signaling.server}.
+            Signaling can help a guest join by words and PIN, provide a backup
+            for a slow link introduction, or reconnect a returning member.
           </p>
           <p>
             <Link href='/blog/rooms-after-signaling-v5/'>

@@ -17,6 +17,22 @@ npm run dev -- --host 127.0.0.1
 
 Open `http://localhost:3000`. The app uses the public service directory by default. For room links that return to your local instance, set `VITE_INVITE_ORIGIN=http://localhost:3000` when you start Vite. For isolated end-to-end testing, the browser harness starts local services and builds the site against them. [Browser test setup](docs/browser-testing.md) · [Client configuration](CLIENT.md#run-locally)
 
+## Offline room delivery in this build
+
+This checkout uses a local change to the pinned Rooms 0.1.9 release. A normal `npm ci` runs `scripts/applyRoomsPatch.mjs` with Git to apply `vendor/rooms-0.1.9-offline.patch`. If install scripts were disabled, run `npm run postinstall` before building. Release provenance covers the upstream archive. The patch also needs review. Remove the patch and postinstall step when switching to a published Rooms release containing this work. The patch is the change from the original installed `rooms/lib` to the corresponding output of `npm run dist -w @p2party/rooms` in the SDK checkout.
+
+The two build-time hosted origins must serve the public text feed. The first can also relay Web Push. The gateway creates the database tables on startup. See [operator setup](https://github.com/p2party/p2party-server/blob/master/deploy/rendezvous/README.md#offline-room-text) for retention, limits and optional VAPID configuration. No push credentials belong in the site build. Room delivery still works without push.
+
+Standard hosted rooms enable offline text delivery by default. After members exchange keys, a sender can leave a separate encrypted copy for each unreachable member on both servers. **Stored for pickup** means both servers accepted the outstanding copies. **Delivered** requires separate live receipts from the recipients.
+
+After verifying and successfully processing a text, the recipient requests deletion from both validators. The sender also requests deletion on receiving a live receipt. Each reachable validator removes the encrypted body immediately on accepting the proof. A small marker prevents replay until the original expiry, 24 hours after acceptance. An unavailable validator can receive a retry or let its copy expire. Volunteer browsers remove matching copies at the next public sync or expiry.
+
+The public feed and deletion proofs contain no names, participant identities or room identifier. The shared operator can link the requesting IP address to the deleted copy. It can compare IPs, timing and unpadded record lengths to infer who talks to whom. Optional Web Push can associate a requesting IP with a receiving subscription.
+
+To pick up missed texts, reconnect in the same tab. To return after closing the tab, enable **Remember rooms on this device** before entering and select **Resume room** within 24 hours. Anyone using the same browser profile can resume. **Leave room** clears the local return key and history. Joining as a new member cannot retrieve the old member’s texts. [Client settings and recovery](CLIENT.md)
+
+New compact invitations use the updated web or native client. The site expands them locally before SDK validation and accepts existing links. Manual exchange and the standalone file require no text service. Browser settings and limitations are described in [the protocol guide](src/content/protocol.md#offline-texts-and-alerts).
+
 ## Follow a room connection
 
 1. **Create and invite.** The founder opens a room and shares a private link or QR code. New rooms also provide a two-word name and four-word PIN by default. Members can turn that entry method off. The join screen explains which parties learn the guest's address.
@@ -24,7 +40,7 @@ Open `http://localhost:3000`. The app uses the public service directory by defau
 3. **Send and verify.** Members certify the roster and seal messages for each recipient. The coordinator can forward encrypted traffic between members without a direct link. A file receiver verifies chunks against the author's signed root.
 4. **Reconnect.** After a connection drops, reachable members can keep exchanging messages. The room tries surviving peer paths first. An eligible link can ask TURN to carry fresh connection information and, if needed, encrypted content. A queued text shows as delivered once its recipients confirm receipt. If the host refreshes, even twice during recovery, the tab can reclaim its seat. Guests with no direct link to each other can reconnect to the returning host. [Room SDK](https://github.com/p2party/p2party-js/tree/master/packages/rooms) · [Browser and operator visibility](https://p2party.com/protocol/)
 
-Live audio and video sent over the encrypted data channel are not padded: observers can see packet sizes and timing. Text and file cells remain padded.
+Observers can see the sizes and timing of unpadded live audio and video packets and offline text records. Live text and file cells remain padded.
 
 The host can copy the address bar or choose **Copy link** and send the URL. The recipient opens it and selects **Join**. The URL fragment carries the secret the browsers need to find the room.
 
@@ -34,7 +50,7 @@ The partial-storage transfer experiment has separate [demo instructions](https:/
 
 Each tab has one active room. To participate in two at once, open the second room link in another tab. Each tab has its own roster, transcript, files and reload record. If two people share both rooms, their surviving connection in one can carry an encrypted exchange to reconnect the other. Messages and files stay in the room where they were sent. Opening another room in the same tab asks you to leave the first.
 
-Session data frames are padded to 65,490 bytes. That hides exact plaintext lengths within a frame-count bucket. Connection times, volume and direct peer addresses remain visible. Rendezvous uses a separate schedule for public store reads. The SDK guide works through what this means for an independent Matrix client or a LoRa gateway. [Padding and transport trade-offs](https://github.com/p2party/p2party-js/blob/master/docs/transport-adapters.md)
+Live text and file cells are padded to 65,490 bytes. That hides exact plaintext lengths within a frame-count bucket. Connection times, volume and direct peer addresses remain visible. Rendezvous uses a separate schedule for public store reads. The SDK guide works through what this means for an independent Matrix client or a LoRa gateway. [Padding and transport trade-offs](https://github.com/p2party/p2party-js/blob/master/docs/transport-adapters.md)
 
 For measured behavior, see the [room and package benchmarks](https://github.com/p2party/p2party-js/blob/master/docs/benchmarks.md) and [mobile-network field note](https://p2party.com/blog/what-one-computer-could-not-show-us/).
 

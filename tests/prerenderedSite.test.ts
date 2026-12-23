@@ -914,8 +914,13 @@ describe("the landing page says what p2party is before anything else", () => {
       "Nothing here has been independently audited yet.",
     );
     expect(text(groups[0])).toContain(
-      "Messages and files are cut into encrypted cells",
+      "Live texts and files use fixed-size encrypted cells",
     );
+    expect(text(groups[0])).toContain(
+      "Each reachable server deletes its encrypted copy immediately after verified pickup",
+    );
+    expect(text(groups[0])).toContain("Offline texts are unpadded");
+    expect(text(groups[0])).toContain("link a deletion request’s IP address");
     expect(
       elements(groups[0]).find((item) => item.tagName === "a")?.attrs,
     ).toContainEqual({ name: "href", value: "/security/" });
@@ -957,7 +962,7 @@ describe("the landing page says what p2party is before anything else", () => {
 
   test("the versions it states are the current release's", () => {
     expect(text(main).replace(/\s+/gu, " ")).toContain(
-      `This site runs @p2party/rooms ${releases.sdk.version} and signaling server ${releases.signaling.server}.`,
+      `This site runs @p2party/rooms ${releases.sdk.version} with a local patch for offline text delivery and signaling server ${releases.signaling.server}.`,
     );
   });
 });
@@ -976,6 +981,36 @@ describe("guides read versions and states from one place", () => {
       braces: false,
     });
   });
+
+  test.each([
+    ["when-everyone-else-is-offline", "Stored for pickup", "Resume room"],
+    ["a-smaller-room-qr", "816", "400"],
+  ])(
+    "readers can find the field note %s from the room guides",
+    (slug, a, b) => {
+      const url = `/blog/${slug}/`;
+      for (const route of ["/blog", "/protocol", "/roadmap", "/changelog"]) {
+        expect(site.read(routeFile(route))).toContain(`href="${url}"`);
+      }
+      expect(site.read("sitemap.xml")).toContain(`${url}</loc>`);
+      const article = visibleText(url);
+      expect(article).toContain(a);
+      expect(article).toContain(b);
+    },
+  );
+
+  test.each(["/protocol", "/blog/when-everyone-else-is-offline/", "/security"])(
+    "%s describes the privacy cost of clearing offline copies",
+    (route) => {
+      const guide = visibleText(route);
+      expect(guide).toContain(
+        "link the requesting IP address to the deleted copy",
+      );
+      expect(guide).toContain("without the message body");
+      expect(guide).not.toContain("No targeted pickup");
+      expect(guide).not.toContain("no receipt to the store");
+    },
+  );
 
   test("the developers guide lists every room capability under its state", () => {
     const document = parse(
@@ -1765,6 +1800,19 @@ describe("the policies cover the wallet, the explorer, the testnet and the insta
     expect(policy).toContain("shares that handle with the operator");
     expect(policy).toContain("registry.npmjs.org");
   });
+
+  test.each(["/privacy-policy", "/terms-of-service"])(
+    "%s explains what offline copy deletion reveals and retains",
+    (route) => {
+      const policy = visible(route);
+      expect(policy).toContain(
+        "link the requesting IP address to the deleted copy",
+      );
+      expect(policy).toContain("marker without the message body");
+      expect(policy).toContain("original expiry");
+      expect(policy).not.toContain("even after pickup");
+    },
+  );
 
   test("the Terms say the testnet units have no value", () => {
     expect(visible("/terms-of-service")).toContain(

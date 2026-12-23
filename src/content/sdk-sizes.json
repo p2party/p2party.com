@@ -3,8 +3,8 @@
   "files": [
     {
       "path": "rooms/lib/rooms.mjs",
-      "bytes": 11495,
-      "gzip": 3858
+      "bytes": 11585,
+      "gzip": 3886
     },
     {
       "path": "crypto/lib/libcrypto.wasm",

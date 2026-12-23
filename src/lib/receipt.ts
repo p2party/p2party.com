@@ -30,6 +30,7 @@ export interface ReceiptInput {
   config: PrivateOptions;
   /** The room runs on codes passed by hand, with no servers at all. */
   offline: boolean;
+  offlineTexts?: boolean;
   /** Words and a PIN are on, or this visit came in by them. */
   words: boolean;
   /** The address lookup this room may ask for this device's public address. */
@@ -51,6 +52,7 @@ export function receipt({
   site,
   config,
   offline,
+  offlineTexts,
   words,
   lookup,
   relay,
@@ -62,20 +64,22 @@ export function receipt({
     {
       id: "site",
       who: [site],
-      sees: "Sent you this page. It is never sent a room’s link: the part after # stays in your browser.",
+      sees: "Your IP and the page you requested. When loading the page, the part after # stays in your browser.",
     },
   ];
   if (!offline && (config.discovery === "blind" || config.recovery === "blind"))
     lines.push({
       id: "introduction",
       who: introductionNames(config.service),
-      sees: "Your IP address, the time, and that you and the other side were paired. Never messages.",
+      sees: offlineTexts
+        ? "Your IP, pairing, timing, unpadded encrypted record sizes and public feed requests. Each reachable host deletes its copy immediately after verified pickup. It can link the requesting IP to the deleted copy and infer who talks to whom. Other copies expire within 24 hours."
+        : "Your IP address, the time, and that you and the other side were paired. They cannot read the messages.",
     });
   if (!offline && words)
     lines.push({
       id: "signaling",
       who: signaling.length ? [...signaling] : ["The signaling service"],
-      sees: "Your IP address and when you are online, and the IP address and time of anyone who joins with the words. Never messages.",
+      sees: "Your IP address and when you are online, and the IP address and time of anyone who joins with the words. The service cannot read the messages.",
     });
   if (lookup)
     lines.push({

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { brotliCompress, constants, gzipSync } from "node:zlib";
 import {
   DeleteObjectsCommand,
   ListObjectsV2Command,
@@ -52,6 +53,7 @@ const environmentBoolean = (name, fallback) => {
 
 const dryRun = process.argv.includes("--dry-run");
 const brotli = environmentBoolean("AWS_S3_BROTLI", false);
+const compress = promisify(brotliCompress);
 const bucket = dryRun ? undefined : requiredEnvironment("AWS_S3_BUCKET");
 const endpointValue = process.env.AWS_S3_ENDPOINT?.trim();
 const endpointUrl = endpointValue ? new URL(endpointValue) : undefined;
@@ -299,7 +301,7 @@ const main = async () => {
   });
 
   if (!dryRun) console.log(`Uploading ${objects.length} files`);
-  for (const { absolutePath, key } of objects) {
+  const prepare = async ({ absolutePath, key }) => {
     const source = await fs.readFile(absolutePath);
     // Keep the checked public WASM bytes unchanged on disk. Content-Encoding
     // makes the browser decode this transport representation before its SRI
@@ -313,7 +315,7 @@ const main = async () => {
       brotli &&
       /\.(?:html|css|js|mjs|svg|json|txt|xml|webmanifest)$/iu.test(key)
     ) {
-      const compressed = brotliCompressSync(source, {
+      const compressed = await compress(source, {
         params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
       });
       if (compressed.length < source.length) {
@@ -321,34 +323,45 @@ const main = async () => {
         encoding = "br";
       }
     }
-    if (dryRun) {
-      console.log(
-        JSON.stringify({
-          key,
-          contentType: contentTypeForKey(key),
-          encoding: encoding ?? "identity",
-          bytes: body.length,
-          decodedBytes: source.length,
+    return { key, body, encoding, decodedBytes: source.length };
+  };
+  // Compress a bounded batch in parallel. Publish in the original order so
+  // every referenced asset is in place before its page becomes visible.
+  const batchSize = brotli ? 4 : 1;
+  for (let i = 0; i < objects.length; i += batchSize) {
+    const batch = await Promise.all(
+      objects.slice(i, i + batchSize).map(prepare),
+    );
+    for (const { key, body, encoding, decodedBytes } of batch) {
+      if (dryRun) {
+        console.log(
+          JSON.stringify({
+            key,
+            contentType: contentTypeForKey(key),
+            encoding: encoding ?? "identity",
+            bytes: body.length,
+            decodedBytes,
+          }),
+        );
+        continue;
+      }
+      await client.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Body: body,
+          ContentType: contentTypeForKey(key),
+          ...(offlineDownloads.has(key)
+            ? {
+                ContentDisposition:
+                  'attachment; filename="' + path.posix.basename(key) + '"',
+              }
+            : {}),
+          ...(encoding ? { ContentEncoding: encoding } : {}),
+          CacheControl: cacheControlForKey(key),
         }),
       );
-      continue;
     }
-    await client.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: key,
-        Body: body,
-        ContentType: contentTypeForKey(key),
-        ...(offlineDownloads.has(key)
-          ? {
-              ContentDisposition:
-                'attachment; filename="' + path.posix.basename(key) + '"',
-            }
-          : {}),
-        ...(encoding ? { ContentEncoding: encoding } : {}),
-        CacheControl: cacheControlForKey(key),
-      }),
-    );
   }
 
   if (dryRun) return;

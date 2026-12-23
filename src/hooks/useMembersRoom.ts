@@ -2,7 +2,7 @@ import { useLocation } from "react-router";
 
 import { useHydrated } from "./useHydrated";
 import { usePeerRoomEntry, type PeerRoomRequest } from "../lib/peerRoom";
-import { isRoomInviteFragment } from "../lib/roomRoutes";
+import { isRoomInviteFragment } from "../lib/roomAddress";
 import { isRoomPath } from "../pages/routeTable";
 
 /**

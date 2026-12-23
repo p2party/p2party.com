@@ -171,7 +171,7 @@ export function RoomEntry({
             <p>
               {unconfirmed
                 ? "The room hasn’t confirmed that you left. You can leave anyway."
-                : "You’re in a room in this tab. Joining another leaves it, and the others are told."}
+                : "Joining another room in this tab leaves your current room and clears its local history and return key."}
             </p>
             <RoomAgreement
               action={unconfirmed ? "Leave anyway and join" : "Leave and join"}

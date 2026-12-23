@@ -30,6 +30,21 @@ test("the site is never said to see a room's link", () => {
   expect(receipt(base())[0].sees).toContain("the part after # stays");
 });
 
+test("the receipt explains how unpadded public feed traffic can identify a conversation", () => {
+  const introduction = (offlineTexts: boolean) =>
+    receipt(base({ offlineTexts })).find((line) => line.id === "introduction");
+  expect(introduction(false)?.sees).not.toContain("public feed");
+  const visible = introduction(true)?.sees;
+  expect(visible).toContain("unpadded encrypted record sizes");
+  expect(visible).toContain("public feed requests");
+  expect(visible).toContain(
+    "deletes its copy immediately after verified pickup",
+  );
+  expect(visible).toContain("link the requesting IP to the deleted copy");
+  expect(visible).toContain("infer who talks to whom");
+  expect(visible).toContain("24 hours");
+});
+
 test("a room carried by hand has no server to name but the site", () => {
   expect(
     who(

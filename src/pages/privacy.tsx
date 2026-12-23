@@ -8,7 +8,7 @@ import {
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-12-10'>
+    <LegalDocument title='Privacy Policy' updated='2026-12-23'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -17,10 +17,11 @@ const PrivacyPage = () => {
           (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) handles
           information when you use the p2party platform (the
           &ldquo;Service&rdquo;) to create peer-to-peer (P2P) mesh networks for
-          real-time text and file communication. We are committed to protecting
-          your privacy and complying with the General Data Protection Regulation
-          (EU) 2016/679 (&ldquo;GDPR&rdquo;), the ePrivacy Directive 2002/58/EC,
-          and all other applicable European Union data-protection legislation.
+          live chat, file transfers and offline text delivery. We are committed
+          to protecting your privacy and complying with the General Data
+          Protection Regulation (EU) 2016/679 (&ldquo;GDPR&rdquo;), the ePrivacy
+          Directive 2002/58/EC, and all other applicable European Union
+          data-protection legislation.
         </Para>
         <Para>
           By using the Service you acknowledge that you have read and understood
@@ -81,13 +82,14 @@ const PrivacyPage = () => {
           sees the IP address of a member keeping a way in open and when that
           member is online, and the IP address and time of each person who comes
           in that way, whether the words they typed were right, and the size and
-          timing of the encrypted frames it relays. It does not see the member
-          list, who else is in the room, or what anyone sends. From a room’s
-          words it receives only a hash, and anyone who sees that hash can test
-          guesses of the words offline, paying an Argon2id run over 64 MiB for
-          each guess. The words are generated with 66 bits, so someone who
-          already knows the room’s two-word name needs about 8.8 × 10¹² guesses
-          on average. Section 3.4 explains how a room’s keys are checked.
+          timing of the encrypted frames it relays. The server receives no
+          member list or message plaintext, but the operator may infer who
+          joined the same room. From a room’s words it receives only a hash, and
+          anyone who sees that hash can test guesses of the words offline,
+          paying an Argon2id run over 64 MiB for each guess. The words are
+          generated with 66 bits, so someone who already knows the room’s
+          two-word name needs about 8.8 × 10¹² guesses on average. Section 3.4
+          explains how a room’s keys are checked.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -105,13 +107,13 @@ const PrivacyPage = () => {
           3.3 Peer connections
         </h3>
         <Para>
-          Your browser sends messages, files, voice and video over WebRTC to the
-          members it links to. Those members can see your network address. Every
-          member links to the person managing invitations and, where settings
-          allow, to other members. A member can forward room traffic for members
-          it links to, and cannot open the copies it forwards. If no direct link
-          to a member is possible, your messages reach that member through the
-          person managing invitations.
+          Your browser sends live texts, files, voice and video over WebRTC to
+          the members it links to. Those members can see your network address.
+          Every member links to the person managing invitations and, where
+          settings allow, to other members. A member can forward room traffic
+          for members it links to, and cannot open the copies it forwards. If no
+          direct link to a member is possible, your messages reach that member
+          through the person managing invitations.
         </Para>
         <Para>
           A link may use a relay only if it was made through our signaling
@@ -139,18 +141,48 @@ const PrivacyPage = () => {
           3.4 Communication Content
         </h3>
         <Para>
-          Text messages and files travel between browsers over WebRTC data
+          Live text messages and files travel between browsers over WebRTC data
           channels. Each link between two browsers starts with a handshake that
           combines an interactive Diffie-Hellman exchange over X25519 with a
           post-quantum ML-KEM-1024 exchange, and its records are sealed with
           ChaCha20-Poly1305 in fixed 65,490-byte cells. Above the links, every
-          text and file is sealed separately for each recipient with
+          live text and file is sealed separately for each recipient with
           AES-256-GCM, under a content key that only that recipient can derive,
           from a single-use X25519, ML-KEM-1024 and HQC-5 prekey of theirs. A
           member that forwards a message cannot read a copy sealed for someone
           else. The author signs each text and each file’s description. Your
           peers store the conversation on their devices. A network observer
           cannot read its content.
+        </Para>
+        <Para>
+          In standard hosted rooms, offline text delivery starts on. You can
+          turn it off in Settings before opening a room. After two members
+          exchange keys, the sender can leave a signed, encrypted copy for an
+          unreachable member on both validator hosts. Both hosts currently share
+          one operator. Readers download public batches and check them locally.
+          A first download can include all remaining copies from the past 24
+          hours. There are no sender, recipient or room identifiers in the
+          public records. Uploads and downloads still reveal addresses, timing
+          and exact record sizes. There is no padding or cover traffic for these
+          copies. An operator may infer who communicated.
+        </Para>
+        <Para>
+          After the receiving browser verifies and successfully processes a
+          text, it sends each validator a deletion proof for that copy. The
+          sender also requests deletion after receiving a live delivery receipt.
+          The proof contains no names, participant identities or room
+          identifier. The operator can link the requesting IP address to the
+          deleted copy. This does not tell the operator whether a person read
+          the text.
+        </Para>
+        <Para>
+          Each copy uses a fresh AES-256-GCM key derived from a secret the
+          recipient shared privately with the sender. Anyone who obtains that
+          secret can open recorded copies for that direction. If you volunteer
+          in Settings, your browser can also keep up to 8 MiB of encrypted
+          copies per room for up to 24 hours and pass them to reconnecting
+          members. Your browser removes a volunteer copy when it next syncs with
+          the public deletion feed or when the copy expires.
         </Para>
         <Para>
           In rooms with adaptive call quality enabled, compatible peers encrypt
@@ -183,9 +215,18 @@ const PrivacyPage = () => {
           supports it, the Origin Private File System for received files, to
           hold your long-term identity keys, the rooms you have joined and what
           a reload needs to return you to your seat, your message history,
-          received file data and files waiting to be sent. This data stays on
-          your device. It is never uploaded, and you can clear it at any time
-          through your browser settings.
+          received file data and files waiting to be sent. You can clear this
+          data through your browser settings. A room with offline text delivery
+          can resume in the same tab for up to 24 hours. Other rooms use a
+          15-minute window. If you enable “Remember rooms on this device” before
+          entering a room with offline text delivery, the browser can save an
+          encrypted return key for up to 24 hours on a normal tab close. An
+          encrypted copy stays in local storage until the browser finishes
+          saving it in IndexedDB. The device key stays in IndexedDB. Anyone
+          using that browser profile can resume the saved room until expiry.
+          Choosing Leave room or navigating to another p2party page in the same
+          tab removes the return key. Joining as a new member cannot restore
+          missed texts.
         </Para>
         <Para>
           A room’s words and PIN are turned into keys in your browser and are
@@ -222,15 +263,15 @@ const PrivacyPage = () => {
           lets a browser install it and open a room page without a connection.
           It keeps, in your browser’s cache storage, copies of the site’s own
           public pages and files: the code and images it is made of, and its
-          pages as they were last sent. They are the same for every visitor. It
-          does not keep anything after the # or ? of an address, so a room link
-          or code never reaches it, and it keeps no message, no file you share
-          and nothing from the wallet. Nothing it keeps leaves your device. A
-          new version of the site replaces the copies of the old one, and
-          clearing the site’s data in your browser removes them. Offline, it
-          opens a page it has kept, or shows a short page of its own when it has
-          not. It leaves requests to other sites, and the wallet, to your
-          browser.
+          pages as they were last sent. They are the same for every visitor. The
+          cache excludes the parts of an address after # or ?, messages, shared
+          files and wallet data. Nothing it keeps leaves your device. When you
+          tap a notification, the worker checks the paths of open pages to bring
+          a room tab forward or open the rooms page. A new version of the site
+          replaces the copies of the old one, and clearing the site’s data in
+          your browser removes them. Offline, it opens a page it has kept, or
+          shows a short page of its own when it has not. It leaves requests to
+          other sites, and the wallet, to your browser.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -296,7 +337,7 @@ const PrivacyPage = () => {
           HTTPS proxy or split-tunnel VPN this can be a different public address
           from the one seen during the introduction or at the door. Rooms can
           disable lookup. A peer you connect to directly can see your network
-          address. Chat text stays with the participants. If a room link’s
+          address. Plaintext stays with the participants. If a room link’s
           introduction is slow or fails, your browser also tries the link’s
           backup way in, at the signaling server of the operator that runs the
           stores (section 3.1).
@@ -312,7 +353,7 @@ const PrivacyPage = () => {
           operator ties a fresh receiving commitment to the checkout and checks
           its receipt on the public ledger. The receiving commitment, purchase
           and access times can be correlated. The invitation’s room secret and
-          the contents of the chat stay with the two browsers. You can also
+          the plaintext of the chat stay with the participants. You can also
           choose separately operated stores.
         </Para>
 
@@ -342,18 +383,17 @@ const PrivacyPage = () => {
           3.10 Rooms
         </h3>
         <Para>
-          Members keep the signed member list on their devices; no server holds
-          it. The part of a room link after the hash stays in the browser, so
-          this website does not learn which room a link is for. Until you tap
-          Join, opening a room link requests the same files from this website as
-          any other visit to the room page. After Join, joining by link and
-          joining by words may fetch different files, so this website may tell
-          which way someone joined, though not which room. A room link contacts
-          the introduction stores in section 3.8. A guest who uses the link’s
-          signaling fallback, rejoins through signaling, or joins with words
-          lets the signaling server they contact associate their IP with the
-          room. Fast room reconnection is on by default when a member reloads.
-          Turn it off in Settings to try the blind introduction first.
+          Members keep the signed member list on their devices. A request for
+          the room page omits the part of the link after the hash. Before you
+          choose Join, opening a new invitation requests the same files as any
+          other visit to the room page. Joining by link and joining by words may
+          then fetch different files, so the website operator may tell which way
+          someone joined. A room link contacts the introduction stores in
+          section 3.8. A guest who uses the link’s signaling fallback, rejoins
+          through signaling, or joins with words lets the signaling server they
+          contact associate their IP with the room. Fast room reconnection is on
+          by default when a member reloads. Turn it off in Settings to try the
+          blind introduction first.
         </Para>
         <Para>
           New rooms on this site enable words and a PIN by default. The person
@@ -377,13 +417,34 @@ const PrivacyPage = () => {
           hosted introduction lets the booking gateway associate the two
           check-ins. The stores see IP addresses and timing. In the saved
           client, participants can carry the offer and reply themselves. The
-          saved client starts with internet lookup off. A reload within 15
-          minutes returns to the same seat with the local messages. Hosted
-          private links enable automatic recovery. Two previously connected
-          members can use the stores again to restore a lost connection. You can
-          turn it off in Settings, under Advanced. Messages and resumable file
-          parts are kept in browser storage. Leaving clears the local copy.
-          Expired records are removed when room storage next opens.
+          saved client starts with internet lookup off. Section 3.5 describes
+          when you can reload a room with your local messages. Hosted private
+          links enable automatic recovery. Two previously connected members can
+          use the stores again to restore a lost connection. You can turn it off
+          in Settings, under Advanced. Messages and resumable file parts are
+          kept in browser storage. Leave room clears the local copy. Other
+          members and servers can still hold copies (section 7). Expired records
+          are removed when room storage next opens.
+        </Para>
+
+        <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
+          3.11 Room notifications
+        </h3>
+        <Para>
+          Local alerts use the tab title and, with permission, a system
+          notification. Web Push is optional. It sends a browser subscription
+          address to the first validator host. That host issues encrypted
+          tickets valid for 48 hours and keeps no subscription list. A peer with
+          a ticket can request a generic alert even without sending a text. The
+          relay can associate that peer’s IP address and the alert time with the
+          subscription. Turning on Web Push enables sending alerts unless you
+          choose otherwise. You can change sending independently.
+        </Para>
+        <Para>
+          Your browser’s push provider receives the subscription address and
+          alert timing. The alert contains no message text, member name, room
+          identifier or invitation. Changing to local alerts or turning alerts
+          off unsubscribes this browser. Alerts already queued may still arrive.
         </Para>
 
         {/* 4 */}
@@ -420,14 +481,19 @@ const PrivacyPage = () => {
             or analytics providers.
           </li>
           <li>
-            We may disclose data only if required by a binding legal obligation
+            For optional Web Push we contact the browser’s push provider as
+            described in section 3.11.
+          </li>
+          <li>
+            We may also disclose data if required by a binding legal obligation
             under EU or member-state law (e.g., court order, law-enforcement
             request). A passive relay does not hold plaintext room messages or
             files. What our servers do hold, and therefore what such a request
             could reach, is described in sections 3.1 and 7: the ways into rooms
             that are open now, under a keyed hash that changes daily, requests
-            to use them for at most a minute, relay grants, and access logs with
-            masked addresses.
+            to use them for at most a minute, relay grants, encrypted offline
+            copies, temporary replay markers and access logs with masked
+            addresses.
           </li>
         </Ul>
 
@@ -482,9 +548,15 @@ const PrivacyPage = () => {
             <strong>STUN data:</strong> not stored at all (stateless protocol).
           </li>
           <li>
-            <strong>Communication content.</strong> Messages and files travel
-            over encrypted peer connections. The hosted stores carry
-            introduction records.
+            <strong>Communication content.</strong> Live texts and files travel
+            over encrypted peer connections. Each reachable validator
+            immediately deletes the encrypted offline copy when it accepts a
+            valid deletion proof. It keeps a small marker without the message
+            body to prevent replay until the original expiry, 24 hours after
+            acceptance of the copy. If a validator is unavailable, the browser
+            can retry. Remaining copies expire at that same deadline. Cleanup of
+            expired rows runs periodically. Database logs, backups and copies
+            made by others may last longer.
           </li>
           <li>
             <strong>Browser-local data:</strong> identities, joined rooms and
@@ -548,7 +620,7 @@ const PrivacyPage = () => {
         <Para>We employ the following security measures:</Para>
         <Ul>
           <li>
-            End-to-end encryption of every text and file, sealed separately for
+            End-to-end encryption of live texts and files, sealed separately for
             each recipient with AES-256-GCM under a content key from a
             single-use X25519, ML-KEM-1024 and HQC category-5 prekey of that
             recipient. Each link between two browsers is encrypted with
@@ -558,10 +630,10 @@ const PrivacyPage = () => {
             Ed25519 identity.
           </li>
           <li>
-            Sealed messages and file pieces fill fixed 65,490-byte cells, so the
-            size of a cell tells an observer nothing about the size of what is
-            inside it. Other records on a link, such as receipts and key
-            batches, are not padded.
+            Live texts and file pieces fill fixed 65,490-byte cells, so the size
+            of a cell tells an observer nothing about the size of what is inside
+            it. Other records on a link, such as receipts and key batches, are
+            not padded.
           </li>
           <li>
             Browsers reach the signaling service and blind stores using TLS 1.3
@@ -586,7 +658,7 @@ const PrivacyPage = () => {
         </Ul>
         <Para>
           What these measures do <em>not</em> do is equally worth stating.
-          Uniform cells hide the length of a message; they do not hide that
+          Uniform cells hide the length of a live message; they do not hide that
           cells were sent, how many, or when, and rooms send no cover traffic on
           a schedule. We do not claim resistance to traffic analysis, and we
           will not until there is a published measurement to point at. The
@@ -623,8 +695,9 @@ const PrivacyPage = () => {
             All user-generated content (messages, files) is end-to-end
             encrypted, sealed separately for each recipient. Peers exchange
             encrypted traffic directly, or through the limited relay described
-            in section 3.3. Section 3.4 explains the one case in which a person
-            joining could be shown a room that is not the real one.
+            in section 3.3. Section 3.4 describes offline storage and explains
+            the one case in which a person joining could be shown a room that is
+            not the real one.
           </li>
           <li>
             Peer identities are pseudonymous. They are cryptographic public

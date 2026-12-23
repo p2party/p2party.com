@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
-import { resolveUniversalLinkTarget } from "../protocol/universalLink";
 import { NATIVE_BUILD } from "../lib/nativeShell";
 
 import type { URLOpenListenerEvent } from "@capacitor/app";
@@ -18,9 +17,16 @@ export const UniversalLinkProvider = ({
     let active = true;
     let receivedWarmLink = false;
 
+    const routing = import("../protocol/universalLink");
     const navigateToInvite = (value: string) => {
-      const target = resolveUniversalLinkTarget(value);
-      if (active && target) navigate(target, { replace: true });
+      void routing
+        .then(({ resolveUniversalLinkTarget }) => {
+          const target = resolveUniversalLinkTarget(value);
+          if (active && target) navigate(target, { replace: true });
+        })
+        .catch(() => {
+          /* Never log invitation material. */
+        });
     };
     const handleUrlOpen = ({ url }: URLOpenListenerEvent) => {
       receivedWarmLink = true;

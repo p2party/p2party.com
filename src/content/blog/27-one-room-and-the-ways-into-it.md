@@ -20,6 +20,8 @@ tags:
   - "measurement"
 ---
 
+> For the latest invitation format, see [how the room QR got smaller](/blog/a-smaller-room-qr/).
+
 If a room’s members keep it, how does a stranger get in, and who learns about it?
 
 Until this change p2party had two kinds of room. A room made with **Create a room** was kept by its members, and its link brought people in through two introduction stores. A words-and-PIN room was kept by our signaling server, which held its member list. On an iPhone on mobile data the first kind connected in 5 of 8 attempts and took 14.6 to 26.5 seconds; the second connected 4 times in 4, in about two seconds or less. [A phone on 5G](/blog/a-phone-on-5g/) The private room was the slow one, and the fast one told our server who was in every room.

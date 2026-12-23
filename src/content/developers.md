@@ -1,6 +1,6 @@
 ## Install
 
-Install the version of the room package this site uses.
+Install the published version of the room package.
 
 ```sh
 npm install --save-exact @p2party/rooms@{{sdk.version}}
@@ -9,6 +9,12 @@ npm install --save-exact @p2party/rooms@{{sdk.version}}
 The GitHub release includes the same archive and its SHA-512 checksum. The room also ships as an ES module on the CDN. Its README includes the import map for its dependencies. [Release {{sdk.version}}]({{sdk.release}}) · [Browser import map](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/packages/rooms/README.md#without-a-bundler)
 
 {{part:registry-check}}
+
+**Offline delivery in the web client.** This site applies a [local patch](https://github.com/p2party/p2party.com/blob/master/vendor/rooms-0.1.9-offline.patch) during `npm ci`. The registry and CDN release above do not include the new APIs. To reproduce the website, use its lockfile with install scripts enabled.
+
+The patched client supplies `textBoard` and a room vault. Members exchange pickup keys while connected. `offlinePeers` lists peers with keys and `pendingTexts[].stored` tracks storage separately from live delivery receipts. The optional `volunteerTexts` and `textAlerts` settings control extra copies and alert callbacks.
+
+The hosted adapter forwards `ack(proof, signal)` after verified pickup and on the sender’s live receipt. Each reachable validator deletes its encrypted copy immediately when it accepts the proof. An unavailable validator may receive a retry or keep the copy until its 24-hour expiry. The proof carries no names, participant identities or room identifier, but the validator can link the requesting IP to the deleted copy. A small marker without the message body prevents replay until the original expiry. Volunteers use `cleared(after, signal)` to remove matching copies at the next public sync or let them expire. See the [Rooms source guide](https://github.com/p2party/p2party-js/blob/master/packages/rooms/README.md), [operator setup](/self-hosting/) and [privacy limits](/protocol/#offline-texts-and-alerts).
 
 On p2party.com the host shares a URL with **Copy link** and the recipient opens it and selects **Join**. The private fragment after `#` supplies the room credentials to the browser. The same setup works in an application that sends the URL through its own messenger.
 
@@ -49,7 +55,7 @@ The SDK, the messages between browsers and the signaling service each have their
 
 {{part:versions}}
 
-SDK 0.24 rooms use signaling protocol 8, which signaling server 0.13.0 speaks on every connection. The words-and-PIN rooms of protocol 7 are retired, and so are rooms and links made before room format 6. Create a fresh room after updating.
+SDK 0.24 rooms use signaling protocol 8, which signaling server {{signaling.server}} speaks on every connection. The words-and-PIN rooms of protocol 7 are retired, and so are rooms and links made before room format 6. Create a fresh room after updating.
 
 **Node and our servers.** Our signaling server, introduction stores and the testnet endpoint at `signaling.p2party.com/rpc` require TLS 1.3. They prefer X25519MLKEM768 and also accept classical X25519. A client without the hybrid can connect using X25519 but gets no post-quantum key exchange at the TLS layer. Room-content encryption is separate. [Connections to our servers](/protocol/#connections-to-our-servers)
 

@@ -7,9 +7,11 @@
  */
 
 const MARK = "P2Q1";
-/** Characters of the text in one frame: the code stays at QR version 10. */
-export const FRAME_CHARACTERS = 180;
+/** A 100-byte payload plus the longest header fits QR version 7 at level M. */
+export const FRAME_CHARACTERS = 100;
 const MOST_FRAMES = 99;
+// Keep supporting long codes that need larger frames to fit the 99 slots.
+const MAX_FRAME_CHARACTERS = 180;
 const FRAME = /^P2Q1\.([0-9a-f]{8})\.(\d{1,2})\.(\d{1,2})\.([\x20-\x7e]+)$/;
 const PRINTABLE = /^[\x20-\x7e]+$/;
 
@@ -33,8 +35,13 @@ const checksum = (text: string) => {
  * that code as it is, so any camera app reads it. Throws for text that is not
  * printable ASCII or too long to play: room codes and replies never are.
  */
-export function qrFrames(text: string, size = FRAME_CHARACTERS): string[] {
+export function qrFrames(
+  text: string,
+  size = Math.max(FRAME_CHARACTERS, Math.ceil(text.length / MOST_FRAMES)),
+): string[] {
   if (!PRINTABLE.test(text)) throw RangeError("Not printable ASCII");
+  if (size > MAX_FRAME_CHARACTERS)
+    throw RangeError("Too long to play as codes");
   if (text.length <= size) return [text];
   const total = Math.ceil(text.length / size);
   if (total > MOST_FRAMES) throw RangeError("Too long to play as codes");

@@ -79,6 +79,9 @@ const launchOptions =
           "--use-fake-ui-for-media-stream",
           "--allow-loopback-in-peer-connection",
           "--disable-features=WebRtcHideLocalIpsWithMdns",
+          ...(only?.length === 1 && only[0] === "offline-pickup"
+            ? ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]
+            : []),
         ],
       }
     : {};
@@ -610,6 +613,147 @@ const run = async (name, body) => {
 
 try {
   const { maker, link, name, pin } = await create({ words: true });
+
+  if (stack)
+    await run("offline-pickup", async () => {
+      const room = await create({ words: false });
+      const guest = await visitor();
+      const device = guest.context();
+      try {
+        await guest.goto(origin + "/r/");
+        const remember = guest.getByRole("checkbox", {
+          name: /Remember rooms on this device/,
+        });
+        assert.equal(await remember.isChecked(), false);
+        await remember.click();
+        await guest
+          .locator('section[aria-label="Saved rooms"] input:checked:enabled')
+          .waitFor();
+        await joinByLink(room.link, {}, guest);
+        await say(room.maker, guest, "before the tab closed");
+        await say(guest, room.maker, "ready to return");
+        // Wait until both directions have installed their offline keys without
+        // reading key material or assuming the key exchange finishes in a fixed time.
+        await Promise.all(
+          [room.maker, guest].map((page) =>
+            within(
+              page,
+              page.waitForFunction(
+                async () => {
+                  const db = await new Promise((ok) => {
+                    const r = indexedDB.open("p2party-private-group-reload");
+                    r.onsuccess = () => ok(r.result);
+                  });
+                  const keys = await new Promise((ok) => {
+                    const r = db
+                      .transaction("data")
+                      .objectStore("data")
+                      .getAllKeys();
+                    r.onsuccess = () => ok(r.result);
+                  });
+                  db.close();
+                  return (
+                    keys.filter((path) => path[1] === "offline-key").length ===
+                    2
+                  );
+                },
+                undefined,
+                { timeout: 45_000 },
+              ),
+            ),
+          ),
+        );
+        const gone = guest.waitForEvent("close");
+        await guest.close({ runBeforeUnload: true });
+        await gone;
+        const posted = new Set();
+        room.maker.on("response", (response) => {
+          const url = new URL(response.url());
+          if (
+            url.pathname === "/service/text/v1" &&
+            response.request().method() === "POST" &&
+            response.status() === 204
+          )
+            posted.add(url.origin);
+        });
+        const text = "pick this up after the sender has gone";
+        await room.maker.getByRole("textbox", { name: "Message" }).fill(text);
+        await within(
+          room.maker,
+          button(room.maker, "Queue message").click({ timeout: 45_000 }),
+        );
+        await within(
+          room.maker,
+          room.maker
+            .getByRole("log")
+            .getByText("Stored for pickup", { exact: true })
+            .waitFor({ timeout: 45_000 }),
+        );
+        assert.deepEqual(posted, new Set(STORES));
+        await room.maker.context().close();
+
+        const back = await device.newPage();
+        const reads = new Set();
+        const cleared = STORES.map((store) =>
+          back.waitForResponse(
+            (response) =>
+              response.url() === store + "/service/text/v1/ack" &&
+              response.request().method() === "POST" &&
+              response.status() === 204,
+            { timeout: 65_000 },
+          ),
+        );
+        back.on("response", (response) => {
+          const url = new URL(response.url());
+          if (
+            /^\/service\/text\/v1\/\d+$/.test(url.pathname) &&
+            response.status() === 200
+          )
+            reads.add(url.origin);
+        });
+        await back.goto(origin + "/r/");
+        const resume = back.getByRole("button", { name: /^Resume room / });
+        await within(back, resume.waitFor({ timeout: 15_000 }));
+        assert.equal(reads.size, 0);
+        await resume.click();
+        const log = back.getByRole("log");
+        const received = log.getByText(text, { exact: true });
+        await within(back, received.waitFor({ timeout: 45_000 }));
+        assert.equal(
+          await log.getByText("before the tab closed", { exact: true }).count(),
+          1,
+        );
+        assert.equal(await received.count(), 1);
+        assert.ok(reads.size > 0);
+        await Promise.all(cleared);
+        const remaining = await back.evaluate(
+          (stores) =>
+            Promise.all(
+              stores.map(async (store) => {
+                const r = await fetch(store + "/service/text/v1/0", {
+                  cache: "no-store",
+                  credentials: "omit",
+                  referrerPolicy: "no-referrer",
+                });
+                return [r.status, (await r.arrayBuffer()).byteLength];
+              }),
+            ),
+          STORES,
+        );
+        assert.deepEqual(
+          remaining,
+          STORES.map(() => [200, 0]),
+        );
+        assert.equal(
+          await back.evaluate(() => window.__peers.some((p) => p.room)),
+          false,
+        );
+        await shot(back, "offline-pickup");
+      } finally {
+        await device.close();
+        await room.maker.context().close();
+      }
+    });
 
   await run("room-appearance", async () => {
     const page = await visitor();

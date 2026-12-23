@@ -311,3 +311,41 @@ self.addEventListener("fetch", (event) => {
   else if (KEEPING && isFile(url.pathname) && !request.headers.has("range"))
     event.respondWith(file(event, url));
 });
+
+// Web Push is a generic wakeup. Never read a payload or put a room, sender,
+// invitation, message or user-controlled target in a notification.
+self.addEventListener("push", (event) => {
+  event.waitUntil(
+    self.registration.showNotification("p2party", {
+      body: "Check your room for new messages.",
+      tag: "p2party-room-text",
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      for (const client of windows) {
+        const url = new URL(client.url);
+        if (
+          url.origin === self.location.origin &&
+          ["/r", "/r/", "/r/index.html"].includes(url.pathname)
+        ) {
+          try {
+            await client.focus();
+            return;
+          } catch {
+            // A tab can close after matchAll.
+          }
+        }
+      }
+      await self.clients.openWindow("/r/");
+    })(),
+  );
+});

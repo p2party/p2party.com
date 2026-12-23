@@ -42,9 +42,10 @@ const DELIVERED: DeliverySummary = {
 const waitingSummary = (
   waiting: readonly string[],
   queued: boolean,
+  stored: boolean,
 ): DeliverySummary => ({
   tone: "pending",
-  label: queued ? "Queued" : "Sending",
+  label: stored ? "Stored for pickup" : queued ? "Queued" : "Sending",
   detail: waiting.length > 1 ? waiting.map((name) => name + " · waiting") : [],
   cancellable: false,
   ticks: 2,
@@ -121,12 +122,14 @@ export function PeerMessageRow({
   message,
   waiting,
   queued = false,
+  stored = false,
   unconfirmed = false,
 }: {
   message: RoomMessage;
   /** Members who have not confirmed a text this tab sent. */
   waiting?: readonly string[];
   queued?: boolean;
+  stored?: boolean;
   unconfirmed?: boolean;
 }) {
   const { mine, from, sender, text, attachment, time, transferId } = message;
@@ -145,7 +148,7 @@ export function PeerMessageRow({
               summary={
                 mine && transferId
                   ? waiting?.length
-                    ? waitingSummary(waiting, queued)
+                    ? waitingSummary(waiting, queued, stored)
                     : unconfirmed
                       ? {
                           tone: "warn",

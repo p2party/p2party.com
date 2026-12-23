@@ -2,10 +2,11 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "./button";
 import { RoomEntry } from "./RoomEntry";
+import { RememberRooms } from "./RememberRooms";
 import { PolicyLinks } from "./alerts/ServerNotice";
 import { CreateFacts, RoomConnectionChoice, WordsChoice } from "./RoomFacts";
 import { loadGroup } from "../lib/openPrivateGroup";
-import { localRoomId } from "../lib/roomRoutes";
+import { localRoomId } from "../lib/roomAddress";
 import { isRoomPath, ROOM_PATH } from "../pages/routeTable";
 import {
   dismissRetiredSavedRooms,
@@ -38,6 +39,7 @@ export function RoomStart() {
       <p className='room-start-terms' id='room-start-terms'>
         By creating or joining a room, you agree to the <PolicyLinks />.
       </p>
+      <RememberRooms />
     </div>
   );
 }

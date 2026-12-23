@@ -47,8 +47,10 @@ test("a hosted invite says, in three lines at most, who can match the guest to t
     "validator-1.p2party.com and validator-2.p2party.com can see your IP when contacted.",
   );
   expect(said[1]).toContain(
-    "If you join through signaling.p2party.com, that signaling server can link your IP to the room.",
+    "Joining through signaling.p2party.com can link your IP to the room.",
   );
+  expect(said[1]).toContain("encrypted offline texts for up to 24 hours");
+  expect(said[1]).toContain("Pickup links your IP to the deleted copy.");
   for (const line of said)
     expect(line).not.toMatch(
       /STUN(?!\.)|operator|coordinator|peer-hosted|testnet/iu,
@@ -86,6 +88,7 @@ test("hand-carried offers and recovery name only the enabled services", () => {
     "Introduction servers validator-1.p2party.com and validator-2.p2party.com can see your IP when contacted.",
   );
   expect(recover.join(" ")).not.toContain("reads the invitation");
+  expect(recover.join(" ")).not.toContain("deleted copy");
 });
 
 test("chosen stores and operators are named by the invitation, not by us", () => {
@@ -102,6 +105,7 @@ test("chosen stores and operators are named by the invitation, not by us", () =>
     "alpha.example:9443 and beta.example can see your IP when contacted",
   );
   expect(view).not.toContain("signaling.p2party.com");
+  expect(view).not.toContain("deleted copy");
   const pair = roomConfiguration("blind", {
     service: {
       kind: "operators",

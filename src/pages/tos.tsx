@@ -8,7 +8,7 @@ import {
 
 const TOSPage = () => {
   return (
-    <LegalDocument title='Terms of Service' updated='2026-12-10'>
+    <LegalDocument title='Terms of Service' updated='2026-12-23'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Agreement to Terms</SectionHeading>
@@ -131,10 +131,24 @@ const TOSPage = () => {
           no logs.
         </Para>
         <Para>
-          <strong>Room traffic.</strong> Text, files and voice use peer
+          <strong>Room traffic.</strong> Live texts, files and voice use peer
           connections. A link made through our signaling server may run through
           our relay when no direct connection is possible. A network that blocks
           those connections can prevent delivery.
+        </Para>
+        <Para>
+          <strong>Offline texts and alerts.</strong> In standard hosted rooms,
+          both validator servers can hold encrypted texts for offline members
+          for up to 24 hours. You can turn this off in Settings before opening a
+          room. After verified pickup or a live delivery receipt, each reachable
+          validator deletes its copy as soon as it accepts a deletion proof. A
+          small marker without the message body prevents replay until the
+          original expiry. Requests to unavailable servers can be retried until
+          then. The proof carries no names, participant identities or room
+          identifier. The operator sees IP addresses, record sizes and timing
+          and can link the requesting IP address to the deleted copy. Optional
+          Web Push lets the first validator send generic alerts through your
+          browser’s push service.
         </Para>
 
         {/* 6 */}

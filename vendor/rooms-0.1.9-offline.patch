@@ -1,0 +1,1961 @@
+diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupLink.d.mts b/node_modules/@p2party/rooms/lib/dynamicGroupLink.d.mts
+--- a/node_modules/@p2party/rooms/lib/dynamicGroupLink.d.mts
++++ b/node_modules/@p2party/rooms/lib/dynamicGroupLink.d.mts
+@@ -28,6 +28,8 @@
+     groupId: string;
+     anchor: string;
+     adaptiveMedia?: boolean;
++    textBoard?: boolean;
++    volunteerTexts?: boolean;
+     useStun: boolean | "auto";
+     /** The room's lookup servers, read each time this link builds a
+      * connection: one that turns to a lookup after looking at its own
+@@ -73,6 +75,8 @@
+     peerRoutes?: PeerRoomRecovery;
+     private parkTimer?;
+     supportsCalls: boolean;
++    supportsTextBoard: boolean;
++    volunteersTexts: boolean;
+     supportsAdaptiveMedia: boolean;
+     private acceptsFiles;
+     private acceptsTransferableInvites;
+diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupLink.mjs b/node_modules/@p2party/rooms/lib/dynamicGroupLink.mjs
+--- a/node_modules/@p2party/rooms/lib/dynamicGroupLink.mjs
++++ b/node_modules/@p2party/rooms/lib/dynamicGroupLink.mjs
+@@ -76,6 +76,8 @@
+     peerRoutes;
+     parkTimer;
+     supportsCalls = false;
++    supportsTextBoard = false;
++    volunteersTexts = false;
+     supportsAdaptiveMedia = false;
+     acceptsFiles = false;
+     acceptsTransferableInvites = false;
+@@ -259,6 +261,8 @@
+                 transferableInvitations: 1,
+                 roomReturn: 1,
+                 liveCalls: 1,
++                ...(this.runtime.textBoard && { textBoard: 1 }),
++                ...(this.runtime.volunteerTexts && { volunteerTexts: 1 }),
+                 ...(this.runtime.adaptiveMedia && { encryptedRtp: 1 }),
+                 iceControl: 1,
+                 ...(this.callbacks.peerRoutes && { peerIce: 1 }),
+@@ -301,6 +305,9 @@
+             const item = decodeGroupFrame(assembled);
+             if (item.kind === "room-file-capability") {
+                 this.acceptsFiles = item.version === 1;
++                this.supportsTextBoard = item.textBoard === 1;
++                this.volunteersTexts =
++                    this.supportsTextBoard && item.volunteerTexts === 1;
+                 this.supportsCalls = item.liveCalls === 1;
+                 this.supportsAdaptiveMedia =
+                     !!this.runtime.adaptiveMedia && item.encryptedRtp === 1;
+@@ -330,6 +337,11 @@
+             throw Error("This member has no live call support.");
+         if (frame.kind === "group-file" && !this.acceptsFiles)
+             throw Error("A member must update their room before receiving files.");
++        if ((frame.kind === "group-text-key" ||
++            frame.kind === "group-text-copy" ||
++            frame.kind === "group-text-clear") &&
++            !this.supportsTextBoard)
++            throw Error("This member has no offline text support.");
+         const bytes = encodeGroupFrame(frame);
+         if (bytes.length > groupFrameBudget(this.callbacks.rosterSize()))
+             throw new Error("The group record exceeds the transport limit.");
+diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.d.mts b/node_modules/@p2party/rooms/lib/dynamicGroupTransport.d.mts
+--- a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.d.mts
++++ b/node_modules/@p2party/rooms/lib/dynamicGroupTransport.d.mts
+@@ -1,5 +1,6 @@
+ import type { FileProgress } from "@p2party/session";
+ import { type OneRoomDoorKeys } from "./oneRoomKeys.mjs";
++import { type TextBoard } from "./textBoard.mjs";
+ import { type GroupIdentity } from "./groupSigningIdentity.mjs";
+ import { type VoteCheckpoint } from "./rollingGroupContext.mjs";
+ import type { GroupEntry, GroupIntroductionContact } from "./groupIntroduction.mjs";
+@@ -71,9 +72,13 @@
+     canSend: boolean;
+     /** A text handed to send(text, queued) can be kept for the current roster. */
+     canQueueText?: true;
++    /** Recipients whose signed pickup keys this tab has received. */
++    offlinePeers?: string[];
++    /** A stored recipient still owes a live receipt. */
+     pendingTexts: {
+         id: string;
+         waiting: string[];
++        stored?: string[];
+     }[];
+     /** Texts for which an original recipient left before acknowledging. */
+     unconfirmedTexts?: string[];
+@@ -129,6 +134,17 @@
+ };
+ type VerifyIntroducers = (operators: import("./introductionOperators.mjs").OperatorPair, signal: AbortSignal) => Promise<void>;
+ export type DynamicGroupOptions = {
++    /** Optional public stores for unpadded encrypted offline text. Requires a
++     * reload vault. Stores see network addresses, sizes and times. */
++    textBoard?: TextBoard | readonly [TextBoard, TextBoard];
++    /** Hold up to 8 MiB of other members' offline copies for returning peers. */
++    volunteerTexts?: boolean;
++    /** Optional, opaque capability to request a generic push alert. Only
++     * shared in a signed and encrypted live peer exchange. */
++    textAlerts?: {
++        ticket(): Promise<string | undefined>;
++        notify(ticket: string): Promise<void>;
++    };
+     /** Opt into adaptive encrypted RTP with participating direct peers. Packet sizes and timing become visible. */
+     adaptiveMedia?: boolean;
+     /** Volunteer to re-seal verified room attachment chunks to other original recipients. */
+diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs
+--- a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs
++++ b/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs
+@@ -7,6 +7,9 @@
+ import { connectionAttempt } from './connectionTimeline.mjs';
+ import { BASE64URL, canonicalIp } from '@p2party/protocol';
+ import { createOneRoomDoor, deriveOneRoomDoor } from './oneRoomKeys.mjs';
++import { OfflineTextKeys, OFFLINE_TEXT_MS } from './offlineText.mjs';
++import { TEXT_BOARD_MAX_BYTES } from './textBoard.mjs';
++import { TextCleanup, TextReader, VolunteerTexts, TextInbox } from './textCopies.mjs';
+ import { GroupTextQueue } from './groupTextQueue.mjs';
+ import { freshGroupIdentity, groupIdentityId, wipeGroupIdentity } from './groupSigningIdentity.mjs';
+ import { createRollingSigner, verifyRollingSignature, rollingBytes, isGroupIdentity } from './rollingGroupKeys.mjs';
+@@ -22,7 +25,7 @@
+ import { GROUP_VOTES_PER_PAGE } from './dynamicGroupWire.mjs';
+ import { offerDirect, checkDirect } from './dynamicGroupPaths.mjs';
+ import { RollingTextWindow, verifyRollingText, resignRollingText, signRollingText } from './rollingGroupDelivery.mjs';
+-import { prepareFile, packParts, fileReceiptBytes, readParts } from './roomContent.mjs';
++import { packParts, prepareFile, fileReceiptBytes, readParts } from './roomContent.mjs';
+ import { RoomCalls } from './roomCalls.mjs';
+ import { RoomFileSeeds, FileReceiver, cleanRoomFiles, dropRoomFiles, FileSender } from './roomFiles.mjs';
+ import { scoutCandidates, DynamicGroupLink, SCOUT_FRESH_MS } from './dynamicGroupLink.mjs';
+@@ -428,12 +431,27 @@
+     const returnIntroductionMs = 12_000;
+     const returnDoorMs = 8000;
+     const filePeers = new Set();
++    const boardPeers = new Set();
+     // Receipts this tab sent, by author and text, for retries of the text.
+     const sentReceipts = new Map();
+     let directoryTimer;
+     let tipTimer;
+     let epoch = new AbortController();
+     const lifetime = new AbortController();
++    const boards = !options.textBoard || !storage
++        ? []
++        : "post" in options.textBoard
++            ? [options.textBoard]
++            : options.textBoard;
++    const inbox = new TextInbox(receiveOffline);
++    const cleanup = storage && boards.some((b) => b.ack)
++        ? new TextCleanup(boards, storage, lifetime.signal)
++        : undefined;
++    const readers = boards.map((board) => new TextReader(board, lifetime.signal, storage));
++    const volunteer = options.volunteerTexts && boards.length && storage
++        ? new VolunteerTexts(storage, lifetime.signal)
++        : undefined;
++    let offline;
+     const adaptiveMedia = options.adaptiveMedia === true && supportsNativeRoomMedia();
+     const calls = new RoomCalls({
+         adaptiveMedia,
+@@ -500,6 +518,7 @@
+                 if (outbox.size)
+                     scheduleTexts();
+                 // A door secret that waited for this member's prekeys can go now.
++                scheduleOffline();
+                 void shareDoorSecrets();
+             },
+             reseal,
+@@ -569,6 +588,7 @@
+         }, 30);
+     }
+     function forgetSealed(peer) {
++        offered.delete(peer);
+         for (const job of outbox.values()) {
+             job.sealed?.delete(peer);
+             job.sentAt?.delete(peer);
+@@ -579,6 +599,11 @@
+     }
+     /** A recipient lost the prekey behind this envelope: seal again for it. */
+     function reseal(from, envelope) {
++        if (offered.get(from)?.envelope === envelope) {
++            offered.delete(from);
++            scheduleOffline();
++            return;
++        }
+         for (const job of outbox.values())
+             if (job.sealed?.get(from)?.part.envelope === envelope) {
+                 job.sealed.delete(from);
+@@ -1508,17 +1533,24 @@
+             });
+         }, rotationTries ? retryDelay(1000, rotationTries) : 0);
+     }
++    function available(id) {
++        return online(id) && !interrupted.has(id);
++    }
++    function isReachable(id) {
++        return (id !== self &&
++            !!member(id) &&
++            (available(id) ||
++                (!!view &&
++                    view.host !== self &&
++                    available(view.host) &&
++                    viaCoordinator.has(id))));
++    }
+     function snapshot() {
+         const voters = view?.members ?? [];
+-        const available = (id) => online(id) && !interrupted.has(id);
+         const members = [...voters, ...(view?.paused ?? [])], connected = voters
+             .map((m) => m.identity)
+             .filter((id) => id !== self && available(id));
+-        const hubReady = !!view && view.host !== self && available(view.host);
+-        const reachable = voters
+-            .map((m) => m.identity)
+-            .filter((id) => id !== self &&
+-            (available(id) || (hubReady && viaCoordinator.has(id))));
++        const reachable = voters.map((m) => m.identity).filter(isReachable);
+         const relayed = reachable.filter((id) => !available(id));
+         const recovering = voters
+             .map((m) => m.identity)
+@@ -1565,13 +1597,22 @@
+             ...(heldRelay?.relayed && { operatorRelay: heldRelay.relay.origin }),
+             canSend: writable && reachable.length > 0,
+             ...(writable &&
+-                voters.some((m) => m.identity !== self) && {
++                (voters.some((m) => m.identity !== self) ||
++                    (offline &&
++                        view?.paused?.some((m) => offline?.peers.includes(m.identity)))) && {
+                 canQueueText: true,
+             }),
+             fileWaiting,
+-            pendingTexts: [...outbox.values()].map(({ signed, waiting }) => ({
++            ...(offline && { offlinePeers: offline.peers }),
++            pendingTexts: [...outbox.values()].map(({ signed, waiting, copies }) => ({
+                 id: signed.id,
+                 waiting: [...waiting],
++                ...(copies && {
++                    stored: [...waiting].filter((id) => {
++                        const copy = copies.get(id);
++                        return (copy && copy.expires > Date.now() && copy.confirmed.every(Boolean));
++                    }),
++                }),
+             })),
+             ...(unconfirmedTexts.size && { unconfirmedTexts: [...unconfirmedTexts] }),
+             coordinator: view?.host ?? null,
+@@ -1627,6 +1668,7 @@
+             : [], state.members.map((m) => m.identity));
+     }
+     function changed() {
++        scheduleOffline();
+         const state = snapshot(), encoded = JSON.stringify(state);
+         if (encoded !== previousStatus) {
+             previousStatus = encoded;
+@@ -1848,6 +1890,8 @@
+             anchor,
+             useStun: ice,
+             adaptiveMedia,
++            textBoard: !!boards.length,
++            volunteerTexts: !!volunteer,
+             lookupUrls: () => iceUrls(),
+             scouted: () => scouted && performance.now() - scouted.at < SCOUT_FRESH_MS
+                 ? scouted.lookup
+@@ -1865,6 +1909,10 @@
+                     : undefined;
+             },
+             capabilities: (edge) => {
++                if (edge.supportsTextBoard) {
++                    scheduleDirectory();
++                    scheduleOffline();
++                }
+                 syncCallPeers(snapshot());
+                 void prepareRecovery(edge);
+             },
+@@ -2053,6 +2101,9 @@
+                     return queueControl(edge, data);
+                 }
+                 if (data.kind === "group-text" ||
++                    data.kind === "group-text-key" ||
++                    data.kind === "group-text-copy" ||
++                    data.kind === "group-text-clear" ||
+                     data.kind === "group-call" ||
+                     data.kind === "group-file" ||
+                     data.kind === "group-chunk" ||
+@@ -2662,6 +2713,9 @@
+                 online: view.members
+                     .filter((m) => online(m.identity))
+                     .map((m) => m.identity),
++                boardPeers: [...edges]
++                    .filter(([id, edge]) => member(id) && edge.supportsTextBoard)
++                    .map(([id]) => id),
+                 filePeers: [...edges]
+                     .filter(([id, edge]) => member(id) && edge.supportsRoomFiles)
+                     .map(([id]) => id),
+@@ -2757,6 +2811,12 @@
+         viaCoordinator.clear();
+         for (const id of ready)
+             viaCoordinator.add(id);
++        boardPeers.clear();
++        if (Array.isArray(f.boardPeers) && f.boardPeers.length <= v.members.length)
++            for (const id of f.boardPeers)
++                if (viaCoordinator.has(id))
++                    boardPeers.add(id);
++        scheduleOffline();
+         filePeers.clear();
+         if (Array.isArray(f.filePeers) && f.filePeers.length <= v.members.length)
+             for (const id of f.filePeers)
+@@ -3049,6 +3109,7 @@
+                         .catch(() => { });
+         }
+         filePeers.clear();
++        boardPeers.clear();
+         consents.clear();
+         viaCoordinator.clear();
+         signedLeaves.clear();
+@@ -3089,10 +3150,13 @@
+                 pauseLimiter.restored(seat.identity);
+         // A retired seat takes its prekeys and pending envelopes with it.
+         for (const before of [...previous.members, ...(previous.paused ?? [])])
+-            if (!retainsSeat(before.identity))
++            if (!retainsSeat(before.identity)) {
++                offered.delete(before.identity);
++                void offline?.forget(before.identity).catch(() => { });
+                 void envelopeSession
+                     ?.then((session) => session.dropPeer(before.identity))
+                     .catch(() => { });
++            }
+         for (const before of previous.arriving ?? [])
+             if (!member(before.identity) && !arriving(before.identity)) {
+                 arrivedAt.delete(before.identity);
+@@ -3803,6 +3867,24 @@
+         }
+         if (!view || !member(from))
+             return;
++        if (f.kind === "group-text-clear") {
++            if (volunteer && localMember() && f.bytes?.length === 32)
++                await volunteer.clear(new Uint8Array(await crypto.subtle.digest("SHA-256", f.bytes)));
++            return;
++        }
++        if (f.kind === "group-text-copy") {
++            if (!offline ||
++                !localMember() ||
++                !f.bytes ||
++                f.bytes.length > TEXT_BOARD_MAX_BYTES)
++                return;
++            if (f.keep === true && typeof f.expires === "number") {
++                await volunteer?.keep({ cell: f.bytes, expires: f.expires });
++            }
++            else if (f.keep === false)
++                await inbox.accept(f.bytes).catch(() => { });
++            return;
++        }
+         if (f.kind === "member-return-request-v1" &&
+             view.host === self &&
+             options.recovery) {
+@@ -4060,7 +4142,8 @@
+             await paths(from, f);
+             return;
+         }
+-        if (f.kind === "group-text" ||
++        if (f.kind === "group-text-key" ||
++            f.kind === "group-text" ||
+             f.kind === "group-call" ||
+             f.kind === "group-file" ||
+             f.kind === "group-chunk" ||
+@@ -4243,6 +4326,23 @@
+             void session.askReseal(author, own.envelope).catch(() => { });
+             return;
+         }
++        if (f.kind === "group-text-key") {
++            try {
++                if (!offline || f.head !== current.head || f.epoch !== current.epoch)
++                    return;
++                await offline.accept(author, current, plain);
++                if (!retainsSeat(author))
++                    await offline.forget(author);
++                changed();
++            }
++            catch {
++                /* Wait for another authenticated key offer. */
++            }
++            finally {
++                plain.fill(0);
++            }
++            return;
++        }
+         if (f.kind === "group-door") {
+             await onDoorSecret(author, plain);
+             return;
+@@ -4263,6 +4363,16 @@
+             !member(signed.from) ||
+             signed.from !== author)
+             return;
++        // A predecessor may arrive on this same link while we wait.
++        void showText(signed)
++            .then((id) => {
++            if (id === signed.id && !closed && view === current)
++                return acknowledge(signed, key, own.envelope);
++            return undefined;
++        })
++            .catch(() => { });
++    }
++    function showText(signed) {
+         const w = received.get(signed.from) ?? new RollingTextWindow();
+         received.set(signed.from, w);
+         const signal = epoch.signal;
+@@ -4314,15 +4424,7 @@
+                 .finally(() => receivingTexts.delete(name));
+             receivingTexts.set(name, applying);
+         }
+-        // Show and acknowledge off the link's read loop: this text may wait
+-        // for the one it follows, which can arrive next on this same link.
+-        void applying
+-            .then((id) => {
+-            if (id === signed.id && !closed && view === current)
+-                return acknowledge(signed, key, own.envelope);
+-            return undefined;
+-        })
+-            .catch(() => { });
++        return applying;
+     }
+     /** This member's receipt for a delivered text: a token of its own content
+      * key, which only it and the author hold, so no forwarder can forge it. */
+@@ -4373,6 +4475,16 @@
+             return;
+         heard(source, f.from);
+         job.waiting.delete(f.from);
++        const stored = job.copies?.get(f.from);
++        if (stored && offline && stored.expires > Date.now()) {
++            // The recipient may have received this via the live link without
++            // ever having opened the stored copy.
++            void offline
++                .sentProof(f.from, job.signed, stored.cell)
++                .then((proof) => proof && clearCopy(proof, stored.expires))
++                .catch(() => { });
++        }
++        job.copies?.delete(f.from);
+         job.confirmations?.get(f.from)?.resolve(true);
+         report.record("first-ack");
+         if (!job.waiting.size)
+@@ -4468,6 +4580,7 @@
+             ? storage?.put(["text-outbox", job.signed.id], {
+                 signed: job.signed,
+                 waiting: [...job.waiting],
++                ...(job.copies && { copies: job.copies }),
+             })
+             : storage?.drop("text-outbox", job.signed.id);
+     }
+@@ -4499,6 +4612,7 @@
+                         continue;
+                     await markUnconfirmed(job.signed.id);
+                     job.waiting.delete(id);
++                    job.copies?.delete(id);
+                     job.confirmations?.get(id)?.resolve(false);
+                     removed = true;
+                     continue;
+@@ -4740,6 +4854,11 @@
+         clearTimeout(removalTimer);
+         clearTimeout(directoryTimer);
+         clearTimeout(outboxTimer);
++        clearTimeout(offlineTimer);
++        clearTimeout(offlineRetry);
++        clearTimeout(storedExpiry);
++        offline = undefined;
++        offered.clear();
+         clearTimeout(tipTimer);
+         for (const a of attempts.values())
+             clearTimeout(a.timer);
+@@ -4773,7 +4892,286 @@
+         wipeGroupIdentity(identity);
+         changed();
+     }
++    // Live credentials travel only over a negotiated room link, including
++    // through a compatible coordinator. A board never sees a key advertisement.
++    const offered = new Map();
++    const offering = new Set();
++    const served = new WeakSet();
++    let offlineTimer;
++    let offlineRetry;
++    let posting = false, retryAt = 0;
++    let storedExpiry;
++    let expiring = Infinity;
++    function updateStoredExpiry(expires) {
++        if (closed || expires <= Date.now() || expires >= expiring)
++            return;
++        clearTimeout(storedExpiry);
++        expiring = expires;
++        storedExpiry = setTimeout(() => {
++            expiring = Infinity;
++            changed();
++            for (const job of outbox.values())
++                for (const copy of job.copies?.values() ?? [])
++                    updateStoredExpiry(copy.expires);
++        }, expires - Date.now());
++    }
++    function scheduleOffline() {
++        if (!boards.length ||
++            !storage ||
++            closed ||
++            leaveToken ||
++            !view ||
++            !retainsSeat(self))
++            return;
++        offline ??= new OfflineTextKeys(storage, signer, view.anchor);
++        if (offlineTimer !== undefined)
++            return;
++        offlineTimer = setTimeout(() => {
++            offlineTimer = undefined;
++            if (closed || leaveToken || !view || !offline || !retainsSeat(self))
++                return;
++            const reachable = view.members.map((m) => m.identity).filter(isReachable);
++            const participants = view.members.length + (view.paused?.length ?? 0);
++            const away = participants > reachable.length + 1;
++            void cleanup?.flush().catch(() => { });
++            void volunteer?.sync(boards).catch(() => { });
++            if (away && offline.canRead) {
++                for (const reader of readers)
++                    if (reader.due())
++                        void reader.scan((cell) => inbox.accept(cell)).catch(() => { });
++            }
++            if (localMember()) {
++                for (const peer of reachable) {
++                    const path = sendPath(peer);
++                    const edge = path && edges.get(path);
++                    if (!edge ||
++                        !edge.supportsTextBoard ||
++                        (path !== peer && !boardPeers.has(peer)))
++                        continue;
++                    if (!offering.has(peer) &&
++                        (offered.get(peer)?.head !== view.head ||
++                            offered.get(peer)?.edge !== edge ||
++                            (offered.get(peer)?.until ?? 0) <= Date.now())) {
++                        offering.add(peer);
++                        void offerTextKey(offline, peer, edge, view)
++                            .catch(() => { })
++                            .finally(() => offering.delete(peer));
++                    }
++                    if (volunteer && path === peer && !served.has(edge)) {
++                        served.add(edge);
++                        void volunteer
++                            .sync(boards, true)
++                            .then(() => volunteer.share(async ({ cell }) => {
++                            if (edges.get(peer) !== edge ||
++                                !member(peer) ||
++                                !localMember())
++                                throw Error("The member moved.");
++                            await edge.send({
++                                kind: "group-text-copy",
++                                keep: false,
++                                bytes: cell,
++                            });
++                        }))
++                            .catch(() => served.delete(edge));
++                    }
++                }
++                if (away &&
++                    !posting &&
++                    outbox.size &&
++                    !checkingReturnHead &&
++                    Date.now() >= retryAt) {
++                    posting = true;
++                    void storeWaiting(offline)
++                        .catch(() => {
++                        retryAt = Date.now() + 15_000;
++                    })
++                        .finally(() => {
++                        posting = false;
++                    });
++                }
++            }
++            if (!offlineRetry && participants > 1)
++                offlineRetry = setTimeout(() => {
++                    offlineRetry = undefined;
++                    scheduleOffline();
++                }, 5000);
++        }, 40);
++    }
++    async function offerTextKey(keys, peer, edge, v, readyTicket) {
++        // Never block the key exchange on a remote alert service. If a
++        // ticket arrives after the first offer, refresh over a new envelope.
++        if (closed || view !== v || !member(peer))
++            return;
++        const session = await envelopes();
++        if (!session)
++            return;
++        let ticket = readyTicket;
++        const pending = readyTicket || !(await session.available(peer))
++            ? undefined
++            : options.textAlerts
++                ?.ticket()
++                .then((value) => {
++                ticket = value;
++            })
++                .catch(() => { });
++        if (closed || view !== v || !member(peer))
++            return;
++        const one = await session.sealFor(peer, lifetime.signal);
++        if (!one) {
++            // A late ticket may have found the first offer using the last
++            // prekey. Retry when the stock has been replenished.
++            if (readyTicket)
++                offered.delete(peer);
++            return;
++        }
++        const included = ticket;
++        try {
++            const plain = await keys.offer(peer, v, included);
++            let body;
++            try {
++                body = await one.key.seal(0, plain);
++            }
++            finally {
++                plain.fill(0);
++            }
++            if (closed || view !== v || !member(peer))
++                return;
++            await sendContentPart(peer, { kind: "group-text-key", index: 0 }, { to: one.digest, envelope: one.envelope, capsule: one.capsule, body });
++            offered.set(peer, {
++                envelope: one.envelope,
++                head: v.head,
++                edge,
++                until: Date.now() + OFFLINE_TEXT_MS,
++            });
++            if (!included && pending)
++                void pending.then(() => {
++                    if (ticket && !closed && view === v && member(peer)) {
++                        void offerTextKey(keys, peer, edge, v, ticket).catch(() => offered.delete(peer));
++                    }
++                });
++        }
++        finally {
++            one.key.wipe();
++        }
++    }
++    async function clearCopy(proof, expires) {
++        // Connected volunteers can forget the copy even if both stores are down.
++        // The preimage is specific to this one recipient and this one copy.
++        if (localMember())
++            for (const [peer, edge] of edges)
++                if (edge.ready && edge.volunteersTexts && member(peer))
++                    void edge
++                        .send({ kind: "group-text-clear", bytes: proof.slice() })
++                        .catch(() => { });
++        await cleanup?.queue(proof, expires);
++    }
++    async function receiveOffline(cell) {
++        const current = view;
++        if (!current || closed || leaveToken || !retainsSeat(self) || !offline)
++            return;
++        const receivedCopy = await offline.open(cell, current, messageView, lifetime.signal);
++        if (!receivedCopy ||
++            closed ||
++            leaveToken ||
++            !retainsSeat(self) ||
++            !retainsSeat(receivedCopy.signed.from))
++            return;
++        if (current !== view)
++            throw Error("Retry after the membership change.");
++        // Only successful application and a matching durable deduplication
++        // record authorize removal. Keep delivery receipts on the live link.
++        const { signed, proof, expires } = receivedCopy;
++        if ((await showText(signed)) !== signed.id)
++            return;
++        await clearCopy(proof, expires);
++        await volunteer?.clear(cell.subarray(0, 32));
++    }
++    async function storeWaiting(keys) {
++        const targets = new Set(keys.peers);
++        for (const job of outbox.values()) {
++            for (const id of job.waiting) {
++                const eligible = () => !closed &&
++                    !leaveToken &&
++                    !!view &&
++                    localMember() &&
++                    !checkingReturnHead &&
++                    retainsSeat(id) &&
++                    job.waiting.has(id) &&
++                    !isReachable(id);
++                if (!targets.has(id) || !eligible())
++                    continue;
++                let copy = job.copies?.get(id);
++                if (!copy) {
++                    const expires = Date.now() + OFFLINE_TEXT_MS;
++                    const cell = await keys.seal(id, job.signed, chain.certificates, expires);
++                    if (!eligible())
++                        continue;
++                    copy = { cell, expires, confirmed: boards.map(() => false) };
++                    (job.copies ??= new Map()).set(id, copy);
++                    updateStoredExpiry(expires);
++                    // Keep the exact ciphertext across interrupted POSTs and reloads.
++                    await saveText(job);
++                    if (!eligible())
++                        continue;
++                    for (const [peer, edge] of edges)
++                        if (edge.ready &&
++                            edge.volunteersTexts &&
++                            member(peer) &&
++                            job.audience.has(peer))
++                            void edge
++                                .send({
++                                kind: "group-text-copy",
++                                keep: true,
++                                expires,
++                                bytes: cell,
++                            })
++                                .catch(() => { });
++                }
++                const record = copy;
++                const firstStore = !record.confirmed.some(Boolean);
++                if (record.expires <= Date.now() || record.confirmed.every(Boolean))
++                    continue;
++                await Promise.all(boards.map(async (board, i) => {
++                    if (record.confirmed[i])
++                        return;
++                    try {
++                        await board.post(record.cell, lifetime.signal);
++                        record.confirmed[i] = true;
++                    }
++                    catch {
++                        // Keep the live outbox and retry only the missing replicas.
++                        retryAt = Date.now() + 15_000;
++                    }
++                }));
++                if (closed || !job.waiting.has(id))
++                    continue;
++                const ticket = keys.ticket(id);
++                if (firstStore &&
++                    record.confirmed.some(Boolean) &&
++                    ticket &&
++                    eligible())
++                    void options.textAlerts?.notify(ticket).catch(() => { });
++                await saveText(job);
++                changed();
++            }
++        }
++    }
+     if (saved && storage && view) {
++        if (boards.length) {
++            const keys = (offline = new OfflineTextKeys(storage, signer, view.anchor));
++            for (const m of [...view.members, ...(view.paused ?? [])])
++                if (m.identity !== self)
++                    await keys.restore(m.identity).catch(() => { });
++        }
++        else {
++            await storage.drop("offline-key").catch(() => { });
++            await storage.drop("text-cursor").catch(() => { });
++        }
++        if (volunteer)
++            await volunteer.restore().catch(() => { });
++        else
++            await storage.drop("text-copy").catch(() => { });
++        void cleanup?.flush().catch(() => { });
+         for (const id of await storage.list("text-unconfirmed"))
+             if (isRollingDigest(id))
+                 unconfirmedTexts.add(id);
+@@ -4814,6 +5212,22 @@
+                 await markUnconfirmed(signed.id);
+             if (waiting.size) {
+                 const job = { signed, audience, waiting };
++                if (offline && record.copies instanceof Map) {
++                    for (const id of waiting) {
++                        const copy = record.copies.get(id);
++                        if (!copy ||
++                            !Array.isArray(copy.confirmed) ||
++                            copy.confirmed.length !== boards.length ||
++                            !copy.confirmed.every((value) => typeof value === "boolean"))
++                            continue;
++                        if (await offline
++                            .matches(id, signed, copy.cell, copy.expires)
++                            .catch(() => false)) {
++                            (job.copies ??= new Map()).set(id, copy);
++                            updateStoredExpiry(copy.expires);
++                        }
++                    }
++                }
+                 outbox.set(signed.id, job);
+                 if (resigned)
+                     await Promise.resolve(saveText(job)).catch(() => { });
+diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupWire.mjs b/node_modules/@p2party/rooms/lib/dynamicGroupWire.mjs
+--- a/node_modules/@p2party/rooms/lib/dynamicGroupWire.mjs
++++ b/node_modules/@p2party/rooms/lib/dynamicGroupWire.mjs
+@@ -7,6 +7,9 @@
+  * bodies. Every other record is JSON. */
+ const BINARY_GROUP_KINDS = new Set([
+     "group-text",
++    "group-text-key",
++    "group-text-copy",
++    "group-text-clear",
+     "group-call",
+     "group-file",
+     "group-chunk",
+@@ -84,6 +87,7 @@
+  * form of any record, so an earlier release reads these as it read cells. */
+ const CELL_GROUP_KINDS = new Set([
+     "group-text",
++    "group-text-key",
+     "group-file",
+     "group-chunk",
+     "group-door",
+diff --git a/node_modules/@p2party/rooms/lib/groupReload.d.mts b/node_modules/@p2party/rooms/lib/groupReload.d.mts
+--- a/node_modules/@p2party/rooms/lib/groupReload.d.mts
++++ b/node_modules/@p2party/rooms/lib/groupReload.d.mts
+@@ -38,9 +38,9 @@
+     /**
+      * Open the vault a claim names, once: the claim is spent, so a copy of
+      * the tab cannot open it a second time. `lifetime` is the one the vault
+-     * was made with.
+-     */
+-    static restore(h: VaultClaim, lifetime: VaultLifetime): Promise<{
++     * was made with. A change of storage preference applies to the next
++     * claim, without making an expired or spent one valid. */
++    static restore(h: VaultClaim, lifetime: VaultLifetime, nextLifetime?: VaultLifetime): Promise<{
+         identity: GroupIdentity;
+         certificate: RTCCertificate;
+         vault: GroupReload;
+@@ -61,6 +61,11 @@
+      */
+     snapshot<T extends object>(state: T): (Omit<T, keyof VaultClaim> & VaultClaim) | undefined;
+     put(path: (string | number)[], value: unknown): Promise<void>;
++    /** Offline text keys are credentials. Keep them under the same
++     * vault key as the identity, authenticated to their purpose and direction. */
++    private textKeyContext;
++    saveTextKey(path: string[], bytes: Uint8Array<ArrayBuffer>): Promise<void>;
++    loadTextKey(path: string[]): Promise<Uint8Array<ArrayBuffer> | undefined>;
+     putAll(entries: DataEntry[]): Promise<void>;
+     get<T>(path: (string | number)[]): Promise<T | undefined>;
+     list<T>(...path: string[]): Promise<T[]>;
+diff --git a/node_modules/@p2party/rooms/lib/groupReload.mjs b/node_modules/@p2party/rooms/lib/groupReload.mjs
+--- a/node_modules/@p2party/rooms/lib/groupReload.mjs
++++ b/node_modules/@p2party/rooms/lib/groupReload.mjs
+@@ -157,10 +157,10 @@
+     /**
+      * Open the vault a claim names, once: the claim is spent, so a copy of
+      * the tab cannot open it a second time. `lifetime` is the one the vault
+-     * was made with.
+-     */
+-    static async restore(h, lifetime) {
+-        const lifetimeMs = lifetimeOf(lifetime);
++     * was made with. A change of storage preference applies to the next
++     * claim, without making an expired or spent one valid. */
++    static async restore(h, lifetime, nextLifetime = lifetime) {
++        const lifetimeMs = lifetimeOf(nextLifetime);
+         if (!readVaultClaim(h, lifetime))
+             throw Error("The time to return to this group expired.");
+         const db = await open(), tx = db.transaction("vault", "readwrite"), store = tx.objectStore("vault");
+@@ -169,6 +169,8 @@
+             throw Error("This return to the group expired or was already used.");
+         // Atomically consume the prior document's claim. A copied tab cannot become a second voter.
+         row.claim = crypto.randomUUID();
++        if (lifetimeMs !== lifetime.lifetimeMs)
++            row.expires = Date.now() + lifetimeMs;
+         store.put(row);
+         await completion;
+         const vault = new GroupReload(db, row, Uint8Array.fromHex(h.key), lifetimeMs);
+@@ -250,6 +252,32 @@
+     async put(path, value) {
+         return this.putAll([[path, value]]);
+     }
++    /** Offline text keys are credentials. Keep them under the same
++     * vault key as the identity, authenticated to their purpose and direction. */
++    textKeyContext(path) {
++        if (this.closed)
++            throw Error("The group has closed.");
++        return {
++            additionalData: new TextEncoder().encode(JSON.stringify(["p2party/offline-key/v1", this.row.id, ...path])),
++            key: crypto.subtle.importKey("raw", this.secret, "AES-GCM", false, [
++                "encrypt",
++                "decrypt",
++            ]),
++        };
++    }
++    async saveTextKey(path, bytes) {
++        const { key, additionalData } = this.textKeyContext(path);
++        const iv = randomBytes(12);
++        const body = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData }, await key, bytes);
++        await this.put(["offline-key", ...path], { iv, body });
++    }
++    async loadTextKey(path) {
++        const value = await this.get(["offline-key", ...path]);
++        if (!value)
++            return;
++        const { key, additionalData } = this.textKeyContext(path);
++        return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: value.iv, additionalData }, await key, value.body));
++    }
+     async putAll(entries) {
+         if (this.closed)
+             throw Error("The group has closed.");
+diff --git a/node_modules/@p2party/rooms/lib/index.d.mts b/node_modules/@p2party/rooms/lib/index.d.mts
+--- a/node_modules/@p2party/rooms/lib/index.d.mts
++++ b/node_modules/@p2party/rooms/lib/index.d.mts
+@@ -48,6 +48,7 @@
+ export * from "./groupSigningIdentity.mjs";
+ export * from "./groupTextOrder.mjs";
+ export * from "./groupTextQueue.mjs";
++export * from "./textBoard.mjs";
+ export * from "./hostedBlindChat.mjs";
+ export * from "./introductionLookup.mjs";
+ export * from "./introductionOperators.mjs";
+diff --git a/node_modules/@p2party/rooms/lib/offlineText.d.mts b/node_modules/@p2party/rooms/lib/offlineText.d.mts
+new file mode 100644
+--- /dev/null
++++ b/node_modules/@p2party/rooms/lib/offlineText.d.mts
+@@ -0,0 +1,38 @@
++import type { GroupReload } from "./groupReload.mjs";
++import { type RollingSigner } from "./rollingGroupKeys.mjs";
++import { type RollingCertificate, type RollingView } from "./rollingGroupMembership.mjs";
++import { type RollingText } from "./rollingGroupDelivery.mjs";
++export declare const OFFLINE_TEXT_MS: number;
++type Bytes = Uint8Array<ArrayBuffer>;
++export declare class OfflineTextKeys {
++    private readonly vault;
++    private readonly signer;
++    private readonly anchor;
++    private incoming;
++    private outgoing;
++    constructor(vault: GroupReload, signer: RollingSigner, anchor: string);
++    get peers(): string[];
++    ticket(peer: string): string | undefined;
++    get canRead(): boolean;
++    private path;
++    restore(peer: string): Promise<void>;
++    forget(peer: string): Promise<void>;
++    /** Save the inbound seed before advertising it, so pickup works even
++     * if the recipient immediately loses its connection. */
++    offer(peer: string, v: RollingView, ticket?: string): Promise<Uint8Array<ArrayBuffer>>;
++    accept(peer: string, v: RollingView, plain: Uint8Array): Promise<void>;
++    seal(peer: string, signed: RollingText, chain: readonly RollingCertificate[], expires: number): Promise<Uint8Array<ArrayBuffer>>;
++    /** Reconstruct only the receipt for the copy matching this live delivery. */
++    sentProof(peer: string, signed: RollingText, cell: Bytes): Promise<Uint8Array<ArrayBuffer> | undefined>;
++    /** Before retrying a stored wire, check it against the locally verified
++     * outbox entry and the key for this particular recipient. */
++    matches(peer: string, signed: RollingText, cell: Bytes, expires: number): Promise<boolean>;
++    /** No tag, address, membership ID, or message ID in the clear. Only
++     * authenticated plaintext reaches the parser or the signature verifier. */
++    open(cell: Bytes, current: RollingView, historical: (epoch: number, head: string) => RollingView | Promise<RollingView> | undefined, signal: AbortSignal): Promise<{
++        signed: RollingText;
++        proof: Bytes;
++        expires: number;
++    } | undefined>;
++}
++export {};
+diff --git a/node_modules/@p2party/rooms/lib/offlineText.mjs b/node_modules/@p2party/rooms/lib/offlineText.mjs
+new file mode 100644
+--- /dev/null
++++ b/node_modules/@p2party/rooms/lib/offlineText.mjs
+@@ -0,0 +1,305 @@
++import { randomBytes, joinBytes } from '@p2party/crypto';
++import { verifyRollingSignature, rollingBytes } from './rollingGroupKeys.mjs';
++import { applyRollingCertificate } from './rollingGroupMembership.mjs';
++import { verifyRollingText } from './rollingGroupDelivery.mjs';
++import { TEXT_BOARD_MAX_BYTES } from './textBoard.mjs';
++
++const OFFLINE_TEXT_MS = 24 * 60 * 60_000;
++const utf8 = new TextEncoder();
++const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
++const importSeed = (seed) => crypto.subtle.importKey("raw", seed, "HKDF", false, [
++    "deriveKey",
++    "deriveBits",
++]);
++// Either endpoint can clear one copy after delivery. Hashing a separate
++// HKDF output supplies the public 32-byte salt without enlarging the cell.
++// Publishing its preimage gives no message key or reusable room credential.
++async function removal(seed, iv, signed, to) {
++    const proof = new Uint8Array(await crypto.subtle.deriveBits({
++        name: "HKDF",
++        hash: "SHA-512",
++        salt: iv,
++        info: rollingBytes("offline-text-removal/v1", [
++            signed.anchor,
++            signed.from,
++            to,
++            signed.id,
++        ]),
++    }, seed, 256));
++    const commitment = new Uint8Array(await crypto.subtle.digest("SHA-256", proof));
++    return { proof, commitment };
++}
++async function messageKey(seed, salt, anchor, from, to) {
++    return crypto.subtle.deriveKey({
++        name: "HKDF",
++        hash: "SHA-512",
++        salt,
++        info: rollingBytes("offline-text/v1", [anchor, from, to]),
++    }, seed, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
++}
++const offerBytes = (anchor, from, to, epoch, head, seed, ticket) => rollingBytes("offline-text-key/v1", [
++    anchor,
++    from,
++    to,
++    epoch,
++    head,
++    seed,
++    ticket,
++]);
++// The room and author are already bound to the direction key. Store the
++// signed fields once, in binary, and recover the original record for normal
++// signature and roster verification.
++function unpack(raw, roomId, anchor, from) {
++    const bytes = new Uint8Array(raw);
++    try {
++        const end = 4 + new DataView(raw).getUint32(0);
++        if (end + 144 >= bytes.length)
++            throw Error("Truncated text.");
++        const [expires, epoch, n, after, size, suffix] = JSON.parse(decoder.decode(bytes.subarray(4, end)));
++        const body = end + 144 + size;
++        if (!Number.isSafeInteger(expires) ||
++            !Number.isSafeInteger(epoch) ||
++            !Number.isSafeInteger(size) ||
++            size <= 0 ||
++            body >= bytes.length ||
++            !Array.isArray(suffix) ||
++            suffix.length > 32)
++            throw Error("Invalid stored text.");
++        const record = {
++            roomId,
++            anchor,
++            from,
++            epoch,
++            n,
++            after,
++            head: bytes.subarray(end, end + 64).toHex(),
++            salt: bytes.subarray(end + 64, end + 80).toHex(),
++            id: bytes.subarray(end + 80, end + 144).toHex(),
++            signature: bytes.subarray(end + 144, body).toHex(),
++            text: decoder.decode(bytes.subarray(body)),
++        };
++        return { expires, record, suffix };
++    }
++    finally {
++        bytes.fill(0);
++    }
++}
++async function decrypt(cell, seed, anchor, from, to) {
++    const key = await messageKey(seed, cell.subarray(0, 32), anchor, from, to);
++    return crypto.subtle
++        .decrypt({ name: "AES-GCM", iv: cell.subarray(32, 44) }, key, cell.subarray(44))
++        .catch(() => undefined);
++}
++class OfflineTextKeys {
++    vault;
++    signer;
++    anchor;
++    incoming = new Map();
++    outgoing = new Map();
++    constructor(vault, signer, anchor) {
++        this.vault = vault;
++        this.signer = signer;
++        this.anchor = anchor;
++    }
++    get peers() {
++        return [...this.outgoing.keys()];
++    }
++    ticket(peer) {
++        return this.outgoing.get(peer)?.ticket;
++    }
++    get canRead() {
++        return !!this.incoming.size;
++    }
++    path(from, to) {
++        return [this.anchor, from, to];
++    }
++    async restore(peer) {
++        const me = this.signer.identity;
++        const inbound = await this.vault.loadTextKey(this.path(peer, me));
++        if (inbound) {
++            try {
++                this.incoming.set(peer, await importSeed(inbound));
++            }
++            finally {
++                inbound.fill(0);
++            }
++        }
++        const outbound = await this.vault.loadTextKey(this.path(me, peer));
++        if (outbound) {
++            try {
++                this.outgoing.set(peer, {
++                    key: await importSeed(outbound.subarray(8, 40)),
++                    ticket: decoder.decode(outbound.subarray(40)),
++                    epoch: Number(new DataView(outbound.buffer).getBigUint64(0)),
++                });
++            }
++            finally {
++                outbound.fill(0);
++            }
++        }
++    }
++    async forget(peer) {
++        this.incoming.delete(peer);
++        this.outgoing.delete(peer);
++        const me = this.signer.identity;
++        await Promise.all([this.path(me, peer), this.path(peer, me)].map((path) => this.vault.drop("offline-key", ...path)));
++    }
++    /** Save the inbound seed before advertising it, so pickup works even
++     * if the recipient immediately loses its connection. */
++    async offer(peer, v, ticket = "") {
++        const me = this.signer.identity;
++        const path = this.path(peer, me);
++        const prior = await this.vault.loadTextKey(path);
++        const seed = prior ?? randomBytes(32);
++        try {
++            if (!prior)
++                await this.vault.saveTextKey(path, seed);
++            this.incoming.set(peer, await importSeed(seed));
++            const hex = seed.toHex();
++            const signature = await this.signer.sign(offerBytes(this.anchor, me, peer, v.epoch, v.head, hex, ticket));
++            return utf8.encode(JSON.stringify({ seed: hex, ticket, signature }));
++        }
++        finally {
++            seed.fill(0);
++        }
++    }
++    async accept(peer, v, plain) {
++        const { seed, signature, ticket } = JSON.parse(decoder.decode(plain));
++        if (typeof ticket !== "string" || !/^[a-zA-Z0-9_-]{0,4096}$/u.test(ticket))
++            throw Error("Invalid alert ticket.");
++        if (typeof seed !== "string" || !/^[0-9a-f]{64}$/u.test(seed))
++            throw Error("Invalid offline key.");
++        const me = this.signer.identity;
++        await verifyRollingSignature(peer, offerBytes(this.anchor, peer, me, v.epoch, v.head, seed, ticket), signature);
++        if ((this.outgoing.get(peer)?.epoch ?? -1) > v.epoch)
++            return;
++        const bytes = new Uint8Array(40 + ticket.length);
++        bytes.set(utf8.encode(ticket), 40);
++        new DataView(bytes.buffer).setBigUint64(0, BigInt(v.epoch));
++        bytes.set(Uint8Array.fromHex(seed), 8);
++        try {
++            await this.vault.saveTextKey(this.path(me, peer), bytes);
++            this.outgoing.set(peer, {
++                key: await importSeed(bytes.subarray(8, 40)),
++                ticket,
++                epoch: v.epoch,
++            });
++        }
++        finally {
++            bytes.fill(0);
++        }
++    }
++    async seal(peer, signed, chain, expires) {
++        const target = this.outgoing.get(peer);
++        if (!target ||
++            signed.from !== this.signer.identity ||
++            signed.anchor !== this.anchor)
++            throw Error("No recipient key for this text.");
++        const iv = randomBytes(12);
++        const { commitment: salt } = await removal(target.key, iv, signed, peer);
++        const key = await messageKey(target.key, salt, this.anchor, signed.from, peer);
++        // Keep UTF-8 separate so JSON escaping never multiplies a 256 KiB text.
++        // Send a bounded certified suffix when the recipient missed a pause or
++        // succession. A longer history must sync through the live room first.
++        const body = joinBytes(Uint8Array.fromHex(signed.head), Uint8Array.fromHex(signed.salt), Uint8Array.fromHex(signed.id), Uint8Array.fromHex(signed.signature), utf8.encode(signed.text));
++        const pack = (suffix) => utf8.encode(JSON.stringify([
++            expires,
++            signed.epoch,
++            signed.n,
++            signed.after,
++            signed.signature.length / 2,
++            suffix,
++        ]));
++        let header = pack([]);
++        if (target.epoch < signed.epoch && signed.epoch - target.epoch <= 32) {
++            const extended = pack(chain.slice(target.epoch, signed.epoch));
++            if (extended.length + body.length + 64 <= TEXT_BOARD_MAX_BYTES)
++                header = extended;
++        }
++        const length = new Uint8Array(4);
++        new DataView(length.buffer).setUint32(0, header.length);
++        const plain = joinBytes(length, header, body);
++        body.fill(0);
++        try {
++            const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain);
++            return joinBytes(salt, iv, new Uint8Array(cipher));
++        }
++        finally {
++            plain.fill(0);
++        }
++    }
++    /** Reconstruct only the receipt for the copy matching this live delivery. */
++    async sentProof(peer, signed, cell) {
++        const target = this.outgoing.get(peer);
++        if (!target || cell.length < 65)
++            return;
++        const { proof, commitment } = await removal(target.key, cell.subarray(32, 44), signed, peer);
++        if (commitment.toHex() === cell.subarray(0, 32).toHex())
++            return proof;
++        return;
++    }
++    /** Before retrying a stored wire, check it against the locally verified
++     * outbox entry and the key for this particular recipient. */
++    async matches(peer, signed, cell, expires) {
++        const target = this.outgoing.get(peer);
++        if (!target ||
++            !(cell instanceof Uint8Array) ||
++            cell.length < 65 ||
++            cell.length > TEXT_BOARD_MAX_BYTES ||
++            !Number.isSafeInteger(expires) ||
++            expires > Date.now() + OFFLINE_TEXT_MS + 60_000)
++            return false;
++        const raw = await decrypt(cell, target.key, this.anchor, signed.from, peer);
++        if (!raw)
++            return false;
++        const decoded = unpack(raw, signed.roomId, this.anchor, signed.from);
++        const record = decoded.record;
++        return (decoded.expires === expires &&
++            record.id === signed.id &&
++            record.head === signed.head &&
++            record.epoch === signed.epoch &&
++            record.n === signed.n &&
++            record.after === signed.after &&
++            record.salt === signed.salt &&
++            record.signature === signed.signature &&
++            record.text === signed.text);
++    }
++    /** No tag, address, membership ID, or message ID in the clear. Only
++     * authenticated plaintext reaches the parser or the signature verifier. */
++    async open(cell, current, historical, signal) {
++        if (cell.length < 65 || cell.length > TEXT_BOARD_MAX_BYTES)
++            return;
++        const me = this.signer.identity;
++        for (const [peer, seed] of this.incoming) {
++            signal.throwIfAborted();
++            const raw = await decrypt(cell, seed, this.anchor, peer, me);
++            if (!raw)
++                continue;
++            const { expires, record, suffix } = unpack(raw, current.roomId, this.anchor, peer);
++            if (expires <= Date.now() ||
++                expires > Date.now() + OFFLINE_TEXT_MS + 60_000)
++                return;
++            let v = await historical(record.epoch, record.head);
++            if (!v && record.epoch > current.epoch) {
++                const needed = record.epoch - current.epoch;
++                if (suffix.length < needed)
++                    throw Error("Room history pending.");
++                // Verify from our own certified head. The board cannot install a
++                // membership change, authorize sending, or advance the vote journal.
++                v = current;
++                for (const cert of suffix.slice(-needed))
++                    v = await applyRollingCertificate(v, cert, signal);
++            }
++            if (!v)
++                return;
++            const signed = await verifyRollingText(v, record, me);
++            const { proof, commitment } = await removal(seed, cell.subarray(32, 44), signed, me);
++            if (commitment.toHex() !== cell.subarray(0, 32).toHex())
++                return;
++            return { signed, proof, expires };
++        }
++        return;
++    }
++}
++
++export { OFFLINE_TEXT_MS, OfflineTextKeys };
+diff --git a/node_modules/@p2party/rooms/lib/rooms.mjs b/node_modules/@p2party/rooms/lib/rooms.mjs
+--- a/node_modules/@p2party/rooms/lib/rooms.mjs
++++ b/node_modules/@p2party/rooms/lib/rooms.mjs
+@@ -33,6 +33,7 @@
+ export { freshGroupIdentity, groupIdentityId, groupPeerAuthentication, wipeGroupIdentity } from './groupSigningIdentity.mjs';
+ export { TEXT_HOLD_MS, TextOrder } from './groupTextOrder.mjs';
+ export { GroupTextQueue } from './groupTextQueue.mjs';
++export { TEXT_BOARD_MAX_BYTES, TEXT_BOARD_PAGE, createTextBoard } from './textBoard.mjs';
+ export { activateHosted, activateOperator, checkoutKey, dailyAllowanceReset, finishGroupOpening, groupOpeningStatus, hostedStores, offersPaidIntroductions, openingOccupied, passPattern, reserveHosted, reserveSponsored, waitForService, waitingSeats } from './hostedBlindChat.mjs';
+ export { introductionLookup, introductionLookupConsent, stunHost } from './introductionLookup.mjs';
+ export { operatorConsent, operatorFields, readOperators, saveOperators, savedOperators } from './introductionOperators.mjs';
+diff --git a/node_modules/@p2party/rooms/lib/textBoard.d.mts b/node_modules/@p2party/rooms/lib/textBoard.d.mts
+new file mode 100644
+--- /dev/null
++++ b/node_modules/@p2party/rooms/lib/textBoard.d.mts
+@@ -0,0 +1,25 @@
++export declare const TEXT_BOARD_MAX_BYTES = 524288;
++export declare const TEXT_BOARD_PAGE = 32;
++type Row = {
++    cursor: bigint;
++    cell: Uint8Array<ArrayBuffer>;
++};
++type Clearance = {
++    cursor: bigint;
++    commitment: Uint8Array<ArrayBuffer>;
++};
++/** Every reader sees the same sequence of opaque cells. Only a position in
++ * the public feed goes into the URL. The operator can see IPs, sizes and timing.
++ * Even a short page can have a successor. Continue until an empty page. */
++export type TextBoard = {
++    /** Stable store name for resuming public pagination across reloads. */
++    readonly origin?: string;
++    post(cell: Uint8Array<ArrayBuffer>, signal: AbortSignal): Promise<void>;
++    read(after: bigint, signal: AbortSignal): Promise<Row[]>;
++    /** Confirm successful delivery with a one-use proof. */
++    ack?(proof: Uint8Array<ArrayBuffer>, signal: AbortSignal): Promise<void>;
++    /** Public commitments of cleared copies, for volunteer caches. */
++    cleared?(after: bigint, signal: AbortSignal): Promise<Clearance[]>;
++};
++export declare function createTextBoard(origin: string): Required<TextBoard>;
++export {};
+diff --git a/node_modules/@p2party/rooms/lib/textBoard.mjs b/node_modules/@p2party/rooms/lib/textBoard.mjs
+new file mode 100644
+--- /dev/null
++++ b/node_modules/@p2party/rooms/lib/textBoard.mjs
+@@ -0,0 +1,149 @@
++import { operatorOrigin } from './roomOptions.mjs';
++
++const TEXT_BOARD_MAX_BYTES = 524_288;
++const TEXT_BOARD_PAGE = 32;
++const MAX_PAGE_BYTES = 1024 * 1024;
++const CLEARED_PAGE = 512;
++const PROOF_BYTES = 32;
++const HEADER_BYTES = 12;
++const validSize = (length) => length >= 29 && length <= TEXT_BOARD_MAX_BYTES;
++const MAX_CURSOR = (1n << 63n) - 1n;
++const BINARY = "application/octet-stream";
++const request = {
++    cache: "no-store",
++    credentials: "omit",
++    redirect: "error",
++    referrerPolicy: "no-referrer",
++};
++function deadline(signal) {
++    signal.throwIfAborted();
++    return AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
++}
++/** Bound the decoded bytes even for compressed or chunked responses. */
++async function page(response, after, signal, cleared) {
++    const reader = response.body?.getReader();
++    if (!reader)
++        return [];
++    const cancel = () => void reader.cancel().catch(() => { });
++    signal.addEventListener("abort", cancel, { once: true });
++    try {
++        signal.throwIfAborted();
++        const header = new Uint8Array(cleared ? 8 : HEADER_BYTES);
++        const limit = cleared ? CLEARED_PAGE : TEXT_BOARD_PAGE;
++        const maxBytes = cleared
++            ? CLEARED_PAGE * (8 + PROOF_BYTES)
++            : MAX_PAGE_BYTES;
++        const view = new DataView(header.buffer);
++        const rows = [];
++        let target = header;
++        let filled = 0;
++        let size = 0;
++        for (;;) {
++            const { done, value } = await reader.read();
++            signal.throwIfAborted();
++            if (done)
++                break;
++            size += value.length;
++            if (size > maxBytes)
++                throw Error("Oversized text board page.");
++            // Both the big-endian header and its cell can cross chunk boundaries.
++            for (let offset = 0; offset < value.length;) {
++                const n = Math.min(value.length - offset, target.length - filled);
++                target.set(value.subarray(offset, offset + n), filled);
++                filled += n;
++                offset += n;
++                if (filled < target.length)
++                    continue;
++                filled = 0;
++                if (target === header) {
++                    const cursor = view.getBigInt64(0);
++                    const length = cleared ? PROOF_BYTES : view.getUint32(8);
++                    if (cursor <= after)
++                        throw Error("Invalid text board sequence.");
++                    if (rows.length >= limit ||
++                        !validSize(length) ||
++                        size - value.length + offset + length > maxBytes)
++                        throw Error("Invalid text board row.");
++                    after = cursor;
++                    target = new Uint8Array(length);
++                }
++                else {
++                    rows.push({ cursor: after, cell: target });
++                    target = header;
++                }
++            }
++        }
++        if (filled || target !== header)
++            throw Error("Truncated text board row.");
++        return rows;
++    }
++    catch (error) {
++        cancel();
++        throw error;
++    }
++    finally {
++        signal.removeEventListener("abort", cancel);
++        reader.releaseLock();
++    }
++}
++function createTextBoard(origin) {
++    if (!operatorOrigin(origin))
++        throw Error("Invalid text board origin.");
++    const url = origin + "/service/text/v1";
++    async function send(path, body, signal) {
++        const active = deadline(signal);
++        const response = await fetch(url + path, {
++            ...request,
++            method: "POST",
++            headers: { "Content-Type": BINARY },
++            body,
++            signal: active,
++        });
++        // A replica may still be waiting for the original POST when it answers
++        // an acknowledgement with 202. Only 204 completes the operation.
++        if (response.status !== 204) {
++            void response.body?.cancel().catch(() => { });
++            throw Error("Text board did not confirm storage or cleanup.");
++        }
++        active.throwIfAborted();
++    }
++    async function read(after, signal, cleared = false) {
++        if (typeof after !== "bigint" || after < 0n || after > MAX_CURSOR)
++            throw Error("Invalid text board cursor.");
++        const active = deadline(signal);
++        const path = cleared ? "/cleared/" : "/";
++        const response = await fetch(url + path + String(after), {
++            ...request,
++            method: "GET",
++            signal: active,
++        });
++        if (response.status !== 200 ||
++            response.headers.get("content-type")?.toLowerCase() !== BINARY) {
++            void response.body?.cancel().catch(() => { });
++            throw Error("Invalid text board response.");
++        }
++        return page(response, after, active, cleared);
++    }
++    return {
++        origin,
++        async post(cell, signal) {
++            if (!(cell instanceof Uint8Array) || !validSize(cell.length))
++                throw Error("Invalid text board cell.");
++            return send("", cell, signal);
++        },
++        read,
++        async ack(proof, signal) {
++            if (!(proof instanceof Uint8Array) || proof.length !== PROOF_BYTES)
++                throw Error("Invalid text board proof.");
++            return send("/ack", proof, signal);
++        },
++        async cleared(after, signal) {
++            return (await read(after, signal, true)).map(({ cursor, cell }) => ({
++                cursor,
++                commitment: cell,
++            }));
++        },
++    };
++}
++
++export { TEXT_BOARD_MAX_BYTES, TEXT_BOARD_PAGE, createTextBoard };
+diff --git a/node_modules/@p2party/rooms/lib/textCopies.d.mts b/node_modules/@p2party/rooms/lib/textCopies.d.mts
+new file mode 100644
+--- /dev/null
++++ b/node_modules/@p2party/rooms/lib/textCopies.d.mts
+@@ -0,0 +1,78 @@
++import type { GroupReload } from "./groupReload.mjs";
++import { type TextBoard } from "./textBoard.mjs";
++type Bytes = Uint8Array<ArrayBuffer>;
++type Copy = {
++    cell: Bytes;
++    expires: number;
++};
++export type StoredCopy = Copy & {
++    confirmed: boolean[];
++};
++/** Persist proofs under the vault key before advancing a recipient's
++ * public cursor. The board may see a duplicate after a reload or lost 204. */
++export declare class TextCleanup {
++    private vault;
++    private signal;
++    private pending;
++    private loaded;
++    private dirty;
++    private tail;
++    private flushing?;
++    private boards;
++    constructor(boards: readonly TextBoard[], vault: GroupReload, signal: AbortSignal);
++    private restore;
++    private save;
++    private update;
++    queue(proof: Bytes, expires: number): Promise<void>;
++    flush(): Promise<void>;
++    private drain;
++}
++/** Opt-in, bounded ciphertext storage in this room's reload vault. A helper
++ * never requests a private address or gets any decryption credentials. */
++export declare class VolunteerTexts {
++    private vault;
++    private signal;
++    private cache;
++    private size;
++    private tail;
++    private timer?;
++    private retired;
++    private recent;
++    private cursors;
++    private syncing?;
++    private nextSync;
++    constructor(vault: GroupReload, signal: AbortSignal);
++    restore(): Promise<void>;
++    private prune;
++    private run;
++    private retire;
++    clear(commitment: Bytes): Promise<void>;
++    sync(boards: readonly TextBoard[], force?: boolean): Promise<void>;
++    private scan;
++    keep({ cell, expires }: Copy, restoring?: boolean): Promise<void>;
++    share(send: (copy: Copy) => Promise<void>): Promise<void>;
++}
++/** Coalesce replica and volunteer replays before trying recipient keys.
++ * Failed work is retriable and no digest goes back on the wire. */
++export declare class TextInbox {
++    private receive;
++    private seen;
++    constructor(receive: (cell: Bytes) => Promise<void>);
++    accept(cell: Bytes): Promise<void>;
++}
++/** Each validator exposes the same public paging interface. Fetch ahead
++ * independently of matches and retry failed applications locally. */
++export declare class TextReader {
++    private board;
++    private signal;
++    private vault?;
++    private cursor;
++    private busy;
++    private retry;
++    private restored;
++    private nextRead;
++    due(): boolean;
++    constructor(board: TextBoard, signal: AbortSignal, vault?: GroupReload | undefined);
++    scan(receive: (cell: Bytes) => Promise<void>): Promise<void>;
++}
++export {};
+diff --git a/node_modules/@p2party/rooms/lib/textCopies.mjs b/node_modules/@p2party/rooms/lib/textCopies.mjs
+new file mode 100644
+--- /dev/null
++++ b/node_modules/@p2party/rooms/lib/textCopies.mjs
+@@ -0,0 +1,433 @@
++import { sha512 } from '@p2party/crypto';
++import { TEXT_BOARD_MAX_BYTES } from './textBoard.mjs';
++import { OFFLINE_TEXT_MS } from './offlineText.mjs';
++
++const CACHE_BYTES = 8 * 1024 * 1024;
++const CACHE_COUNT = 512;
++const RETRY_MS = 15_000;
++const commitmentOf = (cell) => cell.subarray(0, 32).toHex();
++const ACK_BYTES = 8 + 32;
++/** Persist proofs under the vault key before advancing a recipient's
++ * public cursor. The board may see a duplicate after a reload or lost 204. */
++class TextCleanup {
++    vault;
++    signal;
++    pending = new Map();
++    loaded = false;
++    dirty = false;
++    tail = Promise.resolve();
++    flushing;
++    boards;
++    constructor(boards, vault, signal) {
++        this.vault = vault;
++        this.signal = signal;
++        this.boards = boards.filter((board) => board.ack);
++        signal.addEventListener("abort", () => {
++            for (const { proof } of this.pending.values())
++                proof.fill(0);
++            this.pending.clear();
++        }, { once: true });
++    }
++    async restore() {
++        const bytes = await this.vault.loadTextKey(["text-cleanup"]);
++        try {
++            this.signal.throwIfAborted();
++            if (bytes) {
++                const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
++                for (let i = 0; i + ACK_BYTES <= bytes.length; i += ACK_BYTES) {
++                    const expires = Number(view.getBigUint64(i));
++                    const proof = bytes.slice(i + 8, i + ACK_BYTES);
++                    this.pending.set(proof.toHex(), {
++                        proof,
++                        expires,
++                        retryAt: 0,
++                        backoff: RETRY_MS,
++                        waiting: new Set(this.boards),
++                    });
++                }
++            }
++            this.loaded = true;
++        }
++        finally {
++            bytes?.fill(0);
++        }
++    }
++    async save() {
++        if (!this.pending.size) {
++            await this.vault.drop("offline-key", "text-cleanup");
++        }
++        else {
++            const bytes = new Uint8Array(ACK_BYTES * this.pending.size);
++            const view = new DataView(bytes.buffer);
++            let i = 0;
++            try {
++                for (const { proof, expires } of this.pending.values()) {
++                    view.setBigUint64(i, BigInt(expires));
++                    bytes.set(proof, i + 8);
++                    i += ACK_BYTES;
++                }
++                await this.vault.saveTextKey(["text-cleanup"], bytes);
++            }
++            finally {
++                bytes.fill(0);
++            }
++        }
++        this.dirty = false;
++    }
++    // Serialize changes to the encrypted queue, never network requests.
++    update(edit) {
++        const done = this.tail.then(async () => {
++            this.signal.throwIfAborted();
++            if (!this.loaded)
++                await this.restore();
++            edit?.();
++            for (const [id, job] of this.pending) {
++                if (job.expires > Date.now() && job.waiting.size)
++                    continue;
++                job.proof.fill(0);
++                this.pending.delete(id);
++                this.dirty = true;
++            }
++            if (this.dirty)
++                await this.save();
++        });
++        this.tail = done.catch(() => { });
++        return done;
++    }
++    async queue(proof, expires) {
++        if (!this.boards.length || expires <= Date.now())
++            return;
++        if (!(proof instanceof Uint8Array) ||
++            proof.length !== 32 ||
++            !Number.isSafeInteger(expires) ||
++            expires > Date.now() + OFFLINE_TEXT_MS + 60_000)
++            throw Error("Invalid text cleanup proof.");
++        const key = proof.toHex(), copy = proof.slice();
++        await this.update(() => {
++            if (this.pending.has(key))
++                return;
++            this.pending.set(key, {
++                proof: copy,
++                expires,
++                retryAt: 0,
++                backoff: RETRY_MS,
++                waiting: new Set(this.boards),
++            });
++            this.dirty = true;
++        });
++        void this.flush().catch(() => { });
++    }
++    async flush() {
++        if (!this.boards.length || this.signal.aborted)
++            return;
++        this.flushing ??= this.drain().finally(() => {
++            this.flushing = undefined;
++        });
++        return this.flushing;
++    }
++    async drain() {
++        await this.update();
++        for (let batch = 0; batch < 4; batch++) {
++            const jobs = [...this.pending.values()]
++                .filter((job) => job.retryAt <= Date.now() && job.expires > Date.now())
++                .slice(0, 8);
++            if (!jobs.length)
++                return;
++            await Promise.all(jobs.flatMap((job) => [...job.waiting].map(async (board) => {
++                try {
++                    await board.ack(job.proof.slice(), this.signal);
++                    job.waiting.delete(board);
++                }
++                catch {
++                    job.retryAt = Date.now() + job.backoff;
++                }
++            })));
++            // One replica can be missing an upload for the full lifetime.
++            for (const job of jobs)
++                job.backoff = Math.min(5 * 60_000, job.backoff * 2);
++            await this.update();
++        }
++    }
++}
++/** Opt-in, bounded ciphertext storage in this room's reload vault. A helper
++ * never requests a private address or gets any decryption credentials. */
++class VolunteerTexts {
++    vault;
++    signal;
++    cache = new Map();
++    size = 0;
++    tail = Promise.resolve();
++    timer;
++    retired = new Set();
++    recent = new Set();
++    cursors = new Map();
++    syncing;
++    nextSync = 0;
++    constructor(vault, signal) {
++        this.vault = vault;
++        this.signal = signal;
++        signal.addEventListener("abort", () => {
++            clearTimeout(this.timer);
++            this.cache.clear();
++            this.retired.clear();
++            this.recent.clear();
++            this.cursors.clear();
++        }, { once: true });
++    }
++    async restore() {
++        for (const copy of await this.vault.list("text-copy"))
++            await this.keep(copy, true);
++    }
++    async prune() {
++        clearTimeout(this.timer);
++        let next = Infinity;
++        for (const [digest, copy] of this.cache) {
++            if (copy.expires <= Date.now() ||
++                this.retired.has(commitmentOf(copy.cell))) {
++                await this.vault.drop("text-copy", digest);
++                this.cache.delete(digest);
++                this.size -= copy.cell.length;
++            }
++            else
++                next = Math.min(next, copy.expires);
++        }
++        if (Number.isFinite(next) && !this.signal.aborted)
++            this.timer = setTimeout(() => this.run(() => this.prune()).catch(() => { }), next - Date.now());
++    }
++    run(task) {
++        const done = this.tail.then(task);
++        this.tail = done.catch(() => { });
++        return done;
++    }
++    retire(key, set = this.retired) {
++        // Bound the in-memory replay filter. On reload scan from the start
++        // again, so a failed local delete never skips its public clearance.
++        if (set.has(key))
++            return;
++        if (set.size >= 4 * CACHE_COUNT)
++            set.delete(set.values().next().value);
++        set.add(key);
++    }
++    async clear(commitment) {
++        if (commitment.length !== 32 || this.signal.aborted)
++            return;
++        this.retire(commitment.toHex());
++        await this.run(() => this.prune());
++    }
++    async sync(boards, force = false) {
++        await this.tail;
++        if (this.syncing)
++            return this.syncing;
++        if (this.signal.aborted ||
++            !this.cache.size ||
++            (!force && this.nextSync > Date.now()))
++            return;
++        this.nextSync = Date.now() + RETRY_MS;
++        this.syncing = this.run(() => this.prune())
++            .then(() => Promise.allSettled(boards.map((board) => this.scan(board))))
++            .then((results) => {
++            for (const result of results)
++                if (result.status === "rejected")
++                    throw result.reason;
++        })
++            .finally(() => {
++            this.syncing = undefined;
++        });
++        return this.syncing;
++    }
++    async scan(board) {
++        if (!board.cleared)
++            return;
++        let after = this.cursors.get(board) ?? 0n;
++        for (let page = 0; page < 32; page++) {
++            this.signal.throwIfAborted();
++            // An offline store cannot certify a deletion. Keep volunteer
++            // pickup usable when both replicas are unavailable.
++            const rows = await board.cleared(after, this.signal).catch(() => []);
++            if (!rows.length)
++                return;
++            this.signal.throwIfAborted();
++            const cleared = new Set();
++            for (const { commitment, cursor } of rows) {
++                if (commitment.length !== 32 || cursor <= after)
++                    throw Error("Invalid text clearance.");
++                cleared.add(commitment.toHex());
++                after = cursor;
++            }
++            await this.run(async () => {
++                // A live volunteer copy may arrive behind the public clearance.
++                // Keep only a small recent window of unrelated commitments.
++                for (const key of cleared)
++                    this.retire(key, this.recent);
++                let changed = false;
++                for (const { cell } of this.cache.values()) {
++                    const key = commitmentOf(cell);
++                    if (cleared.has(key)) {
++                        this.retire(key);
++                        changed = true;
++                    }
++                }
++                if (changed)
++                    await this.prune();
++            });
++            this.cursors.set(board, after);
++        }
++        // Bound work even if an operator never returns an empty page.
++        this.nextSync = 0;
++        throw Error("More text clearances pending.");
++    }
++    keep({ cell, expires }, restoring = false) {
++        return this.run(async () => {
++            if (!(cell instanceof Uint8Array) ||
++                cell.length < 65 ||
++                cell.length > TEXT_BOARD_MAX_BYTES ||
++                !Number.isSafeInteger(expires) ||
++                expires > Date.now() + OFFLINE_TEXT_MS + 60_000)
++                return;
++            const digest = (await sha512(cell)).toHex();
++            this.signal.throwIfAborted();
++            if (this.cache.has(digest))
++                return;
++            const commitment = commitmentOf(cell);
++            if (this.recent.has(commitment))
++                this.retire(commitment);
++            if (expires <= Date.now() || this.retired.has(commitment))
++                return this.vault.drop("text-copy", digest);
++            if (this.cache.size >= CACHE_COUNT ||
++                this.size + cell.length > CACHE_BYTES)
++                return;
++            const copy = { cell, expires };
++            if (!restoring)
++                await this.vault.put(["text-copy", digest], copy);
++            this.signal.throwIfAborted();
++            this.cache.set(digest, copy);
++            this.size += cell.length;
++            await this.prune();
++        }).catch(() => { });
++    }
++    async share(send) {
++        await this.tail;
++        for (const [digest, copy] of [...this.cache]) {
++            this.signal.throwIfAborted();
++            if (this.cache.has(digest) &&
++                copy.expires > Date.now() &&
++                !this.retired.has(commitmentOf(copy.cell)))
++                await send(copy);
++        }
++    }
++}
++/** Coalesce replica and volunteer replays before trying recipient keys.
++ * Failed work is retriable and no digest goes back on the wire. */
++class TextInbox {
++    receive;
++    seen = new Map();
++    constructor(receive) {
++        this.receive = receive;
++    }
++    async accept(cell) {
++        const hash = (await sha512(cell)).toHex();
++        const found = this.seen.get(hash);
++        if (found)
++            return found;
++        if (this.seen.size >= 2048)
++            this.seen.delete(this.seen.keys().next().value);
++        const opened = this.receive(cell).catch((cause) => {
++            if (this.seen.get(hash) === opened)
++                this.seen.delete(hash);
++            throw cause;
++        });
++        this.seen.set(hash, opened);
++        return opened;
++    }
++}
++/** Each validator exposes the same public paging interface. Fetch ahead
++ * independently of matches and retry failed applications locally. */
++class TextReader {
++    board;
++    signal;
++    vault;
++    cursor = 0n;
++    busy = false;
++    retry = [];
++    restored = false;
++    nextRead = 0;
++    due() {
++        return !this.busy && Date.now() >= this.nextRead;
++    }
++    constructor(board, signal, vault) {
++        this.board = board;
++        this.signal = signal;
++        this.vault = vault;
++    }
++    async scan(receive) {
++        if (this.busy)
++            return;
++        this.busy = true;
++        this.nextRead = Date.now() + 15_000;
++        const path = ["text-cursor", this.board.origin ?? ""];
++        const vault = this.board.origin ? this.vault : undefined;
++        try {
++            if (!this.restored) {
++                const saved = await vault?.get(path).catch(() => undefined);
++                if (typeof saved === "bigint" && saved > 0n && saved < 1n << 63n)
++                    this.cursor = saved;
++                this.restored = true;
++            }
++            const before = this.cursor;
++            let bytes = 0;
++            const pending = this.retry;
++            this.retry = [];
++            let held = 0;
++            const apply = async (cells) => {
++                for (let i = 0; i < cells.length; i += 8) {
++                    if (this.signal.aborted)
++                        return;
++                    await Promise.all(cells.slice(i, i + 8).map(async (cell) => {
++                        try {
++                            await receive(cell);
++                        }
++                        catch {
++                            if (this.retry.length < 64 &&
++                                held + cell.length <= 2 * 1024 * 1024) {
++                                this.retry.push(cell);
++                                held += cell.length;
++                            }
++                        }
++                    }));
++                }
++            };
++            // Pipeline public reads with verification. Bound pages, queued bytes
++            // and crypto concurrency even if a store never runs out of rows.
++            let work = apply(pending);
++            try {
++                for (let page = 0; page < 32 && bytes < 4 * 1024 * 1024; page++) {
++                    this.signal.throwIfAborted();
++                    const rows = await this.board.read(this.cursor, this.signal);
++                    if (!rows.length)
++                        return;
++                    const cells = rows.map(({ cell }) => {
++                        bytes += cell.length;
++                        return cell;
++                    });
++                    this.cursor = rows[rows.length - 1].cursor;
++                    work = work.then(() => apply(cells));
++                }
++                // A nonempty final public page suggests a backlog. Continue at
++                // the next scheduler tick instead of waiting a whole poll interval.
++                this.nextRead = Date.now();
++            }
++            finally {
++                await work;
++                if (!this.signal.aborted &&
++                    !this.retry.length &&
++                    (before !== this.cursor || pending.length))
++                    await vault?.put(path, this.cursor);
++            }
++        }
++        finally {
++            this.busy = false;
++        }
++    }
++}
++
++export { TextCleanup, TextInbox, TextReader, VolunteerTexts };
