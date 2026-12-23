@@ -306,6 +306,46 @@ test("a durable Push subscription is removed if the browser blocks saving the op
   expect(roomAlertMode()).toBe("local");
 });
 
+test("both validators receive the proof and serve public deletion markers", async () => {
+  const { request } = browser();
+  const { textBoard } = hostedTextOptions(() => true, true);
+  const signal = new AbortController().signal;
+  const proof = new Uint8Array(32).fill(1);
+  const commitment = new Uint8Array(32).fill(2);
+  for (const board of textBoard) {
+    const url = board.origin + "/service/text/v1";
+    request.mockImplementationOnce(
+      async () => new Response(null, { status: 204 }),
+    );
+    await board.ack!(proof, signal);
+    expect(request).toHaveBeenLastCalledWith(
+      url + "/ack",
+      expect.objectContaining({
+        method: "POST",
+        body: proof,
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+      }),
+    );
+    const row = new Uint8Array(40);
+    new DataView(row.buffer).setBigInt64(0, 7n);
+    row.set(commitment, 8);
+    request.mockImplementationOnce(
+      async () =>
+        new Response(row, {
+          headers: { "Content-Type": "application/octet-stream" },
+        }),
+    );
+    expect(await board.cleared!(6n, signal)).toEqual([
+      { cursor: 7n, commitment },
+    ]);
+    expect(request).toHaveBeenLastCalledWith(
+      url + "/cleared/6",
+      expect.objectContaining({ method: "GET" }),
+    );
+  }
+});
+
 test("the two hosted feeds and both push paths recheck room consent before each request", async () => {
   const { request } = browser();
   let active = true;
@@ -321,6 +361,10 @@ test("the two hosted feeds and both push paths recheck room consent before each 
       "permissions",
     );
     await expect(board.read(0n, signal)).rejects.toThrow("permissions");
+    await expect(board.ack!(new Uint8Array(32), signal)).rejects.toThrow(
+      "permissions",
+    );
+    await expect(board.cleared!(0n, signal)).rejects.toThrow("permissions");
   }
   await expect(textAlerts.notify("push_ticket")).rejects.toThrow("permissions");
   await expect(textAlerts.ticket()).rejects.toThrow("permissions");

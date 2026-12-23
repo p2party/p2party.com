@@ -917,8 +917,10 @@ describe("the landing page says what p2party is before anything else", () => {
       "Live texts and files use fixed-size encrypted cells",
     );
     expect(text(groups[0])).toContain(
-      "Encrypted offline texts stay unpadded and expire after 24 hours",
+      "Each reachable server deletes its encrypted copy immediately after verified pickup",
     );
+    expect(text(groups[0])).toContain("Offline texts are unpadded");
+    expect(text(groups[0])).toContain("link a deletion request’s IP address");
     expect(
       elements(groups[0]).find((item) => item.tagName === "a")?.attrs,
     ).toContainEqual({ name: "href", value: "/security/" });
@@ -994,6 +996,19 @@ describe("guides read versions and states from one place", () => {
       const article = visibleText(url);
       expect(article).toContain(a);
       expect(article).toContain(b);
+    },
+  );
+
+  test.each(["/protocol", "/blog/when-everyone-else-is-offline/", "/security"])(
+    "%s describes the privacy cost of clearing offline copies",
+    (route) => {
+      const guide = visibleText(route);
+      expect(guide).toContain(
+        "link the requesting IP address to the deleted copy",
+      );
+      expect(guide).toContain("without the message body");
+      expect(guide).not.toContain("No targeted pickup");
+      expect(guide).not.toContain("no receipt to the store");
     },
   );
 
@@ -1785,6 +1800,19 @@ describe("the policies cover the wallet, the explorer, the testnet and the insta
     expect(policy).toContain("shares that handle with the operator");
     expect(policy).toContain("registry.npmjs.org");
   });
+
+  test.each(["/privacy-policy", "/terms-of-service"])(
+    "%s explains what offline copy deletion reveals and retains",
+    (route) => {
+      const policy = visible(route);
+      expect(policy).toContain(
+        "link the requesting IP address to the deleted copy",
+      );
+      expect(policy).toContain("marker without the message body");
+      expect(policy).toContain("original expiry");
+      expect(policy).not.toContain("even after pickup");
+    },
+  );
 
   test("the Terms say the testnet units have no value", () => {
     expect(visible("/terms-of-service")).toContain(

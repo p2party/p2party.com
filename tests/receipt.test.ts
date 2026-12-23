@@ -37,6 +37,10 @@ test("the receipt explains how unpadded public feed traffic can identify a conve
   const visible = introduction(true)?.sees;
   expect(visible).toContain("unpadded encrypted record sizes");
   expect(visible).toContain("public feed requests");
+  expect(visible).toContain(
+    "deletes its copy immediately after verified pickup",
+  );
+  expect(visible).toContain("link the requesting IP to the deleted copy");
   expect(visible).toContain("infer who talks to whom");
   expect(visible).toContain("24 hours");
 });

@@ -16,12 +16,16 @@ test("Settings explains hosted text delivery and separate opt-in browser storage
   expect(html.match(/up to 24 hours/g)).toHaveLength(2);
   for (const phrase of [
     "validator-1.p2party.com and validator-2.p2party.com",
-    "IP, timing",
+    "IPs, timing",
     "length of each unpadded record",
     "public encrypted feed",
     "same room identity",
+    "each reachable server deletes its copy immediately",
+    "link your IP to the copy you ask to delete",
+    "live delivery receipt",
     "8 MiB",
     "only to room members who reconnect",
+    "next public sync after deletion",
   ])
     expect(html).toContain(phrase);
   expect(

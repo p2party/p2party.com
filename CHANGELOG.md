@@ -2,7 +2,9 @@
 
 ## December 23 · Offline texts, room alerts and smaller QR codes
 
-- Hosted rooms can send a signed, encrypted text to a previously connected member while everyone else is offline. Both validator hosts keep unpadded copies for up to 24 hours. Volunteering to relay copies and remembering rooms after closing a tab are separate opt-ins. **Stored for pickup** still needs a delivery receipt.
+- Hosted rooms can send a signed, encrypted text to a previously connected member while everyone else is offline. **Stored for pickup** means both validators accepted the outstanding copies. **Delivered** requires separate live receipts.
+- Verified pickup and live delivery receipts trigger deletion. Reachable validators remove the encrypted body immediately. Other copies can clear on retry or expire up to 24 hours after storage. A small marker prevents replay until the original expiry. The shared operator can link the requesting IP to the deleted copy.
+- Volunteering to relay copies and remembering rooms after closing a tab are separate opt-ins. Volunteer copies clear on the next public sync after deletion or at expiry.
 - Added unread counts and optional local notifications, with a choice of generic Web Push alerts when the app is closed. Push needs operator configuration and can reveal the receiving subscription to the relay.
 - Packed invitation bytes into shorter fragments while retaining the legacy reader. Six fresh invitation links shrank from 816 to 400 characters. Manual exchanges use smaller QR frames. Physical camera checks are still pending.
 - The site applies `vendor/rooms-0.1.9-offline.patch` to the installed Rooms package during `npm ci`. The registry release is unchanged. The two field notes, privacy and service terms, room guides, and support instructions describe this build.

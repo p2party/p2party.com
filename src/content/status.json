@@ -67,7 +67,7 @@
     "state": "live",
     "topic": "rooms",
     "title": "Messages that say whether they arrived",
-    "description": "The room shows which members acknowledged a text. Stored for pickup means both hosts accepted the outstanding copies. The sender still needs delivery receipts.",
+    "description": "Stored for pickup means both hosts accepted the copies. Verified pickup triggers deletion. Delivered requires separate live receipts.",
     "evidence": "/blog/when-everyone-else-is-offline/",
     "evidenceLabel": "Sending while everyone else is offline"
   },

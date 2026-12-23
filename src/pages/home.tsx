@@ -20,7 +20,7 @@ const roomSteps = [
   },
   {
     title: "Talk and send files",
-    body: "Chat and share files while connected. In hosted rooms, servers can hold encrypted texts for offline members for up to 24 hours.",
+    body: "Chat and share files while connected. In hosted rooms, servers hold encrypted texts for offline members until pickup or expiry, up to 24 hours.",
   },
 ];
 
@@ -108,8 +108,9 @@ const HomePage = () => {
               </li>
               <li>
                 <strong>Cells of one size.</strong> Live texts and files use
-                fixed-size encrypted cells. Encrypted offline texts stay
-                unpadded and expire after 24 hours.
+                fixed-size encrypted cells. Offline texts are unpadded. Each
+                reachable server deletes its encrypted copy immediately after
+                verified pickup.
               </li>
               <li>
                 <strong>Files you can check and resume.</strong> The recipient
@@ -120,7 +121,8 @@ const HomePage = () => {
               <li>
                 <strong>The member list stays on your devices.</strong> Servers
                 can still use IP addresses, timing and traffic sizes to infer
-                who talks to whom.
+                who talks to whom. They can link a deletion request’s IP address
+                to the copy it removes.
               </li>
             </ul>
           </div>

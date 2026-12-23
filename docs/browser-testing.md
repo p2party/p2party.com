@@ -7,7 +7,7 @@ serve it with `npm run preview -- --host 127.0.0.1 --port 5840 --strictPort`.
 
 ## Offline text pickup
 
-Run `SCENARIOS=offline-pickup BROWSERS=chromium VIEWPORTS=390x700 P2PARTY_SERVER_ARCHIVE=/path/to/server-copy bash e2e/one-room-stack.sh` against a disposable server checkout. The runner creates a local database and uses both validator hosts. The guest enables **Remember rooms on this device** and closes the tab without choosing **Leave room**. After both hosts accept the text and the sender disconnects, the guest selects **Resume room** and checks that the text appears exactly once. Run `npm run build` afterwards to restore the normal site configuration.
+Run `SCENARIOS=offline-pickup BROWSERS=chromium VIEWPORTS=390x700 P2PARTY_SERVER_ARCHIVE=/path/to/server-copy bash e2e/one-room-stack.sh` against a disposable server checkout. The runner creates a local database and uses both validator hosts. The guest enables **Remember rooms on this device** and closes the tab without choosing **Leave room**. After both hosts accept the text and the sender disconnects, the guest selects **Resume room** and checks that the text appears exactly once. The test waits for both validators to accept the deletion proof, then checks that both local text feeds are empty. Run `npm run build` afterwards to restore the normal site configuration.
 
 `bun test tests/rememberRoom.test.mjs` exercises the one-use return key in Chromium and WebKit without a server or a WebRTC connection. It checks ordinary tab closure, concurrent attempts to resume, expiry, damage to the encrypted record and turning off the preference.
 

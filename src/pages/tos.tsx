@@ -140,9 +140,15 @@ const TOSPage = () => {
           <strong>Offline texts and alerts.</strong> In standard hosted rooms,
           both validator servers can hold encrypted texts for offline members
           for up to 24 hours. You can turn this off in Settings before opening a
-          room. The operator can see IP addresses, record sizes and timing.
-          Optional Web Push lets the first validator send generic alerts through
-          your browser’s push service.
+          room. After verified pickup or a live delivery receipt, each reachable
+          validator deletes its copy as soon as it accepts a deletion proof. A
+          small marker without the message body prevents replay until the
+          original expiry. Requests to unavailable servers can be retried until
+          then. The proof carries no names, participant identities or room
+          identifier. The operator sees IP addresses, record sizes and timing
+          and can link the requesting IP address to the deleted copy. Optional
+          Web Push lets the first validator send generic alerts through your
+          browser’s push service.
         </Para>
 
         {/* 6 */}

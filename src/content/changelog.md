@@ -6,7 +6,9 @@ Releases of the website, the SDK and the signaling server, newest first, in plai
 
 ## December 23 · Offline texts, notifications and smaller QR codes
 
-You can [send a text when everyone else is offline](/blog/when-everyone-else-is-offline/) after exchanging keys. Both validator hosts can keep encrypted copies for 24 hours. Stored copies have no padding or cover traffic. Their shared operator can see timing, IP addresses and sizes. You can volunteer to relay copies or choose **Remember rooms on this device** to return after closing a tab. Both choices start off.
+You can [send a text when everyone else is offline](/blog/when-everyone-else-is-offline/) after exchanging keys. On verified pickup, each reachable validator immediately deletes its encrypted copy. A live delivery receipt also triggers deletion from the sender’s side. Unreachable hosts can receive retries or let the copy expire after 24 hours. A small marker without the message body prevents replay until the original expiry.
+
+The shared operator sees IP addresses, timing and unpadded sizes. It can link the requesting IP to a deleted copy. You can volunteer to relay copies or choose **Remember rooms on this device** to return after closing a tab. Both choices start off. Volunteer copies clear on the next public sync after deletion or at expiry.
 
 Background tabs count unread texts. Optional Web Push needs a configured relay and reveals the receiving subscription to it. The [room guide](/protocol/#offline-texts-and-alerts) explains what each setting changes.
 

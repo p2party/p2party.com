@@ -34,7 +34,9 @@ pruning just to remove this one route.
    for this deployment. Keep keys stable across workers and releases. Local
    alerts and text pickup work with the push relay disabled.
 3. Check both feeds with the maximum cursor. The response should be an empty
-   binary body. With push enabled, also check the public key using the
+   binary body. Confirm that both workers support deletion proofs and the
+   public feed of cleared copies before deploying the client. With push
+   enabled, also check the public key using the
    website Origin header. The server rollout includes both checks.
 4. In the website checkout run `npm ci` with scripts enabled and run
    `npm run provenance:check`. The lockfile pins the registry package.
@@ -50,7 +52,11 @@ Use a private test room to check two updated browsers with an older invitation
 and a compact invitation. Send a live text, close the recipient tab after
 opting into **Remember rooms on this device**, send a second text and wait for
 **Stored for pickup**. Close the sender too. Resume once on the same device
-and check that the second text appears once. With push enabled, also test
+and check that the second text appears once. After verified pickup, each
+validator should accept the deletion request with HTTP 204. Do not log its
+proof. The operator can link the requesting IP to the deleted copy. Check
+that the copy disappears from both feeds on the isolated local stack.
+With push enabled, also test
 permission, receipt of a generic alert while closed and notification clicks.
 The [local browser scenario](browser-testing.md) exercises pickup without
 contacting production.

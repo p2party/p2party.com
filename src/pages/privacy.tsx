@@ -160,11 +160,20 @@ const PrivacyPage = () => {
           exchange keys, the sender can leave a signed, encrypted copy for an
           unreachable member on both validator hosts. Both hosts currently share
           one operator. Readers download public batches and check them locally.
-          A first download can include all records for the past 24 hours. There
-          are no sender, recipient or room identifiers in the public records.
-          Uploads and downloads still reveal addresses, timing and exact record
-          sizes. There is no padding or cover traffic for these copies. An
-          operator may infer who communicated.
+          A first download can include all remaining copies from the past 24
+          hours. There are no sender, recipient or room identifiers in the
+          public records. Uploads and downloads still reveal addresses, timing
+          and exact record sizes. There is no padding or cover traffic for these
+          copies. An operator may infer who communicated.
+        </Para>
+        <Para>
+          After the receiving browser verifies and successfully processes a
+          text, it sends each validator a deletion proof for that copy. The
+          sender also requests deletion after receiving a live delivery receipt.
+          The proof contains no names, participant identities or room
+          identifier. The operator can link the requesting IP address to the
+          deleted copy. This does not tell the operator whether a person read
+          the text.
         </Para>
         <Para>
           Each copy uses a fresh AES-256-GCM key derived from a secret the
@@ -172,7 +181,8 @@ const PrivacyPage = () => {
           secret can open recorded copies for that direction. If you volunteer
           in Settings, your browser can also keep up to 8 MiB of encrypted
           copies per room for up to 24 hours and pass them to reconnecting
-          members.
+          members. Your browser removes a volunteer copy when it next syncs with
+          the public deletion feed or when the copy expires.
         </Para>
         <Para>
           In rooms with adaptive call quality enabled, compatible peers encrypt
@@ -482,7 +492,8 @@ const PrivacyPage = () => {
             could reach, is described in sections 3.1 and 7: the ways into rooms
             that are open now, under a keyed hash that changes daily, requests
             to use them for at most a minute, relay grants, encrypted offline
-            copies and access logs with masked addresses.
+            copies, temporary replay markers and access logs with masked
+            addresses.
           </li>
         </Ul>
 
@@ -538,10 +549,14 @@ const PrivacyPage = () => {
           </li>
           <li>
             <strong>Communication content.</strong> Live texts and files travel
-            over encrypted peer connections. Hosted stores also hold encrypted
-            offline text copies. Each copy is available for 24 hours from
-            acceptance, even after pickup. Cleanup runs periodically. Database
-            logs, backups and copies made by others may last longer.
+            over encrypted peer connections. Each reachable validator
+            immediately deletes the encrypted offline copy when it accepts a
+            valid deletion proof. It keeps a small marker without the message
+            body to prevent replay until the original expiry, 24 hours after
+            acceptance of the copy. If a validator is unavailable, the browser
+            can retry. Remaining copies expire at that same deadline. Cleanup of
+            expired rows runs periodically. Database logs, backups and copies
+            made by others may last longer.
           </li>
           <li>
             <strong>Browser-local data:</strong> identities, joined rooms and

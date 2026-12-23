@@ -68,7 +68,7 @@ export function IntroductionServers({
         (service.kind !== "operators" && service.kind !== "custom")) &&
         delivery &&
         enabled &&
-        " They can store encrypted offline texts for 24 hours and see their sizes."}
+        " They see sizes and keep encrypted offline texts for up to 24 hours. Pickup links your IP to the deleted copy."}
     </>
   );
 }
@@ -84,9 +84,8 @@ export function LinkSignalingFact({
   return (
     <>
       {" "}
-      If {host ? "you keep the link open through" : "you join through"}{" "}
-      <bdi>{alternatives.format(hosts)}</bdi>, that signaling server can link
-      your IP to the room.
+      {host ? "Keeping the link open through" : "Joining through"}{" "}
+      <bdi>{alternatives.format(hosts)}</bdi> can link your IP to the room.
     </>
   );
 }
@@ -302,10 +301,12 @@ function TextDeliverySettings() {
           <span id={id + "-storage"}>
             In hosted rooms you open next, both validator servers (
             <bdi>{list.format(introductionNames(undefined))}</bdi>) can keep
-            encrypted texts for up to 24 hours. They see your IP, timing and the
-            length of each unpadded record. Their shared operator may infer who
-            talks to whom. This browser downloads the public encrypted feed.
-            Return with the same room identity to read missed texts.
+            encrypted texts for up to 24 hours. Return with the same room
+            identity to pick up texts from the public encrypted feed. After
+            verified pickup, each reachable server deletes its copy immediately.
+            The sender also requests deletion on a live delivery receipt. Their
+            shared operator sees IPs, timing and the length of each unpadded
+            record. It can link your IP to the copy you ask to delete.
           </span>
         </span>
       </label>
@@ -322,7 +323,7 @@ function TextDeliverySettings() {
           <b id={id + "-volunteer"}>Volunteer to relay encrypted texts</b>
           <span id={id + "-cache"}>
             {enabled
-              ? "In hosted rooms you open next, this browser saves up to 8 MiB of other members’ encrypted texts in the room vault for up to 24 hours. It passes copies only to room members who reconnect."
+              ? "In hosted rooms you open next, this browser saves up to 8 MiB of encrypted copies per room for up to 24 hours. It passes copies only to room members who reconnect and clears them at the next public sync after deletion or when they expire."
               : "Turn on offline text delivery to volunteer."}
           </span>
         </span>

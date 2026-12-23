@@ -23,6 +23,14 @@ export function hostedTextOptions(
         check();
         return board.read(after, signal);
       },
+      async ack(proof, signal) {
+        check();
+        await board.ack(proof, signal);
+      },
+      async cleared(after, signal) {
+        check();
+        return board.cleared(after, signal);
+      },
     };
   };
   return {

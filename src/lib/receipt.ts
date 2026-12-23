@@ -72,7 +72,7 @@ export function receipt({
       id: "introduction",
       who: introductionNames(config.service),
       sees: offlineTexts
-        ? "Your IP, pairing and timing. The same hosts see unpadded encrypted record sizes and public feed requests. They may infer who talks to whom. Offline copies expire after 24 hours."
+        ? "Your IP, pairing, timing, unpadded encrypted record sizes and public feed requests. Each reachable host deletes its copy immediately after verified pickup. It can link the requesting IP to the deleted copy and infer who talks to whom. Other copies expire within 24 hours."
         : "Your IP address, the time, and that you and the other side were paired. They cannot read the messages.",
     });
   if (!offline && words)

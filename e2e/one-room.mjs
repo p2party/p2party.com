@@ -694,6 +694,15 @@ try {
 
         const back = await device.newPage();
         const reads = new Set();
+        const cleared = STORES.map((store) =>
+          back.waitForResponse(
+            (response) =>
+              response.url() === store + "/service/text/v1/ack" &&
+              response.request().method() === "POST" &&
+              response.status() === 204,
+            { timeout: 65_000 },
+          ),
+        );
         back.on("response", (response) => {
           const url = new URL(response.url());
           if (
@@ -716,6 +725,25 @@ try {
         );
         assert.equal(await received.count(), 1);
         assert.ok(reads.size > 0);
+        await Promise.all(cleared);
+        const remaining = await back.evaluate(
+          (stores) =>
+            Promise.all(
+              stores.map(async (store) => {
+                const r = await fetch(store + "/service/text/v1/0", {
+                  cache: "no-store",
+                  credentials: "omit",
+                  referrerPolicy: "no-referrer",
+                });
+                return [r.status, (await r.arrayBuffer()).byteLength];
+              }),
+            ),
+          STORES,
+        );
+        assert.deepEqual(
+          remaining,
+          STORES.map(() => [200, 0]),
+        );
         assert.equal(
           await back.evaluate(() => window.__peers.some((p) => p.room)),
           false,
