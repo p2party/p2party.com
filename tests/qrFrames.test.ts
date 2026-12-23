@@ -21,10 +21,19 @@ test("a room code plays as near-equal frames that each fit a small QR code", () 
   const lengths = frames.map((frame) => frame.length);
   expect(frames.length).toBeGreaterThan(8);
   expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(6);
-  for (const frame of frames)
+  for (const frame of frames) {
+    expect(frame.length).toBeLessThanOrEqual(120);
     expect(
       QRCode.create(frame, { errorCorrectionLevel: "M" }).version,
-    ).toBeLessThanOrEqual(10);
+    ).toBeLessThanOrEqual(7);
+  }
+});
+
+test("the reader still accepts earlier 180-byte frames and long codes", () => {
+  const text = code("large", 180 * 99);
+  expect(read(qrFrames(text)).at(-1)).toEqual({ done: text });
+  const legacy = code("legacy");
+  expect(read(qrFrames(legacy, 180)).at(-1)).toEqual({ done: legacy });
 });
 
 test("frames read in any order, with repeats, give the text back", () => {

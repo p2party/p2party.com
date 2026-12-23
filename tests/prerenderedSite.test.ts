@@ -914,7 +914,10 @@ describe("the landing page says what p2party is before anything else", () => {
       "Nothing here has been independently audited yet.",
     );
     expect(text(groups[0])).toContain(
-      "Messages and files are cut into encrypted cells",
+      "Live texts and files use fixed-size encrypted cells",
+    );
+    expect(text(groups[0])).toContain(
+      "Encrypted offline texts stay unpadded and expire after 24 hours",
     );
     expect(
       elements(groups[0]).find((item) => item.tagName === "a")?.attrs,
@@ -957,7 +960,7 @@ describe("the landing page says what p2party is before anything else", () => {
 
   test("the versions it states are the current release's", () => {
     expect(text(main).replace(/\s+/gu, " ")).toContain(
-      `This site runs @p2party/rooms ${releases.sdk.version} and signaling server ${releases.signaling.server}.`,
+      `This site runs @p2party/rooms ${releases.sdk.version} with a local patch for offline text delivery and signaling server ${releases.signaling.server}.`,
     );
   });
 });
@@ -976,6 +979,23 @@ describe("guides read versions and states from one place", () => {
       braces: false,
     });
   });
+
+  test.each([
+    ["when-everyone-else-is-offline", "Stored for pickup", "Resume room"],
+    ["a-smaller-room-qr", "816", "400"],
+  ])(
+    "readers can find the field note %s from the room guides",
+    (slug, a, b) => {
+      const url = `/blog/${slug}/`;
+      for (const route of ["/blog", "/protocol", "/roadmap", "/changelog"]) {
+        expect(site.read(routeFile(route))).toContain(`href="${url}"`);
+      }
+      expect(site.read("sitemap.xml")).toContain(`${url}</loc>`);
+      const article = visibleText(url);
+      expect(article).toContain(a);
+      expect(article).toContain(b);
+    },
+  );
 
   test("the developers guide lists every room capability under its state", () => {
     const document = parse(

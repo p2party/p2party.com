@@ -48,6 +48,9 @@ import {
   newDynamicGroupId,
   type BlindService,
 } from "@p2party/rooms";
+import { hostedTextOptions } from "../lib/hostedText";
+import { prepareRememberRoom } from "../lib/rememberRoom";
+import { alertRoomText } from "../lib/roomAlerts";
 import { roomLink, siteRoomFragment } from "../lib/roomRoutes";
 import { connectionProblemWords } from "../lib/roomWords";
 import {
@@ -57,7 +60,7 @@ import {
   roomReloadDeadline,
 } from "../lib/groupHandoff";
 import {
-  ROOM_RELOAD,
+  reloadLifetime,
   dropGroupHandoff,
   saveGroupHandoff,
 } from "../lib/groupHandoff";
@@ -92,6 +95,8 @@ import {
   addressLookupPreference,
   recoveryPreference,
   fastReloadPreference,
+  offlineTextPreference,
+  volunteerTextPreference,
   adaptiveMediaPreference,
 } from "../lib/roomConnection";
 import { displayFileName } from "../lib/roomAttachment";
@@ -256,6 +261,14 @@ export function usePeerRoomSession({
   const { discovery, lookup: networkHelp, inviterOnly } = config;
   const recovery = config.recovery === "blind";
   const manualRoom = discovery === "exchange" && !volunteer;
+  const [textChoice] = useState(offlineTextPreference);
+  const offlineTexts =
+    textChoice &&
+    !offline &&
+    !volunteer &&
+    discovery === "blind" &&
+    config.service?.kind !== "custom" &&
+    config.service?.kind !== "operators";
   const canIssueInvitation = offline || manualRoom || discovery === "blind";
   const invited = !!(entry || handoff);
   const route = useMemo(() => {
@@ -383,7 +396,7 @@ export function usePeerRoomSession({
   const [guestReply, setGuestReply] = useState("");
   const [expired, setExpired] = useState(false);
   const [log] = useState(() => new PrivateGroupChatHistory());
-  const pendingFileSaves = useRef(new Map<string, number>());
+  const pendingSaves = useRef(new Map<string, number>());
   const [receiving, setReceiving] = useState<Record<string, FileProgress>>({});
   const outgoing = useRef<AbortController | null>(null);
   const [sending, setSending] = useState<FileProgress | null>(null);
@@ -410,7 +423,7 @@ export function usePeerRoomSession({
   const working = useRef(false);
   const clearHistory = useCallback(() => {
     log.clear();
-    pendingFileSaves.current = new Map();
+    pendingSaves.current = new Map();
     setMessageCount(0);
     setOlderStart(null);
     setReceiving({});
@@ -481,6 +494,7 @@ export function usePeerRoomSession({
         {
           ...saved,
           consentGeneration: sessionGeneration.current,
+          offlineTexts,
           discovery,
           recovery,
           lookup: networkHelp,
@@ -568,9 +582,7 @@ export function usePeerRoomSession({
     attachment?: GroupChatMessage["attachment"],
     transferId?: string,
   ) => {
-    const retry = transferId
-      ? pendingFileSaves.current.get(transferId)
-      : undefined;
+    const retry = transferId ? pendingSaves.current.get(transferId) : undefined;
     if (!retry && transferId && log.hasFile(transferId)) return;
     const message: Omit<RoomMessage, "id"> = {
       from: sender,
@@ -583,8 +595,8 @@ export function usePeerRoomSession({
     };
     const id = retry ?? log.append(message);
     if (!retry) setMessageCount(id);
-    if (transferId && attachment && vault.current) {
-      const pending = pendingFileSaves.current;
+    if (transferId && (attachment || !message.mine) && vault.current) {
+      const pending = pendingSaves.current;
       pending.set(transferId, id);
       return vault.current.append(log.window(id - 1, id)[0]).then(
         () => {
@@ -592,7 +604,9 @@ export function usePeerRoomSession({
         },
         (error: unknown) => {
           setNotice(
-            "This browser could not save the received file for refresh. Download your copy while the room is open.",
+            attachment
+              ? "This browser could not save the received file for refresh. Download your copy while the room is open."
+              : "This browser could not save the latest message for refresh.",
           );
           throw error;
         },
@@ -907,14 +921,17 @@ export function usePeerRoomSession({
       if (version.current !== token) return;
       sessionGeneration.current = approvalGeneration;
       if (version.current !== token) return;
+      if (offlineTexts) void prepareRememberRoom().catch(() => {});
       const restored = handoff
-        ? await GroupReload.restore(handoff, ROOM_RELOAD).catch(
-            (error: unknown) => {
-              // Spent or expired: a later reload must not try it again.
-              dropGroupHandoff(handoff.id);
-              throw error;
-            },
-          )
+        ? await GroupReload.restore(
+            handoff,
+            reloadLifetime(handoff.offlineTexts),
+            reloadLifetime(offlineTexts),
+          ).catch((error: unknown) => {
+            // Spent or expired: a later reload must not try it again.
+            dropGroupHandoff(handoff.id);
+            throw error;
+          })
         : undefined;
       if (version.current !== token) {
         if (restored && leavingPage.current) {
@@ -943,9 +960,11 @@ export function usePeerRoomSession({
       }
       if ((entry || door) && kept && !keptClaimed.current) {
         keptClaimed.current = true;
-        const saved = await GroupReload.restore(kept, ROOM_RELOAD).catch(
-          () => undefined,
-        );
+        const saved = await GroupReload.restore(
+          kept,
+          reloadLifetime(kept.offlineTexts),
+          reloadLifetime(offlineTexts),
+        ).catch(() => undefined);
         if (version.current !== token) {
           saved?.vault.close();
           return;
@@ -1038,6 +1057,14 @@ export function usePeerRoomSession({
           version.current === token && roomAttempt.current === current;
         const group = await createDynamicGroup({
           groupId: roomId,
+          ...(offlineTexts &&
+            hostedTextOptions(
+              () =>
+                speaks() &&
+                currentInvitationGeneration() === approvalGeneration &&
+                introductionConsent.every(hasServerConsent),
+              volunteerTextPreference(),
+            )),
           founder: !isGuest && !restored,
           ...(roomDoor && { door: roomDoor }),
           recovery,
@@ -1065,7 +1092,7 @@ export function usePeerRoomSession({
             const store = await GroupReload.create(
               identity,
               cert,
-              ROOM_RELOAD,
+              reloadLifetime(offlineTexts),
             ).catch(() => undefined);
             if (version.current !== token) {
               store?.close();
@@ -1073,6 +1100,10 @@ export function usePeerRoomSession({
             }
             vault.current = store;
             setCanRestore(!!store);
+            if (!store && offlineTexts)
+              setNotice(
+                "Browser storage is unavailable. Keep this tab open. Offline text delivery is off for this room.",
+              );
             return store;
           },
           allowDirect: !restrictDirect,
@@ -1222,7 +1253,11 @@ export function usePeerRoomSession({
             else if (next.phase === "ready") setGuestReply("");
           },
           onMessage: ({ from, text, id }) => {
-            if (speaks()) return append(from, text, undefined, id);
+            if (speaks()) {
+              if (!offline && !log.hasFile(id))
+                void alertRoomText().catch(() => {});
+              return append(from, text, undefined, id);
+            }
           },
           onFile: async (from, progress, transferId) => {
             if (!speaks()) {
@@ -1392,7 +1427,7 @@ export function usePeerRoomSession({
           vault.current = await GroupReload.create(
             first.identity,
             first.certificate,
-            ROOM_RELOAD,
+            reloadLifetime(offlineTexts),
           ).catch(() => undefined);
           if (version.current !== token) return;
         }
@@ -1752,6 +1787,12 @@ export function usePeerRoomSession({
     recoveringCount: snapshot?.recovering?.length ?? 0,
     /** Back from a reload: the room has not yet confirmed this member's head. */
     checkingHead: !!snapshot?.checkingReturnHead,
+    offlineTexts: offlineTexts && canRestore,
+    storedTexts: new Set(
+      snapshot?.pendingTexts
+        .filter(({ stored, waiting }) => stored?.length === waiting.length)
+        .map(({ id }) => id),
+    ),
     unconfirmedTexts: new Set(snapshot?.unconfirmedTexts),
     /** The operator whose relay carries this member's link, while it does. */
     operatorRelay: snapshot?.operatorRelay,

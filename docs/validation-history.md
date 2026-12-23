@@ -1,5 +1,25 @@
 # Recorded validation history
 
+## Unreleased · Offline pickup and smaller invitations
+
+- The local two-store scenario in `e2e/one-room.mjs` passed in Chromium and
+  WebKit at 390 by 700. WebKit used a local resolver for the test machine.
+  The recipient opted into remembering rooms, closed the tab and resumed
+  after both stores had accepted the text and the sender had closed.
+- The Rooms browser harness also tested volunteer delivery with both public
+  feeds cleared. Push provider calls were simulated. No live alert was sent.
+- Six new standard invitation URLs went from 816 to 400 characters and QR
+  version 23 to 15 at error correction level M. The Chromium simulated camera
+  collected the manual exchange in 19 and 17 frames, about five seconds
+  each. Physical phone cameras still need testing.
+- The production build passed the 98,000-byte gzip entry budget. The standalone
+  room HTML grew from about 1.50 MB to 1.51 MB gzipped. These measurements
+  exclude the public feed, which can add up to 128 MiB per host plus framing
+  to a first scan. Later reads resume at the stored cursor.
+- Both field notes, the blog index, protocol, roadmap, developer guide,
+  changelog, security and self-hosting guides, privacy policy and terms fit
+  a 360-pixel viewport in Chromium and WebKit using the local production build.
+
 ## December 6 · SDK 0.24.0 on the two-server stack
 
 `e2e/one-room-stack.sh` against p2party-server `25c906c` (`fix/door-review-server`), every scenario, in Chromium at 390 by 700 and 1366 by 800, from **Join**, or from the reload, until the composer was enabled: a link through the stores took 3,996 and 3,340 ms, a link with the stores blocked 2,340 and 2,307 ms, words and a PIN 1,092 and 1,097 ms, and a reload during a join by words, with everything the room sent held 4 seconds, 49,176 and 49,192 ms. When the coordinator of a room of two reloaded, its page showed the handover and neither page said "Reconnecting…" 7,150 and 7,132 ms after the reload; a third browser then joined by the same link in 3,325 ms at both sizes. The developers example said hello in 1,287 ms. The release's JavaScript differs from 0.24.0-room.8's only in the version string.

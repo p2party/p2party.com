@@ -1,5 +1,12 @@
 # Web client changelog
 
+## Unreleased · Offline texts, room alerts and smaller QR codes
+
+- Hosted rooms can send a signed, encrypted text to a previously connected member while everyone else is offline. Both validator hosts keep unpadded copies for up to 24 hours. Volunteering to relay copies and remembering rooms after closing a tab are separate opt-ins. **Stored for pickup** still needs a delivery receipt.
+- Added unread counts and optional local notifications, with a choice of generic Web Push alerts when the app is closed. Push needs operator configuration and can reveal the receiving subscription to the relay.
+- Packed invitation bytes into shorter fragments while retaining the legacy reader. Six fresh invitation links shrank from 816 to 400 characters. Manual exchanges use smaller QR frames. Physical camera checks are still pending.
+- The site applies `vendor/rooms-0.1.9-offline.patch` to the installed Rooms package during `npm ci`. The registry release is unchanged. The two field notes, privacy and service terms, room guides, and support instructions describe this build.
+
 ## December 10 · One room page and shorter invitations
 
 Creating, joining and using a room now share `/r/`. The redundant `/rooms/` page is removed, with no redirect or duplicate entry flow. Account backup and restore open from the same room layout, which owns one set of dialogs for both menus and direct account links.

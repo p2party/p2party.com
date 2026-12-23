@@ -5,27 +5,24 @@ import {
 } from "@p2party/rooms";
 import { INVITE_ORIGIN } from "./siteServers";
 import { ROOM_PATH } from "../pages/routeTable";
+import { compactInvitation, expandInvitation } from "./compactInvitation";
 
-const INVITE_FRAGMENT = "#invite=";
+import { INVITE_FRAGMENT } from "./roomAddress";
+export { isRoomInviteFragment, localRoomId } from "./roomAddress";
 const PROTOCOL_FRAGMENT = "#" + BLIND_GROUP_INVITE_PREFIX;
 
 /** URL presentation only: signed invitations keep the SDK's wire format. */
 export const siteRoomFragment = (fragment: string) =>
   fragment.startsWith(PROTOCOL_FRAGMENT)
-    ? INVITE_FRAGMENT + fragment.slice(PROTOCOL_FRAGMENT.length)
+    ? INVITE_FRAGMENT +
+      compactInvitation(fragment.slice(PROTOCOL_FRAGMENT.length))
     : fragment;
 
-export const protocolRoomFragment = (fragment: string) =>
-  fragment.startsWith(INVITE_FRAGMENT)
-    ? PROTOCOL_FRAGMENT + fragment.slice(INVITE_FRAGMENT.length)
-    : fragment;
-
-export const isRoomInviteFragment = (fragment: string) =>
-  isPrivateGroupInviteFragment(protocolRoomFragment(fragment));
-
-/** When a room has no reusable invitation, its fragment names it in this tab. */
-export const localRoomId = (fragment: string) =>
-  /^#room=([0-9a-f]{32})$/.exec(fragment)?.[1];
+export function protocolRoomFragment(fragment: string) {
+  if (!fragment.startsWith(INVITE_FRAGMENT)) return fragment;
+  const payload = expandInvitation(fragment.slice(INVITE_FRAGMENT.length));
+  return payload ? PROTOCOL_FRAGMENT + payload : "";
+}
 
 /**
  * The link people share: a room's invitation, opening on the room page.
@@ -33,9 +30,11 @@ export const localRoomId = (fragment: string) =>
  * link means the same to every member whichever page they opened it on.
  */
 export const roomLink = (link: string) =>
-  link
-    .replace(INVITE_ORIGIN + "/#", INVITE_ORIGIN + ROOM_PATH + "#")
-    .replace(PROTOCOL_FRAGMENT, INVITE_FRAGMENT);
+  link.startsWith(INVITE_ORIGIN + "/#")
+    ? INVITE_ORIGIN +
+      ROOM_PATH +
+      siteRoomFragment(link.slice(INVITE_ORIGIN.length + 1))
+    : link;
 
 /** The fragment of a pasted link, code or invitation this site opens. A
  * link opens on the room page or at the site's root, the form a room signs. */

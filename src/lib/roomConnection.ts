@@ -79,6 +79,44 @@ export function selectAdaptiveMedia(on: boolean) {
   }
   window.dispatchEvent(new Event(key));
 }
+const offlineTextKey = "p2party.private-group.offline-text.v1";
+const volunteerTextKey = "p2party.private-group.volunteer-text.v1";
+const tabText = new Map<string, boolean>();
+
+function textChoice(name: string, initial: boolean) {
+  const choice = tabText.get(name);
+  if (choice !== undefined) return choice;
+  try {
+    const saved = localStorage.getItem(name);
+    return saved === null ? initial : saved === "on";
+  } catch {
+    return initial;
+  }
+}
+function saveTextChoice(name: string, on: boolean) {
+  try {
+    localStorage.setItem(name, on ? "on" : "off");
+    tabText.delete(name);
+  } catch {
+    tabText.set(name, on);
+  }
+}
+
+/** Read when opening a hosted room. Relaying other members' copies is opt-in. */
+export const offlineTextPreference = () => textChoice(offlineTextKey, true);
+export const volunteerTextPreference = () =>
+  offlineTextPreference() && textChoice(volunteerTextKey, false);
+
+export function selectOfflineText(on: boolean) {
+  if (!on) saveTextChoice(volunteerTextKey, false);
+  saveTextChoice(offlineTextKey, on);
+  window.dispatchEvent(new Event(key));
+}
+export function selectVolunteerText(on: boolean) {
+  saveTextChoice(volunteerTextKey, on && offlineTextPreference());
+  window.dispatchEvent(new Event(key));
+}
+
 const recoveryKey = "p2party.private-group.recovery.v1";
 let tabRecovery: boolean | undefined;
 /** Settings' default for new rooms: reconnect through the introduction servers. */
@@ -152,6 +190,12 @@ export function allowDirectConnections() {
 
 export function onRoomConnection(listener: () => void) {
   const storage = (event: StorageEvent) => {
+    if (event.key === offlineTextKey || event.key === volunteerTextKey) {
+      tabText.delete(event.key);
+      listener();
+      return;
+    }
+    if (event.key === null) tabText.clear();
     if (
       event.key === key ||
       event.key === topologyKey ||

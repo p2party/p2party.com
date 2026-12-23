@@ -342,6 +342,11 @@ export default defineConfig((configEnv) => {
                 groups: [
                   { name: "index", tags: ["$initial"] },
                   {
+                    // A room invitation always needs the URL and byte codecs together.
+                    name: "room-invitation",
+                    test: /\/(?:src\/lib\/(?:roomRoutes|roomByteEncoding|compactInvitation)\.ts|node_modules\/@noble\/hashes\/utils\.js)$/u,
+                  },
+                  {
                     name: "contact-signatures",
                     test: /\/(?:node_modules\/@p2party\/session\/lib\/contact(?:(?:Signature|Verifier)-[^/]+|-verifier)\.mjs|src\/protocol\/contactSigning\.ts)$/u,
                   },
@@ -351,7 +356,7 @@ export default defineConfig((configEnv) => {
                   },
                   {
                     name: "room-preferences",
-                    test: /\/src\/(?:lib\/(?:roomConnection|volunteerPreference)\.ts|content\/server-directory\.json)$/u,
+                    test: /\/src\/(?:lib\/(?:roomConnection|volunteerPreference|rememberRoom)\.ts|content\/server-directory\.json)$/u,
                   },
                 ],
               },

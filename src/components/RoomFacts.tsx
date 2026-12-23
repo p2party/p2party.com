@@ -4,7 +4,18 @@ import {
   signalingHosts,
 } from "../lib/serverDirectory";
 import { introductionNames } from "../lib/siteServers";
-import { useId, useSyncExternalStore, type ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  onRoomAlerts,
+  requestRoomAlertPermission,
+  roomAlertMode,
+  roomAlertPermission,
+  selectRoomAlertMode,
+  selectSendRoomAlerts,
+  sendsRoomAlerts,
+  UnsupportedPushProvider,
+  type RoomAlertMode,
+} from "../lib/roomAlerts";
 import {
   onRoomConnection,
   requiresDirectConsent,
@@ -16,6 +27,10 @@ import {
   fastReloadPreference,
   adaptiveMediaPreference,
   selectAdaptiveMedia,
+  offlineTextPreference,
+  selectOfflineText,
+  volunteerTextPreference,
+  selectVolunteerText,
   selectFastReload,
 } from "../lib/roomConnection";
 
@@ -33,11 +48,27 @@ const wordsServers = wordsHosts.length
   ? `the signaling service (${list.format(wordsHosts)})`
   : "the signaling service";
 
-export function IntroductionServers({ service }: { service?: Service }) {
+export function IntroductionServers({
+  service,
+  delivery = true,
+}: {
+  service?: Service;
+  delivery?: boolean;
+}) {
+  const enabled = useSyncExternalStore(
+    onRoomConnection,
+    offlineTextPreference,
+    () => true,
+  );
   return (
     <>
       Introduction servers <bdi>{list.format(introductionNames(service))}</bdi>{" "}
       can see your IP when contacted.
+      {(!service ||
+        (service.kind !== "operators" && service.kind !== "custom")) &&
+        delivery &&
+        enabled &&
+        " They can store encrypted offline texts for 24 hours and see their sizes."}
     </>
   );
 }
@@ -244,6 +275,180 @@ function AdaptiveMediaSetting() {
   );
 }
 
+function TextDeliverySettings() {
+  const id = useId();
+  const enabled = useSyncExternalStore(
+    onRoomConnection,
+    offlineTextPreference,
+    () => true,
+  );
+  const volunteer = useSyncExternalStore(
+    onRoomConnection,
+    volunteerTextPreference,
+    () => false,
+  );
+  return (
+    <>
+      <label className='text-sm'>
+        <input
+          type='checkbox'
+          aria-labelledby={id + "-delivery"}
+          aria-describedby={id + "-storage"}
+          checked={enabled}
+          onChange={(event) => selectOfflineText(event.target.checked)}
+        />
+        <span>
+          <b id={id + "-delivery"}>Deliver texts to offline members</b>
+          <span id={id + "-storage"}>
+            In hosted rooms you open next, both validator servers (
+            <bdi>{list.format(introductionNames(undefined))}</bdi>) can keep
+            encrypted texts for up to 24 hours. They see your IP, timing and the
+            length of each unpadded record. Their shared operator may infer who
+            talks to whom. This browser downloads the public encrypted feed.
+            Return with the same room identity to read missed texts.
+          </span>
+        </span>
+      </label>
+      <label className='text-sm'>
+        <input
+          type='checkbox'
+          aria-labelledby={id + "-volunteer"}
+          aria-describedby={id + "-cache"}
+          disabled={!enabled}
+          checked={volunteer}
+          onChange={(event) => selectVolunteerText(event.target.checked)}
+        />
+        <span>
+          <b id={id + "-volunteer"}>Volunteer to relay encrypted texts</b>
+          <span id={id + "-cache"}>
+            {enabled
+              ? "In hosted rooms you open next, this browser saves up to 8 MiB of other members’ encrypted texts in the room vault for up to 24 hours. It passes copies only to room members who reconnect."
+              : "Turn on offline text delivery to volunteer."}
+          </span>
+        </span>
+      </label>
+    </>
+  );
+}
+
+function RoomAlertSettings() {
+  const id = useId();
+  const mode = useSyncExternalStore(
+    onRoomAlerts,
+    roomAlertMode,
+    () => "local" as const,
+  );
+  const permission = useSyncExternalStore(
+    onRoomAlerts,
+    roomAlertPermission,
+    () => "default" as const,
+  );
+  const send = useSyncExternalStore(onRoomAlerts, sendsRoomAlerts, () => false);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const change = async (choice: RoomAlertMode | "permission") => {
+    setBusy(true);
+    setFeedback("");
+    try {
+      if (choice === "permission") await requestRoomAlertPermission();
+      else await selectRoomAlertMode(choice);
+      if (choice === "push")
+        setFeedback("Web Push is on for rooms you open next.");
+    } catch (error) {
+      if (error instanceof UnsupportedPushProvider) {
+        setFeedback(
+          "The alert server doesn’t support this browser’s push service. You can still use local alerts.",
+        );
+        return;
+      }
+      setFeedback(
+        roomAlertPermission() === "denied"
+          ? "Allow notifications in this browser’s site settings."
+          : choice === "push"
+            ? "Couldn’t start Web Push. Check browser support and try again."
+            : choice === "permission"
+              ? "System notifications are unavailable. The tab still shows unread messages."
+              : "Couldn’t unsubscribe. Try again or block notifications in your browser.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <fieldset className='my-3 text-sm' disabled={busy}>
+      <legend>Room notifications</legend>
+      {(
+        [
+          ["off", "Off"],
+          ["local", "This browser while open"],
+          ["push", "Web Push when closed"],
+        ] as const
+      ).map(([value, name]) => (
+        <label key={value}>
+          <input
+            type='radio'
+            name={id}
+            value={value}
+            checked={mode === value}
+            onChange={() => void change(value)}
+          />
+          {name}
+        </label>
+      ))}
+      <p>
+        Local alerts count unread texts in the tab title as they arrive or when
+        you reconnect. They need no subscription.
+      </p>
+      {mode === "local" && permission === "default" && (
+        <button
+          type='button'
+          className='room-advanced'
+          onClick={() => void change("permission")}
+        >
+          Allow system notifications
+        </button>
+      )}
+      {mode !== "off" && permission === "denied" && !feedback && (
+        <p>System notifications are blocked in this browser’s site settings.</p>
+      )}
+      <p className='mt-2'>
+        Web Push uses offline text delivery and sends your subscription address
+        to <bdi>{introductionNames(undefined)[0]}</bdi>. The server can link
+        that address to IPs and alert times. Alerts contain no message text. For
+        48 hours a peer can request an alert even without sending a text. On
+        iPhone or iPad, add p2party to the Home Screen and open it there. To
+        read texts after closing this tab, enable “Remember rooms on this
+        device” when entering a room.
+      </p>
+      {mode === "push" && (
+        <button
+          type='button'
+          className='room-advanced'
+          onClick={() => void change("push")}
+        >
+          Refresh Web Push subscription
+        </button>
+      )}
+      {(busy || feedback) && (
+        <p role='status'>{busy ? "Updating notifications…" : feedback}</p>
+      )}
+      <label>
+        <input
+          type='checkbox'
+          checked={send}
+          onChange={(event) => selectSendRoomAlerts(event.target.checked)}
+        />
+        <span>
+          <b>Send Web Push alerts for other members</b>
+          Web Push turns this on unless you choose otherwise. Sending an alert
+          lets the server see your IP and when you contacted that subscription.
+          Your peers must allow sending for you to receive a push.
+        </span>
+      </label>
+    </fieldset>
+  );
+}
+
 export function FastRoomReconnection({
   hosts = [],
 }: { hosts?: readonly string[] } = {}) {
@@ -316,6 +521,8 @@ export function RoomConnectionChoice({
     >
       {needsConsent && <DirectConsent />}
       <FastRoomReconnection />
+      <TextDeliverySettings />
+      <RoomAlertSettings />
       <AdaptiveMediaSetting />
     </ConnectionChoices>
   );

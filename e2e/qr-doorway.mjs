@@ -246,6 +246,7 @@ async function run() {
     );
     await screenshotMatrix(guest.page, "guest-scanner");
 
+    const roomStart = Date.now();
     const scannedRoom = await pumpQr(
       host.page,
       guest.page,
@@ -253,6 +254,7 @@ async function run() {
       async () =>
         (await textbox(guest.page, "Your display name (optional)").count()) > 0,
     );
+    const roomScanMs = Date.now() - roomStart;
     assert.ok(
       scannedRoom.changed >= 2,
       `Room code QR did not cycle: ${scannedRoom.changed}`,
@@ -274,6 +276,7 @@ async function run() {
     await button(host.page, "Scan QR code").click();
     await host.page.locator(".vol-scanner video").waitFor();
 
+    const replyStart = Date.now();
     const scannedReply = await pumpQr(
       guest.page,
       host.page,
@@ -282,6 +285,7 @@ async function run() {
         (await textbox(host.page, "Message").count()) > 0 &&
         (await textbox(guest.page, "Message").count()) > 0,
     );
+    const replyToChatMs = Date.now() - replyStart;
     assert.ok(
       scannedReply.changed >= 2,
       `Guest reply QR did not cycle: ${scannedReply.changed}`,
@@ -328,6 +332,8 @@ async function run() {
           replyLength: reply.length,
           roomCodeFrameChanges: scannedRoom.changed,
           replyFrameChanges: scannedReply.changed,
+          roomScanMs,
+          replyToChatMs,
           messages: 2,
           httpRequests: people.map(({ evidence }) => evidence.httpRequests),
           screenshots,

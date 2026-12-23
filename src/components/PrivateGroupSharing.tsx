@@ -25,7 +25,10 @@ export function RoomFactsLine({ config }: { config: PrivateOptions }) {
     <p className='room-facts-line'>
       {(config.discovery === "blind" || config.recovery === "blind") && (
         <>
-          <IntroductionServers service={config.service} />
+          <IntroductionServers
+            service={config.service}
+            delivery={config.discovery === "blind"}
+          />
           {config.discovery === "blind" && (
             <LinkSignalingFact hosts={linkSignalHosts(config.service)} host />
           )}{" "}
@@ -73,7 +76,7 @@ export function PrivateGroupSharing({
           </li>
         ) : reconnects ? (
           <li>
-            <IntroductionServers service={config.service} />
+            <IntroductionServers service={config.service} delivery={false} />
           </li>
         ) : (
           <li>Anyone who reads the invitation or reply sees your IP.</li>

@@ -17,6 +17,8 @@ tags:
   - "measurement"
 ---
 
+> This article describes live delivery. A [text stored for an offline member](/blog/when-everyone-else-is-offline/) uses separate pickup keys and exposes its length.
+
 When a room of three sends a message, how many people can open each encrypted byte?
 
 Until this change, two. The author drew one random content key, encrypted the text or file once under it, and wrapped that key separately for each recipient, under one of the recipient’s single-use X25519, ML-KEM-1024 and HQC-5 prekeys. A member who forwarded the message carried the body once and one wrapped key per onward recipient, and could open none of them unless it was a recipient itself. [The forwarder was reading](/blog/the-forwarder-was-reading/) The wrapped keys had one reader each. The body had as many readers as there were recipients.

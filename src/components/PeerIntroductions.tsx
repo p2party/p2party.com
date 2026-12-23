@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { loadGroup } from "../lib/openPrivateGroup";
 import { forgetRetiredHandoffs } from "../lib/retiredHandoffs";
 import { GROUP_HANDOFF_KEY, isRetiredRoomLink } from "@p2party/rooms";
-import { isRoomInviteFragment, localRoomId } from "../lib/roomRoutes";
+import { isRoomInviteFragment, localRoomId } from "../lib/roomAddress";
 import { identityAction, isRoomPath, ROOM_PATH } from "../pages/routeTable";
 import {
   closePeerRoom,

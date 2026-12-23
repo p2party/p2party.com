@@ -11,6 +11,8 @@ commitAnchors: []
 tags: ["WebRTC", "signaling", "storage", "privacy"]
 ---
 
+> For current rooms, see [what happens when you go offline and how to resume after closing a tab](/blog/when-everyone-else-is-offline/).
+
 SDK **0.15.1** and signaling server **0.2.2** change what happens when you return to a room or remove an identity. Existing identities, messages and room settings survive the browser storage upgrade. [SDK source](https://github.com/p2party/p2party-js/tree/v0.15.1) · [Signaling health](https://signaling.p2party.com/health)
 
 ## Returning to a room

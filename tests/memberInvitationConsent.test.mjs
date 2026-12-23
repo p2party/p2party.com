@@ -15,6 +15,7 @@ import {
 } from "@p2party/rooms";
 import { SERVER_NOTICE_KEY } from "../src/lib/serverNotice.ts";
 import { builtSite } from "./support/site.ts";
+import { scanInviteQr } from "../e2e/private-group-browser.mjs";
 
 const site = builtSite();
 const dist = site.dist;
@@ -113,6 +114,36 @@ const joinButton = (page) =>
   page.getByRole("button", { name: "Join", exact: true });
 const roomLink = (card) => origin + "/" + new URL(groupEntryLink(card)).hash;
 const card = newGroupEntry("a".repeat(32), "c".repeat(64), true);
+
+test(
+  "a phone-width room QR opens the same invitation without contacting servers until Join",
+  async () => {
+    const host = await context.newPage();
+    const guest = await context.newPage();
+    try {
+      await host.setViewportSize({ width: 320, height: 640 });
+      await host.goto(origin + "/r/");
+      await host
+        .getByRole("button", { name: "Create room", exact: true })
+        .click();
+      await host
+        .getByRole("button", { name: "Show QR code", exact: true })
+        .click();
+      const scanned = new URL(
+        await scanInviteQr(host, "QR code for the room link"),
+      );
+      expect(scanned.href.length).toBeLessThan(500);
+      expect(scanned.hash.startsWith("#invite=1.")).toBe(true);
+      expect(scanned.hash === new URL(host.url()).hash).toBe(true);
+      await guest.goto(origin + scanned.pathname + scanned.hash);
+      await joinButton(guest).waitFor();
+      expect(await contacts(guest)).toEqual(QUIET);
+    } finally {
+      await Promise.all([host.close(), guest.close()]);
+    }
+  },
+  BROWSER_MS,
+);
 
 /** Load the consent fixture into a page of the site. */
 const withFixture = (page) =>
@@ -347,6 +378,98 @@ test(
       ),
     ).toEqual([true, "no history"]);
     for (const tab of tabs) await tab.close();
+  },
+  BROWSER_MS,
+);
+
+test(
+  "Web Push requires an explicit gesture and local alerts remove the subscription",
+  async () => {
+    const page = await context.newPage();
+    try {
+      await page.goto(origin + "/r/");
+      await page.evaluate(() => {
+        window.alertSteps = [];
+        const notifications = {
+          permission: "default",
+          async requestPermission() {
+            window.alertSteps.push(
+              navigator.userActivation.isActive ? "gesture" : "automatic",
+            );
+            return (notifications.permission = "granted");
+          },
+        };
+        Object.defineProperty(window, "Notification", { value: notifications });
+        let subscribed = false;
+        const subscription = {
+          endpoint: "https://push.example/device",
+          async unsubscribe() {
+            window.alertSteps.push("unsubscribe");
+            subscribed = false;
+            return true;
+          },
+        };
+        const pushManager = {
+          async getSubscription() {
+            return subscribed ? subscription : null;
+          },
+          async subscribe() {
+            window.alertSteps.push("subscribe");
+            subscribed = true;
+            return subscription;
+          },
+        };
+        Object.defineProperty(navigator, "serviceWorker", {
+          value: { getRegistration: async () => ({ pushManager }) },
+        });
+        const fetchResource = window.fetch;
+        window.fetch = async (input, init) => {
+          const path = new URL(
+            input instanceof Request ? input.url : input,
+            location.href,
+          ).pathname;
+          if (!path.startsWith("/service/alerts/v1/"))
+            return fetchResource(input, init);
+          window.alertSteps.push(path);
+          return Response.json(
+            path.endsWith("/key")
+              ? {
+                  publicKey: Uint8Array.of(4, ...new Uint8Array(64)).toBase64({
+                    alphabet: "base64url",
+                    omitPadding: true,
+                  }),
+                }
+              : { ticket: "setup" },
+          );
+        };
+      });
+      const steps = () => page.evaluate(() => window.alertSteps);
+      await page
+        .getByRole("button", { name: "Settings", exact: true })
+        .first()
+        .click();
+      const local = page.getByRole("radio", {
+        name: "This browser while open",
+      });
+      expect(await local.isChecked()).toBe(true);
+      expect(await steps()).toEqual([]);
+      await page.getByRole("radio", { name: "Web Push when closed" }).click();
+      await page.getByText("Web Push is on for rooms you open next.").waitFor();
+      expect(await steps()).toEqual([
+        "gesture",
+        "/service/alerts/v1/key",
+        "subscribe",
+        "/service/alerts/v1/subscribe",
+      ]);
+      await local.click();
+      await page.waitForFunction(() =>
+        window.alertSteps.includes("unsubscribe"),
+      );
+      expect(await local.isChecked()).toBe(true);
+      expect(await contacts(page)).toEqual(QUIET);
+    } finally {
+      await page.close();
+    }
   },
   BROWSER_MS,
 );

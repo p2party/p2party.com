@@ -1,3 +1,5 @@
+import { clearRoomAlerts } from "../lib/roomAlerts";
+import { purgeRememberedRooms } from "../lib/rememberRoom";
 import { purge } from "@p2party/rooms";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -70,6 +72,15 @@ export const settlePurge = async (
     failures.push(cause);
   }
 
+  if (target === "everything") {
+    for (const clear of [clearRoomAlerts, purgeRememberedRooms]) {
+      try {
+        await clear();
+      } catch (cause) {
+        failures.push(cause);
+      }
+    }
+  }
   if (failures.length === 0) return purgeSucceeded(target);
   return purgeFailed(
     target,

@@ -4,6 +4,7 @@ import {
   protocolRoomFragment,
   siteRoomFragment,
 } from "./roomRoutes";
+import { rememberRoom, forgetRememberedRoom } from "./rememberRoom";
 import { isWordsSeat, type PeerRoomRequest } from "./peerRoom";
 import {
   BLIND_GROUP_INVITE_PREFIX,
@@ -23,6 +24,10 @@ export const ROOM_RELOAD_MINUTES = 15;
 /** The vault's lifetime, for GroupReload.create and GroupReload.restore. */
 export const ROOM_RELOAD = { lifetimeMs: ROOM_RELOAD_MINUTES * 60_000 };
 
+export const OFFLINE_RELOAD = { lifetimeMs: 24 * 60 * 60_000 };
+export const reloadLifetime = (offlineTexts?: boolean) =>
+  offlineTexts === true ? OFFLINE_RELOAD : ROOM_RELOAD;
+
 export const roomReloadDeadline = () => Date.now() + ROOM_RELOAD.lifetimeMs;
 export const freshRoomReload = (expires: number) =>
   Number.isSafeInteger(expires) &&
@@ -37,6 +42,7 @@ export function isDocumentReload() {
 }
 
 type TabHandoff = VaultClaim & {
+  offlineTexts?: boolean;
   historyKey?: string;
   consentGeneration?: string;
   lookupSession?: RoomLookupSession;
@@ -85,8 +91,8 @@ function liveHandoffs(): SavedHandoff[] {
   return (Array.isArray(saved) ? saved : [saved]).filter(
     (h) =>
       h &&
-      freshRoomReload(h.expires) &&
-      readVaultClaim(h, ROOM_RELOAD) !== undefined &&
+      (!h.joining || freshRoomReload(h.joining.until)) &&
+      readVaultClaim(h, reloadLifetime(h.offlineTexts)) !== undefined &&
       formatOf(h) === ROLLING_VERSION,
   );
 }
@@ -126,7 +132,10 @@ export function saveGroupHandoff(
       historyKey: window.navigation?.currentEntry?.key,
     } as SavedHandoff;
     keepHandoffs([...liveHandoffs().filter((h) => h.id !== entry.id), entry]);
-    if (!renew) taken.delete(entry.id);
+    if (!renew) {
+      taken.delete(entry.id);
+      if ("state" in entry && entry.offlineTexts) rememberRoom(entry);
+    }
     return true;
   } catch {
     return false;
@@ -186,7 +195,11 @@ export function takeGroupHandoff(
         (h.historyKey ? here === h.historyKey : isDocumentReload())
       );
     });
-    if (match) taken.add(match.id);
+    if (match) {
+      taken.add(match.id);
+      if (match.offlineTexts)
+        void forgetRememberedRoom(match.id).catch(() => {});
+    }
     return match;
   } catch {
     /* An unavailable or malformed checkpoint cannot authorize a member. */
@@ -197,6 +210,7 @@ export function takeGroupHandoff(
 /** Forget the record of a vault that this tab closed for good, or that
  * would not open. */
 export function dropGroupHandoff(id: string) {
+  void forgetRememberedRoom(id).catch(() => {});
   try {
     keepHandoffs(liveHandoffs().filter((h) => h.id !== id));
   } catch {

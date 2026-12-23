@@ -43,10 +43,17 @@ test("a room link is read on the device as the room it invites to", () => {
   const link = groupEntryLink(entry);
   const shared = roomLink(link);
   expect(new URL(shared).pathname).toBe("/r/");
-  expect(new URL(shared).hash).toBe(
-    "#invite=" + new URL(link).hash.slice(1 + BLIND_GROUP_INVITE_PREFIX.length),
-  );
-  for (const text of [link, shared, new URL(link).hash, new URL(shared).hash])
+  const legacy = link.replace("/#" + BLIND_GROUP_INVITE_PREFIX, "/r/#invite=");
+  expect(new URL(shared).hash.startsWith("#invite=1.")).toBe(true);
+  expect(shared.length).toBeLessThan(legacy.length);
+  for (const text of [
+    link,
+    shared,
+    legacy,
+    new URL(link).hash,
+    new URL(shared).hash,
+    new URL(legacy).hash,
+  ])
     expect(readRoomInvitation(text, false)).toEqual({ kind: "link", entry });
   expect(protocolRoomFragment(new URL(shared).hash)).toBe(new URL(link).hash);
   // The saved client has no introduction servers to follow a link with.

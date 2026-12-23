@@ -89,9 +89,18 @@ const start = (precache?: Precache, saveData = false) => {
       listeners.set(type, listener);
     },
     skipWaiting: mock(() => Promise.resolve()),
-    clients: { claim: mock(() => Promise.resolve()) },
+    clients: {
+      claim: mock(() => Promise.resolve()),
+      openWindow: mock<(url: string) => Promise<void>>(async () => {}),
+      matchAll: mock(
+        async (): Promise<{ url: string; focus: () => Promise<void> }[]> => [],
+      ),
+    },
     registration: {
       navigationPreload: { enable: mock(() => Promise.resolve()) },
+      showNotification: mock<
+        (title: string, options: NotificationOptions) => Promise<void>
+      >(async () => {}),
     },
     location: new URL(ORIGIN + "/sw.js"),
     navigator: { connection: { saveData } },
@@ -197,6 +206,50 @@ const ready = async (precache: Precache = BUILD, saveData = false) => {
 
 const kept = (run: ReturnType<typeof start>, version = BUILD.version) =>
   run.caches.stores.get("p2party-app-" + version);
+
+describe("room wakeups", () => {
+  test("always displays a generic notification without reading a payload or contacting a server", async () => {
+    const { listener, worker, network } = start(BUILD);
+    await lifecycle(listener("push"));
+    await lifecycle(listener("push"), {
+      data: {
+        text() {
+          throw Error("Unexpected payload read");
+        },
+      },
+    });
+    expect(worker.registration.showNotification).toHaveBeenCalledTimes(2);
+    expect(worker.registration.showNotification).toHaveBeenCalledWith(
+      "p2party",
+      { body: "Check your room for new messages.", tag: "p2party-room-text" },
+    );
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  test("click focuses a room tab or opens the bare room page, ignoring any supplied URL", async () => {
+    const { listener, worker, network } = start(BUILD);
+    const close = mock(() => {});
+    const focus = mock(async () => {});
+    const other = mock(async () => {});
+    const click = () =>
+      lifecycle(listener("notificationclick"), {
+        notification: { close, data: { url: "https://elsewhere.invalid/" } },
+      });
+    worker.clients.matchAll.mockResolvedValueOnce([
+      { url: "https://elsewhere.invalid/r/", focus: other },
+      { url: ORIGIN + "/wallet/", focus: other },
+      { url: ORIGIN + "/r/#invite=private", focus },
+    ]);
+    await click();
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(other).not.toHaveBeenCalled();
+    expect(worker.clients.openWindow).not.toHaveBeenCalled();
+    await click();
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(worker.clients.openWindow).toHaveBeenCalledWith("/r/");
+    expect(network).not.toHaveBeenCalled();
+  });
+});
 
 describe("the service worker without a build's lists", () => {
   test("takes over at once and asks the browser to send it only page loads", async () => {

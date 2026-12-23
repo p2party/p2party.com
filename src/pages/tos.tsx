@@ -8,7 +8,7 @@ import {
 
 const TOSPage = () => {
   return (
-    <LegalDocument title='Terms of Service' updated='2026-12-10'>
+    <LegalDocument title='Terms of Service' updated='2026-12-23'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Agreement to Terms</SectionHeading>
@@ -131,10 +131,18 @@ const TOSPage = () => {
           no logs.
         </Para>
         <Para>
-          <strong>Room traffic.</strong> Text, files and voice use peer
+          <strong>Room traffic.</strong> Live texts, files and voice use peer
           connections. A link made through our signaling server may run through
           our relay when no direct connection is possible. A network that blocks
           those connections can prevent delivery.
+        </Para>
+        <Para>
+          <strong>Offline texts and alerts.</strong> In standard hosted rooms,
+          both validator servers can hold encrypted texts for offline members
+          for up to 24 hours. You can turn this off in Settings before opening a
+          room. The operator can see IP addresses, record sizes and timing.
+          Optional Web Push lets the first validator send generic alerts through
+          your browser’s push service.
         </Para>
 
         {/* 6 */}

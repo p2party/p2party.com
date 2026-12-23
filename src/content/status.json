@@ -67,9 +67,9 @@
     "state": "live",
     "topic": "rooms",
     "title": "Messages that say whether they arrived",
-    "description": "Each message shows whether it was delivered to everyone, to some of the room or to nobody, and why.",
-    "evidence": "https://github.com/p2party/p2party-js/blob/rooms-v0.1.8/packages/rooms/README.md#recover-a-room-when-a-phone-changes-networks",
-    "evidenceLabel": "Recovery and delivery state"
+    "description": "The room shows which members acknowledged a text. Stored for pickup means both hosts accepted the outstanding copies. The sender still needs delivery receipts.",
+    "evidence": "/blog/when-everyone-else-is-offline/",
+    "evidenceLabel": "Sending while everyone else is offline"
   },
   {
     "id": "testnet",

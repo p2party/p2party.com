@@ -64,7 +64,7 @@ const RoomStatusBar = ({
         onClick={onLeave}
         disabled={leaving}
         aria-label='Leave room'
-        title='Leave room'
+        title='Leave room and clear local history and the return key'
         className='room-leave cursor-pointer'
       >
         <ArrowLeftStartOnRectangleIcon />

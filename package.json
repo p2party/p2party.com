@@ -19,6 +19,7 @@
   },
   "type": "module",
   "scripts": {
+    "postinstall": "node scripts/applyRoomsPatch.mjs",
     "dev": "vite --host",
     "start": "npm run dev",
     "typecheck": "node node_modules/typescript-native7/bin/tsc -b --pretty false",
@@ -46,6 +47,7 @@
   "dependencies": {
     "@headlessui/react": "^2.2.10",
     "@heroicons/react": "^2.2.0",
+    "@noble/ciphers": "2.4.0",
     "@noble/hashes": "2.4.0",
     "@noble/post-quantum": "0.7.1",
     "@p2party/crypto": "0.1.4",

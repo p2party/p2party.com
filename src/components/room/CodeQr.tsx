@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FRAME_QR_SIZE, drawInviteQr } from "../../lib/inviteQr";
+import { drawInviteQr } from "../../lib/inviteQr";
 import { qrFrames } from "../../lib/qrFrames";
 
 const FRAME_MS = 280;
@@ -33,7 +33,7 @@ export function CodeQr({ text, label }: { text: string; label: string }) {
         if (!context) throw Error("Canvas unavailable.");
         const frame = frames[at]!;
         at = (at + 1) % frames.length;
-        await drawInviteQr(canvas, context, frame, () => active, FRAME_QR_SIZE);
+        await drawInviteQr(canvas, context, frame, () => active);
       } catch {
         if (active) setFailedText(text);
       } finally {

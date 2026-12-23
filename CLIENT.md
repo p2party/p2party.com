@@ -2,7 +2,7 @@
 
 The [field notes](https://p2party.com/blog/) teach browser cryptography and democratic representation through worked examples and original papers. [Follow one delegated vote](https://p2party.com/blog/how-to-delegate-one-vote/).
 
-Create a room on the homepage and share its link; its members keep the room on their own devices, and no server holds its member list. Browsers send text and files over authenticated peer connections. The protocol page publishes measured stake-backed payout and receipt performance. [Rooms](https://p2party.com/r/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
+Start a room and share its private invitation. Members keep the roster on their devices. Browsers send live texts and files over authenticated peer connections. Standard hosted rooms can also deliver encrypted texts to members who return within 24 hours. [Rooms](https://p2party.com/r/) · [Scaling study](https://p2party.com/protocol/#how-many-payments-can-the-network-settle)
 
 A browser client for peer-to-peer messaging and resumable file transfers.
 Rooms combine X25519 and ML-KEM for key exchange, seal every message and file separately for each recipient and verify file chunks against a Merkle root. A guest who opens a room's link is introduced through two hosted introduction stores, with a backup way in at a signaling server. [Room handshake](https://p2party.com/protocol/#how-browsers-agree-on-keys) · [Transfer recovery](https://p2party.com/protocol/#how-file-transfers-resume) · [Blind rendezvous experiment](https://p2party.com/protocol/#blind-rendezvous)
@@ -11,15 +11,25 @@ and iOS. Licensed under [AGPL-3.0-only](LICENSE.md).
 
 The [homepage](https://p2party.com/) introduces private rooms, the proposed relay economy and community voting infrastructure. The [protocol guide](https://p2party.com/protocol/) illustrates the commitment tree, reversible delegation and the difference between a pending offline signature and a payment prepared for a particular shop. Each visible illustration advances every 1.8 seconds and offers pause, manual stepping and a reduced-motion mode. The [field note](https://p2party.com/blog/paying-with-both-wallets-offline/) records the local four-validator experiment, timing results and primary research.
 
-**Opening and sharing a room.** Choose **Create a room** on the homepage. The room opens on its own page with its invitation: choose **Copy link** or **Show QR code**. A guest opens the link, reads who will see their address and chooses **Join**. If the room has words and a PIN turned on, a guest can instead type its two words and four PIN words under **Join a room**; joining another room while in one asks first, then leaves the first properly. Words and a PIN are off by default, only the member managing invitations can turn them on, and any member can turn them off. [Room protocol](https://p2party.com/protocol/#joining-a-room)
+**Opening and sharing a room.** Choose **Open rooms** on the homepage, then **Create room**. Choose **Copy link** or **Show QR code** and share the invitation privately. A guest opens the link, reviews who can see their address and chooses **Join**. The browser expands compact links locally before checking them. Update the receiving app if it cannot read a compact invitation. The current client still accepts earlier links for supported room versions. For the standalone client’s animated QR codes, keep the camera pointed at the code until it has read every frame.
 
-**Writing messages.** Type in the full-width message field. Press Enter or choose **Send** in the bottom-right corner. Shift+Enter adds a line. Files and voice notes sit on the left. [Sending and recovering a message](https://p2party.com/protocol/#sending-and-recovering-a-message)
+New rooms also enable a two-word name and four-word PIN by default. You can turn this off before creating the room. When enabled, a guest can type the six words under **Join with words and PIN**. [Room protocol](https://p2party.com/protocol/#joining-a-room)
+
+**Writing messages.** Choose **Send** or press Enter on a desktop keyboard. Shift+Enter on desktop and Return on a phone add a line. Choose **Queue** when every recipient is offline. [Sending and recovering a message](https://p2party.com/protocol/#sending-and-recovering-a-message)
+
+**Offline texts.** In Settings, **Deliver texts to offline members** is on by default for the next standard hosted room. Both members must first connect and exchange keys. For each unreachable recipient, the sender can upload an encrypted copy to both validator servers. **Stored for pickup** means both servers accepted the outstanding copies. **Delivered** requires the recipients’ acknowledgements. Copies expire 24 hours after acceptance, even after pickup or departure. Files and calls still need a live connection. Manual exchange, standalone rooms, volunteer introductions and custom operators do not use this service.
+
+Everyone downloads the same public batches. No public field names a room, sender or recipient. Both servers share an operator who can see addresses, timing and unpadded record lengths, match copies and infer who might be talking to whom. A first download can cover the entire retained feed. If you also enable **Volunteer to relay encrypted texts**, your browser caches up to 8 MiB of encrypted copies per room for up to 24 hours to pass to returning members. [Offline texts and alerts](src/content/protocol.md#offline-texts-and-alerts)
+
+**Notifications.** In Settings, **This browser while open** counts unread texts in a background tab, including on reconnect. System alerts require permission. **Web Push when closed** is optional. The first validator can associate the requesting peer’s IP address and alert time with the receiving browser’s subscription. The push provider sees delivery timing. A ticket is valid for 48 hours and can trigger a generic alert even without a text. Sending alerts follows your Web Push choice unless you change it separately. Switching to local alerts or **Off** unsubscribes this browser. On iPhone and iPad, open the installed Home Screen web app.
 
 On phones, the menu beside the logo holds the people in the room, its invitation, settings and site navigation. The room name and status share a row with **Leave**. The account menu remains available from the top bar.
 
 **Blind discovery.** On the [two-person blind chat page](https://p2party.com/blind-chat/), choose **Create free invite link** and send it privately to one person. Both people choose **Connect to peer** within three minutes. The second check-in starts a one-minute introduction. Once connected, both people can continue chatting after that minute. A later disconnect requires a new invitation. A host can also pay one test P2PARTY for both seats. Each browser checks the two stores’ signed settings and reads the same padded windows. The hosted stores share an operator who can correlate connection times and addresses. Chat messages travel directly over WebRTC. The hosted 500 ms interval downloads about 34 MB per browser during that minute. [Start a blind chat](https://p2party.com/blind-chat/) · [Privacy, browser compatibility and measured performance](https://p2party.com/protocol/#blind-rendezvous)
 
-**Keeping a room.** The members keep the room's member list. Guests can open its link, scan its QR code or paste the link into **Join a room**. The link keeps working across admissions and host changes until the room revokes it. Separate sponsored introductions allow simultaneous visitors. The remaining members elect a host automatically and see a notice under the room’s header. A same-tab refresh can restore the identity and local history for 15 minutes after activity. A join that fails is tried once more by itself, then says what went wrong in one sentence and offers **Try again**. Every try, and a reload within 15 minutes, comes back as the same identity: a room that had already added the guest gives it its own seat, and a seat nobody takes is retired after 15 minutes. A room that is open in the tab stays open while you read another page: it is listed under **Your rooms** and the header links to it as **Your room**. Room links made before room format 6 (5 December 2026), and the words-and-PIN rooms our signaling server kept, are retired and say so. The connection choices and the introduction operators are in **Settings**. [Connection choices and operator visibility](https://p2party.com/protocol/#private-groups) · [Browser check](e2e/blind-private-group.mjs)
+**Returning to a room.** Keep the tab open if you lose your connection. A same-tab refresh can restore your identity and history for up to 24 hours with hosted offline delivery, or 15 minutes otherwise. To return after closing the tab, choose **Remember rooms on this device** before entering a room with offline text delivery. On normal tab closure, this saves a single-use encrypted return key for up to 24 hours. Anyone using that browser profile can choose **Resume room** on the [rooms page](https://p2party.com/r/). A forced shutdown or storage eviction may prevent recovery.
+
+**Leave room** clears your return key and local history. Navigating to another p2party page in the same tab also leaves the room. Use another tab to keep the first room open. The reusable link works across admissions and host changes until revoked, but joining as a new member cannot restore missed texts. [Room recovery and settings](src/content/protocol.md#room-recovery-and-settings)
 
 **Volunteer introductions.** Open **Account → Volunteer introductions** or the same control in room settings. Enabling volunteering on this device lets you create private links for two people. Both return a reply and exchange contact codes through a channel they trust. The volunteer forwards the encrypted group introduction. The two people then use the regular peer-hosted group for chat, files and voice, even after the volunteer leaves. Opening an offer uses the ordinary homepage. The offline reader can inspect it without contacting the website. Run `node e2e/volunteer-introduction.mjs` against a built preview to check private review, both endpoints and cross-tab opt-out. A field note compares multi-hop routing options and proposed rewards. [Read the study](https://p2party.com/blog/can-browsers-help-peers-reconnect/)
 
@@ -66,7 +76,7 @@ The release checkpoint was reproduced from the published genesis and public RPC 
 
 A guest opens an invitation link or enters words and a PIN. The introduction exchanges the records the two browsers need to set up WebRTC. Eligible links can use TURN when the endpoints cannot connect directly. Once admitted, the members keep a signed roster, send recipient-encrypted text and files, and can elect another coordinator. A coordinator can forward a ciphertext addressed to another member. A direct peer learns its counterpart's network address. [Room lifecycle and public methods](https://github.com/p2party/p2party-js/tree/rooms-v0.1.1/packages/rooms)
 
-The session library pads active data frames to 65,490 bytes. A network observer can still count frames and see when the transfer starts and stops. A separate introduction protocol schedules public store reads. The SDK guide shows the practical cost of applying these formats to a Matrix extension or a LoRa gateway. [Padding, relay visibility and transport budgets](https://github.com/p2party/p2party-js/blob/rooms-v0.1.1/docs/transport-adapters.md)
+The session library pads live text and file cells to 65,490 bytes. Offline text records and live media are unpadded. A network observer can still count frames and see when the transfer starts and stops. A separate introduction protocol schedules public store reads. The SDK guide shows the practical cost of applying these formats to a Matrix extension or a LoRa gateway. [Padding, relay visibility and transport budgets](https://github.com/p2party/p2party-js/blob/rooms-v0.1.1/docs/transport-adapters.md)
 
 On an Apple M2 Max, ten pairs of fresh Chromium contexts admitted their second member in a median 170.9 ms on loopback with an application-supplied invitation carrier. Production journeys include the time to find the other peer and open a network path. [Timings and reproduction steps](https://github.com/p2party/p2party-js/blob/rooms-v0.1.0/docs/benchmarks.md) · [Earlier mobile-data measurements](https://p2party.com/blog/what-one-computer-could-not-show-us/)
 
@@ -77,15 +87,15 @@ Room pages preload their route code, and each field note ships as HTML with its 
 ## What works
 
 - Text and file transfers with authenticated receipts and selective retry.
-- Room links whose secret stays in the URL fragment, and optional words and a
-  PIN that a room can turn on.
+- Room links whose secret stays in the URL fragment, plus words and a PIN
+  that a room can turn off.
 - Automatic reconnection and targeted repair of missing peer connections;
   authentication failures require an explicit retry.
 - Optional account recovery phrases. A phrase restores
   the account created from it. Old randomly generated keys and deleted messages
   cannot be recovered with a phrase.
-- Immediate delivery or scheduled timing cover. Scheduled cover has been
-  measured on loopback and is not a claim of resistance to traffic analysis.
+- Hosted offline text delivery and optional browser notifications. Rooms
+  do not send scheduled cover traffic.
 
 The client integrates the SDK; cryptographic and transport implementation lives
 in the separate library repository.
@@ -94,7 +104,7 @@ in the separate library repository.
 | ----------------------------------------------------------- | ----------------------------------------------------------------- |
 | [p2party.com](https://github.com/p2party/p2party.com)       | UI, invitations, browser integration, static build, native shells |
 | [p2party-js](https://github.com/p2party/p2party-js)         | Handshake, ratchet, WebRTC mesh, transfers, and local storage     |
-| [p2party-server](https://github.com/p2party/p2party-server) | Signaling service, using Bun and PostgreSQL                       |
+| [p2party-server](https://github.com/p2party/p2party-server) | Signaling, hosted text storage and optional Web Push              |
 
 The P2Party testnet is live at the JSON-RPC endpoint on the signaling host.
 Its genesis defines 128 units without monetary value and one validator orders
@@ -115,8 +125,7 @@ npm run provenance:check
 npm run dev -- --host 127.0.0.1
 ```
 
-Open `http://localhost:3000`. npm installs the exact SDK package versions from the lockfile. No deployment credentials are needed to develop
-or test the frontend.
+Open `http://localhost:3000`. npm installs the SDK package versions from the lockfile and applies the [local Rooms patch](README.md#offline-room-delivery-in-this-build). No deployment credentials are needed to develop or test the frontend.
 
 A build names its servers with `VITE_SERVER_DIRECTORY`,
 `VITE_INTRODUCTION_STORES` and `VITE_INVITE_ORIGIN` (see
@@ -125,11 +134,7 @@ A build names its servers with `VITE_SERVER_DIRECTORY`,
 
 ## Security and privacy boundaries
 
-A room link carries its secret in the URL fragment, so it is absent from the
-HTTP request for the room page, and the page removes it from the address bar at
-once. Direct WebRTC connections reveal network metadata to peers.
-
-The four PIN words stay in page memory. A reload within 15 minutes comes back as the same identity from a tab-scoped record, also in the middle of a join; a fresh tab or **Leave room** needs the link or the words again. [Room access and limitations](https://p2party.com/protocol/#joining-a-room)
+A room link carries its secret in the URL fragment. The page request omits the fragment. An active reusable invitation stays in the address bar after joining, and browser history or history sync may retain it. Anyone with the link or a picture of the QR code can try to join until revocation. A local `#room` address identifies a room in its original tab and cannot admit a guest. Direct WebRTC connections reveal network metadata to peers. [Room access and limitations](https://p2party.com/protocol/#joining-a-room)
 
 Identity keys, received content, and pending transfers use browser storage. A compromised
 browser, extension, or application origin can access them. Keep recovery phrases
@@ -301,6 +306,6 @@ To inspect the upload locally, run `node scripts/uploadAllToS3.mjs --dry-run` af
 
 Peer-hosted groups and one-to-one blind chat share the SDK’s WASM-backed MLKEM768-X25519 introduction. The room session has a separate hybrid key exchange. Members choose their signing algorithm when creating or restoring their account. The outer blind introduction still requires a temporary Ed25519 credential. The local demo runs both stores in the browser. The protocol guide links to the [two-person blind chat experiment](https://p2party.com/blind-chat/). [Run the local discovery trial](https://p2party.com/blind-chat/demo/) · [SDK implementation and native HQC-3 measurements](https://github.com/p2party/p2party-js/tree/d13c94e4868a2f4f5da4d5e60569835de4c186b2/examples/browser-rendezvous#which-algorithms-protect-the-introduction) · [Research review](https://p2party.com/blog/ai-math-and-p2party-keys/)
 
-The Firefox-host, Chromium-guest regression opens the same link a visitor copies from the homepage. It checks two-way delivery after a temporary gateway outage and a lost successful reservation response. With the local site and TLS store fixture running, set `APP_URL` and `BLIND_HOSTED_LOOPBACK_PORT`, then run `node e2e/private-group-invitation.mjs`. Set `BLIND_GUEST_CLOCK_SKEW_MS=5000` and `BLIND_GUEST_START_DELAY_MS=19000` to repeat the test with a fast phone clock and a late guest. The fixture checks the downloaded file against the sender’s SHA-256 digest.
+The Firefox-host, Chromium-guest regression opens the same link a visitor copies from the room page. It checks two-way delivery after a temporary gateway outage and a lost successful reservation response. With the local site and TLS store fixture running, set `APP_URL` and `BLIND_HOSTED_LOOPBACK_PORT`, then run `node e2e/private-group-invitation.mjs`. Set `BLIND_GUEST_CLOCK_SKEW_MS=5000` and `BLIND_GUEST_START_DELAY_MS=19000` to repeat the test with a fast phone clock and a late guest. The fixture checks the downloaded file against the sender’s SHA-256 digest.
 
 Room admission and new wallet operations read [the release policy](src/content/crypto-policy.json). Wallet backup decoding remains independent of retirement, and the testnet validator determines which payments it accepts at each height. [Protocol, limitations and references](https://p2party.com/protocol/#retiring-cryptographic-algorithms)

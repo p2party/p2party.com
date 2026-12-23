@@ -20,6 +20,8 @@ tags:
   - "releases"
 ---
 
+> See the [developer guide](/developers/#install) for the published package and the offline delivery changes included in the website build.
+
 Suppose you want to put a p2party room in your own page. When two people open it, how can you tell whether their browsers run the same room and encryption code as ours?
 
 Start with `npm install --save-exact @p2party/rooms@0.1.3`. The room package names the exact versions of the four layers it uses. One handles peer sessions, one opens connections, one describes the messages they exchange, and one holds the cryptography. Each imports the others by name. When two layers need encryption, they reach the same installed copy and the same WebAssembly loader. The application supplies the page and the words a person sees when a connection fails. [Room API and two-browser example](/developers/) · [Dependencies of this rooms release](https://github.com/p2party/p2party-js/blob/rooms-v0.1.3/packages/rooms/package.json)

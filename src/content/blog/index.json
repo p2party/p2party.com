@@ -417,6 +417,28 @@
       "date": "2026-12-08",
       "author": "p2party",
       "commitAnchors": ["0ae8c6b", "32eead9"]
+    },
+    {
+      "order": 35,
+      "slug": "when-everyone-else-is-offline",
+      "href": "/blog/when-everyone-else-is-offline",
+      "file": "35-when-everyone-else-is-offline.md",
+      "title": "Can I send a text when everyone else is offline?",
+      "description": "Follow a text through two closed tabs, learn what Stored for pickup means and choose which alerts can reach your phone.",
+      "date": "2026-12-23",
+      "author": "p2party",
+      "commitAnchors": []
+    },
+    {
+      "order": 36,
+      "slug": "a-smaller-room-qr",
+      "href": "/blog/a-smaller-room-qr",
+      "file": "36-a-smaller-room-qr.md",
+      "title": "A room invitation in 400 characters",
+      "description": "How a shorter link gives a phone camera larger squares to read, and why manual exchange needs more frames.",
+      "date": "2026-12-23",
+      "author": "p2party",
+      "commitAnchors": []
     }
   ]
 }

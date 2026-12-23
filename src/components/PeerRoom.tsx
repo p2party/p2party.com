@@ -65,6 +65,7 @@ const receiptOf = (room: PeerRoomSession) =>
     site: location.host,
     config: room.config,
     offline: room.offline,
+    offlineTexts: room.offlineTexts,
     words: room.words.on || room.enteringByWords,
     lookup: room.selectedLookup ?? room.afterIntroduction,
     relay: room.operatorRelay,
@@ -171,9 +172,11 @@ function Notices({
       <RoomNotice key='reconnect'>
         {room.handoffReady
           ? "Waiting to reconnect with the room. Your browser will try again automatically."
-          : room.reusableRoom
-            ? "You’ve lost your connection to the room. Keep this tab open to reconnect, or open the same link when a member is online."
-            : "You’ve lost your connection to the room. If no one reconnects, ask the host to share room access again."}{" "}
+          : room.offlineTexts
+            ? "Keep this tab open to reconnect. Joining again as a new member won’t recover missed texts."
+            : room.reusableRoom
+              ? "You’ve lost your connection to the room. Keep this tab open to reconnect, or open the same link when a member is online."
+              : "You’ve lost your connection to the room. If no one reconnects, ask the host to share room access again."}{" "}
         <button
           type='button'
           className='cursor-pointer underline'
@@ -307,6 +310,9 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
             key={message.id}
             message={message}
             queued={room.reconnecting && !room.reachable}
+            stored={
+              !!message.transferId && room.storedTexts.has(message.transferId)
+            }
             unconfirmed={
               !!message.transferId &&
               room.unconfirmedTexts.has(message.transferId)
@@ -377,7 +383,9 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
           handoffReady: room.handoffReady,
           successor: room.successor,
           note: room.canRestore
-            ? "Refreshing within 15 minutes keeps this tab’s chat."
+            ? room.offlineTexts
+              ? "Reconnect in this tab within 24 hours to pick up texts. Choosing Leave room clears your return key."
+              : "Refreshing within 15 minutes keeps this tab’s chat."
             : "Leaving or refreshing clears this tab’s chat.",
           actions: room.everyoneGone
             ? [

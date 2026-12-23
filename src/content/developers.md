@@ -1,6 +1,6 @@
 ## Install
 
-Install the version of the room package this site uses.
+Install the published version of the room package.
 
 ```sh
 npm install --save-exact @p2party/rooms@{{sdk.version}}
@@ -9,6 +9,10 @@ npm install --save-exact @p2party/rooms@{{sdk.version}}
 The GitHub release includes the same archive and its SHA-512 checksum. The room also ships as an ES module on the CDN. Its README includes the import map for its dependencies. [Release {{sdk.version}}]({{sdk.release}}) · [Browser import map](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/packages/rooms/README.md#without-a-bundler)
 
 {{part:registry-check}}
+
+**Offline delivery in the web client.** This site applies a [local patch](https://github.com/p2party/p2party.com/blob/master/vendor/rooms-0.1.9-offline.patch) during `npm ci`. The registry and CDN release above do not include the new APIs. To reproduce the website, use its lockfile with install scripts enabled.
+
+The patched client supplies `textBoard` and a room vault. Members exchange pickup keys while connected. `offlinePeers` lists peers with keys and `pendingTexts[].stored` tracks storage separately from delivery receipts. The optional `volunteerTexts` and `textAlerts` settings control extra copies and alert callbacks. See the [Rooms source guide](https://github.com/p2party/p2party-js/blob/master/packages/rooms/README.md), [operator setup](/self-hosting/) and [privacy limits](/protocol/#offline-texts-and-alerts).
 
 On p2party.com the host shares a URL with **Copy link** and the recipient opens it and selects **Join**. The private fragment after `#` supplies the room credentials to the browser. The same setup works in an application that sends the URL through its own messenger.
 

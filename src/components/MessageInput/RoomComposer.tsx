@@ -200,11 +200,7 @@ const RoomComposer = ({
             onClick={handleSend}
             disabled={!canSend || newMessage.length === 0}
             aria-label={queued ? "Queue message" : "Send message"}
-            title={
-              queued
-                ? "Queue for delivery when a member reconnects"
-                : "Send message"
-            }
+            title={queued ? "Queue a text for offline members" : "Send message"}
           >
             <span className='composer-send-label'>
               {queued ? "Queue" : "Send"}
@@ -243,7 +239,7 @@ const RoomComposer = ({
         {waiting
           ? COMPOSER_WAITING
           : queued
-            ? "Use Queue to send when a member reconnects."
+            ? "Use Queue to send a text to offline members."
             : !canSend
               ? "You can write a draft while members connect."
               : "Use Send to post. On a phone, Return adds a line. On a desktop keyboard, use Shift+Enter for a new line."}

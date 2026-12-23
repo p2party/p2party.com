@@ -21,6 +21,40 @@ upload and verify that `/rooms/` returns 404. Removing a local build file does
 not remove its remote copy while pruning is disabled; do not enable broad
 pruning just to remove this one route.
 
+## Hosted offline texts and notifications
+
+1. Deploy the server and then its introduction workers using the
+   [server rollout and checks](https://github.com/p2party/p2party-server/blob/master/deploy/README.md#deploy-offline-text-and-optional-web-push).
+   The workers need the same Linux binary as the signaling release. Keep the
+   existing paid receiver file configured if the installation uses one.
+   Allow a brief interruption during the switch.
+2. To offer closed-app Web Push, configure the
+   [private gateway settings](https://github.com/p2party/p2party-server/blob/master/deploy/rendezvous/README.md#optional-pwa-web-push)
+   before switching workers. Set the website origin to `https://p2party.com`
+   for this deployment. Keep keys stable across workers and releases. Local
+   alerts and text pickup work with the push relay disabled.
+3. Check both feeds with the maximum cursor. The response should be an empty
+   binary body. With push enabled, also check the public key using the
+   website Origin header. The server rollout includes both checks.
+4. In the website checkout run `npm ci` with scripts enabled and run
+   `npm run provenance:check`. The lockfile pins the registry package.
+   The install script applies `vendor/rooms-0.1.9-offline.patch` locally.
+   The upstream digest check covers the original package. Review changes to
+   the patch separately. This deployment needs no npm publish or release tag.
+5. Run `npm run upload` with the configured local `.env`. For a web-only
+   release without the Android signing certificate, use the explicit
+   [association file setting](#association-files). Check `/sw.js`, both new
+   blog routes and the sitemap after the upload.
+
+Use a private test room to check two updated browsers with an older invitation
+and a compact invitation. Send a live text, close the recipient tab after
+opting into **Remember rooms on this device**, send a second text and wait for
+**Stored for pickup**. Close the sender too. Resume once on the same device
+and check that the second text appears once. With push enabled, also test
+permission, receipt of a generic alert while closed and notification clicks.
+The [local browser scenario](browser-testing.md) exercises pickup without
+contacting production.
+
 ## Public address lookup
 
 On 3 December 2026 both authoritative DNS servers returned `128.140.33.52` (A)
