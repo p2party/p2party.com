@@ -118,6 +118,9 @@ async function inspectLayout(page, role) {
   const layout = await page.evaluate(() => {
     const qr = document.querySelector("canvas[aria-label^='QR code']");
     const video = document.querySelector(".vol-scanner video");
+    const hide = [...document.querySelectorAll("button")].find(
+      (item) => item.textContent.trim() === "Hide QR code",
+    );
     const scan = [...document.querySelectorAll("button")].find((item) =>
       /^(Scan QR code|Stop scanning)$/.test(item.textContent.trim()),
     );
@@ -133,21 +136,45 @@ async function inspectLayout(page, role) {
           top: rect.top,
           bottom: rect.bottom,
           width: rect.width,
+          height: rect.height,
         }
+      );
+    };
+    const visible = (node) => {
+      const rect = box(node);
+      if (!rect) return false;
+      const fractions = [0.01, 0.5, 0.99];
+      return fractions.every((x) =>
+        fractions.every((y) =>
+          node.contains(
+            document.elementFromPoint(
+              rect.left + rect.width * x,
+              rect.top + rect.height * y,
+            ),
+          ),
+        ),
       );
     };
     return {
       overflow: document.documentElement.scrollWidth - innerWidth,
       viewport: innerHeight,
       qr: box(qr),
+      qrVisible: qr?.width > 1 && visible(qr),
+      hideVisible: visible(hide),
       video: box(video),
       scan: box(scan),
       submit: box(submit),
     };
   });
   assert.ok(layout.overflow <= 1, `${role}: ${JSON.stringify(layout)}`);
-  if (layout.qr)
-    assert.ok(layout.qr.width <= 290, `${role}: ${JSON.stringify(layout)}`);
+  if (role.startsWith("host-room-code"))
+    assert.ok(
+      layout.qrVisible &&
+        layout.hideVisible &&
+        layout.qr.width >= 150 &&
+        Math.abs(layout.qr.width - layout.qr.height) <= 1,
+      `${role}: ${JSON.stringify(layout)}`,
+    );
   if (layout.video)
     assert.ok(
       layout.video.width <= 290 && layout.video.bottom <= layout.viewport * 0.8,
@@ -166,13 +193,27 @@ async function inspectLayout(page, role) {
 
 async function screenshotMatrix(page, role) {
   for (const [width, height] of [
+    ...(role === "host-room-code"
+      ? [
+          [320, 568],
+          [568, 320],
+        ]
+      : []),
     [390, 700],
     [1366, 800],
   ]) {
     await page.setViewportSize({ width, height });
     for (const theme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: theme });
-      await page.waitForTimeout(100);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.allSettled(
+          document
+            .getAnimations()
+            .filter((animation) => animation instanceof CSSTransition)
+            .map((animation) => animation.finished),
+        );
+      });
       const problems = await strayGreys(page, `${role} ${width} ${theme}`);
       assert.deepEqual(problems, []);
       await inspectLayout(page, `${role} ${width} ${theme}`);
@@ -218,7 +259,13 @@ async function run() {
     assert.ok(roomCode.length > 100);
     await button(host.page, "Show QR code").click();
     const qrLabel = "QR code for the room code";
-    await host.page.getByRole("img", { name: qrLabel, exact: true }).waitFor();
+    const roomCodeDialog = host.page.getByRole("dialog", {
+      name: "Room code",
+      exact: true,
+    });
+    await roomCodeDialog
+      .getByRole("img", { name: qrLabel, exact: true })
+      .waitFor();
 
     await guest.page.goto(pathToFileURL(file).href);
     await button(guest.page, "Join with a room code").click();
@@ -264,6 +311,8 @@ async function run() {
       roomCode,
       "The room code QR did not reassemble exactly",
     );
+    await button(host.page, "Hide QR code").click();
+    await roomCodeDialog.waitFor({ state: "hidden" });
 
     await textbox(guest.page, "Your display name (optional)").fill(guest.name);
     await button(guest.page, "Join").click();

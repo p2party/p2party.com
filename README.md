@@ -48,7 +48,7 @@ Microphone and camera controls start off. When a peer shares media, choose **Wat
 
 The partial-storage transfer experiment has separate [demo instructions](https://github.com/p2party/p2party-js/tree/transfers-v0.1.0/packages/transfers).
 
-Each tab has one active room. To participate in two at once, open the second room link in another tab. Each tab has its own roster, transcript, files and reload record. If two people share both rooms, their surviving connection in one can carry an encrypted exchange to reconnect the other. Messages and files stay in the room where they were sent. Opening another room in the same tab asks you to leave the first.
+Each tab has one active room. Browsing the blog or protocol in the same tab keeps that room connected. Use Back or choose **Rooms** to return. To participate in two at once, open the second room link in another tab. Each tab has its own roster, transcript, files and reload record. If two people share both rooms, their surviving connection in one can carry an encrypted exchange to reconnect the other. Messages and files stay in the room where they were sent. Opening another room in the same tab asks you to leave the first.
 
 Live text and file cells are padded to 65,490 bytes. That hides exact plaintext lengths within a frame-count bucket. Connection times, volume and direct peer addresses remain visible. Rendezvous uses a separate schedule for public store reads. The SDK guide works through what this means for an independent Matrix client or a LoRa gateway. [Padding and transport trade-offs](https://github.com/p2party/p2party-js/blob/master/docs/transport-adapters.md)
 

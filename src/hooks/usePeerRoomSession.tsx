@@ -50,7 +50,8 @@ import {
 } from "@p2party/rooms";
 import { hostedTextOptions } from "../lib/hostedText";
 import { prepareRememberRoom } from "../lib/rememberRoom";
-import { alertRoomText } from "../lib/roomAlerts";
+import { alertRoomText, roomAlertMode } from "../lib/roomAlerts";
+import { markRoomRead, restoreRoomUnread, roomUnread } from "../lib/roomUnread";
 import { roomLink, siteRoomFragment } from "../lib/roomRoutes";
 import { connectionProblemWords } from "../lib/roomWords";
 import {
@@ -421,13 +422,17 @@ export function usePeerRoomSession({
   const version = useRef(0);
   const latest = useRef<ChatState | null>(null);
   const working = useRef(false);
-  const clearHistory = useCallback(() => {
-    log.clear();
-    pendingSaves.current = new Map();
-    setMessageCount(0);
-    setOlderStart(null);
-    setReceiving({});
-  }, [log]);
+  const clearHistory = useCallback(
+    (keep = false) => {
+      if (!keep) markRoomRead();
+      log.clear();
+      pendingSaves.current = new Map();
+      setMessageCount(0);
+      setOlderStart(null);
+      setReceiving({});
+    },
+    [log],
+  );
   const stop = useCallback(
     (keep = false, betweenTries = false) => {
       version.current++;
@@ -453,7 +458,7 @@ export function usePeerRoomSession({
         joinSeat.current = null;
       }
       latest.current = null;
-      clearHistory();
+      clearHistory(keep);
     },
     [clearHistory, volunteer],
   );
@@ -493,6 +498,7 @@ export function usePeerRoomSession({
         vault.current,
         {
           ...saved,
+          firstUnread: renew ? handoff?.firstUnread : roomUnread()?.first,
           consentGeneration: sessionGeneration.current,
           offlineTexts,
           discovery,
@@ -594,7 +600,19 @@ export function usePeerRoomSession({
       time: Date.now(),
     };
     const id = retry ?? log.append(message);
-    if (!retry) setMessageCount(id);
+    if (!retry) {
+      setMessageCount(id);
+      if (!offline && !attachment) {
+        if (message.mine) markRoomRead();
+        // A pickup from an absent sender is new even if this tab is
+        // focused while the conversation is reconnecting.
+        else
+          void alertRoomText(
+            id,
+            !!latest.current?.reachable.includes(sender),
+          ).catch(() => {});
+      }
+    }
     if (transferId && (attachment || !message.mine) && vault.current) {
       const pending = pendingSaves.current;
       pending.set(transferId, id);
@@ -955,7 +973,10 @@ export function usePeerRoomSession({
         keepTab(true);
         setCanRestore(true);
         const messages = await restored.vault.messages();
+        if (version.current !== token) return;
         for (const message of messages) log.append(message);
+        if (roomAlertMode() !== "off")
+          restoreRoomUnread(handoff?.firstUnread, messages);
         setMessageCount(messages.length);
       }
       if ((entry || door) && kept && !keptClaimed.current) {
@@ -1253,11 +1274,7 @@ export function usePeerRoomSession({
             else if (next.phase === "ready") setGuestReply("");
           },
           onMessage: ({ from, text, id }) => {
-            if (speaks()) {
-              if (!offline && !log.hasFile(id))
-                void alertRoomText().catch(() => {});
-              return append(from, text, undefined, id);
-            }
+            if (speaks()) return append(from, text, undefined, id);
           },
           onFile: async (from, progress, transferId) => {
             if (!speaks()) {
@@ -1953,6 +1970,8 @@ export function usePeerRoomSession({
     // The conversation.
     messages: visibleMessages as readonly RoomMessage[],
     messageTotal: messageCount,
+    showMessage: (id: number) =>
+      setOlderStart(id > newestStart ? null : id - 1),
     history:
       messageCount > GROUP_HISTORY_LIMIT
         ? {

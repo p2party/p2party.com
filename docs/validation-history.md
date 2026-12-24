@@ -1,5 +1,19 @@
 # Recorded validation history
 
+## December 24 · Room navigation, unread texts and invitations
+
+- Chromium at 390 × 700 and 1366 × 800 passed the two-server tests for
+  offline pickup after the sender closed, host and guest navigation, explicit
+  departure, revocation and two simultaneous rooms. Marking one room read
+  left the other count unchanged. Its unread texts survived a reload.
+- WebKit at 390 × 700 passed offline pickup, host navigation and two-room
+  alerts with a local resolver for the test machine’s WebRTC candidates.
+  The local worker tests simulated notifications and clicks.
+- The hosted invitation fit without scrolling at 320 × 568, 568 × 320,
+  390 × 700 and 1366 × 768. Chromium decoded the link at display size.
+  A simulated camera completed the saved app’s two-way QR exchange with
+  zero HTTP requests. Physical phone cameras still need testing.
+
 ## December 23 · Offline pickup and smaller invitations
 
 - The local two-store scenario in `e2e/one-room.mjs` passed in Chromium and

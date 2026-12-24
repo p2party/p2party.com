@@ -181,6 +181,151 @@ const retainedClaim = (page) =>
   );
 
 test(
+  "Rooms and Back return an empty room's host to the same scannable invitation until Leave room",
+  async () => {
+    const page = await context.newPage();
+    const button = (name, scope = page) =>
+      scope.getByRole("button", { name, exact: true });
+    const host = page.getByText("You are the host", { exact: true });
+    const menu = page.getByRole("dialog", {
+      name: "Invite someone",
+      exact: true,
+    });
+    const qr = page.getByRole("dialog", { name: "Scan to join", exact: true });
+    const label = "QR code for the room link";
+    try {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto(origin + "/r/");
+      await button("Create room").click();
+      await host.waitFor();
+      await page.waitForURL(/\/r\/#invite=1\./u);
+      const address = page.url();
+      const another = page.getByRole("link", { name: "Open another room" });
+      expect(await another.getAttribute("target")).toBe("_blank");
+      expect(await another.getAttribute("rel")).toContain("noopener");
+
+      const checkQr = async (scope, escape) => {
+        const show = button("Show QR code", scope);
+        await show.click();
+        const image = qr.getByRole("img", { name: label, exact: true });
+        await image.waitFor();
+        // Check for clipping before any screenshot or click can scroll the dialog.
+        await page.waitForFunction((label) => {
+          const canvas = document.querySelector(
+            `canvas[aria-label="${label}"]`,
+          );
+          return canvas?.width > 1 && !canvas.closest("[data-enter]");
+        }, label);
+        const visible = (node) => {
+          const box = node.getBoundingClientRect();
+          const points = [0.01, 0.5, 0.99];
+          return points.every((x) =>
+            points.every((y) =>
+              node.contains(
+                document.elementFromPoint(
+                  box.x + x * box.width,
+                  box.y + y * box.height,
+                ),
+              ),
+            ),
+          );
+        };
+        const hide = button("Hide QR code", qr);
+        expect(await image.evaluate(visible)).toBe(true);
+        expect(await hide.evaluate(visible)).toBe(true);
+        const box = await image.boundingBox();
+        expect(box.width).toBeGreaterThanOrEqual(240);
+        expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
+        const scanned = new URL(await scanInviteQr(page, label));
+        expect(scanned.hash === new URL(address).hash).toBe(true);
+        if (escape) await page.keyboard.press("Escape");
+        else await hide.click();
+        await qr.waitFor({ state: "hidden" });
+        await show.waitFor();
+      };
+
+      for (const phone of [false, true]) {
+        if (phone) {
+          await page.setViewportSize({ width: 320, height: 568 });
+          await button("Open room menu").click();
+        }
+        await page.getByRole("link", { name: "Blog", exact: true }).click();
+        await page
+          .getByRole("heading", { name: "Field notes", exact: true })
+          .waitFor();
+        if (phone) await page.goBack();
+        else
+          await page
+            .getByRole("navigation", { name: "Site navigation" })
+            .getByRole("link", { name: "Rooms", exact: true })
+            .click();
+        await host.waitFor();
+        await page.waitForURL(/\/r\/#invite=1\./u);
+        expect(page.url() === address).toBe(true);
+        await checkQr(page.getByRole("main"), false);
+        if (phone) await button("Open room menu").click();
+        await button("Invite to room").click();
+        await checkQr(menu, true);
+        await button("Close", menu).click();
+        if (phone) await button("Close room menu").click();
+      }
+
+      // Following another invitation in this document never replaces the host.
+      await page.evaluate(
+        (hash) => {
+          location.hash = hash;
+        },
+        new URL(roomLink(card)).hash,
+      );
+      await button("Stay here").click();
+      await host.waitFor();
+      await page.waitForURL(/\/r\/#invite=1\./u);
+      expect(page.url() === address).toBe(true);
+
+      await button("Leave room").click();
+      await button("Create room").waitFor();
+      expect(page.url()).toBe(origin + "/r/");
+      expect(await retainedClaim(page)).toBe(false);
+    } finally {
+      await page.close();
+    }
+  },
+  BROWSER_MS,
+);
+
+test(
+  "refreshing an article keeps that tab's room available from Rooms",
+  async () => {
+    const page = await context.newPage();
+    try {
+      await page.goto(origin + "/r/");
+      await page
+        .getByRole("button", { name: "Create room", exact: true })
+        .click();
+      const host = page.getByText("You are the host", { exact: true });
+      await host.waitFor();
+      const id = await page.evaluate(() => history.state.roomGroupId);
+      expect(id).toBeTruthy();
+      await page.getByRole("link", { name: "Blog", exact: true }).click();
+      await page.waitForURL(origin + "/blog/");
+      await page.reload();
+      await page
+        .getByRole("heading", { name: "Field notes", exact: true })
+        .waitFor();
+      await page
+        .getByRole("navigation", { name: "Site navigation" })
+        .getByRole("link", { name: "Rooms", exact: true })
+        .click();
+      await host.waitFor();
+      expect(await page.evaluate(() => history.state.roomGroupId)).toBe(id);
+    } finally {
+      await page.close();
+    }
+  },
+  BROWSER_MS,
+);
+
+test(
   "a room link contacts nobody before Join, nor after a failed admission or with a changed server",
   async () => {
     const page = await context.newPage();

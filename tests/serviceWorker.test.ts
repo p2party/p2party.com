@@ -73,6 +73,15 @@ const basic = (response: Response): Response => {
   return response;
 };
 
+const appTab = (id: string, url = ORIGIN + "/r/") => ({
+  type: "window",
+  id,
+  url,
+  focus: mock(async () => {}),
+  postMessage: mock<(message: unknown) => void>(() => {}),
+});
+type Tab = ReturnType<typeof appTab>;
+
 const start = (precache?: Precache, saveData = false) => {
   const listeners = new Map<string, Listener>();
   const files = new Map<string, Response>();
@@ -92,11 +101,17 @@ const start = (precache?: Precache, saveData = false) => {
     clients: {
       claim: mock(() => Promise.resolve()),
       openWindow: mock<(url: string) => Promise<void>>(async () => {}),
-      matchAll: mock(
-        async (): Promise<{ url: string; focus: () => Promise<void> }[]> => [],
+      get: mock<(id: string) => Promise<Tab | undefined>>(
+        async () => undefined,
       ),
+      matchAll: mock(async (): Promise<Tab[]> => []),
     },
     registration: {
+      getNotifications: mock<
+        (filter: {
+          tag: string;
+        }) => Promise<{ tag: string; close: () => void }[]>
+      >(async () => []),
       navigationPreload: { enable: mock(() => Promise.resolve()) },
       showNotification: mock<
         (title: string, options: NotificationOptions) => Promise<void>
@@ -132,7 +147,7 @@ const start = (precache?: Precache, saveData = false) => {
   return { listener, network, worker, caches, files, timers };
 };
 
-/** An install or activate event, which ends when the promises given to waitUntil do. */
+/** A worker event ends when the promises passed to waitUntil settle. */
 const lifecycle = async (listener: Listener, extra: object = {}) => {
   const waiting: Promise<unknown>[] = [];
   listener({
@@ -208,6 +223,9 @@ const kept = (run: ReturnType<typeof start>, version = BUILD.version) =>
   run.caches.stores.get("p2party-app-" + version);
 
 describe("room wakeups", () => {
+  const body = "Check your room for new messages.";
+  const type = "p2party-room-text";
+
   test("always displays a generic notification without reading a payload or contacting a server", async () => {
     const { listener, worker, network } = start(BUILD);
     await lifecycle(listener("push"));
@@ -219,34 +237,134 @@ describe("room wakeups", () => {
       },
     });
     expect(worker.registration.showNotification).toHaveBeenCalledTimes(2);
-    expect(worker.registration.showNotification).toHaveBeenCalledWith(
-      "p2party",
-      { body: "Check your room for new messages.", tag: "p2party-room-text" },
-    );
+    for (const call of worker.registration.showNotification.mock.calls)
+      expect(call).toEqual(["p2party", { body, tag: type, renotify: true }]);
     expect(network).not.toHaveBeenCalled();
   });
 
-  test("click focuses a room tab or opens the bare room page, ignoring any supplied URL", async () => {
+  test("local alerts use only the issuing tab’s browser ID and can return from another page", async () => {
+    const { listener, worker, network, caches } = start(BUILD);
+    const first = appTab("first", ORIGIN + "/r/#invite=private");
+    const second = appTab("second");
+    for (const tab of [first, second])
+      await lifecycle(listener("message"), {
+        source: tab,
+        data: { type, id: "spoofed", body: "private", url: tab.url },
+      });
+    const calls = worker.registration.showNotification.mock.calls;
+    expect(calls).toEqual([
+      ["p2party", { body, tag: type + ":first", renotify: true }],
+      ["p2party", { body, tag: type + ":second", renotify: true }],
+    ]);
+    first.url = ORIGIN + "/blog/";
+    worker.clients.get.mockResolvedValueOnce(first);
+    const close = mock(() => {});
+    await lifecycle(listener("notificationclick"), {
+      notification: { close, tag: calls[0][1].tag },
+    });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(worker.clients.get).toHaveBeenCalledWith(first.id);
+    expect(first.focus).toHaveBeenCalledTimes(1);
+    expect(first.postMessage.mock.calls).toEqual([
+      [{ type: "p2party-open-room" }],
+    ]);
+    expect(second.focus).not.toHaveBeenCalled();
+    expect(worker.clients.matchAll).not.toHaveBeenCalled();
+    expect(worker.clients.openWindow).not.toHaveBeenCalled();
+    expect(caches.stores.size).toBe(0);
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  test("marking read dismisses only this tab's local notification", async () => {
     const { listener, worker, network } = start(BUILD);
     const close = mock(() => {});
-    const focus = mock(async () => {});
-    const other = mock(async () => {});
-    const click = () =>
-      lifecycle(listener("notificationclick"), {
-        notification: { close, data: { url: "https://elsewhere.invalid/" } },
-      });
-    worker.clients.matchAll.mockResolvedValueOnce([
-      { url: "https://elsewhere.invalid/r/", focus: other },
-      { url: ORIGIN + "/wallet/", focus: other },
-      { url: ORIGIN + "/r/#invite=private", focus },
+    const other = mock(() => {});
+    worker.registration.getNotifications.mockResolvedValueOnce([
+      { tag: type + ":first", close },
+      { tag: type + ":second", close: other },
+      { tag: type, close: other },
     ]);
-    await click();
-    expect(focus).toHaveBeenCalledTimes(1);
+    await lifecycle(listener("message"), {
+      source: appTab("first"),
+      data: { type: "p2party-room-read", tag: type + ":second" },
+    });
+    expect(worker.registration.getNotifications).toHaveBeenCalledWith({
+      tag: type + ":first",
+    });
+    expect(close).toHaveBeenCalledTimes(1);
     expect(other).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  test("only a message from an app window can request a local alert", async () => {
+    const { listener, worker } = start(BUILD);
+    for (const source of [
+      null,
+      appTab(""),
+      appTab("wallet", ORIGIN + "/wallet/"),
+      appTab("foreign", "https://elsewhere.invalid/r/"),
+      { ...appTab("worker"), type: "worker" },
+    ])
+      await lifecycle(listener("message"), { source, data: { type } });
+    await lifecycle(listener("message"), {
+      source: appTab("app"),
+      data: { type: "p2party-open-room" },
+    });
+    expect(worker.registration.showNotification).not.toHaveBeenCalled();
+  });
+
+  test("a missing or ineligible source never redirects a local alert to another room", async () => {
+    const { listener, worker } = start(BUILD);
+    const other = appTab("other");
+    const gone = appTab("first");
+    gone.focus.mockRejectedValueOnce(Error("closed"));
+    worker.clients.matchAll.mockResolvedValue([other]);
+    for (const tab of [
+      undefined,
+      appTab("first", ORIGIN + "/wallet/"),
+      appTab("first", "https://elsewhere.invalid/r/"),
+      gone,
+    ]) {
+      worker.clients.get.mockResolvedValueOnce(tab);
+      await lifecycle(listener("notificationclick"), {
+        notification: { close() {}, tag: type + ":first" },
+      });
+      if (tab) expect(tab.postMessage).not.toHaveBeenCalled();
+    }
+    expect(other.focus).not.toHaveBeenCalled();
+    expect(worker.clients.openWindow.mock.calls).toEqual(
+      Array(4).fill(["/r/"]),
+    );
+  });
+
+  test("push and legacy alerts only reuse an unambiguous room tab and ignore any supplied URL", async () => {
+    const { listener, worker, network } = start(BUILD);
+    const close = mock(() => {});
+    const room = appTab("room", ORIGIN + "/r/#invite=private");
+    const other = appTab("other");
+    const wallet = appTab("wallet", ORIGIN + "/wallet/");
+    const foreign = appTab("foreign", "https://elsewhere.invalid/r/");
+    const click = (tag?: string) =>
+      lifecycle(listener("notificationclick"), {
+        notification: {
+          close,
+          tag,
+          data: { url: "https://elsewhere.invalid/" },
+        },
+      });
+    worker.clients.matchAll.mockResolvedValueOnce([foreign, wallet, room]);
+    await click(type);
+    expect(room.focus).toHaveBeenCalledTimes(1);
+    expect(wallet.focus).not.toHaveBeenCalled();
+    expect(foreign.focus).not.toHaveBeenCalled();
     expect(worker.clients.openWindow).not.toHaveBeenCalled();
+    worker.clients.matchAll.mockResolvedValueOnce([room, other]);
+    await click(type);
     await click();
-    expect(close).toHaveBeenCalledTimes(2);
-    expect(worker.clients.openWindow).toHaveBeenCalledWith("/r/");
+    expect(room.focus).toHaveBeenCalledTimes(1);
+    expect(other.focus).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(3);
+    expect(worker.clients.openWindow.mock.calls).toEqual([["/r/"], ["/r/"]]);
     expect(network).not.toHaveBeenCalled();
   });
 });

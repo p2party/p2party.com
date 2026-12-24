@@ -120,12 +120,16 @@ const utf8 = new TextEncoder();
 /** One message of the room's history. */
 export function PeerMessageRow({
   message,
+  firstUnread,
+  unread,
   waiting,
   queued = false,
   stored = false,
   unconfirmed = false,
 }: {
   message: RoomMessage;
+  firstUnread?: boolean;
+  unread?: boolean;
   /** Members who have not confirmed a text this tab sent. */
   waiting?: readonly string[];
   queued?: boolean;
@@ -135,7 +139,14 @@ export function PeerMessageRow({
   const { mine, from, sender, text, attachment, time, transferId } = message;
   const size = sizeNote(utf8.encode(text).length);
   return (
-    <MessageRow own={mine} peerId={from} sender={sender} time={time}>
+    <MessageRow
+      own={mine}
+      peerId={from}
+      sender={sender}
+      time={time}
+      firstUnread={firstUnread}
+      unread={unread}
+    >
       {attachment ? (
         <Attachment attachment={attachment} mine={mine} />
       ) : (

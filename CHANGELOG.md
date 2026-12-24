@@ -1,5 +1,11 @@
 # Web client changelog
 
+## December 24 · Room navigation and invitation QR codes
+
+- Browsing p2party in the same tab keeps the room connected. Use Back or **Rooms** to return, even while waiting for the first guest. **Leave room** clears the local return key and room history.
+- **Show QR code** in **Invite someone** opens the code in its own view so the entire square and **Hide QR code** fit on screen.
+- Each open room gets its own unread count and local alerts. Select the count to jump to the first unread text. Replying or choosing **Mark as read** clears it locally. Browsing away stops active or pending microphone and camera capture.
+
 ## December 23 · Offline texts, room alerts and smaller QR codes
 
 - Hosted rooms can send a signed, encrypted text to a previously connected member while everyone else is offline. **Stored for pickup** means both validators accepted the outstanding copies. **Delivered** requires separate live receipts.

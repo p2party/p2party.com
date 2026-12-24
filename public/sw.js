@@ -7,9 +7,9 @@
 //
 // What it keeps is the site itself: its own pages and the scripts, styles and
 // files they load, and nothing a visitor types, sends, receives or is invited
-// with. A page's address fragment, which is where a room's invitation lives,
-// never reaches a worker, and a copy is filed under the page's path alone. The
-// worker logs nothing and keeps nothing about who asked.
+// with. A room's invitation lives in the address fragment. The network
+// request omits it, and each cached copy uses the page's path alone.
+// A local notification uses the browser's temporary window ID as its tag.
 //
 // Online, a page load is answered by the network exactly as it would be
 // without this worker, and its answer is kept for the next time the network
@@ -312,40 +312,77 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(file(event, url));
 });
 
-// Web Push is a generic wakeup. Never read a payload or put a room, sender,
-// invitation, message or user-controlled target in a notification.
-self.addEventListener("push", (event) => {
-  event.waitUntil(
-    self.registration.showNotification("p2party", {
-      body: "Check your room for new messages.",
-      tag: "p2party-room-text",
-    }),
-  );
+const ROOM_TEXT = "p2party-room-text";
+const LOCAL_TAG = ROOM_TEXT + ":";
+const notify = (tag) =>
+  self.registration.showNotification("p2party", {
+    body: "Check your room for new messages.",
+    tag,
+    renotify: true,
+  });
+
+const appWindow = (client) => {
+  if (client?.type !== "window") return false;
+  const url = new URL(client.url);
+  return url.origin === self.location.origin && !isWallet(url.pathname);
+};
+
+// A local alert uses only the browser's temporary client ID. Reloading or
+// closing the document retires that ID. Never copy a page's data into an alert.
+self.addEventListener("message", (event) => {
+  const { source } = event;
+  if (!appWindow(source) || !source.id) return;
+  const tag = LOCAL_TAG + source.id;
+  if (event.data?.type === ROOM_TEXT) event.waitUntil(notify(tag));
+  if (
+    event.data?.type === "p2party-room-read" &&
+    self.registration.getNotifications
+  )
+    event.waitUntil(
+      self.registration.getNotifications({ tag }).then((alerts) => {
+        for (const alert of alerts) if (alert.tag === tag) alert.close();
+      }),
+    );
 });
 
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  event.waitUntil(
-    (async () => {
+// Web Push has no tab or room information. Never read a push payload.
+self.addEventListener("push", (event) => {
+  event.waitUntil(notify(ROOM_TEXT));
+});
+
+const openRoom = async (tag) => {
+  try {
+    if (tag?.startsWith(LOCAL_TAG)) {
+      const client = await self.clients.get(tag.slice(LOCAL_TAG.length));
+      if (appWindow(client)) {
+        await client.focus();
+        // Let the app switch views in place, keeping the live session.
+        client.postMessage({ type: "p2party-open-room" });
+        return;
+      }
+    } else if (!tag || tag === ROOM_TEXT) {
+      // Push and older alerts can safely reuse a lone room page. With more
+      // than one app tab, even a tab displaying the blog may hold a room.
       const windows = await self.clients.matchAll({
         type: "window",
         includeUncontrolled: true,
       });
-      for (const client of windows) {
-        const url = new URL(client.url);
-        if (
-          url.origin === self.location.origin &&
-          ["/r", "/r/", "/r/index.html"].includes(url.pathname)
-        ) {
-          try {
-            await client.focus();
-            return;
-          } catch {
-            // A tab can close after matchAll.
-          }
-        }
+      const tabs = windows.filter(appWindow);
+      if (
+        tabs.length === 1 &&
+        ["/r", "/r/", "/r/index.html"].includes(new URL(tabs[0].url).pathname)
+      ) {
+        await tabs[0].focus();
+        return;
       }
-      await self.clients.openWindow("/r/");
-    })(),
-  );
+    }
+  } catch {
+    // A window can disappear between lookup and focus.
+  }
+  await self.clients.openWindow("/r/");
+};
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(openRoom(event.notification.tag));
 });

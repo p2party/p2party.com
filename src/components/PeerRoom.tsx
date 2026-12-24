@@ -37,6 +37,7 @@ import { roomInviteFragment } from "../lib/roomRoutes";
 import { ROOM_PATH } from "../pages/routeTable";
 import { INVITE_ORIGIN } from "../lib/siteServers";
 import { peopleHere, roomTitle } from "../lib/roomPeople";
+import { useRoomUnread } from "../lib/roomUnread";
 import { liveRoomStatus, type RoomStatus } from "../lib/roomStatus";
 import {
   BLIND_GROUP_INVITE_PREFIX,
@@ -224,6 +225,7 @@ function SlowLinkHelp({ children }: { children: ReactNode }) {
 }
 
 function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
+  const unread = useRoomUnread();
   const [qrOpen, setQrOpen] = useState(false);
   const [playbackScope, setPlaybackScope] = useState<string | null>(null);
   const live = room.phase === "live";
@@ -302,6 +304,13 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
           )}
         </RoomPanelArea>
       ) : undefined,
+    unread:
+      live && unread
+        ? {
+            count: unread.count,
+            showFirst: () => room.showMessage(unread.first),
+          }
+        : undefined,
     messages: (
       <>
         {room.history && <TranscriptPager {...room.history} />}
@@ -309,6 +318,13 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
           <PeerMessageRow
             key={message.id}
             message={message}
+            firstUnread={message.id === unread?.first}
+            unread={
+              !!unread &&
+              message.id >= unread.first &&
+              !message.mine &&
+              !message.attachment
+            }
             queued={room.reconnecting && !room.reachable}
             stored={
               !!message.transferId && room.storedTexts.has(message.transferId)

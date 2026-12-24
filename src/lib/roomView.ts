@@ -41,6 +41,7 @@ export interface RoomView {
   /** The transcript's rows, and how many, so the page can follow the newest. */
   messages: ReactNode;
   messageCount: number;
+  unread?: { count: number; showFirst: () => void };
   showLatest?: () => void;
   messagesLabel: string;
   /** Null hides the composer: nobody can write before they are in the room. */

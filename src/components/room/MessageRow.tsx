@@ -39,6 +39,8 @@ export function MessageRow({
   peerId,
   sender = shortPeerId(peerId),
   time,
+  firstUnread,
+  unread,
   children,
 }: {
   own: boolean;
@@ -48,10 +50,13 @@ export function MessageRow({
   sender?: string;
   /** When the message was sent or arrived. Absent when the room kept none. */
   time?: number;
+  firstUnread?: boolean;
+  unread?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
+      data-first-unread={firstUnread || undefined}
       className={`message-row mb-3 flex items-end gap-2 sm:mb-4 ${
         own ? "justify-end" : "justify-start"
       }`}
@@ -69,6 +74,11 @@ export function MessageRow({
           }`}
         >
           <bdi>{sender}</bdi>
+          {unread && (
+            <span className='ml-2 font-bold text-orange-800 dark:text-orange-300'>
+              Unread
+            </span>
+          )}
         </span>
 
         {children}

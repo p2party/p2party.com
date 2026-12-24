@@ -16,6 +16,12 @@ import {
 } from "../src/lib/roomAlerts";
 import { hostedTextOptions } from "../src/lib/hostedText";
 import { hostedPilot } from "../src/lib/siteServers";
+import {
+  markRoomRead,
+  pageTitle,
+  roomUnread,
+  watchTranscript,
+} from "../src/lib/roomUnread";
 
 const restore: (() => void)[] = [];
 function replace(key: string, value: unknown) {
@@ -27,6 +33,7 @@ function replace(key: string, value: unknown) {
   });
 }
 afterEach(() => {
+  markRoomRead();
   while (restore.length) restore.pop()!();
 });
 
@@ -130,28 +137,56 @@ test("local alerts count unseen texts without permission prompts, subscriptions 
   const { win, doc, notifications, manager, request, showNotification } =
     browser();
   expect(roomAlertMode()).toBe("local");
-  await alertRoomText();
-  await alertRoomText();
+  await alertRoomText(5);
+  await alertRoomText(7);
   expect(doc.title).toBe("(2) Room · p2party");
   expect(await getRoomAlertTicket()).toBeUndefined();
   expect(notifications.requestPermission).not.toHaveBeenCalled();
   expect(showNotification).not.toHaveBeenCalled();
   win.dispatchEvent(new Event("focus"));
+  expect(roomUnread()).toEqual({ first: 5, count: 2 });
+  markRoomRead();
   expect(doc.title).toBe("Room · p2party");
   await requestRoomAlertPermission();
-  await alertRoomText();
+  await alertRoomText(8);
   expect(showNotification).toHaveBeenCalledWith("p2party", {
     body: "Check your room for new messages.",
     tag: "p2party-room-text",
   });
   doc.hidden = false;
   doc.dispatchEvent(new Event("visibilitychange"));
+  expect(doc.title).toBe("(1) Room · p2party");
+  markRoomRead();
+  const stop = watchTranscript(() => true);
+  await alertRoomText(9);
+  stop();
   expect(doc.title).toBe("Room · p2party");
-  await alertRoomText();
   expect(showNotification).toHaveBeenCalledTimes(1);
   expect(request).not.toHaveBeenCalled();
   expect(manager.subscribe).not.toHaveBeenCalled();
   expect(manager.getSubscription).not.toHaveBeenCalled();
+});
+
+test("a focused article still receives a generic alert and returning to the room retains the unread boundary", async () => {
+  const { doc, notifications } = browser();
+  doc.hidden = false;
+  notifications.permission = "granted";
+  const postMessage = mock(() => {});
+  replace("navigator", { serviceWorker: { controller: { postMessage } } });
+  pageTitle("Blog");
+  await alertRoomText(8);
+  expect(postMessage).toHaveBeenCalledWith({ type: "p2party-room-text" });
+  expect(doc.title).toBe("(1) Blog");
+  const stop = watchTranscript(() => false);
+  pageTitle("Room");
+  await alertRoomText(9);
+  expect(roomUnread()).toEqual({ first: 8, count: 2 });
+  expect(doc.title).toBe("(2) Room");
+  expect(postMessage).toHaveBeenCalledTimes(1);
+  markRoomRead();
+  stop();
+  expect(doc.title).toBe("Room");
+  expect(roomUnread()).toBeNull();
 });
 
 test("Web Push uses a fresh ticket per peer with no credentials, room or message in requests", async () => {
@@ -223,7 +258,7 @@ test("a relay that rejects the browser's provider rolls back the subscription", 
 test("disabled alerts leave the tab quiet and outgoing alerts have their own control", async () => {
   const { request, doc, notifications } = browser();
   await selectRoomAlertMode("off");
-  await alertRoomText();
+  await alertRoomText(1);
   expect(doc.title).toBe("Room · p2party");
   expect(sendsRoomAlerts()).toBe(false);
   await sendRoomAlert("requested_alert");
@@ -262,7 +297,7 @@ test("refusing permission or losing server access does not subscribe or interrup
 test("turning off push unsubscribes and drops any ticket still being issued", async () => {
   const { subscription, request, doc } = browser();
   await selectRoomAlertMode("push");
-  await alertRoomText();
+  await alertRoomText(1);
   const started = Promise.withResolvers<void>();
   const response = Promise.withResolvers<Response>();
   request.mockImplementationOnce(async () => {

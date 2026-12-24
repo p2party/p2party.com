@@ -43,4 +43,4 @@ Manual exchange uses a sequence of codes for a much longer offer and answer. We 
 
 In a [Chromium camera test](https://github.com/p2party/p2party.com/blob/master/e2e/qr-doorway.mjs) at a 390 by 700 viewport, the simulated camera recovered each side in about five seconds. The two browsers then exchanged texts without an HTTP request. A simulated camera can check the sequence and the decoded bytes. Physical phones still need testing for glare, focus and low light.
 
-If you’re using the regular hosted invitation, it’s a single scan. Once you’ve connected, you can also [send a text when everyone else is offline](/blog/when-everyone-else-is-offline/).
+The regular hosted invitation takes a single scan. Under **Invite someone**, choose **Show QR code** to see the whole square and its white border without scrolling. Once you’ve connected, you can also [send a text when everyone else is offline](/blog/when-everyone-else-is-offline/).

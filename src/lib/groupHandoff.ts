@@ -5,6 +5,7 @@ import {
   siteRoomFragment,
 } from "./roomRoutes";
 import { rememberRoom, forgetRememberedRoom } from "./rememberRoom";
+import { isRoomPath } from "../pages/routeTable";
 import { isWordsSeat, type PeerRoomRequest } from "./peerRoom";
 import {
   BLIND_GROUP_INVITE_PREFIX,
@@ -43,6 +44,8 @@ export function isDocumentReload() {
 
 type TabHandoff = VaultClaim & {
   offlineTexts?: boolean;
+  firstUnread?: number;
+  background?: boolean;
   historyKey?: string;
   consentGeneration?: string;
   lookupSession?: RoomLookupSession;
@@ -128,6 +131,7 @@ export function saveGroupHandoff(
     if (!snapshot) return false;
     const entry = {
       ...snapshot,
+      background: !isRoomPath(location.pathname),
       path: location.pathname + location.search,
       historyKey: window.navigation?.currentEntry?.key,
     } as SavedHandoff;
@@ -145,6 +149,7 @@ export function saveGroupHandoff(
 export function takeGroupHandoff(
   fragment = location.hash,
   traversed = false,
+  background = false,
 ): SavedHandoff | undefined {
   try {
     const saved = liveHandoffs();
@@ -159,6 +164,7 @@ export function takeGroupHandoff(
         : undefined);
     const match = saved.findLast((h) => {
       if (taken.has(h.id)) return false;
+      if (background && !h.background) return false;
       if (groupId && "state" in h) {
         return (
           h.state.groupId === groupId &&

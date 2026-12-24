@@ -123,15 +123,24 @@ export function closePeerRoom() {
   changed();
 }
 
-/** A route change ends this tab’s session. Give the room a chance to certify
- * the departure before closing the transport. A later room owns its own id. */
-export async function leavePeerRoomPage() {
-  const id = entry.request?.id;
-  if (id === undefined) return;
-  try {
-    await shown?.leave?.();
-  } finally {
-    if (entry.request?.id === id) closePeerRoom();
+/** A new address must never silently replace a session in this tab. */
+export const heldPeerRoom = () =>
+  !!entry.request && (!shown || !!shown.leave || !!shown.view.status);
+
+/** Browsing keeps the connection. Stop capture when its controls disappear,
+ * including requests still waiting on the browser's permission prompt. */
+export function hidePeerRoomPage() {
+  if (!heldPeerRoom()) {
+    // Discard a preview, invalid link or failed entry with no membership.
+    closePeerRoom();
+    return;
+  }
+  const calls = shown?.view.calls?.session;
+  if (!calls) return;
+  const state = calls.snapshot();
+  for (const kind of ["audio", "video"] as const) {
+    if (state[kind] || state.pending.includes(kind))
+      void calls.setEnabled(kind, false).catch(() => {});
   }
 }
 

@@ -8,7 +8,7 @@ import {
 
 const PrivacyPage = () => {
   return (
-    <LegalDocument title='Privacy Policy' updated='2026-12-23'>
+    <LegalDocument title='Privacy Policy' updated='2026-12-24'>
       <article className='site-paper site-article-column blog-prose'>
         {/* 1 */}
         <SectionHeading>1. Introduction</SectionHeading>
@@ -216,17 +216,26 @@ const PrivacyPage = () => {
           hold your long-term identity keys, the rooms you have joined and what
           a reload needs to return you to your seat, your message history,
           received file data and files waiting to be sent. You can clear this
-          data through your browser settings. A room with offline text delivery
-          can resume in the same tab for up to 24 hours. Other rooms use a
-          15-minute window. If you enable “Remember rooms on this device” before
-          entering a room with offline text delivery, the browser can save an
-          encrypted return key for up to 24 hours on a normal tab close. An
-          encrypted copy stays in local storage until the browser finishes
-          saving it in IndexedDB. The device key stays in IndexedDB. Anyone
-          using that browser profile can resume the saved room until expiry.
-          Choosing Leave room or navigating to another p2party page in the same
-          tab removes the return key. Joining as a new member cannot restore
+          data through your browser settings.
+        </Para>
+        <Para>
+          Your room stays connected while you browse pages such as Protocol or
+          Blog in the same tab. Other members can still send you messages.
+          Opening another site page stops outgoing call audio and video. Use
+          Back or select Rooms to return. Choosing Leave room clears your local
+          room history and return key. Joining as a new member cannot restore
           missed texts.
+        </Para>
+        <Para>
+          Reloading, visiting another site in the same tab or closing the tab
+          can interrupt the connection. A room with offline text delivery can
+          resume in the same tab for up to 24 hours. Other rooms use a 15-minute
+          window. If you enable “Remember rooms on this device” before entering
+          a room with offline text delivery, the browser can save an encrypted
+          return key for up to 24 hours on a normal tab close. An encrypted copy
+          stays in local storage until the browser finishes saving it in
+          IndexedDB. The device key stays in IndexedDB. Anyone using that
+          browser profile can resume the saved room until expiry.
         </Para>
         <Para>
           A room’s words and PIN are turned into keys in your browser and are
@@ -266,12 +275,14 @@ const PrivacyPage = () => {
           pages as they were last sent. They are the same for every visitor. The
           cache excludes the parts of an address after # or ?, messages, shared
           files and wallet data. Nothing it keeps leaves your device. When you
-          tap a notification, the worker checks the paths of open pages to bring
-          a room tab forward or open the rooms page. A new version of the site
-          replaces the copies of the old one, and clearing the site’s data in
-          your browser removes them. Offline, it opens a page it has kept, or
-          shows a short page of its own when it has not. It leaves requests to
-          other sites, and the wallet, to your browser.
+          tap a local notification, the worker uses a temporary browser tab ID
+          to bring the tab that received the text forward. A Web Push alert has
+          no tab ID. The worker checks the paths of open pages to bring a room
+          tab forward or open the rooms page. A new version of the site replaces
+          the copies of the old one, and clearing the site’s data in your
+          browser removes them. Offline, it opens a page it has kept, or shows a
+          short page of its own when it has not. It leaves requests to other
+          sites, and the wallet, to your browser.
         </Para>
 
         <h3 className='mt-6 mb-2 text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
@@ -431,14 +442,16 @@ const PrivacyPage = () => {
           3.11 Room notifications
         </h3>
         <Para>
-          Local alerts use the tab title and, with permission, a system
-          notification. Web Push is optional. It sends a browser subscription
-          address to the first validator host. That host issues encrypted
-          tickets valid for 48 hours and keeps no subscription list. A peer with
-          a ticket can request a generic alert even without sending a text. The
-          relay can associate that peer’s IP address and the alert time with the
-          subscription. Turning on Web Push enables sending alerts unless you
-          choose otherwise. You can change sending independently.
+          Local alerts use the Rooms badge, tab title and, with permission, a
+          system notification. Your browser can keep the first unread position
+          with the room’s return key. Mark as read only changes this device. Web
+          Push is optional. It sends a browser subscription address to the first
+          validator host. That host issues encrypted tickets valid for 48 hours
+          and keeps no subscription list. A peer with a ticket can request a
+          generic alert even without sending a text. The relay can associate
+          that peer’s IP address and the alert time with the subscription.
+          Turning on Web Push enables sending alerts unless you choose
+          otherwise. You can change sending independently.
         </Para>
         <Para>
           Your browser’s push provider receives the subscription address and

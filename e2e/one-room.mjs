@@ -17,11 +17,11 @@
 // link still lets a newcomer in, a guest
 // whose link is cut as it is added or seated comes in without a tap, a
 // mistyped PIN ends in plain words with Try again, a member who did not
-// turn the words on turns them off and the words then find nothing, joining
-// by words from a room asks first and leaves it properly, and a named room's
-// old link, a link of the release before and a tab reloaded out of an old
-// room show the retired notice. Each Join is timed to the moment the
-// page is in the room.
+// turn the words on turns them off and the words then find nothing. The
+// room stays connected on other pages of the site until an explicit leave.
+// An old named room link, a link from the previous release and a tab reloaded
+// out of an old room show the retired notice. Each Join is timed to the
+// moment the page is in the room.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
@@ -378,13 +378,90 @@ const inRoom = (page) =>
       .and(page.locator(":enabled"))
       .waitFor({ timeout: 90_000 }),
   );
-async function say(from, to, text) {
+async function sendText(from, text) {
   await from.getByRole("textbox", { name: "Message" }).fill(text);
   await within(from, button(from, "Send message").click());
+}
+async function say(from, to, text) {
+  await sendText(from, text);
   await within(
     to,
     to.getByRole("log").getByText(text, { exact: true }).waitFor(),
   );
+}
+/** Read another site page and return to the same live conversation. */
+async function visitProtocol(page, back, sender) {
+  await page.bringToFront();
+  const address = page.url();
+  const text = back ? "While away before Back" : "While away before Rooms";
+  const roster = page.locator('ul[aria-label="Room members"]').first();
+  const epoch = await roster.getAttribute("data-membership-epoch");
+  const channel = await page.evaluateHandle(
+    () =>
+      window.__peers.find((p) => p.room && p.channel.readyState === "open")
+        ?.channel,
+  );
+  try {
+    if (width < 1024)
+      await button(page, "Open room menu").filter({ visible: true }).click();
+    await page
+      .getByRole("link", { name: "Protocol", exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await page.waitForURL(origin + "/protocol/");
+    await page.getByRole("heading", { name: "Rooms today" }).waitFor();
+    assert.ok(await channel.evaluate((c) => c?.readyState === "open"));
+    const rooms = page
+      .getByRole("navigation", { name: "Site navigation" })
+      .getByRole("link", { name: "Rooms", exact: true });
+    if (sender) {
+      await page.waitForFunction(() => document.title.startsWith("Protocol"));
+      const title = await page.title();
+      await sendText(sender, text);
+      // Focusing this page still leaves the room unread.
+      await page.bringToFront();
+      await page.waitForFunction(
+        (title) => document.title === "(1) " + title,
+        title,
+      );
+      const badge = rooms.locator(".room-unread-badge");
+      await badge.waitFor();
+      assert.equal(await badge.innerText(), "1");
+    }
+    if (back) await page.goBack();
+    else await rooms.click();
+    await inRoom(page);
+    await page.waitForFunction((url) => location.href === url, address);
+    if (sender) {
+      const log = page.getByRole("log");
+      const row = log.locator(".message-row").filter({
+        has: page.getByText(text, { exact: true }),
+      });
+      await row.getByText("Unread", { exact: true }).waitFor();
+      const total = page.getByText("1 unread message", { exact: true });
+      await total.waitFor();
+      const mark = button(page, "Mark as read");
+      await mark.waitFor();
+      await page.waitForFunction(() =>
+        document.title.startsWith("(1) Room · "),
+      );
+      await mark.click();
+      await page.waitForFunction(() => document.title.startsWith("Room · "));
+      await total.waitFor({ state: "hidden" });
+      await mark.waitFor({ state: "hidden" });
+      assert.equal(await log.getByText("Unread", { exact: true }).count(), 0);
+      assert.equal(await page.locator(".room-unread-badge").count(), 0);
+      await row.waitFor();
+    }
+    assert.equal(await roster.getAttribute("data-membership-epoch"), epoch);
+    assert.ok(
+      await channel.evaluate((c) => c?.readyState === "open"),
+      "The original room connection stays open across site navigation",
+    );
+  } finally {
+    await channel.dispose();
+  }
 }
 async function sendFile(
   from,
@@ -719,6 +796,11 @@ try {
         const log = back.getByRole("log");
         const received = log.getByText(text, { exact: true });
         await within(back, received.waitFor({ timeout: 45_000 }));
+        await log
+          .locator(".message-row")
+          .filter({ has: back.getByText(text, { exact: true }) })
+          .getByText("Unread", { exact: true })
+          .waitFor({ timeout: 5_000 });
         assert.equal(
           await log.getByText("before the tab closed", { exact: true }).count(),
           1,
@@ -1779,20 +1861,22 @@ try {
       assert.equal(new URL(guest.url()).hash === room.link.hash, true);
       await button(guest, "Join").click();
       await inRoom(guest);
-      await say(guest, room.maker, "Hello before you leave");
-      await guest.waitForTimeout(500);
-      await room.maker
-        .getByRole("link", { name: "Protocol", exact: true })
-        .filter({ visible: true })
-        .first()
-        .click();
+      await room.maker.bringToFront();
+      await say(guest, room.maker, "Hello before browsing");
+      for (const back of [true, false]) {
+        await visitProtocol(room.maker, back, guest);
+        await members(guest, 2);
+        await members(room.maker, 2);
+        await room.maker
+          .getByRole("log")
+          .getByText("Hello before browsing", { exact: true })
+          .waitFor();
+        await say(room.maker, guest, back ? "Back in the room" : "Via Rooms");
+      }
+      await button(room.maker, "Leave room").click();
       await members(guest, 1);
-      await guest
-        .locator('ul[aria-label="Room members"] li')
-        .getByText(/Host/)
-        .waitFor();
       await guest.getByText("You are the host", { exact: true }).waitFor();
-      assert.equal(new URL(room.maker.url()).pathname, "/protocol/");
+      await button(room.maker, "Create room").waitFor();
     } finally {
       await Promise.all([
         guest.context().close(),
@@ -2031,17 +2115,11 @@ try {
       .locator('ul[aria-label="Room members"] li')
       .count();
     const other = await create({ words: true });
-    if (width < 1024)
-      await button(member.guest, "Open room menu")
-        .filter({ visible: true })
-        .click();
-    await member.guest
-      .getByRole("link", { name: "Protocol", exact: true })
-      .filter({ visible: true })
-      .first()
-      .click();
+    await visitProtocol(member.guest, false);
+    await members(maker, size);
+    await say(member.guest, maker, "Still here after reading Protocol");
+    await button(member.guest, "Leave room").click();
     await members(maker, size - 1);
-    await member.guest.goto(origin + "/r/");
     await member.guest
       .getByLabel(/^(Link or room name|Room words)$/)
       .fill(other.name);
@@ -2082,6 +2160,71 @@ try {
     await room.maker.context().close();
   });
 
+  await run("two-room-alerts", async () => {
+    const a = await create({ words: false });
+    const b = await create({ words: false }, await a.maker.context().newPage());
+    const { guest: first } = await joinByLink(a.link);
+    const { guest: other } = await joinByLink(
+      b.link,
+      {},
+      await first.context().newPage(),
+    );
+    try {
+      for (const page of [first, other]) {
+        await page.evaluate(() => {
+          Object.defineProperty(document, "hidden", {
+            configurable: true,
+            value: true,
+          });
+        });
+      }
+      await Promise.all([
+        say(a.maker, first, "first room only"),
+        say(b.maker, other, "second room only"),
+      ]);
+      await say(b.maker, other, "second message");
+      for (const [page, count] of [
+        [first, 1],
+        [other, 2],
+      ]) {
+        await page.evaluate(() => {
+          delete document.hidden;
+        });
+        assert.equal(
+          await page
+            .getByRole("log")
+            .getByText("Unread", { exact: true })
+            .count(),
+          count,
+        );
+        assert.ok((await page.title()).startsWith("(" + count + ") "));
+      }
+      await button(first, "Mark as read").click();
+      await button(first, "Mark as read").waitFor({ state: "hidden" });
+      await button(other, "2 unread messages").click();
+      assert.equal(
+        await other
+          .getByRole("log")
+          .getByText("Unread", { exact: true })
+          .count(),
+        2,
+      );
+      await other.reload();
+      await inRoom(other);
+      await button(other, "2 unread messages").waitFor();
+      assert.equal(
+        await first
+          .getByRole("log")
+          .getByText("Unread", { exact: true })
+          .count(),
+        0,
+      );
+      await say(other, b.maker, "reply to second room");
+      await button(other, "Mark as read").waitFor({ state: "hidden" });
+    } finally {
+      await Promise.all([first.context().close(), a.maker.context().close()]);
+    }
+  });
   await run("two-rooms", async () => {
     // Two tab-local seats share an origin, IndexedDB and a browser profile.
     // Both founders also host from two tabs in the same profile.

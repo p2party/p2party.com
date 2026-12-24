@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { isRoomPath } from "../pages/routeTable";
+import { pageTitle } from "../lib/roomUnread";
 
 interface HeadTag {
   tag: "title" | "link" | "meta";
@@ -25,7 +26,7 @@ function applyHead(head: PageHead, path: string) {
   for (const { tag, text, attrs } of head.set) {
     if (tag === "title") {
       // Room components own the live connection title.
-      if (!isRoomPath(path) && text) document.title = text;
+      if (!isRoomPath(path) && text) pageTitle(text);
       continue;
     }
     if (!attrs?.length) continue;

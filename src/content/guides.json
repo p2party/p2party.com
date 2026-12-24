@@ -2,7 +2,7 @@
   "protocol": {
     "title": "Protocol",
     "description": "How rooms connect and encrypt today, who sees what, what the servers keep and what is coming. Then the testnet, the separate ledger experiment.",
-    "updated": "2026-12-23"
+    "updated": "2026-12-24"
   },
   "roadmap": {
     "title": "Roadmap",
@@ -45,7 +45,7 @@
   "changelog": {
     "title": "Changelog",
     "description": "What changed in each release of the p2party website, SDK and signaling server, newest first, with a line that checks from your browser whether the public services answer.",
-    "updated": "2026-12-23"
+    "updated": "2026-12-24"
   },
   "token": {
     "title": "P2PARTY on the testnet",

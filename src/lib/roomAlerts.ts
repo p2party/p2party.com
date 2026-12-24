@@ -1,6 +1,12 @@
 import { fromBase64Url } from "@p2party/protocol";
 import { hostedPilot } from "./siteServers";
 import { installRoomByteEncoding } from "./roomByteEncoding";
+import {
+  markRoomRead,
+  receiveRoomText,
+  roomFocused,
+  roomUnread,
+} from "./roomUnread";
 
 export type RoomAlertMode = "off" | "local" | "push";
 export class UnsupportedPushProvider extends Error {}
@@ -47,7 +53,7 @@ export function onRoomAlerts(listener: () => void) {
     if (event.key !== SEND) ++change;
     if (event.key === null) tab.clear();
     else tab.delete(event.key);
-    if (roomAlertMode() === "off") clearUnread();
+    if (roomAlertMode() === "off") markRoomRead();
     listener();
   };
   window.addEventListener(MODE, listener);
@@ -114,7 +120,7 @@ export async function selectRoomAlertMode(mode: RoomAlertMode): Promise<void> {
     if (roomAlertMode() === "push") await unsubscribe();
     if (current !== change) return;
     remember(MODE, mode);
-    if (mode === "off") clearUnread();
+    if (mode === "off") markRoomRead();
     return;
   }
   if (!navigator.serviceWorker || typeof PushManager === "undefined")
@@ -208,39 +214,20 @@ export async function sendRoomAlert(ticket: string): Promise<void> {
   }
 }
 
-let unread = 0;
-let prefix = "";
-function clearUnread() {
-  if (!unread) return;
-  window.removeEventListener("focus", clearUnread);
-  document.removeEventListener("visibilitychange", visible);
-  if (document.title.startsWith(prefix))
-    document.title = document.title.slice(prefix.length);
-  unread = 0;
-  prefix = "";
-}
-function visible() {
-  if (!document.hidden) clearUnread();
-}
-
 /** The room calls this only for verified incoming text. No content, names,
  * links or room IDs are passed to the OS, service worker or notification. */
-export async function alertRoomText(): Promise<void> {
+export async function alertRoomText(id: number, live = true): Promise<void> {
   if (typeof document === "undefined" || roomAlertMode() === "off") return;
-  if (!document.hidden && document.hasFocus()) return;
-  if (!unread) {
-    window.addEventListener("focus", clearUnread);
-    document.addEventListener("visibilitychange", visible);
-  }
-  const title = document.title.startsWith(prefix)
-    ? document.title.slice(prefix.length)
-    : document.title;
-  prefix = "(" + ++unread + ") ";
-  document.title = prefix + title;
-  if (roomAlertPermission() !== "granted") return;
+  receiveRoomText(id, live);
+  if (roomFocused() || roomAlertPermission() !== "granted") return;
   try {
+    const controller = navigator.serviceWorker?.controller;
+    if (controller) {
+      controller.postMessage({ type: TAG });
+      return;
+    }
     const worker = await registration();
-    if (!unread || roomAlertMode() === "off") return;
+    if (!roomUnread() || roomFocused() || roomAlertMode() === "off") return;
     const options = { body: "Check your room for new messages.", tag: TAG };
     if (worker) await worker.showNotification("p2party", options);
     else {
@@ -248,6 +235,7 @@ export async function alertRoomText(): Promise<void> {
       alert.onclick = () => {
         alert.close();
         window.focus();
+        window.dispatchEvent(new Event("p2party-open-room"));
       };
     }
   } catch {
@@ -257,7 +245,7 @@ export async function alertRoomText(): Promise<void> {
 
 export async function clearRoomAlerts(): Promise<void> {
   ++change;
-  clearUnread();
+  markRoomRead();
   if (typeof window === "undefined") return;
   tab.clear();
   try {

@@ -1,4 +1,8 @@
-import { Cog8ToothIcon } from "@heroicons/react/20/solid";
+import {
+  ArrowTopRightOnSquareIcon,
+  Cog8ToothIcon,
+} from "@heroicons/react/20/solid";
+import { ROOM_PATH } from "../../pages/routeTable";
 
 import { SidebarHeading, SidebarItem, SidebarSection } from "../sidebar";
 
@@ -48,6 +52,12 @@ const SideBar = ({ menu, tools }: RoomSiteMenuProps) => {
         </SidebarSection>
       }
     >
+      {menu.people && (
+        <SidebarItem href={ROOM_PATH} target='_blank' rel='noopener noreferrer'>
+          <ArrowTopRightOnSquareIcon aria-hidden='true' />
+          Open another room
+        </SidebarItem>
+      )}
       <details className='sidebar-tools'>
         <summary>Manage on this device</summary>
         <SidebarSection>

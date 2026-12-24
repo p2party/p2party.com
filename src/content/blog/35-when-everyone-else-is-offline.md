@@ -40,7 +40,7 @@ If a validator is unreachable, the browser can retry. A copy that never gets cle
 
 ## What survives a disconnect?
 
-Losing signal, locking a phone or closing a tab can pause a member’s place in the room. Losing a connection alone never cancels that membership. Choosing **Leave room** and having the room confirm it retires that place. A new invitation won’t restore the old keys. Someone who never joined has no pickup keys either.
+Jo can read the p2party blog in the same tab and stay connected. Back or **Rooms** takes her back to the conversation. Losing signal, locking a phone or closing a tab can pause a member’s place in the room. Losing a connection alone never cancels that membership. Choosing **Leave room** and having the room confirm it retires that place. A new invitation won’t restore the old keys. Someone who never joined has no pickup keys either.
 
 There’s a separate clock on Jo’s phone. Remembering rooms is off by default. When enabled, it saves an encrypted, single-use return key for up to 24 hours after a normal close. Anyone using that browser profile can resume the room. On a shared device, keep the tab open instead. A forced shutdown or cleared browser data can prevent recovery.
 
@@ -56,6 +56,6 @@ Choose **Volunteer to relay encrypted texts** to let your browser keep up to 8 M
 
 ## Which alerts can reach Jo?
 
-**This browser while open** keeps an unread count and can show a system notification with permission. It works on reconnect and needs no push subscription.
+**This browser while open** keeps an unread count for each room tab and can show a system notification with permission. If Jo is reading the blog when Sam writes, she’ll see a count beside **Rooms**. She can return to the conversation and tap the count to find her first unread text. Replying or choosing **Mark as read** clears the count on her device. Sam doesn’t get a read receipt.
 
 **Web Push when closed** lets a peer request a generic alert through the first validator. The relay can connect the request’s IP and time to a browser subscription. The alert carries no room name, sender or text. Sam can control **Send Web Push alerts for other members** separately. If Jo’s phone has no network connection, even a push alert has to wait until it reconnects.

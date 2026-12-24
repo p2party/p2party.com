@@ -16,6 +16,7 @@ import {
   type MessageScrollGeometry,
 } from "../../pages/chatScroll";
 import { LOGO_TIGHT } from "../../lib/logo";
+import { markRoomRead, pageTitle, watchTranscript } from "../../lib/roomUnread";
 import RoomComposer from "../MessageInput/RoomComposer";
 import { RoomFileDrop } from "../MessageInput/FileButton";
 import RoomStatusBar from "./RoomStatusBar";
@@ -48,6 +49,7 @@ const Conversation = ({ view }: { view: RoomView }) => {
   const messageListRef = useRef<HTMLDivElement>(null);
   const messageContentRef = useRef<HTMLDivElement>(null);
   const stickToBottomRef = useRef(true);
+  const jumpingToUnread = useRef(false);
   const observedMessageGeometryRef = useRef<MessageScrollGeometry | null>(null);
   const resizeObserverOwnsGeometryRef = useRef(false);
   const readerScrollIntentUntilRef = useRef(0);
@@ -199,8 +201,36 @@ const Conversation = ({ view }: { view: RoomView }) => {
   }, [markReaderScrollIntent]);
 
   useEffect(() => {
-    document.title = view.tabTitle;
+    pageTitle(view.tabTitle);
   }, [view.tabTitle]);
+
+  const latest = !!composer && !view.showLatest;
+  useLayoutEffect(
+    () =>
+      watchTranscript(
+        () =>
+          latest &&
+          stickToBottomRef.current &&
+          !messageListRef.current?.closest("[inert]"),
+      ),
+    [latest],
+  );
+
+  // The first unread row may be on an earlier page of history. Wait for
+  // that page before scrolling, and leave the rest of the site in place.
+  const revealUnread = useCallback(() => {
+    const list = messageListRef.current;
+    const first = list?.querySelector("[data-first-unread]");
+    if (!list || !first) return;
+    jumpingToUnread.current = false;
+    markReaderScrollIntent();
+    list.scrollTop +=
+      first.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    list.focus({ preventScroll: true });
+  }, [markReaderScrollIntent]);
+  useLayoutEffect(() => {
+    if (jumpingToUnread.current) revealUnread();
+  }, [view.key, revealUnread]);
 
   // Sending is explicit navigation back to the live conversation. Pin before
   // the room's own record of the message appears, so the new send and the
@@ -263,6 +293,25 @@ const Conversation = ({ view }: { view: RoomView }) => {
           )}
         {view.calls && <RoomCallPlayers {...view.calls} />}
         {view.panels}
+        {view.unread && (
+          <div className='room-unread-bar' aria-live='polite'>
+            <button
+              type='button'
+              title='Jump to first unread message'
+              onClick={() => {
+                jumpingToUnread.current = true;
+                view.unread?.showFirst();
+                revealUnread();
+              }}
+            >
+              {view.unread.count} unread{" "}
+              {view.unread.count === 1 ? "message" : "messages"}
+            </button>
+            <button type='button' onClick={markRoomRead}>
+              Mark as read
+            </button>
+          </div>
+        )}
 
         {/* A notice overlays the conversation without resizing its scrollport. */}
         <div className='relative z-30 shrink-0'>

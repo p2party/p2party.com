@@ -7,7 +7,8 @@ import { isRoomInviteFragment, localRoomId } from "../lib/roomAddress";
 import { identityAction, isRoomPath, ROOM_PATH } from "../pages/routeTable";
 import {
   closePeerRoom,
-  leavePeerRoomPage,
+  heldPeerRoom,
+  hidePeerRoomPage,
   openPeerRoom,
   peerRoomExamined,
   peerRoomEntry,
@@ -28,7 +29,8 @@ const PeerRoom = lazy(async () => ({ default: (await loadGroup()).PeerRoom }));
  * The rooms and introductions a visitor opens: a room kept by its members,
  * and volunteering to introduce two people.
  *
- * It reads every address the site opens. A reusable room link stays in the URL fragment. Other codes are handed to the room page in memory. Leaving the room route tells its peers before closing the session.
+ * The room lives above the routes. Reading a different page hides its UI
+ * while the session keeps receiving messages until the member leaves.
  */
 export default function PeerIntroductions() {
   const { pathname, key } = useLocation();
@@ -38,10 +40,26 @@ export default function PeerIntroductions() {
   useEffect(() => {
     const leaving = previousRoomPage.current && !onRoomPage;
     previousRoomPage.current = onRoomPage;
-    if (leaving) void leavePeerRoomPage().catch(() => {});
+    if (leaving) hidePeerRoomPage();
   }, [onRoomPage]);
   const { request } = usePeerRoomEntry();
   const showing = usePeerRoomShowing();
+  useEffect(() => {
+    if (!request) return;
+    const open = () => {
+      if (heldPeerRoom() && !isRoomPath(window.location.pathname))
+        void navigate(ROOM_PATH);
+    };
+    const fromWorker = (event: MessageEvent) => {
+      if (event.data?.type === "p2party-open-room") open();
+    };
+    navigator.serviceWorker?.addEventListener?.("message", fromWorker);
+    window.addEventListener("p2party-open-room", open);
+    return () => {
+      navigator.serviceWorker?.removeEventListener?.("message", fromWorker);
+      window.removeEventListener("p2party-open-room", open);
+    };
+  }, [navigate, request]);
   const [volunteering, setVolunteering] = useState<{
     fragment?: string;
   } | null>(null);
@@ -64,10 +82,13 @@ export default function PeerIntroductions() {
       const roomPage = isRoomPath(pathname);
       const volunteer =
         isVolunteerInviteFragment(hash) || hash === VOLUNTEER_SETTINGS_FRAGMENT;
-      if (!roomPage && pathname !== "/" && !volunteer) {
-        peerRoomExamined();
-        return;
-      }
+      const browsing =
+        !roomPage &&
+        !volunteer &&
+        (pathname !== "/" ||
+          (!invited &&
+            !isRetiredRoomLink(hash) &&
+            !hash.startsWith("#group-booking=")));
       if (roomPage && identityAction(hash)) {
         peerRoomExamined();
         return;
@@ -81,7 +102,20 @@ export default function PeerIntroductions() {
         !history.state?.roomBoundFragment &&
         window.history.state?.roomHostAddress === true;
       const current = peerRoomEntry().request;
+      // The room page handles a second invitation without replacing this
+      // session or taking another room's single-use reload claim.
+      if (heldPeerRoom() && !traversed && !volunteer) {
+        if (invited && !roomPage && !browsing)
+          void navigate(ROOM_PATH + hash, { replace: true });
+        return;
+      }
+      const stale = () =>
+        !active ||
+        reading !== attempt ||
+        window.location.hash !== hash ||
+        peerRoomEntry().request !== current;
       if (
+        !traversed &&
         current &&
         ((boundAddress && history.state?.roomRequestId === current.id) ||
           hostAddress)
@@ -90,6 +124,7 @@ export default function PeerIntroductions() {
       const guestAddress =
         invited && roomPage && window.history.state?.roomGuestAddress === true;
       if (
+        !traversed &&
         guestAddress &&
         (current?.kind === "restore" ||
           (current?.kind === "join" && current.fragment === hash))
@@ -97,34 +132,38 @@ export default function PeerIntroductions() {
         return;
       // A reload out of a room of an earlier release: its record cannot be
       // restored, and the room page says why.
-      if (!hash && !peerRoomEntry().request && forgetRetiredHandoffs()) {
+      if (!browsing && !hash && !current && forgetRetiredHandoffs()) {
         openPeerRoom({ kind: "retired" });
         return;
       }
       try {
         if (
-          (!hash || invited || localAddress) &&
+          (browsing || !hash || invited || localAddress) &&
           sessionStorage.getItem(GROUP_HANDOFF_KEY)
         ) {
           const { takeGroupHandoff, requestForHandoff } =
             await import("../lib/groupHandoff");
-          if (!active || reading !== attempt || window.location.hash !== hash)
-            return;
-          const handoff = takeGroupHandoff(hostAddress ? "" : hash, traversed);
+          if (stale()) return;
+          const handoff = takeGroupHandoff(
+            browsing || hostAddress ? "" : hash,
+            traversed,
+            browsing,
+          );
           if (handoff) {
             // A reload reopens the room where the visitor was. A link to a
             // room this tab still holds reopens it on the room page. A tab
             // that was still joining, by a link or by words, joins again as
             // the identity it had.
             openPeerRoom(requestForHandoff(handoff));
-            if (!roomPage) void navigate(ROOM_PATH + hash, { replace: true });
+            if (!roomPage && !browsing)
+              void navigate(ROOM_PATH + hash, { replace: true });
             return;
           }
         }
       } catch {
         /* Tab storage can be disabled. */
       }
-      if (localAddress) {
+      if (browsing || localAddress) {
         peerRoomExamined();
       } else if (hash.startsWith("#group-booking=")) {
         // A paid introduction's checkout returns here. The room's setup
@@ -151,7 +190,7 @@ export default function PeerIntroductions() {
         // the page during admission still opens the same room.
         if (invited) {
           const { shareableRoomInvitation } = await loadGroup();
-          if (!active || reading !== attempt || location.hash !== hash) return;
+          if (stale()) return;
           if (shareableRoomInvitation(hash)) {
             if (!roomPage) {
               void navigate(ROOM_PATH + hash, { replace: true });
@@ -206,6 +245,10 @@ export default function PeerIntroductions() {
             request={volunteering}
             groupOpen={!!request}
             onIntroduced={(volunteer) => {
+              if (heldPeerRoom()) {
+                volunteer.channel.close();
+                return;
+              }
               openPeerRoom({ kind: "volunteer", volunteer });
               void navigate(ROOM_PATH);
             }}

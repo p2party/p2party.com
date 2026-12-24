@@ -2,6 +2,8 @@ import { Link } from "./link";
 import { SiteBrand } from "./SiteBrand";
 import { AccountMenu } from "./SharedWalletBalance";
 import { ROOM_PATH } from "../pages/routeTable";
+import { usePeerRoomEntry } from "../lib/peerRoom";
+import { useRoomUnread } from "../lib/roomUnread";
 import type { ReactNode } from "react";
 
 // Links name the slashed URLs the host answers directly; the bare form costs a
@@ -21,10 +23,17 @@ export function SiteSections({
   path: string;
   onNavigate?: () => void;
 }) {
+  const unread = useRoomUnread();
   return SITE_SECTIONS.map(([label, href]) => (
     <Link
       key={href}
       href={href}
+      aria-description={
+        href === ROOM_PATH && unread
+          ? unread.count +
+            (unread.count === 1 ? " unread message" : " unread messages")
+          : undefined
+      }
       onClick={onNavigate}
       aria-current={
         path + "/" === href
@@ -35,6 +44,11 @@ export function SiteSections({
       }
     >
       {label}
+      {href === ROOM_PATH && unread && (
+        <span className='room-unread-badge' aria-hidden='true'>
+          {unread.count > 99 ? "99+" : unread.count}
+        </span>
+      )}
     </Link>
   ));
 }
@@ -57,6 +71,7 @@ export function SiteHeader({
   inRoom?: boolean;
   roomMenu?: ReactNode;
 }) {
+  const { request } = usePeerRoomEntry();
   return (
     <header
       className={
@@ -69,7 +84,10 @@ export function SiteHeader({
         <div className='site-sections'>
           <SiteSections path={path} />
         </div>
-        <AccountMenu current={path === "/wallet"} inRoom={inRoom} />
+        <AccountMenu
+          current={path === "/wallet"}
+          inRoom={inRoom || !!request}
+        />
       </nav>
     </header>
   );

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
 
 import {
   BLIND_GROUP_INVITE_PREFIX,
@@ -9,6 +9,7 @@ import {
 import { describeProblem } from "../src/lib/roomWords";
 import {
   closePeerRoom,
+  hidePeerRoomPage,
   openPeerRoom,
   peerRoomEntry,
   peerRoomExamined,
@@ -180,6 +181,41 @@ test("a room's words open the room page in memory, never in the address", () => 
     pin: "one two three four",
   });
   closePeerRoom();
+});
+
+test("browsing stops outgoing and pending capture without leaving the room", () => {
+  openPeerRoom({ kind: "create" });
+  const entry = peerRoomEntry();
+  const leave = mock(async () => true);
+  const setEnabled = mock(async () => {});
+  const calls = {
+    session: {
+      snapshot: () => ({ audio: true, video: false, pending: ["video"] }),
+      setEnabled,
+    },
+  } as unknown as RoomView["calls"];
+  try {
+    showPeerRoom(entry.request!.id, {
+      view: { ...view("host"), calls },
+      leave,
+    });
+    hidePeerRoomPage();
+    expect(setEnabled.mock.calls).toEqual([
+      ["audio", false],
+      ["video", false],
+    ]);
+    expect(leave).not.toHaveBeenCalled();
+    expect(peerRoomEntry()).toBe(entry);
+  } finally {
+    closePeerRoom();
+  }
+});
+
+test("browsing away from an unjoined preview dismisses it", () => {
+  openPeerRoom({ kind: "join", fragment: "#invite=bad" });
+  showPeerRoom(peerRoomEntry().request!.id, { view: view("preview") });
+  hidePeerRoomPage();
+  expect(peerRoomEntry().request).toBeNull();
 });
 
 test("a failed join is shown in the page's words for an end, whatever the error said", () => {

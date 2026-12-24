@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
+import { Alert, AlertTitle } from "../alert";
 import { Button } from "../button";
 import { PastePrivateCode, SelectToCopy } from "../VolunteerControls";
 import { RoomFactsLine } from "../PrivateGroupSharing";
@@ -17,6 +18,38 @@ import type { PeerRoomSession } from "../../hooks/usePeerRoomSession";
 
 const clockTime = (time: number) => new Date(time).toLocaleTimeString();
 
+/** Give the code the viewport, even when the invitation itself scrolls. */
+function ShowQr({
+  title,
+  onQr,
+  children,
+}: {
+  title: string;
+  onQr?: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open || !onQr) return;
+    onQr(true);
+    return () => onQr(false);
+  }, [open, onQr]);
+  return (
+    <>
+      <Button outline aria-haspopup='dialog' onClick={() => setOpen(true)}>
+        Show QR code
+      </Button>
+      <Alert className='invite-qr' open={open} onClose={setOpen}>
+        <AlertTitle>{title}</AlertTitle>
+        {children}
+        <Button outline className='min-h-11' onClick={() => setOpen(false)}>
+          Hide QR code
+        </Button>
+      </Alert>
+    </>
+  );
+}
+
 /**
  * The invitation of a room kept by its members, in the room page's own
  * invitation panel. A hosted room can share a link or use the saved
@@ -33,12 +66,6 @@ export function PeerInvitation({
    * while someone is scanning it. */
   onQr?: (open: boolean) => void;
 }) {
-  const [qrOpen, setQr] = useState(false);
-  const [codeQrOpen, setCodeQrOpen] = useState(false);
-  const setQrOpen = (open: boolean) => {
-    setQr(open);
-    onQr?.(open);
-  };
   const { invitation, pending } = room;
   const { result, copy } = useCopy();
   const manual = result === "manual";
@@ -96,13 +123,9 @@ export function PeerInvitation({
                 Copy room code
               </Button>
               {room.offline && (
-                <Button
-                  outline
-                  aria-expanded={codeQrOpen}
-                  onClick={() => setCodeQrOpen(!codeQrOpen)}
-                >
-                  {codeQrOpen ? "Hide QR code" : "Show QR code"}
-                </Button>
+                <ShowQr title='Room code'>
+                  <CodeQr text={shared} label='QR code for the room code' />
+                </ShowQr>
               )}
               <Button
                 outline
@@ -128,11 +151,6 @@ export function PeerInvitation({
               their reply, paste it below and choose Admit guest. The code
               expires at {clockTime(pending.expiresAt)}.
             </p>
-            {room.offline && codeQrOpen && (
-              <div className='invite-sharing-body'>
-                <CodeQr text={shared} label='QR code for the room code' />
-              </div>
-            )}
             <div className='site-tokens mt-3'>
               {manual && <SelectToCopy value={shared} />}
               {room.admitting ? (
@@ -201,13 +219,9 @@ export function PeerInvitation({
           <Button color='orange' onClick={copyShared}>
             Copy link
           </Button>
-          <Button
-            outline
-            aria-expanded={qrOpen}
-            onClick={() => setQrOpen(!qrOpen)}
-          >
-            {qrOpen ? "Hide QR code" : "Show QR code"}
-          </Button>
+          <ShowQr title='Scan to join' onQr={onQr}>
+            <InviteQr url={shared} label='QR code for the room link' />
+          </ShowQr>
           <Button outline disabled={room.busy} onClick={room.cancelInvitation}>
             {room.reusableLink ? "Revoke link" : "Cancel link"}
           </Button>
@@ -228,12 +242,6 @@ export function PeerInvitation({
       {manual && (
         <div className='site-tokens mt-3'>
           <SelectToCopy value={shared} />
-        </div>
-      )}
-      {qrOpen && (
-        <div className='invite-sharing-body'>
-          <p>Scan with a phone camera to join.</p>
-          <InviteQr url={shared} label='QR code for the room link' />
         </div>
       )}
     </RoomInvitation>

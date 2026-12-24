@@ -4,6 +4,14 @@ This website runs @p2party/rooms {{sdk.version}} with a [local offline delivery 
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 24 · Keep your room open while you browse
+
+Open the blog or protocol in the same tab and your room stays connected. Use Back or choose **Rooms** to return. If you’re waiting for the first guest, you’ll see the same invitation. Choose **Leave room** to leave and clear your local room history and return key.
+
+In **Invite someone**, choose **Show QR code** to see the whole code and its white border without scrolling. Choose **Hide QR code** to return to the invitation.
+
+Choose **Open another room** to keep a second room in its own tab. Each tab counts unread texts separately. Select the count in the conversation to jump to the first unread message. Reply or choose **Mark as read** to clear the count locally. Browsing away from the conversation stops your camera and microphone.
+
 ## December 23 · Offline texts, notifications and smaller QR codes
 
 You can [send a text when everyone else is offline](/blog/when-everyone-else-is-offline/) after exchanging keys. On verified pickup, each reachable validator immediately deletes its encrypted copy. A live delivery receipt also triggers deletion from the sender’s side. Unreachable hosts can receive retries or let the copy expire after 24 hours. A small marker without the message body prevents replay until the original expiry.
@@ -48,7 +56,7 @@ The room header, sidebar and mobile menu follow the device’s light or dark the
 
 ## 8 December · Joining a room
 
-Open **Rooms** from the homepage to create a room or join with its words and PIN. The host can see both beside the invitation. Navigating away in the same tab leaves the room and tells the other members. A reusable link stays in the guest’s address bar while joining. The signaling and introduction servers prefer hybrid TLS 1.3 and now also accept X25519. This allows browsers that previously reported a TLS mismatch to reach the room services.
+Open **Rooms** from the homepage to create a room or join with its words and PIN. The host can see both beside the invitation. In this release, navigating away in the same tab left the room and told the other members. This changed on December 24. A reusable link stays in the guest’s address bar while joining. The signaling and introduction servers prefer hybrid TLS 1.3 and now also accept X25519. This allows browsers that previously reported a TLS mismatch to reach the room services.
 
 You can turn on your microphone or camera inside a room, see yourself and check how many peers report playback. Silence a participant or the entire room on your device. A guest who reloads can try the named signaling server early. See the [iPhone call and reconnection measurements](/blog/a-room-call-from-cellular-to-wifi/).
 

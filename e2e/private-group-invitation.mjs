@@ -167,23 +167,37 @@ try {
     );
   }
   await button(invitation, "Show QR code").click();
-  const qr = host.getByRole("img", {
-    name: "QR code for the room link",
+  const dialog = host.getByRole("dialog", {
+    name: "Scan to join",
+    exact: true,
   });
-  const scanned = await scanInviteQr(host, "QR code for the room link");
-  // The code is part of the invitation panel, as in a words-and-PIN room.
-  // Scrolled to, its whole square shows, quiet zone included.
+  const qrLabel = "QR code for the room link";
+  const qr = dialog.getByRole("img", { name: qrLabel, exact: true });
+  const hide = button(host, "Hide QR code");
+  await qr.waitFor();
+  // Check the whole square and the close control before reading the pixels.
+  // A canvas can decode correctly even if its parent clips most of it.
+  let scanned;
   for (const [width, height] of [
+    [1100, 844],
+    [1366, 768],
     [320, 568],
+    [568, 320],
     [1100, 844],
   ]) {
     await host.setViewportSize({ width, height });
-    await qr.scrollIntoViewIfNeeded();
     await host.waitForFunction(() => {
       const canvas = document.querySelector(
         'canvas[aria-label="QR code for the room link"]',
       );
-      if (!canvas) return false;
+      if (!canvas || canvas.width <= 1) return false;
+      const style = getComputedStyle(document.documentElement);
+      if (
+        style.getPropertyValue("--app-viewport-height") !==
+          innerHeight + "px" ||
+        style.getPropertyValue("--app-viewport-width") !== innerWidth + "px"
+      )
+        return false;
       const box = canvas.getBoundingClientRect();
       const fractions = [0.01, 0.5, 0.99];
       return (
@@ -200,21 +214,30 @@ try {
         )
       );
     });
-    const hide = button(invitation, "Hide QR code");
-    await hide.scrollIntoViewIfNeeded();
     assert.ok(
       await hide.evaluate((node) => {
         const box = node.getBoundingClientRect();
-        return node.contains(
-          document.elementFromPoint(
-            box.x + box.width / 2,
-            box.y + box.height / 2,
-          ),
+        return (
+          box.top >= 0 &&
+          box.bottom <= innerHeight &&
+          box.left >= 0 &&
+          box.right <= innerWidth &&
+          node.contains(
+            document.elementFromPoint(
+              box.x + box.width / 2,
+              box.y + box.height / 2,
+            ),
+          )
         );
       }),
+      `Hide QR code must be visible at ${width}×${height}`,
+    );
+    scanned = await scanInviteQr(host, qrLabel);
+    assert.ok(
+      scanned === link,
+      `The QR at ${width}×${height} must recover the exact copied invitation.`,
     );
   }
-  await qr.scrollIntoViewIfNeeded();
   // Measure the resting position, not the last resize step.
   await host.waitForFunction(
     () =>
@@ -243,10 +266,6 @@ try {
       }),
   );
   const originalQr = await qr.boundingBox();
-  assert.ok(
-    scanned === link,
-    "Scanning the QR must recover the exact copied invitation.",
-  );
   const guest = await visitor(chromium, false);
   await guest.goto(origin);
   if (guestSkewMs) {
@@ -335,10 +354,15 @@ try {
     if (p === host) {
       const currentQr = await qr.boundingBox();
       assert.ok(
-        originalQr && currentQr && Math.abs(originalQr.y - currentQr.y) <= 1,
+        originalQr &&
+          currentQr &&
+          ["x", "y", "width", "height"].every(
+            (key) => Math.abs(originalQr[key] - currentQr[key]) <= 1,
+          ),
         "An open QR code stays in place while a member joins",
       );
-      await button(host, "Hide QR code").click();
+      await hide.click();
+      await dialog.waitFor({ state: "hidden" });
     }
     // The same page is now the conversation, with no dialog over it.
     const page = p.getByRole("main");

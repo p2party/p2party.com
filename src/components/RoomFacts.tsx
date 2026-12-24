@@ -397,8 +397,9 @@ function RoomAlertSettings() {
         </label>
       ))}
       <p>
-        Local alerts count unread texts in the tab title as they arrive or when
-        you reconnect. They need no subscription.
+        Each open room has its own unread count, even while you browse this
+        site. Choose the count in the room to jump to the first unread text.
+        Reply or choose Mark as read to clear it on this device.
       </p>
       {mode === "local" && permission === "default" && (
         <button
