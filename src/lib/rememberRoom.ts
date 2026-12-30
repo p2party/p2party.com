@@ -235,9 +235,10 @@ export async function prepareRememberRoom() {
 const associated = ({ id, savedAt, expires, revision }: RememberedRoom) =>
   encode.encode(JSON.stringify([name, id, savedAt, expires, revision]));
 
-/** Called only when the room closes for pagehide. Start and commit the write
- * synchronously while the final single-use reload claim is still available. */
-export function rememberRoom(entry: GroupHandoff) {
+/** Explicit close requires a synchronous encrypted copy before stopping the
+ * session. The saved-room list imports it in its next IndexedDB transaction.
+ * On pagehide the tab also has a reload claim, so try IndexedDB either way. */
+export function rememberRoom(entry: GroupHandoff, explicit = false): boolean {
   if (
     entry.offlineTexts !== true ||
     !prepared ||
@@ -246,7 +247,7 @@ export function rememberRoom(entry: GroupHandoff) {
     entry.state?.version !== prepared.protection.ROLLING_VERSION ||
     !prepared.protection.readVaultClaim(entry, lifetime)
   )
-    return;
+    return false;
   try {
     const { key, nonce, wrapped, protection } = prepared;
     const meta = {
@@ -267,15 +268,17 @@ export function rememberRoom(entry: GroupHandoff) {
         sealed,
       } satisfies Saved;
       const clear = stage(row, prepared.generation);
+      if (explicit) return !!clear;
       const tx = db.transaction("rooms", "readwrite");
       tx.objectStore("rooms").put(row);
       if (clear) tx.oncomplete = clear;
       tx.commit();
+      return true;
     } finally {
       bytes.fill(0);
     }
   } catch {
-    // Keep the tab's own reload path even when device storage is unavailable.
+    return false;
   }
 }
 
@@ -358,4 +361,17 @@ export async function takeRememberedRoom(room: RememberedRoom) {
   } finally {
     secret.fill(0);
   }
+}
+
+/** Forget only the revision the user confirmed. A different tab may already
+ * own the vault, so only close it after spending this saved claim locally. */
+export async function discardRememberedRoom(room: RememberedRoom) {
+  const handoff = await takeRememberedRoom(room);
+  if (!handoff) return false;
+  const { GroupReload, wipeGroupIdentity } = await loadProtection();
+  installRoomByteEncoding();
+  const { vault, identity } = await GroupReload.restore(handoff, lifetime);
+  wipeGroupIdentity(identity);
+  vault.close();
+  return true;
 }

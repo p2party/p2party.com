@@ -342,6 +342,16 @@ export default defineConfig((configEnv) => {
                 groups: [
                   { name: "index", tags: ["$initial"] },
                   {
+                    // The room and its saved-seat loader both need these
+                    // identity checks. Keep them out of the initial page.
+                    name: "room-identity",
+                    test: /\/node_modules\/@p2party\/rooms\/lib\/(?:groupReload|groupSigningIdentity|signing|cryptoPolicy|services)\.mjs$/u,
+                  },
+                  {
+                    name: "room-policy",
+                    test: /\/src\/(?:components\/alerts\/ServerNotice\.tsx|lib\/inviteProblems\.ts)$/u,
+                  },
+                  {
                     // A room invitation always needs the URL and byte codecs together.
                     name: "room-invitation",
                     test: /\/(?:src\/lib\/(?:roomRoutes|roomByteEncoding|compactInvitation)\.ts|node_modules\/@noble\/hashes\/utils\.js)$/u,

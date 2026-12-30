@@ -302,8 +302,10 @@ try {
       ),
     );
     const before = Date.now();
-    if (handoff === "graceful") await button(host, "Leave room").click();
-    else if (handoff === "navigate") await host.goto("about:blank");
+    if (handoff === "graceful") {
+      await button(host, "Leave room").click();
+      await button(host, "Leave and clear").click();
+    } else if (handoff === "navigate") await host.goto("about:blank");
     else await host.context().close();
     pages.shift();
     const elected = Promise.all(

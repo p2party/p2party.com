@@ -21,7 +21,7 @@ export function mount() {
 
 // Only the SDK vault and its single-use claim are exercised. Synthetic
 // credentials avoid any account, invitation or network setup in the page.
-export async function saveOnClose() {
+export async function saveOnClose(explicit = false) {
   await prepareRememberRoom();
   const bytes = (n: number) => crypto.getRandomValues(new Uint8Array(n));
   const certificate = await RTCPeerConnection.generateCertificate({
@@ -39,22 +39,49 @@ export async function saveOnClose() {
     certificate,
     reloadLifetime(true),
   );
+  await vault.put(["sample"], "Saved history");
   const state = {
     version: ROLLING_VERSION,
     groupId: "a".repeat(32),
     contact: { name: "Private room member" },
   };
-  window.addEventListener("pagehide", () => {
-    saveGroupHandoff(vault, {
-      state,
-      offlineTexts: true,
-      discovery: "blind",
-      recovery: true,
-      lookup: false,
-      inviterOnly: false,
-    } as Parameters<typeof saveGroupHandoff>[1]);
-    vault.close(true);
-  });
+  const save = () => {
+    const ok = saveGroupHandoff(
+      vault,
+      {
+        state,
+        offlineTexts: true,
+        discovery: "blind",
+        recovery: true,
+        lookup: false,
+        inviterOnly: false,
+      } as Parameters<typeof saveGroupHandoff>[1],
+      false,
+      explicit,
+    );
+    vault.close(ok);
+    return ok;
+  };
+  if (explicit) return save();
+  window.addEventListener("pagehide", save);
+}
+
+export async function savedData(id: string) {
+  const read = <T,>(request: IDBRequest<T>) =>
+    new Promise<T>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  const db = await read(indexedDB.open("p2party-private-group-reload"));
+  try {
+    const tx = db.transaction(["vault", "data"]);
+    return await Promise.all([
+      read(tx.objectStore("vault").count(id)),
+      read(tx.objectStore("data").count([id, "sample"])),
+    ]);
+  } finally {
+    db.close();
+  }
 }
 
 export async function restore() {

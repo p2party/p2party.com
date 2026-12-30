@@ -89,6 +89,37 @@ export function PeerInvitation({
       Create a room code
     </Button>
   );
+  const closeControl = (
+    <>
+      {room.closeInvitations && (
+        <div className='mt-3 flex flex-wrap items-center gap-2'>
+          <Button
+            outline
+            className='min-h-11'
+            disabled={
+              room.busy ||
+              room.admitting ||
+              room.words.busy ||
+              room.words.pending
+            }
+            onClick={room.closeInvitations}
+          >
+            Close invitations
+          </Button>
+          <span className='min-w-36 flex-1 text-sm'>
+            {room.offline
+              ? "Cancel the room code. Current members stay."
+              : "Cancel the link and room code and turn off words and PIN. Current members stay."}
+          </span>
+        </div>
+      )}
+      {room.invitationReport && (
+        <p className='invite-feedback' role='status'>
+          {room.invitationReport}
+        </p>
+      )}
+    </>
+  );
   const copyShared = () => void copy(shared);
 
   if (pending)
@@ -119,7 +150,11 @@ export function PeerInvitation({
             )
           ) : (
             <>
-              <Button color='orange' onClick={copyShared}>
+              <Button
+                color='orange'
+                onClick={copyShared}
+                disabled={room.closingInvitations}
+              >
                 Copy room code
               </Button>
               {room.offline && (
@@ -138,7 +173,11 @@ export function PeerInvitation({
           )
         }
       >
-        {room.staleInvite ? (
+        {room.closingInvitations ? (
+          <p className='invite-instructions' role='status'>
+            Closing invitations…
+          </p>
+        ) : room.staleInvite ? (
           <p className='invite-instructions' role='status'>
             {room.expired
               ? "This room code expired before your guest was admitted."
@@ -169,6 +208,7 @@ export function PeerInvitation({
             </div>
           </>
         )}
+        {closeControl}
       </RoomInvitation>
     );
 
@@ -191,22 +231,25 @@ export function PeerInvitation({
         }
       >
         <p className='invite-instructions' role='status'>
-          {room.busy
-            ? room.linkInvitations
-              ? "Making your link…"
-              : "Making your room code…"
-            : room.openTicket
+          {room.closingInvitations
+            ? "Closing invitations…"
+            : room.busy
               ? room.linkInvitations
-                ? "Your guest can join using the link they received."
-                : "Waiting for your guest to return their reply."
-              : room.canInvite
+                ? "Making your link…"
+                : "Making your room code…"
+              : room.openTicket
                 ? room.linkInvitations
-                  ? "This room has no link now. A new one lets people join."
-                  : "Send a room code to one guest at a time, then enter their reply here."
-                : "Inviting is paused while the room reconnects."}
+                  ? "Your guest can join using the link they received."
+                  : "Waiting for your guest to return their reply."
+                : room.canInvite
+                  ? room.linkInvitations
+                    ? "This room has no link now. A new one lets people join."
+                    : "Send a room code to one guest at a time, then enter their reply here."
+                  : "Inviting is paused while the room reconnects."}
         </p>
         {codeButton}
         {room.canUseWords && <RoomWords room={room} />}
+        {closeControl}
       </RoomInvitation>
     );
 
@@ -216,7 +259,11 @@ export function PeerInvitation({
       feedback={feedback}
       actions={
         <>
-          <Button color='orange' onClick={copyShared}>
+          <Button
+            color='orange'
+            onClick={copyShared}
+            disabled={room.closingInvitations}
+          >
             Copy link
           </Button>
           <ShowQr title='Scan to join' onQr={onQr}>
@@ -229,12 +276,15 @@ export function PeerInvitation({
       }
     >
       <p className='invite-instructions'>
-        {room.reusableLink
-          ? "Copying the address bar shares this invitation. Anyone with the link can join until you revoke it. Keep this tab open for guests."
-          : `Share this link privately. The first person to open it can join. It expires at ${clockTime(invitation.expires)}.`}
+        {room.closingInvitations
+          ? "Closing invitations…"
+          : room.reusableLink
+            ? "Copying the address bar shares this invitation. Anyone with the link can join until you revoke it. Keep this tab open for guests."
+            : `Share this link privately. The first person to open it can join. It expires at ${clockTime(invitation.expires)}.`}
       </p>
       {room.canUseWords && <RoomWords room={room} />}
       {codeButton}
+      {closeControl}
       <details className='room-start-privacy'>
         <summary>Connection privacy</summary>
         <RoomFactsLine config={room.config} />

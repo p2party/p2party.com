@@ -19,6 +19,7 @@ import { hostedPilot } from "../src/lib/siteServers";
 import {
   markRoomRead,
   pageTitle,
+  restoreRoomUnread,
   roomUnread,
   watchTranscript,
 } from "../src/lib/roomUnread";
@@ -165,6 +166,20 @@ test("local alerts count unseen texts without permission prompts, subscriptions 
   expect(request).not.toHaveBeenCalled();
   expect(manager.subscribe).not.toHaveBeenCalled();
   expect(manager.getSubscription).not.toHaveBeenCalled();
+});
+
+test("reloading skips gaps, own texts and pending files when locating unread texts", () => {
+  const { doc, showNotification } = browser();
+  restoreRoomUnread(101, [
+    { id: 2, mine: false },
+    { id: 102, mine: false, attachment: { mimeType: "image/png" } },
+    { id: 103, mine: true },
+    { id: 104, mine: false },
+    { id: 205, mine: false },
+  ]);
+  expect(roomUnread()).toEqual({ first: 104, count: 2 });
+  expect(doc.title).toBe("(2) Room · p2party");
+  expect(showNotification).not.toHaveBeenCalled();
 });
 
 test("a focused article still receives a generic alert and returning to the room retains the unread boundary", async () => {

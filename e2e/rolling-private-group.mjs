@@ -684,6 +684,7 @@ export async function exerciseRollingGroup({
     for (let i = 0; i < churn; i++) {
       const temporary = await invite(founder);
       await button(temporary.page, "Leave room").click();
+      await button(temporary.page, "Leave and clear").click();
       live.pop();
       await checkMembers(live, founder);
       await temporary.context.close();
@@ -713,6 +714,7 @@ export async function exerciseRollingGroup({
     }
     if (departure === "planned")
       await button(founder.page, "Leave room").click();
+    await button(founder.page, "Leave and clear").click();
     if (departure !== "planned")
       await Promise.all(lost.map((p) => p.context.close()));
     for (const p of lost) live.splice(live.indexOf(p), 1);

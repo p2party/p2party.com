@@ -30,6 +30,8 @@ export interface RoomView {
   };
   /** Leave the room. */
   leave?: () => void;
+  confirmLeave?: boolean;
+  saveAndClose?: () => Promise<void>;
   /** Leaving waits for the room to confirm it. */
   leaving?: boolean;
   /** Banners under the header: failures, host changes, queued transfers. */
@@ -49,6 +51,7 @@ export interface RoomView {
 }
 
 interface RoomComposerView {
+  draft?: import("./roomDraft").RoomDraft;
   /** A message sent now would reach someone. */
   canSend: boolean;
   /** Text can wait for an original room member to reconnect. */

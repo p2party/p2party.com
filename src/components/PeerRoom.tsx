@@ -235,6 +235,17 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
       : undefined;
   const alone = room.members.length <= 1;
   const { own, roomAddress } = room;
+  const roomId = roomAddress?.id;
+  const localKey = own?.identity;
+  // The menu keeps each manual comparison for this session and key pair.
+  // Only a new room or local key should restart every member's check.
+  const sayWords = useMemo(
+    () =>
+      roomId && localKey
+        ? (member: string) => sayTheWords(roomId, localKey, member)
+        : undefined,
+    [roomId, localKey],
+  );
   const paged = !!room.history?.latest;
   // The invitation is the page while its maker is alone in an empty room; it
   // also stays while its QR code is being shown or an invitation carried by
@@ -261,6 +272,8 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
         ? { ...room.calls, members: room.members, playbackSettings }
         : undefined,
     leave: () => void room.leave(),
+    confirmLeave: live && !room.unconfirmed,
+    saveAndClose: room.saveAndClose,
     leaving: room.leaving,
     notices: (
       <>
@@ -326,30 +339,85 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
               !message.attachment
             }
             queued={room.reconnecting && !room.reachable}
-            stored={
-              !!message.transferId && room.storedTexts.has(message.transferId)
+            delivery={
+              message.transferId
+                ? room.delivery.get(message.transferId)
+                : undefined
             }
             unconfirmed={
               !!message.transferId &&
               room.unconfirmedTexts.has(message.transferId)
-            }
-            waiting={
-              message.transferId
-                ? room.waitingFor.get(message.transferId)
-                : undefined
             }
           />
         ))}
         {!paged &&
           room.receiving.map((file) => (
             <FileProgressRow
-              key={file.from + "/" + file.name}
+              key={file.transferId}
               file={file}
               own={false}
               peerId={file.from ?? ""}
               sender={file.sender}
             />
           ))}
+        {!paged &&
+          room.failedFiles.map((item) => {
+            const changed =
+              item.audience && item.audience !== room.fileAudience;
+            return (
+              <div
+                key={item.id}
+                className='message-row mb-3 ml-auto w-fit max-w-[85%] border-2 border-red-700 bg-red-50 px-3 py-2 text-sm text-red-900 dark:bg-red-950 dark:text-red-100'
+              >
+                <p role='status' className='max-w-sm wrap-anywhere'>
+                  <bdi className='font-semibold'>{item.name}</bdi>
+                  {" · "}
+                  {changed
+                    ? "Room members changed. Review who’s here and select this file again."
+                    : item.reason}
+                </p>
+                <div className='flex justify-end gap-4'>
+                  {item.audience && !changed && (
+                    <button
+                      type='button'
+                      className='min-h-10 cursor-pointer underline disabled:cursor-default disabled:no-underline disabled:opacity-60'
+                      aria-label={"Retry sending " + item.name}
+                      disabled={
+                        !room.canSend ||
+                        !!room.sending ||
+                        room.resumedBytes !== null
+                      }
+                      onClick={() => room.retryFile(item)}
+                    >
+                      Retry
+                    </button>
+                  )}
+                  <button
+                    type='button'
+                    className='min-h-10 cursor-pointer underline'
+                    aria-label={"Dismiss " + item.name}
+                    onClick={() => room.dismissFile(item.id)}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        {!paged && room.sending && room.sending.total > 1 && (
+          <div className='flex items-center justify-end gap-3 text-sm'>
+            <span role='status'>
+              File {room.sending.position} of {room.sending.total}
+            </span>
+            <button
+              type='button'
+              className='min-h-10 cursor-pointer underline'
+              onClick={room.cancelSending}
+            >
+              Cancel remaining files
+            </button>
+          </div>
+        )}
         {!paged && room.sending && (
           <FileProgressRow
             file={room.sending}
@@ -357,27 +425,32 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
             peerId={room.own?.identity ?? ""}
             sender={room.ownName}
             waiting={room.fileWaiting}
-            onCancel={room.cancelSending}
+            onCancel={room.sending.total > 1 ? undefined : room.cancelSending}
           />
         )}
       </>
     ),
     messageCount:
-      room.messageTotal + room.receiving.length + (room.sending ? 1 : 0),
+      room.messageTotal +
+      room.receiving.length +
+      room.failedFiles.length +
+      (room.sending ? 1 : 0),
     showLatest: room.history?.latest,
     messagesLabel: "Messages in this room",
     composer: live
       ? {
+          draft: room.draft,
           canSend: room.canSend,
           canQueue: room.canQueueText,
           // Keep the draft and its toolbar in place when the last peer leaves
           // a conversation.
           allowDraft: !alone || room.messageTotal > 0,
           maxLength: ROLLING_TEXT_BYTES,
-          transferring: !!room.sending,
+          transferring: !!room.sending || room.resumedBytes !== null,
           sendText: room.sendText,
           sendFiles: room.sendFiles,
-          acceptsDrop: room.canSend && !room.sending,
+          acceptsDrop:
+            room.canSend && !room.sending && room.resumedBytes === null,
         }
       : null,
   };
@@ -389,11 +462,7 @@ function useShown(id: number, room: PeerRoomSession, retryEntry?: ReactNode) {
           summary: peopleHere(room.reachable),
           count: room.reachable + 1,
           members: room.members,
-          sayWords:
-            own && roomAddress
-              ? (member: string) =>
-                  sayTheWords(roomAddress.id, own.identity, member)
-              : undefined,
+          sayWords,
           calls: view.calls,
           epoch: room.epoch,
           handoffReady: room.handoffReady,

@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
 import { StopIcon } from "@heroicons/react/24/solid";
 
+import {
+  deliveryCaption,
+  type DeliveryBreakdown,
+} from "../../lib/roomDelivery";
 import { DeliveryCaption, type DeliverySummary } from "../custom/MessageBubble";
 import { DropdownItem } from "../dropdown";
 import {
@@ -37,19 +41,6 @@ const DELIVERED: DeliverySummary = {
   cancellable: false,
   ticks: 2,
 };
-
-/** Two ticks once the room has the message; green once everyone confirmed. */
-const waitingSummary = (
-  waiting: readonly string[],
-  queued: boolean,
-  stored: boolean,
-): DeliverySummary => ({
-  tone: "pending",
-  label: stored ? "Stored for pickup" : queued ? "Queued" : "Sending",
-  detail: waiting.length > 1 ? waiting.map((name) => name + " · waiting") : [],
-  cancellable: false,
-  ticks: 2,
-});
 
 function Attachment({
   attachment,
@@ -122,18 +113,15 @@ export function PeerMessageRow({
   message,
   firstUnread,
   unread,
-  waiting,
+  delivery,
   queued = false,
-  stored = false,
   unconfirmed = false,
 }: {
   message: RoomMessage;
   firstUnread?: boolean;
   unread?: boolean;
-  /** Members who have not confirmed a text this tab sent. */
-  waiting?: readonly string[];
+  delivery?: DeliveryBreakdown;
   queued?: boolean;
-  stored?: boolean;
   unconfirmed?: boolean;
 }) {
   const { mine, from, sender, text, attachment, time, transferId } = message;
@@ -158,8 +146,13 @@ export function PeerMessageRow({
             <DeliveryCaption
               summary={
                 mine && transferId
-                  ? waiting?.length
-                    ? waitingSummary(waiting, queued, stored)
+                  ? delivery
+                    ? {
+                        tone: delivery.unconfirmed ? "warn" : "pending",
+                        ...deliveryCaption(delivery, queued),
+                        cancellable: false,
+                        ticks: 2,
+                      }
                     : unconfirmed
                       ? {
                           tone: "warn",
@@ -174,8 +167,11 @@ export function PeerMessageRow({
               surface={mine ? "own" : "peer"}
               align={mine ? "left" : "right"}
               note={
-                mine && waiting?.length === 1
-                  ? "Waiting for " + waiting[0] + " · " + size
+                mine &&
+                delivery?.waiting.length === 1 &&
+                !delivery.stored.length &&
+                !delivery.delivered.length
+                  ? "Waiting for " + delivery.waiting[0] + " · " + size
                   : size
               }
             />

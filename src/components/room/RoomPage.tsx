@@ -19,6 +19,8 @@ import { LOGO_TIGHT } from "../../lib/logo";
 import { markRoomRead, pageTitle, watchTranscript } from "../../lib/roomUnread";
 import RoomComposer from "../MessageInput/RoomComposer";
 import { RoomFileDrop } from "../MessageInput/FileButton";
+import { Alert, AlertTitle, AlertDescription, AlertActions } from "../alert";
+import { Button } from "../button";
 import RoomStatusBar from "./RoomStatusBar";
 import { RoomCallButtons, RoomCallPlayers } from "./RoomCall";
 import { RoomName } from "./RoomName";
@@ -257,6 +259,8 @@ const Conversation = ({ view }: { view: RoomView }) => {
     [followSend, sendFiles],
   );
 
+  const [leaving, setLeaving] = useState(false);
+  const [saving, setSaving] = useState(false);
   const genericName = view.name === "Room" || view.name === "Your room";
   return (
     <RoomFileDrop
@@ -285,12 +289,58 @@ const Conversation = ({ view }: { view: RoomView }) => {
             <RoomStatusBar
               status={view.status}
               controls={view.calls && <RoomCallButtons {...view.calls} />}
-              onLeave={view.leave}
+              onLeave={view.confirmLeave ? () => setLeaving(true) : view.leave}
               leaving={view.leaving}
             >
               {!genericName && <RoomName name={view.name} />}
             </RoomStatusBar>
           )}
+        {leaving && view.confirmLeave && (
+          <Alert open onClose={() => !saving && setLeaving(false)}>
+            <AlertTitle>Close this room?</AlertTitle>
+            <AlertDescription>
+              {view.saveAndClose &&
+                "Save and close lets anyone using this browser profile resume for up to 24 hours. "}
+              Leave and clear deletes your local history and return key. Other
+              members keep their copies.
+              {composer?.transferring && " Your transfer will stop."}
+              {!!composer?.draft?.snapshot().text &&
+                " Your unsent draft will be lost."}
+            </AlertDescription>
+            <AlertActions>
+              <Button plain disabled={saving} onClick={() => setLeaving(false)}>
+                Stay in room
+              </Button>
+              <Button
+                outline
+                disabled={saving}
+                onClick={() => {
+                  setLeaving(false);
+                  view.leave?.();
+                }}
+              >
+                Leave and clear
+              </Button>
+              {view.saveAndClose && (
+                <Button
+                  color='orange'
+                  disabled={saving}
+                  onClick={async () => {
+                    setSaving(true);
+                    try {
+                      await view.saveAndClose?.();
+                    } finally {
+                      setSaving(false);
+                      setLeaving(false);
+                    }
+                  }}
+                >
+                  {saving ? "Saving…" : "Save and close"}
+                </Button>
+              )}
+            </AlertActions>
+          </Alert>
+        )}
         {view.calls && <RoomCallPlayers {...view.calls} />}
         {view.panels}
         {view.unread && (
@@ -386,6 +436,7 @@ const Conversation = ({ view }: { view: RoomView }) => {
 
         {composer && (
           <RoomComposer
+            draft={composer.draft}
             hasRecipients={composer.canSend}
             canQueue={composer.canQueue}
             allowDraftWhileWaiting={composer.allowDraft}

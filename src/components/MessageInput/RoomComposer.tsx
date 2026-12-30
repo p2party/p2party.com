@@ -1,5 +1,6 @@
 import {
   useState,
+  useSyncExternalStore,
   useRef,
   useId,
   useLayoutEffect,
@@ -9,6 +10,7 @@ import {
 
 import { PaperAirplaneIcon } from "@heroicons/react/24/solid";
 
+import { RoomDraft } from "../../lib/roomDraft";
 import FileButton, { type AttachmentControlProps } from "./FileButton";
 import MicrophoneButton from "./MicrophoneButton";
 import { boundedComposerHeight, composerHeightLimit } from "./viewportGeometry";
@@ -16,6 +18,7 @@ import { boundedComposerHeight, composerHeightLimit } from "./viewportGeometry";
 import type { KeyboardEvent } from "react";
 
 export interface RoomComposerProps {
+  draft?: RoomDraft;
   hasRecipients: boolean;
   canQueue?: boolean;
   allowDraftWhileWaiting?: boolean;
@@ -29,6 +32,7 @@ export interface RoomComposerProps {
 export const COMPOSER_WAITING = "Waiting for a guest…";
 
 const RoomComposer = ({
+  draft: roomDraft,
   hasRecipients,
   canQueue = false,
   allowDraftWhileWaiting = false,
@@ -38,13 +42,13 @@ const RoomComposer = ({
   transferring,
 }: RoomComposerProps) => {
   const hint = useId();
-  const [newMessage, setNewMessage] = useState("");
-  const draft = useRef("");
-  const [unconfirmed, setUnconfirmed] = useState<string[]>([]);
-  const changeDraft = useCallback((value: string) => {
-    draft.current = value;
-    setNewMessage(value);
-  }, []);
+  const [localDraft] = useState(() => new RoomDraft());
+  const draft = roomDraft ?? localDraft;
+  const { text: newMessage, unconfirmed } = useSyncExternalStore(
+    draft.subscribe,
+    draft.snapshot,
+    draft.snapshot,
+  );
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputBarRef = useRef<HTMLDivElement>(null);
@@ -120,25 +124,11 @@ const RoomComposer = ({
     return () => observer.disconnect();
   }, [resizeDraft]);
 
-  const handleSend = useCallback(async () => {
-    const text = draft.current;
-    if (!canSend || !text.length) return;
-    // Take this draft once, including when Enter and a click arrive together.
-    // The transport snapshots its audience and orders outstanding deliveries.
-    changeDraft("");
+  const handleSend = useCallback(() => {
+    if (!canSend || !draft.snapshot().text) return;
     textareaRef.current?.focus({ preventScroll: true });
-    let accepted = false;
-    try {
-      accepted = await onSend(text);
-    } catch {
-      // Hand the original words back to the author for an explicit retry.
-    } finally {
-      if (!accepted) {
-        if (!draft.current) changeDraft(text);
-        else setUnconfirmed((previous) => [...previous, text]);
-      }
-    }
-  }, [canSend, changeDraft, onSend]);
+    void draft.send(onSend);
+  }, [canSend, draft, onSend]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -169,7 +159,7 @@ const RoomComposer = ({
           maxLength={maxLength}
           value={newMessage}
           disabled={waiting}
-          onChange={(event) => changeDraft(event.target.value)}
+          onChange={(event) => draft.set(event.target.value)}
           onKeyDown={handleKeyDown}
           enterKeyHint='enter'
           rows={1}
@@ -221,11 +211,7 @@ const RoomComposer = ({
                 type='button'
                 disabled={!!newMessage}
                 onClick={() => {
-                  if (draft.current) return;
-                  changeDraft(text);
-                  setUnconfirmed((items) =>
-                    items.filter((_, i) => i !== index),
-                  );
+                  draft.edit(index);
                   textareaRef.current?.focus();
                 }}
               >

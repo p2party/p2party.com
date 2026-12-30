@@ -49,7 +49,11 @@ import {
   type BlindService,
 } from "@p2party/rooms";
 import { hostedTextOptions } from "../lib/hostedText";
-import { prepareRememberRoom } from "../lib/rememberRoom";
+import {
+  prepareRememberRoom,
+  rememberRoomsEnabled,
+  onRememberRooms,
+} from "../lib/rememberRoom";
 import { alertRoomText, roomAlertMode } from "../lib/roomAlerts";
 import { markRoomRead, restoreRoomUnread, roomUnread } from "../lib/roomUnread";
 import { roomLink, siteRoomFragment } from "../lib/roomRoutes";
@@ -77,6 +81,7 @@ import {
   rememberJoinedInvitation,
 } from "../lib/serverNotice";
 import { RoomRefusal } from "../lib/inviteProblems";
+import { closeRoomInvitations } from "../lib/closeInvitations";
 import { roomFailure, roomProblem } from "../lib/roomFailure";
 import type { VolunteerGroup } from "../lib/peerRoom";
 import {
@@ -100,7 +105,16 @@ import {
   volunteerTextPreference,
   adaptiveMediaPreference,
 } from "../lib/roomConnection";
-import { displayFileName } from "../lib/roomAttachment";
+import { roomDelivery } from "../lib/roomDelivery";
+import { RoomDraft } from "../lib/roomDraft";
+import {
+  fileAudience,
+  sendFileBatch,
+  updateReceiving,
+  type FailedFile,
+  type ReceivingFile,
+  type SendingFile,
+} from "../lib/roomFileBatch";
 import { shortPeerId } from "../lib/roomPeople";
 import { useRoomLookup } from "./useRoomLookup";
 import type { ServerDescriptor } from "@p2party/protocol";
@@ -398,10 +412,23 @@ export function usePeerRoomSession({
   const [expired, setExpired] = useState(false);
   const [log] = useState(() => new PrivateGroupChatHistory());
   const pendingSaves = useRef(new Map<string, number>());
-  const [receiving, setReceiving] = useState<Record<string, FileProgress>>({});
+  const [receiving, setReceiving] = useState<Record<string, ReceivingFile>>({});
   const outgoing = useRef<AbortController | null>(null);
-  const [sending, setSending] = useState<FileProgress | null>(null);
+  const [sending, setSending] = useState<SendingFile | null>(null);
+  const [failedFiles, setFailedFiles] = useState<FailedFile[]>([]);
   const [sendError, setSendError] = useState("");
+  const discardOutgoing = async () => {
+    const store = vault.current;
+    try {
+      await store?.drop("outgoing");
+    } catch {
+      if (vault.current === store)
+        setSendError(
+          "This browser could not clear the transfer. It may resume on reload.",
+        );
+    }
+  };
+  const [draft] = useState(() => new RoomDraft());
   const clearNotice = useCallback(() => setNotice(""), []);
   const clearSendError = useCallback(() => setSendError(""), []);
   const clearHostNotice = useCallback(() => setHandoffHost(null), []);
@@ -410,10 +437,28 @@ export function usePeerRoomSession({
   const newestStart = Math.max(0, messageCount - GROUP_HISTORY_LIMIT);
   const start = olderStart ?? newestStart;
   const end = Math.min(messageCount, start + GROUP_HISTORY_LIMIT);
-  const visibleMessages = useMemo(
-    () => log.window(start, end),
-    [log, start, end],
-  );
+  const page = useMemo(() => log.window(start, end), [log, start, end]);
+  const [loadedPage, setLoadedPage] = useState<{
+    page: readonly GroupChatMessage[];
+    rows: readonly GroupChatMessage[];
+  }>();
+  const visibleMessages = loadedPage?.page === page ? loadedPage.rows : page;
+  useEffect(() => {
+    const store = vault.current;
+    if (!store || page.length === end - start) return;
+    const controller = new AbortController();
+    void log
+      .loadWindow(store, start, end, controller.signal)
+      .then(({ failed }) => {
+        if (controller.signal.aborted || vault.current !== store) return;
+        setLoadedPage({ page, rows: log.window(start, end) });
+        if (failed)
+          setNotice(
+            "This browser could not load some saved files on this page.",
+          );
+      });
+    return () => controller.abort();
+  }, [log, page, start, end]);
   const session = useRef<Session | null>(null);
   const [activeGroup, setActiveGroup] = useState<Session | null>(null);
   const calls = activeGroup?.calls;
@@ -425,13 +470,18 @@ export function usePeerRoomSession({
   const clearHistory = useCallback(
     (keep = false) => {
       if (!keep) markRoomRead();
+      draft.clear();
       log.clear();
+      setLoadedPage(undefined);
       pendingSaves.current = new Map();
       setMessageCount(0);
       setOlderStart(null);
       setReceiving({});
+      setSending(null);
+      setFailedFiles([]);
+      setResumedBytes(null);
     },
-    [log],
+    [draft, log],
   );
   const stop = useCallback(
     (keep = false, betweenTries = false) => {
@@ -444,6 +494,7 @@ export function usePeerRoomSession({
       handle?.close();
       if (handle || working.current) volunteer?.channel.close();
       resumingFile.current?.abort();
+      resumingFile.current = null;
       outgoing.current?.abort();
       outgoing.current = null;
       // Between two tries at one invitation the tab keeps its identity, and
@@ -465,7 +516,12 @@ export function usePeerRoomSession({
   const sessionGeneration = useRef<string | null>(null);
   /** The document is going away, as on a reload. */
   const leavingPage = useRef(false);
-  const keepTab = (renew = false) => {
+  const rememberOnDevice = useSyncExternalStore(
+    onRememberRooms,
+    rememberRoomsEnabled,
+    () => false,
+  );
+  const keepTab = (renew = false, explicit = false) => {
     if (
       !sessionGeneration.current ||
       currentInvitationGeneration() !== sessionGeneration.current
@@ -513,6 +569,7 @@ export function usePeerRoomSession({
               : undefined,
         },
         renew,
+        explicit,
       )
     );
   };
@@ -551,6 +608,29 @@ export function usePeerRoomSession({
   const [leaving, setLeaving] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const pendingLeave = useRef(false);
+  const saveAndClose = async () => {
+    if (pendingLeave.current || !active) return;
+    pendingLeave.current = true;
+    const token = version.current;
+    try {
+      await prepareRememberRoom();
+      if (version.current !== token || !session.current) return;
+      if (!keepTab(false, true)) throw Error("No saved checkpoint.");
+    } catch {
+      if (version.current === token) {
+        setNotice(
+          "Couldn’t save this room. Keep this tab open and check your storage settings.",
+        );
+      }
+      return;
+    } finally {
+      pendingLeave.current = false;
+    }
+    // Never let a live room advance after handing its seat to another tab.
+    stop(true);
+    markRoomRead();
+    onClose();
+  };
   /** Leave, telling the others first. True once this tab has left. */
   const leave = async (): Promise<boolean> => {
     if (pendingLeave.current) return false;
@@ -972,12 +1052,12 @@ export function usePeerRoomSession({
         // reload finds it while this one is still reconnecting.
         keepTab(true);
         setCanRestore(true);
-        const messages = await restored.vault.messages();
+        const messages = await restored.vault.messageIndex();
         if (version.current !== token) return;
-        for (const message of messages) log.append(message);
+        const total = log.restore(messages);
         if (roomAlertMode() !== "off")
           restoreRoomUnread(handoff?.firstUnread, messages);
-        setMessageCount(messages.length);
+        setMessageCount(total);
       }
       if ((entry || door) && kept && !keptClaimed.current) {
         keptClaimed.current = true;
@@ -1310,26 +1390,16 @@ export function usePeerRoomSession({
                 transferId,
               );
             }
-            setReceiving((previous) => {
-              if (!progress || file) {
-                if (!(from in previous)) return previous;
-                const next = { ...previous };
-                delete next[from];
-                return next;
-              }
-              return {
-                ...previous,
-                [from]: {
-                  name: displayFileName(progress.filename),
-                  size: progress.totalSize,
-                  percent: Math.floor(
-                    (100 * progress.savedSize) / progress.totalSize,
-                  ),
-                  from,
-                  sender: readableLabel(from, latest.current),
-                },
-              };
-            });
+            const sender = readableLabel(from, latest.current);
+            setReceiving((previous) =>
+              updateReceiving(
+                previous,
+                transferId ?? from,
+                from,
+                sender,
+                file || !progress ? undefined : progress,
+              ),
+            );
             return saved;
           },
           onError: (problem) => {
@@ -1373,9 +1443,13 @@ export function usePeerRoomSession({
                 mimeType: file.type,
               });
           })
-          .catch(() => {
-            if (version.current === token)
-              setNotice("Could not resume the file.");
+          .catch(async () => {
+            if (version.current !== token) return;
+            if (resume.signal.aborted) {
+              await discardOutgoing();
+              return;
+            }
+            setNotice("Could not resume the file.");
           })
           .finally(() => {
             if (version.current === token) {
@@ -1574,10 +1648,13 @@ export function usePeerRoomSession({
     savedInvitation.checking,
     needsInvitationTap,
   ]);
+  const [closingInvitations, setClosingInvitations] = useState(false);
+  const [invitationReport, setInvitationReport] = useState("");
   const invite = async (byHand = discovery === "exchange") => {
     const group = session.current;
     if (!group || working.current || !latest.current?.canInvite) return;
     working.current = true;
+    setInvitationReport("");
     await prepareInvite(group, version.current, byHand);
   };
   const admit = async (input: string) => {
@@ -1606,6 +1683,7 @@ export function usePeerRoomSession({
       token = version.current;
     if (!group || working.current) return;
     working.current = true;
+    setInvitationReport("");
     setBusy(true);
     setNotice("");
     const revokingLink = latest.current?.reusableInvitation;
@@ -1638,6 +1716,51 @@ export function usePeerRoomSession({
     }
   };
   const [wordsBusy, setWordsBusy] = useState(false);
+  const closeInvitations = async () => {
+    const group = session.current,
+      token = version.current;
+    if (
+      !group ||
+      !isCoordinator ||
+      working.current ||
+      wordsBusy ||
+      latest.current?.door?.pending
+    )
+      return;
+    const current = () =>
+      session.current === group && version.current === token;
+    working.current = true;
+    setClosingInvitations(true);
+    setBusy(true);
+    setWordsBusy(true);
+    setNotice("");
+    setInvitationReport("");
+    try {
+      const report = await closeRoomInvitations(group, {
+        current,
+        clearCode: () => {
+          setPending(null);
+          setExpired(false);
+        },
+        stopLink: () => {
+          introduction.current?.abort();
+          setInvitation(null);
+          setStep("");
+        },
+      });
+      if (current()) {
+        setInvitationReport(report);
+        setNotice(report);
+      }
+    } finally {
+      if (current()) {
+        working.current = false;
+        setWordsBusy(false);
+        setBusy(false);
+        setClosingInvitations(false);
+      }
+    }
+  };
   /**
    * Turn joining by words and a PIN on or off. Only the member managing
    * invitations may turn it on: it holds the words at our server, so the
@@ -1647,6 +1770,7 @@ export function usePeerRoomSession({
     const group = session.current,
       token = version.current;
     if (!group || wordsBusy) return;
+    setInvitationReport("");
     setWordsBusy(true);
     setNotice("");
     try {
@@ -1699,8 +1823,10 @@ export function usePeerRoomSession({
     setSendError("");
     try {
       await group.send(text, (id) => {
-        if (session.current === group)
+        if (session.current === group) {
+          setOlderStart(null);
           void append(own.identity, text, undefined, id);
+        }
       });
       return true;
     } catch {
@@ -1708,43 +1834,58 @@ export function usePeerRoomSession({
       return false;
     }
   };
-  const sendFiles = async (selected: FileList) => {
+  const dismissFile = (id: string) =>
+    setFailedFiles((prior) => prior.filter((item) => item.id !== id));
+  const sendFiles = async (selected: File[], retry?: FailedFile) => {
     const group = session.current;
-    if (!group || outgoing.current || !canSend) return;
+    const audience = retry
+      ? retry.audience
+      : fileAudience(snapshot ?? undefined);
+    if (!group || !audience || outgoing.current || !canSend || !selected.length)
+      return;
+    if (resumingFile.current) {
+      setNotice("Wait for the resumed file to finish before sending another.");
+      return;
+    }
+    if (retry) dismissFile(retry.id);
     const controller = new AbortController();
     outgoing.current = controller;
+    const current = () =>
+      outgoing.current === controller && session.current === group;
+    setOlderStart(null);
     setSendError("");
-    let name = "";
     try {
-      for (const file of Array.from(selected)) {
-        controller.signal.throwIfAborted();
-        name = displayFileName(file.name);
-        if (!file.size) throw new RoomRefusal("Empty files cannot be sent.");
-        const size = file.size;
-        setSending({ name, size, percent: null });
-        await group.sendFile(file, controller.signal, (bytes) =>
-          setSending({
-            name,
-            size,
-            percent: Math.floor((100 * bytes) / size),
-          }),
-        );
-        if (session.current === group)
-          void append(group.contact.identity, "", {
-            file,
-            mimeType: file.type,
-          });
-      }
-    } catch (cause) {
-      if (outgoing.current === controller)
-        setSendError(
-          controller.signal.aborted
-            ? "Stopped sending " + name + "."
-            : name +
-                " · " +
-                (cause instanceof RoomRefusal
-                  ? cause.message
-                  : "Delivery could not be confirmed. Check the connection."),
+      await sendFileBatch(selected, {
+        audience,
+        signal: controller.signal,
+        currentAudience: () => fileAudience(group.view()),
+        send: async (file, confirmed) => {
+          try {
+            await group.sendFile(file, controller.signal, confirmed);
+          } catch (error) {
+            // An explicit stop must not resume on refresh. Closing the tab
+            // instead leaves the SDK's job intact for the next document.
+            if (current()) await discardOutgoing();
+            throw error;
+          }
+        },
+        progress: setSending,
+        sent: (file) => {
+          if (current())
+            void append(group.contact.identity, "", {
+              file,
+              mimeType: file.type,
+            });
+        },
+        failed: (failure) => {
+          if (current()) setFailedFiles((prior) => [...prior, failure]);
+        },
+      });
+      if (current() && controller.signal.aborted)
+        setNotice(
+          selected.length > 1
+            ? "Stopped sending the remaining files."
+            : "Transfer stopped.",
         );
     } finally {
       if (outgoing.current === controller) {
@@ -1804,11 +1945,20 @@ export function usePeerRoomSession({
     recoveringCount: snapshot?.recovering?.length ?? 0,
     /** Back from a reload: the room has not yet confirmed this member's head. */
     checkingHead: !!snapshot?.checkingReturnHead,
+    saveAndClose:
+      offlineTexts && canRestore && rememberOnDevice && !unconfirmed
+        ? saveAndClose
+        : undefined,
     offlineTexts: offlineTexts && canRestore,
-    storedTexts: new Set(
-      snapshot?.pendingTexts
-        .filter(({ stored, waiting }) => stored?.length === waiting.length)
-        .map(({ id }) => id),
+    delivery: new Map(
+      snapshot?.pendingTexts.map((pending) => [
+        pending.id,
+        roomDelivery(
+          pending,
+          (id) => readableLabel(id, snapshot),
+          !!snapshot.unconfirmedTexts?.includes(pending.id),
+        ),
+      ]),
     ),
     unconfirmedTexts: new Set(snapshot?.unconfirmedTexts),
     /** The operator whose relay carries this member's link, while it does. */
@@ -1961,6 +2111,13 @@ export function usePeerRoomSession({
     busy,
     invite: () => void invite(),
     cancelInvitation: () => void cancel(),
+    closeInvitations:
+      isHost &&
+      (pending || invitation || currentTicket || snapshot?.door?.state === "on")
+        ? () => void closeInvitations()
+        : undefined,
+    closingInvitations,
+    invitationReport,
     pending,
     staleInvite,
     canReinvite: staleInvite && !!snapshot?.canInvite,
@@ -1989,24 +2146,24 @@ export function usePeerRoomSession({
             latest: olderStart !== null ? () => setOlderStart(null) : undefined,
           }
         : undefined,
-    /** Members who have not confirmed each of this tab's texts. */
-    waitingFor: new Map(
-      snapshot?.pendingTexts.map(({ id, waiting }) => [
-        id,
-        waiting.map((member) => readableLabel(member, snapshot)),
-      ]),
-    ),
     fileWaiting: (snapshot?.fileWaiting ?? []).map((member) =>
       readableLabel(member, snapshot),
     ),
     receiving: Object.values(receiving),
     sending,
+    failedFiles,
+    dismissFile,
+    retryFile: (item: FailedFile) => void sendFiles([item.file], item),
+    fileAudience: failedFiles.length
+      ? fileAudience(snapshot ?? undefined)
+      : undefined,
     cancelSending: () => outgoing.current?.abort(),
     sendError,
+    draft,
     canSend,
     canQueueText,
     sendText,
-    sendFiles: (files: FileList) => void sendFiles(files),
+    sendFiles: (files: FileList) => void sendFiles(Array.from(files)),
 
     leave,
     leaving,

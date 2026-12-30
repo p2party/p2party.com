@@ -25,7 +25,7 @@ export async function verifyPrivateGroupChatHistory(senderPage, receiverPage) {
     await button(page, "Show earlier messages").click();
     await rows(page).filter({ hasText: first }).waitFor();
   }
-  await button(senderPage, "Latest messages").click();
+  // Sending from an older page must reveal the new message without an extra click.
   // The receiving browser stays on its older page as another real message arrives.
   await deliver(sender, name, []);
   const last = await lastText(senderPage);

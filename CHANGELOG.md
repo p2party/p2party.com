@@ -1,5 +1,14 @@
 # Web client changelog
 
+## December 30 · Room controls and delivery
+
+- Choose **Save and close** in a supported room after opting into device storage. Check how long a saved room has left, forget one room, or clear all return keys. **Leave and clear** asks for confirmation.
+- Hosts can close invitations without removing members. Check the report for any entry method that could not be closed. An admission already signed can still finish.
+- Compare room words in person using a locally generated QR code. Mark a comparison for this session and undo it if needed.
+- Text drafts survive browsing the site in the same tab. Sending from older messages returns to the latest page. Delivery details distinguish live receipts from stored copies and pending recipients.
+- File batches show progress and individual errors. Retry an unconfirmed file while the same members are present. A retry can create a duplicate.
+- Load saved attachments a page at a time and respect offline storage retry delays.
+
 ## December 24 · Room navigation and invitation QR codes
 
 - Browsing p2party in the same tab keeps the room connected. Use Back or **Rooms** to return, even while waiting for the first guest. **Leave room** clears the local return key and room history.

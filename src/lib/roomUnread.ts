@@ -53,14 +53,18 @@ export function markRoomRead() {
  * triggering a second system notification for the same messages. */
 export function restoreRoomUnread(
   first: number | undefined,
-  messages: readonly { mine: boolean; attachment?: unknown }[],
+  messages: readonly { id: number; mine: boolean; attachment?: unknown }[],
 ) {
   if (!first || !Number.isSafeInteger(first) || first < 1) return;
-  let count = 0;
-  for (let i = first - 1; i < messages.length; i++) {
-    if (!messages[i].mine && !messages[i].attachment) count++;
+  // A failed save can leave a gap. Jump to the first surviving unread text,
+  // even when earlier attachments haven't loaded yet.
+  let restored: Unread | undefined;
+  for (const { id, mine, attachment } of messages) {
+    if (id < first || mine || attachment) continue;
+    restored ??= { first: id, count: 0 };
+    restored.count++;
   }
-  if (count) update({ first, count });
+  if (restored) update(restored);
 }
 
 /** Skip a text already visible at the live edge. Once there's a boundary

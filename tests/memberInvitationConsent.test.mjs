@@ -145,6 +145,38 @@ test(
   BROWSER_MS,
 );
 
+test(
+  "Close invitations revokes an active link and PIN together and lets the host make a new link",
+  async () => {
+    const host = await context.newPage();
+    const button = (name) => host.getByRole("button", { name, exact: true });
+    const words = host.locator("details.room-words summary");
+    try {
+      await host.goto(origin + "/r/");
+      await button("Create room").click();
+      await button("Copy link").waitFor();
+      await words.filter({ hasText: "On" }).waitFor();
+      await host.waitForFunction(() => location.hash.startsWith("#invite="));
+      const before = host.url();
+      await button("Close invitations").click();
+      await button("Create a new link").waitFor();
+      await host.waitForFunction(() => location.hash.startsWith("#room="));
+      await words.filter({ hasText: "Off" }).waitFor();
+      expect(await button("Copy link").count()).toBe(0);
+      expect(await button("Close invitations").count()).toBe(0);
+      expect(await button("Leave room").isVisible()).toBe(true);
+      await button("Create a new link").click();
+      await button("Copy link").waitFor();
+      await host.waitForFunction(() => location.hash.startsWith("#invite="));
+      expect(host.url() !== before).toBe(true);
+      await words.filter({ hasText: "Off" }).waitFor();
+    } finally {
+      await host.close();
+    }
+  },
+  BROWSER_MS,
+);
+
 /** Load the consent fixture into a page of the site. */
 const withFixture = (page) =>
   page.evaluate(async () => {
@@ -283,6 +315,7 @@ test(
       expect(page.url() === address).toBe(true);
 
       await button("Leave room").click();
+      await button("Leave and clear").click();
       await button("Create room").waitFor();
       expect(page.url()).toBe(origin + "/r/");
       expect(await retainedClaim(page)).toBe(false);

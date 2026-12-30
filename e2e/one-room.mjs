@@ -6,6 +6,12 @@
 //   APP_URL=http://127.0.0.1:5840 BROWSER=chromium VIEWPORT=390x700 \
 //   SHOTS=/path/to/screenshots node e2e/one-room.mjs
 //
+// On machines where separate WebKit profiles cannot resolve each other's
+// mDNS names, set WEBKIT_LOOPBACK_MDNS=1 for a same-machine stack run.
+// This tests the room flows over real data channels but does not test the
+// browser's mDNS resolution or connectivity between different devices.
+// Leave unset for ordinary browser runs.
+//
 // The maker creates the room with the words-and-PIN switch on. Guests come
 // in by the link through the stores, by the link with the stores blocked
 // (the link's own backup way, nothing asked), and by the words and the PIN;
@@ -121,6 +127,19 @@ async function visitor({
     serviceWorkers: "block",
   });
   contexts.push(context);
+  // Closing a context disposes its fetched responses, sometimes while a
+  // background store read is between fetch and fulfill. Fail live requests.
+  const fulfill = async (route, options) => {
+    try {
+      await route.fulfill(options);
+    } catch (error) {
+      if (
+        !context.isClosed() ||
+        !error.message.includes("Fetch response has been disposed")
+      )
+        throw error;
+    }
+  };
   if (stack && only?.some((n) => n.startsWith("room-calls"))) {
     await context.route(
       (url) => url.origin === origin,
@@ -128,7 +147,7 @@ async function visitor({
         if (route.request().resourceType() !== "document")
           return route.continue();
         const response = await route.fetch();
-        return route.fulfill({
+        return fulfill(route, {
           response,
           headers: {
             ...response.headers(),
@@ -160,10 +179,26 @@ async function visitor({
           headers: { ...route.request().headers(), host: url.host },
         })
         .catch(() => undefined);
-      return response ? route.fulfill({ response }) : route.abort();
+      return response ? fulfill(route, { response }) : route.abort();
     },
   );
-  await context.addInitScript(() => {
+  const localWebKit =
+    process.env.WEBKIT_LOOPBACK_MDNS === "1" &&
+    peerBrowser.browserType() === webkit &&
+    new URL(origin).hostname === "127.0.0.1" &&
+    stack &&
+    new URL(stack).hostname === "127.0.0.1";
+  await context.addInitScript((resolveLocally) => {
+    // Separate WebKit profiles on this machine cannot resolve one another's
+    // mDNS host candidates. Resolve just those names at the receiving WebRTC
+    // API, after the room has exchanged the original descriptions.
+    const resolveHost = (text) =>
+      resolveLocally
+        ? text?.replace(
+            /^((?:a=)?candidate:\S+ \d+ \S+ \d+ )[\da-f-]+\.local(?= \d+ typ host\b)/gim,
+            (_, prefix) => prefix + "127.0.0.1",
+          )
+        : text;
     // Every peer connection the page makes: the ICE servers it names, and
     // whether a room link's channel opened on it.
     window.__callTracks = [];
@@ -203,12 +238,20 @@ async function visitor({
         return result;
       }
       async setRemoteDescription(...args) {
+        const sdp = resolveHost(args[0]?.sdp);
+        if (sdp !== args[0]?.sdp) args[0] = { type: args[0].type, sdp };
         const result = await super.setRemoteDescription(...args);
         if (isMediaDescription(this.remoteDescription?.sdp))
           mediaIce.descriptions++;
         return result;
       }
       addIceCandidate(candidate, ...rest) {
+        const resolved = resolveHost(candidate?.candidate);
+        if (resolved !== candidate?.candidate)
+          candidate = {
+            ...(candidate.toJSON?.() ?? candidate),
+            candidate: resolved,
+          };
         const mediaSection = this.remoteDescription?.sdp
           .split(/(?=^m=)/m)
           .find(
@@ -275,7 +318,7 @@ async function visitor({
       subtree: true,
       characterData: true,
     });
-  });
+  }, localWebKit);
   if (hold)
     await context.addInitScript((hold) => {
       let slowed = false;
@@ -393,6 +436,8 @@ async function say(from, to, text) {
 async function visitProtocol(page, back, sender) {
   await page.bringToFront();
   const address = page.url();
+  const draft = page.getByRole("textbox", { name: "Message", exact: true });
+  await draft.fill("Keep these unsent words");
   const text = back ? "While away before Back" : "While away before Rooms";
   const roster = page.locator('ul[aria-label="Room members"]').first();
   const epoch = await roster.getAttribute("data-membership-epoch");
@@ -433,6 +478,8 @@ async function visitProtocol(page, back, sender) {
     else await rooms.click();
     await inRoom(page);
     await page.waitForFunction((url) => location.href === url, address);
+    assert.equal(await draft.inputValue(), "Keep these unsent words");
+    await draft.fill("");
     if (sender) {
       const log = page.getByRole("log");
       const row = log.locator(".message-row").filter({
@@ -740,6 +787,13 @@ try {
             ),
           ),
         );
+        if (engine === chromium) {
+          await button(guest, "Leave room").click();
+          await button(guest, "Stay in room").click();
+          await button(guest, "Leave room").click();
+          await button(guest, "Save and close").click();
+          await guest.getByRole("button", { name: /^Resume room / }).waitFor();
+        }
         const gone = guest.waitForEvent("close");
         await guest.close({ runBeforeUnload: true });
         await gone;
@@ -1874,6 +1928,7 @@ try {
         await say(room.maker, guest, back ? "Back in the room" : "Via Rooms");
       }
       await button(room.maker, "Leave room").click();
+      await button(room.maker, "Leave and clear").click();
       await members(guest, 1);
       await guest.getByText("You are the host", { exact: true }).waitFor();
       await button(room.maker, "Create room").waitFor();
@@ -2119,6 +2174,7 @@ try {
     await members(maker, size);
     await say(member.guest, maker, "Still here after reading Protocol");
     await button(member.guest, "Leave room").click();
+    await button(member.guest, "Leave and clear").click();
     await members(maker, size - 1);
     await member.guest
       .getByLabel(/^(Link or room name|Room words)$/)
@@ -2361,18 +2417,26 @@ try {
     const row = log.getByText("Keep this message in place", { exact: true });
     const before = await Promise.all([log.boundingBox(), row.boundingBox()]);
     await button(maker, "Leave room").click();
-    const notice = guest.getByRole("status", { name: "Room host" }).filter({
-      hasText: /^Hosting transferred automatically to you$/u,
+    await button(maker, "Leave and clear").click();
+    // The last member gets a persistent host status in the header instead
+    // of a second, transient host-change notice.
+    const host = guest.getByRole("status").filter({
+      hasText: /^You are the host$/u,
     });
-    await notice.waitFor();
     await members(guest, 1);
+    await within(guest, host.waitFor());
+    const notice = guest.getByRole("status", { name: "Room host" });
+    assert.equal(await notice.count(), 0, "No duplicate host announcement");
     const position = () => Promise.all([log.boundingBox(), row.boundingBox()]);
     assert.deepEqual(
       await position(),
       before,
       "Handoff moved the conversation",
     );
-    await notice.waitFor({ state: "hidden", timeout: 15_000 });
+    // Check again after the eight-second lifetime of a room notice.
+    await guest.waitForTimeout(8_500);
+    assert.ok(await host.isVisible(), "The host status should remain");
+    assert.equal(await notice.count(), 0);
     assert.deepEqual(
       await position(),
       before,

@@ -19,7 +19,7 @@ Open `http://localhost:3000`. The app uses the public service directory by defau
 
 ## Offline room delivery in this build
 
-This checkout uses a local change to the pinned Rooms 0.1.9 release. A normal `npm ci` runs `scripts/applyRoomsPatch.mjs` with Git to apply `vendor/rooms-0.1.9-offline.patch`. If install scripts were disabled, run `npm run postinstall` before building. Release provenance covers the upstream archive. The patch also needs review. Remove the patch and postinstall step when switching to a published Rooms release containing this work. The patch is the change from the original installed `rooms/lib` to the corresponding output of `npm run dist -w @p2party/rooms` in the SDK checkout.
+This checkout pins Rooms 0.1.9 and applies local changes for offline text delivery, file acknowledgments and loading saved attachments by page. A normal `npm ci` runs `scripts/applyRoomsPatch.mjs` with Git to apply `vendor/rooms-0.1.9-offline.patch`. Use a clean install after the patch changes. If install scripts were disabled, run `npm run postinstall` before building. Release provenance covers the upstream archive. [Review the patch separately](docs/deployment.md#rooms-patch) and remove it and the postinstall step when upgrading to a published Rooms release that includes these changes.
 
 The two build-time hosted origins must serve the public text feed. The first can also relay Web Push. The gateway creates the database tables on startup. See [operator setup](https://github.com/p2party/p2party-server/blob/master/deploy/rendezvous/README.md#offline-room-text) for retention, limits and optional VAPID configuration. No push credentials belong in the site build. Room delivery still works without push.
 
@@ -29,7 +29,7 @@ After verifying and successfully processing a text, the recipient requests delet
 
 The public feed and deletion proofs contain no names, participant identities or room identifier. The shared operator can link the requesting IP address to the deleted copy. It can compare IPs, timing and unpadded record lengths to infer who talks to whom. Optional Web Push can associate a requesting IP with a receiving subscription.
 
-To pick up missed texts, reconnect in the same tab. To return after closing the tab, enable **Remember rooms on this device** before entering and select **Resume room** within 24 hours. Anyone using the same browser profile can resume. **Leave room** clears the local return key and history. Joining as a new member cannot retrieve the old member’s texts. [Client settings and recovery](CLIENT.md)
+To pick up missed texts, reconnect in the same tab. To return after closing the tab, enable **Remember rooms on this device** before entering and select **Resume room** within 24 hours. Anyone using the same browser profile can resume. In a supported room, choose **Leave room** and then **Save and close** to save explicitly. **Leave and clear** deletes the local return key and history. **Forget** removes a saved room without reopening it. Joining as a new member cannot retrieve the old member’s texts. [Client settings and recovery](CLIENT.md)
 
 New compact invitations use the updated web or native client. The site expands them locally before SDK validation and accepts existing links. Manual exchange and the standalone file require no text service. Browser settings and limitations are described in [the protocol guide](src/content/protocol.md#offline-texts-and-alerts).
 

@@ -72,7 +72,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.d.mts b/node_
  import { type GroupIdentity } from "./groupSigningIdentity.mjs";
  import { type VoteCheckpoint } from "./rollingGroupContext.mjs";
  import type { GroupEntry, GroupIntroductionContact } from "./groupIntroduction.mjs";
-@@ -71,9 +72,13 @@
+@@ -71,9 +72,14 @@
      canSend: boolean;
      /** A text handed to send(text, queued) can be kept for the current roster. */
      canQueueText?: true;
@@ -83,10 +83,11 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.d.mts b/node_
          id: string;
          waiting: string[];
 +        stored?: string[];
++        audience?: string[];
      }[];
      /** Texts for which an original recipient left before acknowledging. */
      unconfirmedTexts?: string[];
-@@ -129,6 +134,17 @@
+@@ -129,6 +135,17 @@
  };
  type VerifyIntroducers = (operators: import("./introductionOperators.mjs").OperatorPair, signal: AbortSignal) => Promise<void>;
  export type DynamicGroupOptions = {
@@ -113,7 +114,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
  import { createOneRoomDoor, deriveOneRoomDoor } from './oneRoomKeys.mjs';
 +import { OfflineTextKeys, OFFLINE_TEXT_MS } from './offlineText.mjs';
 +import { TEXT_BOARD_MAX_BYTES } from './textBoard.mjs';
-+import { TextCleanup, TextReader, VolunteerTexts, TextInbox } from './textCopies.mjs';
++import { TextCleanup, TextReader, VolunteerTexts, TextInbox, TextPostSchedule } from './textCopies.mjs';
  import { GroupTextQueue } from './groupTextQueue.mjs';
  import { freshGroupIdentity, groupIdentityId, wipeGroupIdentity } from './groupSigningIdentity.mjs';
  import { createRollingSigner, verifyRollingSignature, rollingBytes, isGroupIdentity } from './rollingGroupKeys.mjs';
@@ -213,7 +214,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          const relayed = reachable.filter((id) => !available(id));
          const recovering = voters
              .map((m) => m.identity)
-@@ -1565,13 +1597,22 @@
+@@ -1565,13 +1597,25 @@
              ...(heldRelay?.relayed && { operatorRelay: heldRelay.relay.origin }),
              canSend: writable && reachable.length > 0,
              ...(writable &&
@@ -226,19 +227,22 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
              fileWaiting,
 -            pendingTexts: [...outbox.values()].map(({ signed, waiting }) => ({
 +            ...(offline && { offlinePeers: offline.peers }),
-+            pendingTexts: [...outbox.values()].map(({ signed, waiting, copies }) => ({
++            pendingTexts: [...outbox.values()].map(({ signed, waiting, copies, audience }) => ({
                  id: signed.id,
++                audience: [...audience],
                  waiting: [...waiting],
 +                ...(copies && {
 +                    stored: [...waiting].filter((id) => {
 +                        const copy = copies.get(id);
-+                        return (copy && copy.expires > Date.now() && copy.confirmed.every(Boolean));
++                        return (copy &&
++                            copy.expires > Date.now() &&
++                            copy.confirmed.every(Boolean));
 +                    }),
 +                }),
              })),
              ...(unconfirmedTexts.size && { unconfirmedTexts: [...unconfirmedTexts] }),
              coordinator: view?.host ?? null,
-@@ -1627,6 +1668,7 @@
+@@ -1627,6 +1671,7 @@
              : [], state.members.map((m) => m.identity));
      }
      function changed() {
@@ -246,7 +250,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          const state = snapshot(), encoded = JSON.stringify(state);
          if (encoded !== previousStatus) {
              previousStatus = encoded;
-@@ -1848,6 +1890,8 @@
+@@ -1848,6 +1893,8 @@
              anchor,
              useStun: ice,
              adaptiveMedia,
@@ -255,7 +259,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
              lookupUrls: () => iceUrls(),
              scouted: () => scouted && performance.now() - scouted.at < SCOUT_FRESH_MS
                  ? scouted.lookup
-@@ -1865,6 +1909,10 @@
+@@ -1865,6 +1912,10 @@
                      : undefined;
              },
              capabilities: (edge) => {
@@ -266,7 +270,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
                  syncCallPeers(snapshot());
                  void prepareRecovery(edge);
              },
-@@ -2053,6 +2101,9 @@
+@@ -2053,6 +2104,9 @@
                      return queueControl(edge, data);
                  }
                  if (data.kind === "group-text" ||
@@ -276,7 +280,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
                      data.kind === "group-call" ||
                      data.kind === "group-file" ||
                      data.kind === "group-chunk" ||
-@@ -2662,6 +2713,9 @@
+@@ -2662,6 +2716,9 @@
                  online: view.members
                      .filter((m) => online(m.identity))
                      .map((m) => m.identity),
@@ -286,7 +290,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
                  filePeers: [...edges]
                      .filter(([id, edge]) => member(id) && edge.supportsRoomFiles)
                      .map(([id]) => id),
-@@ -2757,6 +2811,12 @@
+@@ -2757,6 +2814,12 @@
          viaCoordinator.clear();
          for (const id of ready)
              viaCoordinator.add(id);
@@ -299,7 +303,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          filePeers.clear();
          if (Array.isArray(f.filePeers) && f.filePeers.length <= v.members.length)
              for (const id of f.filePeers)
-@@ -3049,6 +3109,7 @@
+@@ -3049,6 +3112,7 @@
                          .catch(() => { });
          }
          filePeers.clear();
@@ -307,7 +311,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          consents.clear();
          viaCoordinator.clear();
          signedLeaves.clear();
-@@ -3089,10 +3150,13 @@
+@@ -3089,10 +3153,13 @@
                  pauseLimiter.restored(seat.identity);
          // A retired seat takes its prekeys and pending envelopes with it.
          for (const before of [...previous.members, ...(previous.paused ?? [])])
@@ -322,7 +326,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          for (const before of previous.arriving ?? [])
              if (!member(before.identity) && !arriving(before.identity)) {
                  arrivedAt.delete(before.identity);
-@@ -3803,6 +3867,24 @@
+@@ -3803,6 +3870,24 @@
          }
          if (!view || !member(from))
              return;
@@ -347,7 +351,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          if (f.kind === "member-return-request-v1" &&
              view.host === self &&
              options.recovery) {
-@@ -4060,7 +4142,8 @@
+@@ -4060,7 +4145,8 @@
              await paths(from, f);
              return;
          }
@@ -357,7 +361,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
              f.kind === "group-call" ||
              f.kind === "group-file" ||
              f.kind === "group-chunk" ||
-@@ -4243,6 +4326,23 @@
+@@ -4243,6 +4329,23 @@
              void session.askReseal(author, own.envelope).catch(() => { });
              return;
          }
@@ -381,7 +385,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          if (f.kind === "group-door") {
              await onDoorSecret(author, plain);
              return;
-@@ -4263,6 +4363,16 @@
+@@ -4263,6 +4366,16 @@
              !member(signed.from) ||
              signed.from !== author)
              return;
@@ -398,7 +402,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          const w = received.get(signed.from) ?? new RollingTextWindow();
          received.set(signed.from, w);
          const signal = epoch.signal;
-@@ -4314,15 +4424,7 @@
+@@ -4314,15 +4427,7 @@
                  .finally(() => receivingTexts.delete(name));
              receivingTexts.set(name, applying);
          }
@@ -415,7 +419,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
      }
      /** This member's receipt for a delivered text: a token of its own content
       * key, which only it and the author hold, so no forwarder can forge it. */
-@@ -4373,6 +4475,16 @@
+@@ -4373,6 +4478,16 @@
              return;
          heard(source, f.from);
          job.waiting.delete(f.from);
@@ -432,7 +436,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          job.confirmations?.get(f.from)?.resolve(true);
          report.record("first-ack");
          if (!job.waiting.size)
-@@ -4468,6 +4580,7 @@
+@@ -4468,6 +4583,7 @@
              ? storage?.put(["text-outbox", job.signed.id], {
                  signed: job.signed,
                  waiting: [...job.waiting],
@@ -440,7 +444,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
              })
              : storage?.drop("text-outbox", job.signed.id);
      }
-@@ -4499,6 +4612,7 @@
+@@ -4499,6 +4615,7 @@
                          continue;
                      await markUnconfirmed(job.signed.id);
                      job.waiting.delete(id);
@@ -448,7 +452,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
                      job.confirmations?.get(id)?.resolve(false);
                      removed = true;
                      continue;
-@@ -4740,6 +4854,11 @@
+@@ -4740,6 +4857,11 @@
          clearTimeout(removalTimer);
          clearTimeout(directoryTimer);
          clearTimeout(outboxTimer);
@@ -460,7 +464,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          clearTimeout(tipTimer);
          for (const a of attempts.values())
              clearTimeout(a.timer);
-@@ -4773,7 +4892,286 @@
+@@ -4773,7 +4895,281 @@
          wipeGroupIdentity(identity);
          changed();
      }
@@ -471,6 +475,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
 +    const served = new WeakSet();
 +    let offlineTimer;
 +    let offlineRetry;
++    const posts = new TextPostSchedule();
 +    let posting = false, retryAt = 0;
 +    let storedExpiry;
 +    let expiring = Infinity;
@@ -701,19 +706,13 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
 +                }
 +                const record = copy;
 +                const firstStore = !record.confirmed.some(Boolean);
-+                if (record.expires <= Date.now() || record.confirmed.every(Boolean))
++                if (record.expires <= Date.now() ||
++                    !boards.some((board, i) => !record.confirmed[i] && posts.due(board)))
 +                    continue;
 +                await Promise.all(boards.map(async (board, i) => {
 +                    if (record.confirmed[i])
 +                        return;
-+                    try {
-+                        await board.post(record.cell, lifetime.signal);
-+                        record.confirmed[i] = true;
-+                    }
-+                    catch {
-+                        // Keep the live outbox and retry only the missing replicas.
-+                        retryAt = Date.now() + 15_000;
-+                    }
++                    record.confirmed[i] = await posts.post(board, record.cell, lifetime.signal);
 +                }));
 +                if (closed || !job.waiting.has(id))
 +                    continue;
@@ -747,7 +746,7 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupTransport.mjs b/node_mo
          for (const id of await storage.list("text-unconfirmed"))
              if (isRollingDigest(id))
                  unconfirmedTexts.add(id);
-@@ -4814,6 +5212,22 @@
+@@ -4814,6 +5210,22 @@
                  await markUnconfirmed(signed.id);
              if (waiting.size) {
                  const job = { signed, audience, waiting };
@@ -794,7 +793,20 @@ diff --git a/node_modules/@p2party/rooms/lib/dynamicGroupWire.mjs b/node_modules
 diff --git a/node_modules/@p2party/rooms/lib/groupReload.d.mts b/node_modules/@p2party/rooms/lib/groupReload.d.mts
 --- a/node_modules/@p2party/rooms/lib/groupReload.d.mts
 +++ b/node_modules/@p2party/rooms/lib/groupReload.d.mts
-@@ -38,9 +38,9 @@
+@@ -2,6 +2,12 @@
+ import type { GroupChatMessage } from "./privateGroupChatHistory.mjs";
+ type DataPath = (string | number)[];
+ type DataEntry = [DataPath, unknown];
++export type SavedChatMessage = Omit<GroupChatMessage, "attachment"> & {
++    attachment?: {
++        file?: File;
++        mimeType: string;
++    };
++};
+ /**
+  * What opens a vault again, once: its row, the row's current claim, the key
+  * that unseals its identity (hex), and until when (milliseconds since 1970).
+@@ -38,9 +44,9 @@
      /**
       * Open the vault a claim names, once: the claim is spent, so a copy of
       * the tab cannot open it a second time. `lifetime` is the one the vault
@@ -807,7 +819,7 @@ diff --git a/node_modules/@p2party/rooms/lib/groupReload.d.mts b/node_modules/@p
          identity: GroupIdentity;
          certificate: RTCCertificate;
          vault: GroupReload;
-@@ -61,6 +61,11 @@
+@@ -61,6 +67,11 @@
       */
      snapshot<T extends object>(state: T): (Omit<T, keyof VaultClaim> & VaultClaim) | undefined;
      put(path: (string | number)[], value: unknown): Promise<void>;
@@ -819,6 +831,20 @@ diff --git a/node_modules/@p2party/rooms/lib/groupReload.d.mts b/node_modules/@p
      putAll(entries: DataEntry[]): Promise<void>;
      get<T>(path: (string | number)[]): Promise<T | undefined>;
      list<T>(...path: string[]): Promise<T[]>;
+@@ -68,8 +79,12 @@
+     fileChunkIds(): Promise<string[]>;
+     drop(...path: DataPath): Promise<void>;
+     saveFile(path: DataPath, file: File, entry: DataEntry, signal?: AbortSignal): Promise<void>;
+-    readFile(path: DataPath): Promise<File>;
++    readFile(path: DataPath, signal?: AbortSignal): Promise<File>;
+     append(message: GroupChatMessage): Promise<void>;
++    /** Read the transcript without fetching separately stored files. */
++    messageIndex(): Promise<SavedChatMessage[]>;
++    /** Resolve a single row, including attachments saved inline by older clients. */
++    readMessage(row: SavedChatMessage, signal?: AbortSignal): Promise<GroupChatMessage>;
+     messages(): Promise<GroupChatMessage[]>;
+     close(keep?: boolean): void;
+ }
 diff --git a/node_modules/@p2party/rooms/lib/groupReload.mjs b/node_modules/@p2party/rooms/lib/groupReload.mjs
 --- a/node_modules/@p2party/rooms/lib/groupReload.mjs
 +++ b/node_modules/@p2party/rooms/lib/groupReload.mjs
@@ -879,6 +905,54 @@ diff --git a/node_modules/@p2party/rooms/lib/groupReload.mjs b/node_modules/@p2p
      async putAll(entries) {
          if (this.closed)
              throw Error("The group has closed.");
+@@ -341,7 +369,8 @@
+             throw error;
+         }
+     }
+-    async readFile(path) {
++    async readFile(path, signal) {
++        signal?.throwIfAborted();
+         const value = await this.get(path);
+         if (value instanceof File)
+             return value;
+@@ -349,6 +378,7 @@
+             throw Error("The browser lost the saved attachment.");
+         const parts = [];
+         for (let offset = 0; offset < value.size; offset += filePartBytes) {
++            signal?.throwIfAborted();
+             const bytes = await this.get([...path, offset]);
+             if (!bytes ||
+                 bytes.byteLength !== Math.min(filePartBytes, value.size - offset))
+@@ -370,15 +400,22 @@
+             { ...message, attachment: { mimeType } },
+         ]);
+     }
++    /** Read the transcript without fetching separately stored files. */
++    messageIndex() {
++        return this.list("chat");
++    }
++    /** Resolve a single row, including attachments saved inline by older clients. */
++    async readMessage(row, signal) {
++        const { attachment, ...message } = row;
++        if (!attachment)
++            return message;
++        const file = attachment.file ?? (await this.readFile(["attachments", row.id], signal));
++        return { ...message, attachment: { file, mimeType: attachment.mimeType } };
++    }
+     async messages() {
+         const history = [];
+-        for (const { attachment, ...message } of await this.list("chat")) {
+-            const file = attachment &&
+-                (attachment.file ?? (await this.readFile(["attachments", message.id])));
+-            history.push(file && attachment
+-                ? { ...message, attachment: { file, mimeType: attachment.mimeType } }
+-                : message);
+-        }
++        for (const row of await this.messageIndex())
++            history.push(await this.readMessage(row));
+         return history;
+     }
+     close(keep = false) {
 diff --git a/node_modules/@p2party/rooms/lib/index.d.mts b/node_modules/@p2party/rooms/lib/index.d.mts
 --- a/node_modules/@p2party/rooms/lib/index.d.mts
 +++ b/node_modules/@p2party/rooms/lib/index.d.mts
@@ -890,49 +964,6 @@ diff --git a/node_modules/@p2party/rooms/lib/index.d.mts b/node_modules/@p2party
  export * from "./hostedBlindChat.mjs";
  export * from "./introductionLookup.mjs";
  export * from "./introductionOperators.mjs";
-diff --git a/node_modules/@p2party/rooms/lib/offlineText.d.mts b/node_modules/@p2party/rooms/lib/offlineText.d.mts
-new file mode 100644
---- /dev/null
-+++ b/node_modules/@p2party/rooms/lib/offlineText.d.mts
-@@ -0,0 +1,38 @@
-+import type { GroupReload } from "./groupReload.mjs";
-+import { type RollingSigner } from "./rollingGroupKeys.mjs";
-+import { type RollingCertificate, type RollingView } from "./rollingGroupMembership.mjs";
-+import { type RollingText } from "./rollingGroupDelivery.mjs";
-+export declare const OFFLINE_TEXT_MS: number;
-+type Bytes = Uint8Array<ArrayBuffer>;
-+export declare class OfflineTextKeys {
-+    private readonly vault;
-+    private readonly signer;
-+    private readonly anchor;
-+    private incoming;
-+    private outgoing;
-+    constructor(vault: GroupReload, signer: RollingSigner, anchor: string);
-+    get peers(): string[];
-+    ticket(peer: string): string | undefined;
-+    get canRead(): boolean;
-+    private path;
-+    restore(peer: string): Promise<void>;
-+    forget(peer: string): Promise<void>;
-+    /** Save the inbound seed before advertising it, so pickup works even
-+     * if the recipient immediately loses its connection. */
-+    offer(peer: string, v: RollingView, ticket?: string): Promise<Uint8Array<ArrayBuffer>>;
-+    accept(peer: string, v: RollingView, plain: Uint8Array): Promise<void>;
-+    seal(peer: string, signed: RollingText, chain: readonly RollingCertificate[], expires: number): Promise<Uint8Array<ArrayBuffer>>;
-+    /** Reconstruct only the receipt for the copy matching this live delivery. */
-+    sentProof(peer: string, signed: RollingText, cell: Bytes): Promise<Uint8Array<ArrayBuffer> | undefined>;
-+    /** Before retrying a stored wire, check it against the locally verified
-+     * outbox entry and the key for this particular recipient. */
-+    matches(peer: string, signed: RollingText, cell: Bytes, expires: number): Promise<boolean>;
-+    /** No tag, address, membership ID, or message ID in the clear. Only
-+     * authenticated plaintext reaches the parser or the signature verifier. */
-+    open(cell: Bytes, current: RollingView, historical: (epoch: number, head: string) => RollingView | Promise<RollingView> | undefined, signal: AbortSignal): Promise<{
-+        signed: RollingText;
-+        proof: Bytes;
-+        expires: number;
-+    } | undefined>;
-+}
-+export {};
 diff --git a/node_modules/@p2party/rooms/lib/offlineText.mjs b/node_modules/@p2party/rooms/lib/offlineText.mjs
 new file mode 100644
 --- /dev/null
@@ -1243,6 +1274,144 @@ new file mode 100644
 +}
 +
 +export { OFFLINE_TEXT_MS, OfflineTextKeys };
+diff --git a/node_modules/@p2party/rooms/lib/privateGroupChatHistory.d.mts b/node_modules/@p2party/rooms/lib/privateGroupChatHistory.d.mts
+--- a/node_modules/@p2party/rooms/lib/privateGroupChatHistory.d.mts
++++ b/node_modules/@p2party/rooms/lib/privateGroupChatHistory.d.mts
+@@ -1,3 +1,4 @@
++import type { GroupReload, SavedChatMessage } from "./groupReload.mjs";
+ export type GroupChatMessage = {
+     id: number;
+     sender: string;
+@@ -12,8 +13,17 @@
+ /** Messages belong to this open conversation. Appending keeps earlier entries in place. */
+ export declare class PrivateGroupChatHistory {
+     #private;
++    /** Restore row positions and transfer IDs before any attachment reads.
++     * A missing earlier save must not change later rows' storage keys. */
++    restore(rows: readonly SavedChatMessage[]): number;
++    /** Load just the visible attachments, one at a time for sliced files.
++     * An unavailable file stays retryable when the reader revisits its page. */
++    loadWindow(vault: Pick<GroupReload, "readMessage">, start: number, end: number, signal: AbortSignal): Promise<{
++        failed: boolean;
++    }>;
+     append(message: Omit<GroupChatMessage, "id">): number;
+     hasFile(id: string): boolean;
++    /** Rows ready to render. Files pending loadWindow keep their positions. */
+     window(start: number, end: number): readonly GroupChatMessage[];
+     clear(): void;
+ }
+diff --git a/node_modules/@p2party/rooms/lib/privateGroupChatHistory.mjs b/node_modules/@p2party/rooms/lib/privateGroupChatHistory.mjs
+--- a/node_modules/@p2party/rooms/lib/privateGroupChatHistory.mjs
++++ b/node_modules/@p2party/rooms/lib/privateGroupChatHistory.mjs
+@@ -2,6 +2,55 @@
+ class PrivateGroupChatHistory {
+     #messages = [];
+     #files = new Set();
++    #pending = new Map();
++    /** Restore row positions and transfer IDs before any attachment reads.
++     * A missing earlier save must not change later rows' storage keys. */
++    restore(rows) {
++        this.clear();
++        let total = 0;
++        for (const row of rows) {
++            const { attachment, ...message } = row;
++            if (!Number.isInteger(message.id) ||
++                message.id < 1 ||
++                message.id >= 2 ** 32)
++                throw RangeError("Invalid saved message position.");
++            total = Math.max(total, message.id);
++            if (message.transferId)
++                this.#files.add(message.transferId);
++            if (attachment)
++                this.#pending.set(message.id, row);
++            else
++                this.#messages[message.id - 1] = message;
++        }
++        this.#messages.length = total;
++        return total;
++    }
++    /** Load just the visible attachments, one at a time for sliced files.
++     * An unavailable file stays retryable when the reader revisits its page. */
++    async loadWindow(vault, start, end, signal) {
++        let failed = false;
++        const pending = this.#pending;
++        const limit = Math.min(end, this.#messages.length);
++        for (let i = Math.max(0, start); i < limit; i++) {
++            if (signal.aborted || this.#pending !== pending || !pending.size)
++                break;
++            const row = pending.get(i + 1);
++            if (!row)
++                continue;
++            try {
++                const message = await vault.readMessage(row, signal);
++                if (signal.aborted || this.#pending !== pending)
++                    break;
++                this.#messages[i] = message;
++                pending.delete(i + 1);
++            }
++            catch {
++                if (!signal.aborted)
++                    failed = true;
++            }
++        }
++        return { failed };
++    }
+     append(message) {
+         if (message.transferId)
+             this.#files.add(message.transferId);
+@@ -10,12 +59,14 @@
+     hasFile(id) {
+         return this.#files.has(id);
+     }
++    /** Rows ready to render. Files pending loadWindow keep their positions. */
+     window(start, end) {
+-        return this.#messages.slice(start, end);
++        return this.#messages.slice(start, end).filter(Boolean);
+     }
+     clear() {
+         this.#messages.length = 0;
+         this.#files.clear();
++        this.#pending = new Map();
+     }
+ }
+
+diff --git a/node_modules/@p2party/rooms/lib/roomFiles.mjs b/node_modules/@p2party/rooms/lib/roomFiles.mjs
+--- a/node_modules/@p2party/rooms/lib/roomFiles.mjs
++++ b/node_modules/@p2party/rooms/lib/roomFiles.mjs
+@@ -59,6 +59,20 @@
+     }
+     return out;
+ }
++/** Encode only this ACK's verified indices. Scanning the whole file bitmap
++ * every ACK_EVERY chunks would make the receiver's total work quadratic. */
++function ackRanges(pending) {
++    const out = [];
++    for (const index of pending.sort((a, b) => a - b)) {
++        const last = out[out.length - 1];
++        if (!last || index > last[1])
++            out.push([index, index + 1]);
++        else if (index === last[1])
++            last[1]++;
++        // A repeated index already belongs to the last range.
++    }
++    return out;
++}
+ const expand = (list, count) => {
+     if (!Array.isArray(list) || list.length > 4096)
+         return;
+@@ -795,11 +809,8 @@
+             slot.pending.push(index);
+             const last = entry.count === entry.manifest.chunks;
+             if (slot.pending.length >= ACK_EVERY || last || filled) {
+-                const bits = new Uint8Array(entry.have.length);
+-                for (const i of slot.pending)
+-                    bits[i >> 3] |= 1 << (i & 7);
++                const got = ackRanges(slot.pending);
+                 slot.pending = [];
+-                const got = ranges(bits, entry.manifest.chunks, true);
+                 await this.host.send(sealer, {
+                     kind: "group-file-ack",
+                     from: this.host.self,
 diff --git a/node_modules/@p2party/rooms/lib/rooms.mjs b/node_modules/@p2party/rooms/lib/rooms.mjs
 --- a/node_modules/@p2party/rooms/lib/rooms.mjs
 +++ b/node_modules/@p2party/rooms/lib/rooms.mjs
@@ -1250,7 +1419,7 @@ diff --git a/node_modules/@p2party/rooms/lib/rooms.mjs b/node_modules/@p2party/r
  export { freshGroupIdentity, groupIdentityId, groupPeerAuthentication, wipeGroupIdentity } from './groupSigningIdentity.mjs';
  export { TEXT_HOLD_MS, TextOrder } from './groupTextOrder.mjs';
  export { GroupTextQueue } from './groupTextQueue.mjs';
-+export { TEXT_BOARD_MAX_BYTES, TEXT_BOARD_PAGE, createTextBoard } from './textBoard.mjs';
++export { TEXT_BOARD_MAX_BYTES, TEXT_BOARD_PAGE, TextBoardError, createTextBoard } from './textBoard.mjs';
  export { activateHosted, activateOperator, checkoutKey, dailyAllowanceReset, finishGroupOpening, groupOpeningStatus, hostedStores, offersPaidIntroductions, openingOccupied, passPattern, reserveHosted, reserveSponsored, waitForService, waitingSeats } from './hostedBlindChat.mjs';
  export { introductionLookup, introductionLookupConsent, stunHost } from './introductionLookup.mjs';
  export { operatorConsent, operatorFields, readOperators, saveOperators, savedOperators } from './introductionOperators.mjs';
@@ -1258,9 +1427,9 @@ diff --git a/node_modules/@p2party/rooms/lib/textBoard.d.mts b/node_modules/@p2p
 new file mode 100644
 --- /dev/null
 +++ b/node_modules/@p2party/rooms/lib/textBoard.d.mts
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,30 @@
 +export declare const TEXT_BOARD_MAX_BYTES = 524288;
-+export declare const TEXT_BOARD_PAGE = 32;
++export declare const TEXT_BOARD_PAGE = 256;
 +type Row = {
 +    cursor: bigint;
 +    cell: Uint8Array<ArrayBuffer>;
@@ -1269,6 +1438,11 @@ new file mode 100644
 +    cursor: bigint;
 +    commitment: Uint8Array<ArrayBuffer>;
 +};
++export declare class TextBoardError extends Error {
++    readonly status: number;
++    readonly retryAfterSeconds?: number | undefined;
++    constructor(message: string, status: number, retryAfterSeconds?: number | undefined);
++}
 +/** Every reader sees the same sequence of opaque cells. Only a position in
 + * the public feed goes into the URL. The operator can see IPs, sizes and timing.
 + * Even a short page can have a successor. Continue until an empty page. */
@@ -1288,11 +1462,11 @@ diff --git a/node_modules/@p2party/rooms/lib/textBoard.mjs b/node_modules/@p2par
 new file mode 100644
 --- /dev/null
 +++ b/node_modules/@p2party/rooms/lib/textBoard.mjs
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,168 @@
 +import { operatorOrigin } from './roomOptions.mjs';
 +
 +const TEXT_BOARD_MAX_BYTES = 524_288;
-+const TEXT_BOARD_PAGE = 32;
++const TEXT_BOARD_PAGE = 256;
 +const MAX_PAGE_BYTES = 1024 * 1024;
 +const CLEARED_PAGE = 512;
 +const PROOF_BYTES = 32;
@@ -1300,6 +1474,28 @@ new file mode 100644
 +const validSize = (length) => length >= 29 && length <= TEXT_BOARD_MAX_BYTES;
 +const MAX_CURSOR = (1n << 63n) - 1n;
 +const BINARY = "application/octet-stream";
++// Accept is a simple request header. Old v1 hosts ignore the preference
++// and return up to 32 rows, with no probe or second request needed.
++const ACCEPT = `${BINARY}; rows=${TEXT_BOARD_PAGE}, ${BINARY}`;
++class TextBoardError extends Error {
++    status;
++    retryAfterSeconds;
++    constructor(message, status, retryAfterSeconds) {
++        super(message);
++        this.status = status;
++        this.retryAfterSeconds = retryAfterSeconds;
++        this.name = "TextBoardError";
++    }
++}
++function responseError(response, message) {
++    void response.body?.cancel().catch(() => { });
++    const { status } = response;
++    const delay = response.headers.get("retry-after");
++    const seconds = (status === 429 || status === 503) && delay && /^\d+$/.test(delay)
++        ? Number(delay)
++        : undefined;
++    return new TextBoardError(message, status, Number.isSafeInteger(seconds) ? seconds : undefined);
++}
 +const request = {
 +    cache: "no-store",
 +    credentials: "omit",
@@ -1392,10 +1588,8 @@ new file mode 100644
 +        });
 +        // A replica may still be waiting for the original POST when it answers
 +        // an acknowledgement with 202. Only 204 completes the operation.
-+        if (response.status !== 204) {
-+            void response.body?.cancel().catch(() => { });
-+            throw Error("Text board did not confirm storage or cleanup.");
-+        }
++        if (response.status !== 204)
++            throw responseError(response, "Text board did not confirm storage or cleanup.");
 +        active.throwIfAborted();
 +    }
 +    async function read(after, signal, cleared = false) {
@@ -1406,13 +1600,12 @@ new file mode 100644
 +        const response = await fetch(url + path + String(after), {
 +            ...request,
 +            method: "GET",
++            ...(!cleared && { headers: { Accept: ACCEPT } }),
 +            signal: active,
 +        });
 +        if (response.status !== 200 ||
-+            response.headers.get("content-type")?.toLowerCase() !== BINARY) {
-+            void response.body?.cancel().catch(() => { });
-+            throw Error("Invalid text board response.");
-+        }
++            response.headers.get("content-type")?.toLowerCase() !== BINARY)
++            throw responseError(response, "Invalid text board response.");
 +        return page(response, after, active, cleared);
 +    }
 +    return {
@@ -1437,102 +1630,48 @@ new file mode 100644
 +    };
 +}
 +
-+export { TEXT_BOARD_MAX_BYTES, TEXT_BOARD_PAGE, createTextBoard };
-diff --git a/node_modules/@p2party/rooms/lib/textCopies.d.mts b/node_modules/@p2party/rooms/lib/textCopies.d.mts
-new file mode 100644
---- /dev/null
-+++ b/node_modules/@p2party/rooms/lib/textCopies.d.mts
-@@ -0,0 +1,78 @@
-+import type { GroupReload } from "./groupReload.mjs";
-+import { type TextBoard } from "./textBoard.mjs";
-+type Bytes = Uint8Array<ArrayBuffer>;
-+type Copy = {
-+    cell: Bytes;
-+    expires: number;
-+};
-+export type StoredCopy = Copy & {
-+    confirmed: boolean[];
-+};
-+/** Persist proofs under the vault key before advancing a recipient's
-+ * public cursor. The board may see a duplicate after a reload or lost 204. */
-+export declare class TextCleanup {
-+    private vault;
-+    private signal;
-+    private pending;
-+    private loaded;
-+    private dirty;
-+    private tail;
-+    private flushing?;
-+    private boards;
-+    constructor(boards: readonly TextBoard[], vault: GroupReload, signal: AbortSignal);
-+    private restore;
-+    private save;
-+    private update;
-+    queue(proof: Bytes, expires: number): Promise<void>;
-+    flush(): Promise<void>;
-+    private drain;
-+}
-+/** Opt-in, bounded ciphertext storage in this room's reload vault. A helper
-+ * never requests a private address or gets any decryption credentials. */
-+export declare class VolunteerTexts {
-+    private vault;
-+    private signal;
-+    private cache;
-+    private size;
-+    private tail;
-+    private timer?;
-+    private retired;
-+    private recent;
-+    private cursors;
-+    private syncing?;
-+    private nextSync;
-+    constructor(vault: GroupReload, signal: AbortSignal);
-+    restore(): Promise<void>;
-+    private prune;
-+    private run;
-+    private retire;
-+    clear(commitment: Bytes): Promise<void>;
-+    sync(boards: readonly TextBoard[], force?: boolean): Promise<void>;
-+    private scan;
-+    keep({ cell, expires }: Copy, restoring?: boolean): Promise<void>;
-+    share(send: (copy: Copy) => Promise<void>): Promise<void>;
-+}
-+/** Coalesce replica and volunteer replays before trying recipient keys.
-+ * Failed work is retriable and no digest goes back on the wire. */
-+export declare class TextInbox {
-+    private receive;
-+    private seen;
-+    constructor(receive: (cell: Bytes) => Promise<void>);
-+    accept(cell: Bytes): Promise<void>;
-+}
-+/** Each validator exposes the same public paging interface. Fetch ahead
-+ * independently of matches and retry failed applications locally. */
-+export declare class TextReader {
-+    private board;
-+    private signal;
-+    private vault?;
-+    private cursor;
-+    private busy;
-+    private retry;
-+    private restored;
-+    private nextRead;
-+    due(): boolean;
-+    constructor(board: TextBoard, signal: AbortSignal, vault?: GroupReload | undefined);
-+    scan(receive: (cell: Bytes) => Promise<void>): Promise<void>;
-+}
-+export {};
++export { TEXT_BOARD_MAX_BYTES, TEXT_BOARD_PAGE, TextBoardError, createTextBoard };
 diff --git a/node_modules/@p2party/rooms/lib/textCopies.mjs b/node_modules/@p2party/rooms/lib/textCopies.mjs
 new file mode 100644
 --- /dev/null
 +++ b/node_modules/@p2party/rooms/lib/textCopies.mjs
-@@ -0,0 +1,433 @@
+@@ -0,0 +1,467 @@
 +import { sha512 } from '@p2party/crypto';
-+import { TEXT_BOARD_MAX_BYTES } from './textBoard.mjs';
++import { TEXT_BOARD_MAX_BYTES, TextBoardError } from './textBoard.mjs';
 +import { OFFLINE_TEXT_MS } from './offlineText.mjs';
 +
 +const CACHE_BYTES = 8 * 1024 * 1024;
 +const CACHE_COUNT = 512;
 +const RETRY_MS = 15_000;
++// Retry-After is a hint from a single host. Keep a floor on immediate
++// retries and a ceiling on the delay a host can impose on a room.
++function retryDelay(error) {
++    const seconds = error instanceof TextBoardError ? error.retryAfterSeconds : undefined;
++    return seconds === undefined
++        ? RETRY_MS
++        : Math.max(1, Math.min(300, seconds)) * 1000;
++}
++/** One store being full must not stall publication to another. Keep the
++ * deadline across messages to avoid retrying once per waiting recipient. */
++class TextPostSchedule {
++    deadlines = new Map();
++    due(board) {
++        return Date.now() >= (this.deadlines.get(board) ?? 0);
++    }
++    async post(board, cell, signal) {
++        if (signal.aborted || !this.due(board))
++            return false;
++        try {
++            await board.post(cell, signal);
++            this.deadlines.delete(board);
++            return true;
++        }
++        catch (error) {
++            this.deadlines.set(board, Date.now() + retryDelay(error) + Math.floor(Math.random() * 1000));
++            return false;
++        }
++    }
++}
 +const commitmentOf = (cell) => cell.subarray(0, 32).toHex();
 +const ACK_BYTES = 8 + 32;
 +/** Persist proofs under the vault key before advancing a recipient's
@@ -1930,7 +2069,12 @@ new file mode 100644
 +            try {
 +                for (let page = 0; page < 32 && bytes < 4 * 1024 * 1024; page++) {
 +                    this.signal.throwIfAborted();
-+                    const rows = await this.board.read(this.cursor, this.signal);
++                    const rows = await this.board
++                        .read(this.cursor, this.signal)
++                        .catch((error) => {
++                        this.nextRead = Date.now() + retryDelay(error);
++                        throw error;
++                    });
 +                    if (!rows.length)
 +                        return;
 +                    const cells = rows.map(({ cell }) => {
@@ -1958,4 +2102,4 @@ new file mode 100644
 +    }
 +}
 +
-+export { TextCleanup, TextInbox, TextReader, VolunteerTexts };
++export { TextCleanup, TextInbox, TextPostSchedule, TextReader, VolunteerTexts };

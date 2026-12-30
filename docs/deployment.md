@@ -42,7 +42,8 @@ pruning just to remove this one route.
    `npm run provenance:check`. The lockfile pins the registry package.
    The install script applies `vendor/rooms-0.1.9-offline.patch` locally.
    The upstream digest check covers the original package. Review changes to
-   the patch separately. This deployment needs no npm publish or release tag.
+   the [Rooms patch](#rooms-patch) separately. This deployment needs no npm
+   publish or release tag.
 5. Run `npm run upload` with the configured local `.env`. For a web-only
    release without the Android signing certificate, use the explicit
    [association file setting](#association-files). Check `/sw.js`, both new
@@ -60,6 +61,33 @@ With push enabled, also test
 permission, receipt of a generic alert while closed and notification clicks.
 The [local browser scenario](browser-testing.md) exercises pickup without
 contacting production.
+
+## Rooms patch
+
+The website uses the registry versions in the lockfile. The patch updates
+only `node_modules/@p2party/rooms/lib`. It includes delivery status and
+offline text scheduling, file acknowledgments and lazy loading of saved
+attachments. Other packages and the self-hosted WASM stay at their pinned
+versions.
+
+To reproduce the patch, use disposable directories for both builds.
+
+1. Install the site's lockfile with `npm ci --ignore-scripts` in a fresh copy.
+   This gives the original Rooms 0.1.9 archive as the comparison baseline.
+2. In the SDK checkout, run `npm run dist -w @p2party/rooms` with
+   `P2PARTY_OUTPUT_DIR` pointing to an empty staging directory's `lib`
+   subdirectory. Copy the original installed `rooms/package.json` into that
+   staging directory and retain the original `lib/package.json.mjs` there
+   so both report 0.1.9. Run the SDK's `preparePackageDeclarations` from
+   `scripts/packageDeclarations.mjs` with `packageRoot` set to the staging
+   directory. This keeps only declarations reachable from the package exports.
+3. Generate a single Git patch from the original installed `lib` to the
+   staged `lib` with paths under `node_modules/@p2party/rooms/lib/`.
+   Review that diff separately from the upstream release digest checks.
+4. In a fresh website copy, run `npm ci` with scripts enabled. Compare the
+   entire installed Rooms `lib` directory byte for byte with the staged one.
+   Run `node scripts/sdkSizes.mjs --write`, `npm run provenance:check`, the
+   tests and the web build. Repeat from a clean install after any patch change.
 
 ## Public address lookup
 

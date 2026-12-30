@@ -50,9 +50,9 @@ const run = (args: string[], sizes: typeof sdkSizes = sdkSizes) => {
 };
 
 /** The recorded sizes with one file's figure changed by `by`. */
-const shifted = (field: "bytes" | "gzip", by: number) => ({
-  ...sdkSizes,
-  files: sdkSizes.files.map((file, index) =>
+const shifted = (field: "bytes" | "gzip", by: number, sizes = sdkSizes) => ({
+  ...sizes,
+  files: sizes.files.map((file, index) =>
     index === 0 ? { ...file, [field]: file[field] + by } : file,
   ),
 });
@@ -86,15 +86,23 @@ describe("scripts/sdkSizes.mjs measures the vendored archive", () => {
   });
 
   test("compressed sizes may differ by up to 2% between zlib builds", () => {
-    // In proportion to the file, so the test holds for a bundle of any size.
-    const within = Math.floor(sdkSizes.files[0].gzip * GZIP_TOLERANCE);
+    // Measure with the same Node zlib that checks the boundary. The committed
+    // measurement can already differ by a few bytes on this machine.
+    expect(run(["--write"]).status).toBe(0);
+    const local = JSON.parse(
+      readFileSync(join(scratch, SIZES), "utf8"),
+    ) as typeof sdkSizes;
+    const within = Math.floor(local.files[0].gzip * GZIP_TOLERANCE);
     expect(GZIP_TOLERANCE).toBe(0.02);
-    for (const by of [within, -within])
-      expect(run(["--check"], shifted("gzip", by))).toEqual({
+    for (const sign of [-1, 1]) {
+      expect(run(["--check"], shifted("gzip", sign * within, local))).toEqual({
         status: 0,
         stderr: "",
       });
-    expect(run(["--check"], shifted("gzip", within + 1)).status).toBe(1);
+      expect(
+        run(["--check"], shifted("gzip", sign * (within + 1), local)).status,
+      ).toBe(1);
+    }
   });
 
   test.each([

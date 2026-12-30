@@ -125,6 +125,7 @@ export function saveGroupHandoff(
   vault: GroupReload,
   state: Omit<GroupHandoff, TabFields> | Omit<SeatHandoff, TabFields>,
   renew = false,
+  explicit = false,
 ): boolean {
   try {
     const snapshot = vault.snapshot(state);
@@ -135,6 +136,17 @@ export function saveGroupHandoff(
       path: location.pathname + location.search,
       historyKey: window.navigation?.currentEntry?.key,
     } as SavedHandoff;
+    if (explicit) {
+      if (!("state" in entry) || !rememberRoom(entry, true)) return false;
+      // Do not keep a second way to open the saved seat in tab history.
+      try {
+        keepHandoffs(liveHandoffs().filter((h) => h.id !== entry.id));
+      } catch {
+        // A disabled session store cannot prevent an explicit device save.
+      }
+      taken.add(entry.id);
+      return true;
+    }
     keepHandoffs([...liveHandoffs().filter((h) => h.id !== entry.id), entry]);
     if (!renew) {
       taken.delete(entry.id);

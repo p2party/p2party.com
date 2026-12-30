@@ -1,11 +1,20 @@
 import {
+  CheckCircleIcon,
   EllipsisHorizontalIcon,
   FingerPrintIcon,
+  QrCodeIcon,
   SpeakerXMarkIcon,
   UserGroupIcon,
   VideoCameraSlashIcon,
 } from "@heroicons/react/20/solid";
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { encodeQR } from "qr";
 
 import {
   Dropdown,
@@ -33,24 +42,113 @@ const Actions = ({ actions }: { actions: readonly RoomAction[] }) =>
 const noState = () => undefined;
 const noSubscription = () => noState;
 
+type WordSource = NonNullable<RoomPeople["sayWords"]>;
+const MATCH_LABEL = "You compared these words this session";
+// The session owns one word source per room and local key. Its sidebar,
+// drawer and toolbar share these notes, even when a menu unmounts.
+const comparisons = new WeakMap<WordSource, ReadonlyMap<string, string>>();
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function compare(source: WordSource, member: string, words?: string) {
+  const previous = comparisons.get(source);
+  if (previous?.get(member) === words) return;
+  const next = new Map(previous);
+  if (words) next.set(member, words);
+  else next.delete(member);
+  comparisons.set(source, next);
+  for (const listener of listeners) listener();
+}
+
+function ComparisonActions({
+  words,
+  compared,
+  toggle,
+}: {
+  words: string;
+  compared: boolean;
+  toggle: () => void;
+}) {
+  const [showQr, setShowQr] = useState(false);
+  const image = useMemo(
+    () =>
+      showQr
+        ? encodeQR(words, "data-url", { ecc: "medium", border: 4, scale: 8 })
+        : undefined,
+    [showQr, words],
+  );
+  const label = showQr
+    ? "Hide verification QR code"
+    : "Show verification QR code";
+  return (
+    <>
+      <div className='flex items-center justify-between gap-1'>
+        <button
+          type='button'
+          className='min-h-8 cursor-pointer text-left font-semibold text-(--site-ink) underline underline-offset-2 focus-visible:outline-2'
+          aria-pressed={compared}
+          onClick={toggle}
+        >
+          {compared ? "Undo my comparison" : "I compared these words"}
+        </button>
+        <button
+          type='button'
+          className='grid size-8 shrink-0 cursor-pointer place-items-center rounded text-(--site-ink) focus-visible:outline-2'
+          title={label}
+          aria-label={label}
+          aria-expanded={showQr}
+          onClick={() => setShowQr((value) => !value)}
+        >
+          <QrCodeIcon aria-hidden='true' className='size-5' />
+        </button>
+      </div>
+      {image && (
+        <>
+          <img
+            src={image}
+            className='mx-auto h-auto w-48 max-w-full'
+            alt='QR code of the eight verification words'
+          />
+          <p>
+            Scan in person and compare the text with the other screen. Scanning
+            alone won’t mark a match.
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
 /** The words this member and the visitor read out to check their keys. */
 function MemberWords({
   id,
   member,
   sayWords,
+  compared,
 }: {
   id: string;
   member: RoomMember;
-  sayWords: NonNullable<RoomPeople["sayWords"]>;
+  sayWords: WordSource;
+  compared?: string;
 }) {
-  const [words, setWords] = useState<readonly string[] | null>();
+  const [result, setResult] = useState<{
+    source: WordSource;
+    words: string | null;
+  }>();
+  const words = result?.source === sayWords ? result.words : undefined;
   useEffect(() => {
     let current = true;
+    const show = (next: string | null) => {
+      if (!current) return;
+      if (comparisons.get(sayWords)?.get(member.id) !== next)
+        compare(sayWords, member.id, undefined);
+      setResult({ source: sayWords, words: next });
+    };
     sayWords(member.id).then(
-      (next) =>
-        current &&
-        setWords((held) => (held?.join(" ") === next.join(" ") ? held : next)),
-      () => current && setWords(null),
+      (next) => show(next.join(" ")),
+      () => show(null),
     );
     return () => {
       current = false;
@@ -59,23 +157,38 @@ function MemberWords({
   return (
     <div
       id={id}
-      data-say-words={words?.join(" ")}
+      data-say-words={words}
       // The sidebar indents its members past the icon column; the words take
       // that width back, so they fit on two lines.
-      className='-mr-4 mb-1 -ml-10 grid gap-1 rounded border border-(--site-rule) px-2 py-1.5 text-xs/4 text-(--site-muted)'
+      className='-mr-4 mb-1 -ml-10 grid rounded border border-(--site-rule) px-2 py-1 text-xs/4 text-(--site-muted)'
     >
       <p
         aria-live='polite'
         className='min-h-5 text-[13px]/[18px] font-medium text-balance text-(--site-ink)'
       >
-        {words === null
-          ? "This browser cannot work out the words."
-          : words?.join(" ")}
+        {words === null ? "This browser cannot work out the words." : words}
       </p>
-      <p>
-        Compare aloud with <bdi>{member.name}</bdi>. Matching words mean no one
-        swapped a key.
-      </p>
+      {words && (
+        <>
+          <p>
+            {compared === words
+              ? "You marked a match in this tab for this session."
+              : "Compare outside this room. Mark only if all eight match."}
+          </p>
+          <ComparisonActions
+            key={words}
+            words={words}
+            compared={compared === words}
+            toggle={() =>
+              compare(
+                sayWords,
+                member.id,
+                compared === words ? undefined : words,
+              )
+            }
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -84,10 +197,12 @@ function MemberWords({
 function MemberItem({
   member,
   sayWords,
+  compared,
   children,
 }: {
   member: RoomMember;
   sayWords?: RoomPeople["sayWords"];
+  compared?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -100,6 +215,7 @@ function MemberItem({
         <button
           type='button'
           aria-label={`Verify ${member.name}`}
+          aria-description={compared ? MATCH_LABEL : undefined}
           aria-expanded={open}
           aria-controls={open ? panel : undefined}
           title={`Verify ${member.name}`}
@@ -109,7 +225,14 @@ function MemberItem({
           <FingerPrintIcon className='size-5' aria-hidden='true' />
         </button>
       </div>
-      {open && <MemberWords id={panel} member={member} sayWords={sayWords} />}
+      {open && (
+        <MemberWords
+          id={panel}
+          member={member}
+          sayWords={sayWords}
+          compared={compared}
+        />
+      )}
     </li>
   );
 }
@@ -125,6 +248,17 @@ function MemberList({
   inMenu?: boolean;
 }) {
   const call = people.calls;
+  const compared = useSyncExternalStore(
+    subscribe,
+    () => people.sayWords && comparisons.get(people.sayWords),
+    noState,
+  );
+  const { members, sayWords } = people;
+  useEffect(() => {
+    if (!compared?.size || !sayWords || !members) return;
+    for (const key of compared.keys())
+      if (!members.some((member) => member.id === key)) compare(sayWords, key);
+  }, [compared, members, sayWords]);
   useSyncExternalStore(
     call?.session.subscribe ?? noSubscription,
     call?.session.snapshot ?? noState,
@@ -142,11 +276,24 @@ function MemberList({
       className={className}
     >
       {people.members.map((member) => {
+        const match = member.you ? undefined : compared?.get(member.id);
         const label = (
-          <span className='min-w-0 truncate'>
-            <bdi>{member.name}</bdi>
-            {member.you ? " · You" : ""}
-            {member.host ? " · Host" : ""}
+          <span className='inline-flex max-w-full min-w-0 items-center gap-1'>
+            <span className='min-w-0 truncate'>
+              <bdi>{member.name}</bdi>
+              {member.you ? " · You" : ""}
+              {member.host ? " · Host" : ""}
+            </span>
+            {match && (
+              <span
+                role='img'
+                title={MATCH_LABEL}
+                aria-label={MATCH_LABEL}
+                className='shrink-0 text-emerald-700 dark:text-emerald-400'
+              >
+                <CheckCircleIcon aria-hidden='true' className='size-4' />
+              </span>
+            )}
           </span>
         );
         // The toolbar's menu closes on every choice: the words open in place
@@ -154,7 +301,12 @@ function MemberList({
         const words = member.you || inMenu ? undefined : people.sayWords;
         if (member.you || !call?.playbackSettings)
           return (
-            <MemberItem key={member.id} member={member} sayWords={words}>
+            <MemberItem
+              key={member.id}
+              member={member}
+              sayWords={words}
+              compared={match}
+            >
               {label}
             </MemberItem>
           );
@@ -190,7 +342,12 @@ function MemberList({
           </>
         );
         return (
-          <MemberItem key={member.id} member={member} sayWords={words}>
+          <MemberItem
+            key={member.id}
+            member={member}
+            sayWords={words}
+            compared={match}
+          >
             {inMenu ? (
               <DropdownItem
                 {...props}

@@ -31,18 +31,17 @@ targets.
 
 p2party is research-stage software and has not completed an independent
 security audit. WebRTC peers can learn network metadata inherent to direct
-connectivity. The signaling service sees room membership and timing when peers
-join through signaling v5; invitation fragments do not hide that admission
-from the signaling operator.
+connectivity. With signaling protocol 8, the service can associate connections
+using the same door. Introduction stores can observe booking addresses and
+timing. The two hosted stores share an operator.
 
 Immediate delivery and policy-bound scheduled cover are implemented. Scheduled
 cover has been measured over loopback; it is not a proof of resistance to
 traffic analysis on real networks. Private rendezvous, anonymous admission, and
 Sybil resistance are not deployed guarantees.
 
-Server 0.1.4 limits connections, proved identities, room membership and message
-rates, and creates durable identity records only after a valid signature. These
-controls limit specific resources; they do not establish unique people.
+Server limits on connections and message rates bound resource use. A valid
+identity signature does not establish that each member is a unique person.
 Proof of work, optional passkey recovery and private invitation retrieval are
 separate local experiments, described in the
 [release and research update](src/content/blog/08-after-the-desync-fixes.md).

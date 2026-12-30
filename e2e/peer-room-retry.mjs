@@ -436,6 +436,7 @@ async function cutLinks() {
   // Someone who leaves and comes back with a new identity is a new member.
   const [, leaving] = await listed(owner);
   await button(third, "Leave room").click();
+  await button(third, "Leave and clear").click();
   await members(owner, 1);
   await third.context().close();
   const back = await visitor();
