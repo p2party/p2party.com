@@ -38,12 +38,8 @@ pruning just to remove this one route.
    public feed of cleared copies before deploying the client. With push
    enabled, also check the public key using the
    website Origin header. The server rollout includes both checks.
-4. In the website checkout run `npm ci` with scripts enabled and run
-   `npm run provenance:check`. The lockfile pins the registry package.
-   The install script applies `vendor/rooms-0.1.9-offline.patch` locally.
-   The upstream digest check covers the original package. Review changes to
-   the [Rooms patch](#rooms-patch) separately. This deployment needs no npm
-   publish or release tag.
+4. Install the pinned packages with `npm ci` and run `npm run provenance:check`
+   to verify the SDK release digests and browser assets.
 5. Run `npm run upload` with the configured local `.env`. For a web-only
    release without the Android signing certificate, use the explicit
    [association file setting](#association-files). Check `/sw.js`, both new
@@ -62,40 +58,27 @@ permission, receipt of a generic alert while closed and notification clicks.
 The [local browser scenario](browser-testing.md) exercises pickup without
 contacting production.
 
-## Rooms patch
+## SDK upgrades
 
-The website uses the registry versions in the lockfile. The patch updates
-only `node_modules/@p2party/rooms/lib`. It includes delivery status and
-offline text scheduling, file acknowledgments and lazy loading of saved
-attachments. Other packages and the self-hosted WASM stay at their pinned
-versions.
+Update the exact versions of Crypto, Session, Net and Rooms together after
+npm and GitHub serve identical release archives. The site uses the published
+Rooms files directly. The archive comparison in `scripts/verifyPackageReleases.mjs`
+covers the lockfile. The separate installed-tree check in
+`scripts/verifyLocalDependency.mjs` also detects changed, missing and extra files.
 
-Both postinstall and the provenance check compare every installed filename and
-file digest with the reviewed Rooms build. To reproduce it, use disposable
-directories for both builds.
-
-1. Install the site's lockfile with `npm ci --ignore-scripts` in a fresh copy.
-   This gives the original Rooms 0.1.9 archive as the comparison baseline.
-2. Use [SDK commit e44677b](https://github.com/p2party/p2party-js/commit/e44677b13b9abc332b2bf806b69c22f998d426ad).
-   Install the locked dependencies, build the pinned WASM and run
-   `npm run dist -w @p2party/crypto -w @p2party/protocol -w @p2party/session -w @p2party/net`
-   to provide the required type declarations. Run `npm run dist -w @p2party/rooms` with
-   `P2PARTY_OUTPUT_DIR` pointing to an empty staging directory's `lib`
-   subdirectory. Copy the original installed `rooms/package.json` into that
-   staging directory and retain the original `lib/package.json.mjs` there
-   so both report 0.1.9. Run the SDK's `preparePackageDeclarations` from
-   `scripts/packageDeclarations.mjs` with `packageRoot` set to the staging
-   directory. This keeps only declarations reachable from the package exports.
-3. Generate a single Git patch from the original installed `lib` to the
-   staged `lib` with paths under `node_modules/@p2party/rooms/lib/`.
-   Review that diff separately from the upstream release digest checks.
-4. In a fresh website copy, run `npm ci` with scripts enabled. Compare the
-   entire installed Rooms `lib` directory byte for byte with the staged one.
-   Check the staged directory using `verifyRooms(stagedLibPath)` from
-   `scripts/roomsIntegrity.mjs`. For a new patch, derive its pin with
-   `roomsDigest(stagedLibPath)` after reviewing the diff. Run
-   `node scripts/sdkSizes.mjs --write`, `npm run provenance:check`, the
-   tests and the web build. Repeat from a clean install after any patch change.
+1. Unpack a checksum-verified Rooms release. Calculate `roomsDigest` from
+   `scripts/roomsIntegrity.mjs` on its `package/lib` directory. Update the pin
+   after comparing the installed files to this independent copy.
+2. Copy the Crypto release’s `libcrypto.wasm` into the versioned public
+   directory. Update `src/protocol/wasm.ts` from its provenance. Ship one
+   WASM version in the new build and keep old URLs available for cached clients.
+3. From the matching SDK source revision, rebuild the discovery bundles with
+   `bash examples/browser-rendezvous/build.sh /absolute/path/to/trial.mjs /absolute/path/to/profiles.json`.
+   Copy the three outputs to `vendor/blind-rendezvous/` and record their
+   SHA-512 digests, source commit, WASM path and integrity in `provenance.json`.
+4. Update `src/content/releases.json`, run `node scripts/sdkSizes.mjs --write`
+   and verify a clean install with `npm run provenance:check`. Run the site
+   checks, production build and browser tests before deploying.
 
 ## Public address lookup
 

@@ -19,7 +19,7 @@ Open `http://localhost:3000`. The app uses the public service directory by defau
 
 ## Offline room delivery in this build
 
-This checkout pins Rooms 0.1.9 and applies local changes for offline text delivery, file acknowledgments and loading saved attachments by page. A normal `npm ci` runs `scripts/applyRoomsPatch.mjs` with Git to apply `vendor/rooms-0.1.9-offline.patch`. Use a clean install after the patch changes. If install scripts were disabled, run `npm run postinstall` before building. Release provenance covers the upstream archive. [Review the patch separately](docs/deployment.md#rooms-patch) and remove it and the postinstall step when upgrading to a published Rooms release that includes these changes.
+The site installs Rooms 0.1.10 and Crypto 0.1.5 directly from the npm lockfile. Run `npm ci` and `npm run provenance:check` to verify the SDK archives, installed Rooms files, browser discovery bundles and self-hosted WebAssembly. [Release checks](docs/deployment.md#sdk-upgrades)
 
 The two build-time hosted origins must serve the public text feed. The first can also relay Web Push. The gateway creates the database tables on startup. See [operator setup](https://github.com/p2party/p2party-server/blob/master/deploy/rendezvous/README.md#offline-room-text) for retention, limits and optional VAPID configuration. No push credentials belong in the site build. Room delivery still works without push.
 

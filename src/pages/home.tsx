@@ -216,10 +216,10 @@ const HomePage = () => {
           </div>
           <p>
             Rooms are tested automatically in Chromium. This site runs
-            @p2party/rooms {releases.sdk.version} with a local patch for offline
-            text delivery and signaling server {releases.signaling.server}.
-            Signaling can help a guest join by words and PIN, provide a backup
-            for a slow link introduction, or reconnect a returning member.
+            @p2party/rooms {releases.sdk.version} and signaling server{" "}
+            {releases.signaling.server}. Signaling can help a guest join by
+            words and PIN, provide a backup for a slow link introduction, or
+            reconnect a returning member.
           </p>
           <p>
             <Link href='/blog/rooms-after-signaling-v5/'>

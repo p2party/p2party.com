@@ -962,7 +962,7 @@ describe("the landing page says what p2party is before anything else", () => {
 
   test("the versions it states are the current release's", () => {
     expect(text(main).replace(/\s+/gu, " ")).toContain(
-      `This site runs @p2party/rooms ${releases.sdk.version} with a local patch for offline text delivery and signaling server ${releases.signaling.server}.`,
+      `This site runs @p2party/rooms ${releases.sdk.version} and signaling server ${releases.signaling.server}.`,
     );
   });
 });
@@ -1189,7 +1189,7 @@ describe("/developers/ shows what works today", () => {
     expect(example).toContain(ours.operator.key);
     expect(example).toContain(ours.roles.signal!.url);
     expect(codeBlocks).toContain(
-      `npm install --save-exact @p2party/rooms@${releases.sdk.version} @p2party/crypto@0.1.4 @p2party/ledger-client@0.7.2-testnet.2 vite\n`,
+      `npm install --save-exact @p2party/rooms@${releases.sdk.version} @p2party/crypto@0.1.5 @p2party/ledger-client@0.7.2-testnet.2 vite\n`,
     );
   });
 
@@ -1265,8 +1265,8 @@ describe("/developers/ shows what works today", () => {
       .map((element) => attribute(element, "href"));
     for (const href of [
       "https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md",
-      "https://github.com/p2party/p2party-js/blob/crypto-v0.1.4/packages/crypto/README.md",
-      "https://github.com/p2party/p2party-js/blob/session-v0.1.0/packages/session/API.md",
+      "https://github.com/p2party/p2party-js/blob/crypto-v0.1.5/packages/crypto/README.md",
+      "https://github.com/p2party/p2party-js/blob/session-v0.1.2/packages/session/API.md",
       `https://github.com/p2party/p2party-js/blob/rooms-v${releases.sdk.version}/packages/rooms/API.md`,
       "https://github.com/p2party/p2party-js/blob/master/LICENSE.md",
       releases.sdk.release,

@@ -1,6 +1,6 @@
 /** Same-origin copy of the WASM shipped by @p2party/crypto. The build checks
  * these bytes and their SHA-512 against the package provenance. */
-export const SELF_HOSTED_WASM_PATH = "/vendor/p2party-0.1.4/libcrypto.wasm";
+export const SELF_HOSTED_WASM_PATH = "/vendor/p2party-0.1.5/libcrypto.wasm";
 
 /**
  * The SHA-512 the vendored SDK pins for that module, and the init it passes to
@@ -8,7 +8,7 @@ export const SELF_HOSTED_WASM_PATH = "/vendor/p2party-0.1.4/libcrypto.wasm";
  * and from the module's bytes, so a new SDK build fails it until these follow.
  */
 export const SELF_HOSTED_WASM_INTEGRITY =
-  "sha512-eS7LTwd7DqHT7EKmkHMrMlYw13U2ul8kC+MsMHa71QzRIrspKBvE0XE1PnsMvx0zWMu8ESxT6hZYZv1IOBPSIQ==";
+  "sha512-U4v4Wm8C2zac5tsqvw+kKAQwvvtyW3XpxqL1RC6xLNVwJmaGrGFQLvjrGumJAQp9ToeLOFfirYDqBV8+5edG0w==";
 export const SDK_WASM_REQUEST: RequestInit = {
   integrity: SELF_HOSTED_WASM_INTEGRITY,
 };

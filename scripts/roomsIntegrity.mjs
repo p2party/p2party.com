@@ -3,10 +3,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Derived from the separately built SDK tree in docs/deployment.md.
-// The upstream npm digest covers only the archive before postinstall.
+// Pin the entire installed tree to the reviewed Rooms release. The lockfile
+// integrity check covers the archive before extraction.
 const expected =
-  "abe934ef1fac73bdcd9c35d436b1edd59f5f0d7c3326299bcf0dda2a3f289e08a46a29b48b566590546743e1ef739087fe20eb3cff7d76b7114823d388e5be4e";
+  "3be05100a88e965030cc880ebd6ddefaec4fa21054e75cb13e5339d7906e9e8720a743d361df0c4e33ee15525b83442aa802f9dbcc910f19162b5accac0c1fc3";
 const installed = fileURLToPath(
   new URL("../node_modules/@p2party/rooms/lib/", import.meta.url),
 );

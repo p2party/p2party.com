@@ -1,10 +1,12 @@
 {{part:service-status}}
 
-This website runs @p2party/rooms {{sdk.version}} with a [local offline delivery patch](/developers/#install) and connects to signaling server {{signaling.server}} using signaling protocol {{signaling.protocol}}.
+This website runs @p2party/rooms {{sdk.version}} and connects to signaling server {{signaling.server}} using signaling protocol {{signaling.protocol}}.
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
 ## December 30 · Choose how to leave a room
+
+The website now uses the published [Rooms {{sdk.version}}]({{sdk.release}}) and Crypto 0.1.5 packages. Developers can install the same offline messaging APIs directly from npm.
 
 If you’ve turned on **Remember rooms on this device** in a room with offline texts, choose **Save and close** to return within 24 hours. Anyone using your browser profile can resume. Saved rooms show how much time is left. Choose **Forget** to delete one saved room, or **Leave and clear** to delete the return key and local history as you leave.
 

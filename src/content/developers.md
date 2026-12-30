@@ -10,9 +10,9 @@ The GitHub release includes the same archive and its SHA-512 checksum. The room 
 
 {{part:registry-check}}
 
-**Offline delivery in the web client.** This site applies a [local patch](https://github.com/p2party/p2party.com/blob/master/vendor/rooms-0.1.9-offline.patch) during `npm ci`. The registry and CDN release above do not include the new APIs. To reproduce the website, use its lockfile with install scripts enabled.
+**Offline delivery in the web client.** Rooms {{sdk.version}} includes the pickup and delivery APIs used on this site. To reproduce the website, install its exact dependencies with `npm ci` and check the published digests with `npm run provenance:check`.
 
-The patched client supplies `textBoard` and a room vault. Members exchange pickup keys while connected. `offlinePeers` lists peers with keys and `pendingTexts[].stored` tracks storage separately from live delivery receipts. The optional `volunteerTexts` and `textAlerts` settings control extra copies and alert callbacks.
+The client supplies `textBoard` and a room vault. Members exchange pickup keys while connected. `offlinePeers` lists peers with keys and `pendingTexts[].stored` tracks storage separately from live delivery receipts. The optional `volunteerTexts` and `textAlerts` settings control extra copies and alert callbacks.
 
 The hosted adapter forwards `ack(proof, signal)` after verified pickup and on the sender’s live receipt. Each reachable validator deletes its encrypted copy immediately when it accepts the proof. An unavailable validator may receive a retry or keep the copy until its 24-hour expiry. The proof carries no names, participant identities or room identifier, but the validator can link the requesting IP to the deleted copy. A small marker without the message body prevents replay until the original expiry. Volunteers use `cleared(after, signal)` to remove matching copies at the next public sync or let them expire. See the [Rooms source guide](https://github.com/p2party/p2party-js/blob/master/packages/rooms/README.md), [operator setup](/self-hosting/) and [privacy limits](/protocol/#offline-texts-and-alerts).
 
@@ -25,7 +25,7 @@ When two users share rooms, each room keeps its own handle, roster and outbox. W
 This example uses the room and cryptography packages and the testnet ledger client's signer. Install them in an empty folder.
 
 ```sh
-npm install --save-exact @p2party/rooms@{{sdk.version}} @p2party/crypto@0.1.4 @p2party/ledger-client@0.7.2-testnet.2 vite
+npm install --save-exact @p2party/rooms@{{sdk.version}} @p2party/crypto@0.1.5 @p2party/ledger-client@0.7.2-testnet.2 vite
 ```
 
 Save the example as `index.html` and run `npx vite`. Open the page in two browsers. Choose **Create room** in the first, then enter its words and PIN in the second and choose **Join**. Each browser shows the other’s “hello”.
@@ -42,7 +42,7 @@ Rooms are in `@p2party/rooms`. Use `@p2party/session/identity` for account ident
 
 - [Room API](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/docs/room-api.md): `@p2party/rooms`, the room this site uses: configuration, joining by link, words and a PIN, and what a page shows. Its design and wire format are in [one-room.md](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/docs/one-room.md).
 - [Getting started](https://github.com/p2party/p2party-js/blob/master/docs/getting-started.md): the SDK’s entry points, backing up and restoring an identity, and purging what the SDK stores.
-- Each package includes a typed API reference. The crypto guide runs ML-KEM, HQC and the hybrid key exchange without rooms. The session guide shows how to use your own transport. [Cryptography guide and examples](https://github.com/p2party/p2party-js/blob/crypto-v0.1.4/packages/crypto/README.md) · [Session API reference](https://github.com/p2party/p2party-js/blob/session-v0.1.0/packages/session/API.md) · [Rooms API reference](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/packages/rooms/API.md)
+- Each package includes a typed API reference. The crypto guide runs ML-KEM, HQC and the hybrid key exchange without rooms. The session guide shows how to use your own transport. [Cryptography guide and examples](https://github.com/p2party/p2party-js/blob/crypto-v0.1.5/packages/crypto/README.md) · [Session API reference](https://github.com/p2party/p2party-js/blob/session-v0.1.2/packages/session/API.md) · [Rooms API reference](https://github.com/p2party/p2party-js/blob/rooms-v{{sdk.version}}/packages/rooms/API.md)
 - [Security boundary](https://github.com/p2party/p2party-js/blob/master/docs/protocol-v4-security.md): what the protocol protects, what observers still learn, and what is not yet a guarantee.
 
 ## Check a ledger v2 payment locally

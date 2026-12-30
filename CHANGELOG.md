@@ -2,6 +2,8 @@
 
 ## December 30 · Room controls and delivery
 
+- Move from the temporary Rooms patch to the published Rooms 0.1.10, Crypto 0.1.5, Session 0.1.2 and Net 0.1.2 releases. Rebuild both discovery modules against the same WebAssembly and pin the installed Rooms files.
+
 - Choose **Save and close** in a supported room after opting into device storage. Check how long a saved room has left, forget one room, or clear all return keys. **Leave and clear** asks for confirmation.
 - Hosts can close invitations without removing members. Check the report for any entry method that could not be closed. An admission already signed can still finish.
 - Compare room words in person using a locally generated QR code. Mark a comparison for this session and undo it if needed.

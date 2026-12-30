@@ -1,8 +1,8 @@
 {
-  "source": "https://github.com/p2party/p2party-js/tree/0b32d4f0273e42b545382f0a94c7e2ae9ac310e6/examples/browser-rendezvous",
-  "sha512": "7ba3d3cbe4931bf4138bc85e502ad42cb392ab8a922441fe81b09438d409e6ddf2d3d73937e4990c2e85847a6c7c8e2b36647af2ef70296a07cd8e1aba10e130",
-  "localTrialSha512": "abcd18c54c690006342d6fafca6c974697ba0da3774b72842691ece8d2a5f7ab2e850f166e1e127ec55d2c5fbb60fc8110c007e12325c200486b0fbc6870a6fd",
+  "source": "https://github.com/p2party/p2party-js/tree/e44677b13b9abc332b2bf806b69c22f998d426ad/examples/browser-rendezvous",
+  "sha512": "f8523ed53dcb5c6c7c67326a516a5d48b626c51012e36221ffcc8dbb93dba012be00f7270a3c32bf81c8c67f8c2f25b28dadbf08bd0cac30d0cbc14a6d2eccea",
+  "localTrialSha512": "53e8cae3666315203b4c7daf277dd2a8160a8ddd6c2a82f6034eecb7c4b949334260c04413d26aad35b192e278ca6fc85acee9fb0e8570fbd02007a300102f17",
   "profilesSha512": "d47d2eb19b629a7b17ea275ea78868cfcb2b04b5bfdfa5c0784325444ad62f5b0142c222e233d598890000124e2e3e1384e9c9c124f69a8dd5aadec6594762e8",
-  "wasmPath": "/vendor/p2party-0.1.4/libcrypto.wasm",
-  "wasmIntegrity": "sha512-eS7LTwd7DqHT7EKmkHMrMlYw13U2ul8kC+MsMHa71QzRIrspKBvE0XE1PnsMvx0zWMu8ESxT6hZYZv1IOBPSIQ=="
+  "wasmPath": "/vendor/p2party-0.1.5/libcrypto.wasm",
+  "wasmIntegrity": "sha512-U4v4Wm8C2zac5tsqvw+kKAQwvvtyW3XpxqL1RC6xLNVwJmaGrGFQLvjrGumJAQp9ToeLOFfirYDqBV8+5edG0w=="
 }
