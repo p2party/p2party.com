@@ -2,6 +2,7 @@
 // Keep npm's exact upstream version, lock integrity and release checks.
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { verifyRooms } from "./roomsIntegrity.mjs";
 
 const root = new URL("../", import.meta.url);
 const rooms = JSON.parse(
@@ -23,4 +24,5 @@ try {
   apply();
   apply("--reverse", "--check");
 }
-console.log("Applied local offline text changes to @p2party/rooms 0.1.9");
+verifyRooms();
+console.log("Verified patched @p2party/rooms 0.1.9");

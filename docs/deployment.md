@@ -70,11 +70,16 @@ offline text scheduling, file acknowledgments and lazy loading of saved
 attachments. Other packages and the self-hosted WASM stay at their pinned
 versions.
 
-To reproduce the patch, use disposable directories for both builds.
+Both postinstall and the provenance check compare every installed filename and
+file digest with the reviewed Rooms build. To reproduce it, use disposable
+directories for both builds.
 
 1. Install the site's lockfile with `npm ci --ignore-scripts` in a fresh copy.
    This gives the original Rooms 0.1.9 archive as the comparison baseline.
-2. In the SDK checkout, run `npm run dist -w @p2party/rooms` with
+2. Use [SDK commit e44677b](https://github.com/p2party/p2party-js/commit/e44677b13b9abc332b2bf806b69c22f998d426ad).
+   Install the locked dependencies, build the pinned WASM and run
+   `npm run dist -w @p2party/crypto -w @p2party/protocol -w @p2party/session -w @p2party/net`
+   to provide the required type declarations. Run `npm run dist -w @p2party/rooms` with
    `P2PARTY_OUTPUT_DIR` pointing to an empty staging directory's `lib`
    subdirectory. Copy the original installed `rooms/package.json` into that
    staging directory and retain the original `lib/package.json.mjs` there
@@ -86,7 +91,10 @@ To reproduce the patch, use disposable directories for both builds.
    Review that diff separately from the upstream release digest checks.
 4. In a fresh website copy, run `npm ci` with scripts enabled. Compare the
    entire installed Rooms `lib` directory byte for byte with the staged one.
-   Run `node scripts/sdkSizes.mjs --write`, `npm run provenance:check`, the
+   Check the staged directory using `verifyRooms(stagedLibPath)` from
+   `scripts/roomsIntegrity.mjs`. For a new patch, derive its pin with
+   `roomsDigest(stagedLibPath)` after reviewing the diff. Run
+   `node scripts/sdkSizes.mjs --write`, `npm run provenance:check`, the
    tests and the web build. Repeat from a clean install after any patch change.
 
 ## Public address lookup

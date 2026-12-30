@@ -4,6 +4,16 @@ This website runs @p2party/rooms {{sdk.version}} with a [local offline delivery 
 
 Releases of the website, the SDK and the signaling server, newest first, in plain words. Each repository keeps the full list: [website](https://github.com/p2party/p2party.com/blob/master/CHANGELOG.md) · [SDK](https://github.com/p2party/p2party-js/blob/master/CHANGELOG.md) · [signaling server](https://github.com/p2party/p2party-server/blob/master/CHANGELOG.md). Earlier releases are listed there.
 
+## December 30 · Choose how to leave a room
+
+If you’ve turned on **Remember rooms on this device** in a room with offline texts, choose **Save and close** to return within 24 hours. Anyone using your browser profile can resume. Saved rooms show how much time is left. Choose **Forget** to delete one saved room, or **Leave and clear** to delete the return key and local history as you leave.
+
+Drafts stay in memory while you read another page on this site. Closing or reloading the tab discards them. Sending from an older page brings you back to the latest message. Delivery details show who confirmed receipt, whose copy is stored for pickup and who is still waiting. You can retry individual files if the room membership is unchanged.
+
+The host can choose **Close invitations** to turn off the link and PIN and cancel a pending room code. Check the result for any entry method still open. Someone whose admission was already signed can still join.
+
+Compare all eight verification words with the other person outside the room, using the QR code if you’re together. **I compared these words** records your check for this session. You can undo it at any time.
+
 ## December 24 · Keep your room open while you browse
 
 Open the blog or protocol in the same tab and your room stays connected. Use Back or choose **Rooms** to return. If you’re waiting for the first guest, you’ll see the same invitation. Choose **Leave room** to leave and clear your local room history and return key.

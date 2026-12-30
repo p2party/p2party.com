@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 import { CHAIN, GENESIS } from "@p2party/wallet/format";
 import { CANONICAL_GENESIS } from "@p2party/wallet/snapshot";
 import pilot from "../vendor/rendezvous-pilot.json" with { type: "json" };
+import { verifyRooms } from "./roomsIntegrity.mjs";
 
+verifyRooms();
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
